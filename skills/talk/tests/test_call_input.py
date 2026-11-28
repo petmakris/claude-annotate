@@ -404,3 +404,15 @@ def test_the_message_field_takes_the_focus_on_load_on_a_wide_screen_and_not_on_a
       document.body.focus(); vm.runInThisContext(readFileSync(%r, 'utf8'));""" % str(STATIC / "call-boot.js"))
     phone.check("document.activeElement === $('text')")
     assert phone.run() == [False]
+
+
+# ---- the voice level: set on the two glows, never on #app (a change on #app restyles the whole conversation each frame) --
+
+def test_the_voice_level_is_set_on_the_mic_and_the_frame_and_never_on_the_app(tmp_path):
+    page = page_with(tmp_path)
+    page.js("levels[BARS - 1] = 0.5; paintMeter();")
+    page.check("[document.getElementById('app').style.getPropertyValue('--lvl'), $('talk').style.getPropertyValue('--lvl'),"
+               " document.querySelector('.frame').style.getPropertyValue('--lvl')]")
+    page.js("setLvl(null);")
+    page.check("[$('talk').style.getPropertyValue('--lvl'), document.querySelector('.frame').style.getPropertyValue('--lvl')]")
+    assert page.run() == [["", "0.50", "0.50"], ["", ""]]

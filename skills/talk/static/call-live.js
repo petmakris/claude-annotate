@@ -46,7 +46,7 @@ function setMuted(on) {
   const l = live; if (!l || l.muted === on) return;
   l.muted = on;
   const track = l.stream.getAudioTracks()[0]; if (track) track.enabled = !on;
-  if (on) { if (l.speech) { l.speech = false; l.chunks = []; l.ms = 0; l.voiced = 0; l.quiet = 0; } l.loud = 0; levels.fill(0); $("app").style.removeProperty("--lvl"); settle(); }
+  if (on) { if (l.speech) { l.speech = false; l.chunks = []; l.ms = 0; l.voiced = 0; l.quiet = 0; } l.loud = 0; levels.fill(0); setLvl(null); settle(); }
   else { l.lastVoice = performance.now(); l.recent.length = 0; l.pre.length = 0; l.flatMs = 0; l.noSignal = false; }
   paintAll();
 }
@@ -54,7 +54,7 @@ function stopLive(note = "") {
   const l = live; live = null;
   if (!l) return;
   l.node.disconnect(); l.source.disconnect(); l.stream.getTracks().forEach(track => track.stop()); l.ctx.close();
-  levels.fill(0); $("app").style.removeProperty("--lvl");
+  levels.fill(0); setLvl(null);
   liveQueue.length = 0;           // said but not yet sent: dropped with the microphone
   liveNote = note;
   if (held) held.armed = false;

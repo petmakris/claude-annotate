@@ -222,15 +222,23 @@ for (const code of CFG.languages) {
 const BARS = 28, levels = new Array(BARS).fill(0);
 $("bars").append(...Array.from({length: BARS}, () => document.createElement("i")));
 let meterRaf = 0;
+// The voice level drives two glows only, the mic button and the frame's edge, so it is set on those two and never on #app:
+// a custom property changed on #app restyles every node of the conversation each frame, which made typing lag in long calls.
+function setLvl(v) {
+  for (const el of [document.querySelector(".frame"), $("talk")]) {
+    if (!el) continue;
+    if (v == null) el.style.removeProperty("--lvl"); else el.style.setProperty("--lvl", v);
+  }
+}
 function paintMeter() {
   meterRaf = 0;
   const bars = $("bars").children;
   if (!reduced.matches) for (let i = 0; i < BARS; i++) bars[i].style.height = (4 + levels[i] * 28) + "px";
-  $("app").style.setProperty("--lvl", levels[BARS - 1].toFixed(2));
+  setLvl(levels[BARS - 1].toFixed(2));
 }
 function setMode(mode) {
   busy = mode === "busy";
-  if (mode !== "recording") { levels.fill(0); $("app").style.removeProperty("--lvl"); }
+  if (mode !== "recording") { levels.fill(0); setLvl(null); }
   paintAll();
 }
 
