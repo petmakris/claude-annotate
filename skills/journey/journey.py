@@ -118,7 +118,8 @@ class Refused(Exception):
 #
 # A journey belongs to a sandbox, not to an app (Petros, 14 November 2026). Each sandbox (on a machine with no
 # sandboxes, each checkout) that runs its journey has its own canvas: the folder its run builds, registered by
-# `journey.py register APP --name NAME --checkout DIR --canvas DIR`. Its key is `<app>-<name>`: the slug of its
+# `journey.py register APP --name NAME --checkout DIR --canvas DIR [--spec ENTRY]` (ENTRY: the apps-file entry
+# that reads and re-runs it, when not APP's own). Its key is `<app>-<name>`: the slug of its
 # webcompanion session (/s/<key>/), its state folder and its Claude session.
 
 def need_app(app: str) -> dict:
@@ -154,16 +155,28 @@ def app_of(key: str) -> str:
     return app
 
 
+def spec_of(key: str) -> dict:
+    """The apps-file entry that says how a canvas is read and re-run: the one its record names, else its app's."""
+    app = app_of(key)
+    spec = canvas_record(key).get("spec")
+    return need_app(spec if spec in APPS else app)
+
+
 def canvas_keys() -> list[str]:
     """Every canvas registered on this machine."""
     return sorted(p.parent.name for p in STATE_ROOT.glob("*/canvas.json"))
 
 
-def register(app: str, name: str, checkout: str, canvas: str) -> dict:
-    """Make (or move) a sandbox's canvas: its record, then its webcompanion session with the canvas as its page."""
+def register(app: str, name: str, checkout: str, canvas: str, spec: str | None = None) -> dict:
+    """Make (or move) a sandbox's canvas: its record, then its webcompanion session with the canvas as its page.
+    `spec` names the apps-file entry that says how the canvas is read and re-run, when it is not the app's own
+    (an app's public site has a journey of its own beside the app's)."""
     key = canvas_key(app, name)
+    if spec is not None:
+        need_app(spec)
     rec = canvas_record(key)
     write_json(state_dir(key) / "canvas.json", {"app": app, "name": name, "checkout": checkout, "canvas": canvas,
+                                                 **({"spec": spec} if spec else {}),
                                                  "at": now_iso(), **({"since": rec["since"]} if rec.get("since") else
                                                                      {"since": now_iso()})})
     return {**ensure(key), "key": key}
@@ -209,7 +222,7 @@ def sandbox_folder(app: str) -> Path | None:
 def place(app: str) -> dict:
     """Where the app's journey ran last, and how it runs: {from, folder, run, after, env}. The folder is the
     sandbox the canvas was captured on (None: none yet, or it ended); the app CLI picks the sandbox."""
-    spec = need_app(app_of(app))
+    spec = spec_of(app)
     return {"from": "sandbox", "folder": sandbox_folder(app), "run": spec["run"], "after": spec.get("after"),
             "env": spec.get("env") or {}, "name": canvas_record(app).get("name") or ""}
 
@@ -332,7 +345,7 @@ def find_session(app: str) -> dict | None:
 def ensure(app: str) -> dict:
     """The canvas's live session, reopened or made, with the canvas as its page."""
     rec = canvas_record(app)
-    name = APPS[app_of(app)]["name"]
+    name = spec_of(app)["name"]
     row = find_session(app)
     if row is not None and row.get("state", "live") != "live":
         wc.request("POST", f"/s/{row['sid']}/api/unfinish")
@@ -646,7 +659,7 @@ def feature_id(name: str) -> str:
 def features(app: str) -> list[dict]:
     """The app's features in order: {id, name, skip}. apps.json says where from: a journey.feature's
     Scenarios (the Gherkin feature files' Scenario lines)."""
-    src = need_app(app_of(app))["features"]
+    src = spec_of(app)["features"]
     return gherkin(features_root(app) / src["gherkin"])
 
 
@@ -670,7 +683,7 @@ def gherkin(f: Path) -> list[dict]:
 def out_dir(app: str) -> Path | None:
     """The folder the app's last run wrote its results into, in the sandbox the canvas was captured on (None: none)."""
     folder = sandbox_folder(app)
-    return folder / need_app(app_of(app))["results"] if folder else None
+    return folder / spec_of(app)["results"] if folder else None
 
 
 def fill(text: str, folder: Path | None, name: str = "") -> str:
@@ -954,6 +967,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--name", required=True)
     p.add_argument("--checkout", required=True)
     p.add_argument("--canvas", required=True)
+    p.add_argument("--spec", default=None, help="the apps-file entry for this canvas, when not the app's own")
     p = sub.add_parser("archive")
     p.add_argument("app")
     p.add_argument("--to", required=True)
@@ -1010,7 +1024,7 @@ def main(argv: list[str] | None = None) -> int:
             app_of(a.app)
         if a.cmd == "register":
             need_main()
-            show(register(a.app, a.name, str(Path(a.checkout).resolve()), str(Path(a.canvas).resolve())), a.json)
+            show(register(a.app, a.name, str(Path(a.checkout).resolve()), str(Path(a.canvas).resolve()), a.spec), a.json)
         elif a.cmd == "archive":
             need_main()
             show(archive(a.app, a.to), a.json)

@@ -644,6 +644,22 @@ def test_a_sandboxs_canvas_has_its_own_key_folder_session_and_link_and_reruns_wi
         journey.app_of("shop-nothing")
 
 
+def test_a_canvas_registered_with_a_spec_reads_and_reruns_by_that_entry(appenv, canvas_stubs, monkeypatch):
+    # An app's public site: its canvas belongs to the app (comments, key) but its features and run are another entry's.
+    site = appenv["sandbox"] / "apps" / "ledger" / "frontend" / "e2e" / "journey" / "journey.feature"
+    site.parent.mkdir(parents=True)
+    site.write_text("Feature: site\n  Scenario: Home\n")
+    monkeypatch.setattr(journey, "ensure", lambda key: {"sid": "s-" + key, "url": journey.stable_link(key)})
+    res = journey.register("shop", "events-web", str(appenv["sandbox"]), str(appenv["canvas"]), "ledger")
+    assert res["key"] == "shop-events-web"
+    assert journey.app_of("shop-events-web") == "shop"
+    assert journey.canvas_record("shop-events-web")["spec"] == "ledger"
+    assert [f["id"] for f in journey.features("shop-events-web")] == ["home"]
+    assert journey.place("shop-events-web")["run"] == journey.APPS["ledger"]["run"]
+    with pytest.raises(journey.Refused, match="no journey app 'nope'"):
+        journey.register("shop", "x", str(appenv["sandbox"]), str(appenv["canvas"]), "nope")
+
+
 def test_a_removed_sandboxs_canvas_is_archived_its_page_moves_and_it_runs_nothing(appenv, canvas_stubs, monkeypatch, tmp_path):
     make_sandbox(appenv)
     own = appenv["sandbox"] / ".out"
