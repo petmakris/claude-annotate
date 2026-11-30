@@ -16,14 +16,42 @@
   // viewport on load and on resize, so the frame grows to fill the space
   // available, capped at native resolution (SCALE 1) so it never upscales
   // past its own crispness.
-  const MIN_FRAME_W = 480, MAX_FRAME_W = 1280, APP_PAD = 64;
+  const MIN_FRAME_W = 480, MAX_FRAME_W = 2400, APP_PAD = 64, APP_MAX = 2200;
+  // Scroll view: a slide fills the column's width, as long as the whole slide
+  // still fits the window's height (the header and the slide's label row
+  // take ROW_CHROME). A slide with reveal steps shares its row: the full
+  // slide first, its steps beside it and wrapping under it.
+  const ROW_CHROME = 110, ROW_GAP = 16, STEP_MIN_W = 220, MAIN_SHARE = 0.58;
   // Slide view keeps two thin bars — the header above, the slide strip below —
   // and gives everything between them to the slide, with this much air around it.
   const SINGLE_PAD = 8;
   let SCALE = 0.6094;
 
+  /* The sizes of one scroll-view row: the full slide and, when the slide has
+     reveal steps, each step's frame. Pure, so the tests can call it. */
+  function rowLayout(availW, availH, steps) {
+    const capW = Math.max(MIN_FRAME_W, (availH - ROW_CHROME) * SLIDE_W / SLIDE_H);
+    if (!steps) {
+      const mainW = Math.round(Math.max(MIN_FRAME_W, Math.min(availW, capW)));
+      return { rowW: mainW, mainW: mainW, stepW: 0 };
+    }
+    const mainW = Math.round(Math.max(MIN_FRAME_W, Math.min(availW * MAIN_SHARE, capW)));
+    const beside = availW - mainW - ROW_GAP;
+    // Two steps side by side next to the slide when they fit; otherwise the
+    // steps all go under it, three to a line.
+    let stepW = Math.floor((beside - ROW_GAP) / 2);
+    if (stepW < STEP_MIN_W) stepW = Math.floor((availW - 2 * ROW_GAP) / 3);
+    stepW = Math.max(STEP_MIN_W, Math.min(stepW, Math.round(mainW / 2)));
+    return { rowW: Math.round(availW), mainW: mainW, stepW: stepW };
+  }
+
+  function scrollAvail() {
+    return { w: Math.min(document.documentElement.clientWidth, APP_MAX) - APP_PAD,
+             h: window.innerHeight };
+  }
+
   function computeScale() {
-    let availW = document.documentElement.clientWidth - APP_PAD;
+    let availW = scrollAvail().w;
     if (state.view === "slide") {
       availW = document.documentElement.clientWidth - 2 * SINGLE_PAD;
       const head = document.getElementById("deckhead");
@@ -32,6 +60,7 @@
                      (strip ? strip.offsetHeight : 40) - 2 * SINGLE_PAD;
       availW = Math.min(availW, availH * SLIDE_W / SLIDE_H);
     }
+    else availW = rowLayout(availW, window.innerHeight, 0).mainW;
     const frameW = Math.max(MIN_FRAME_W, Math.min(MAX_FRAME_W, availW));
     SCALE = frameW / SLIDE_W;
     const app = document.getElementById("app");
@@ -41,14 +70,35 @@
 
   /* Resize the already-mounted frames in place rather than remounting them —
      remounting would reload every deck iframe on every resize tick. */
+  function sizeHolder(holder, w) {
+    const scale = w / SLIDE_W;
+    holder._scale = scale;
+    holder.style.width = Math.round(w) + "px";
+    holder.style.height = Math.round(SLIDE_H * scale) + "px";
+    const f = holder.querySelector("iframe");
+    if (f) f.style.transform = "scale(" + scale + ")";
+  }
+
+  /* One slide's row: the full slide, and its step frames when it has any.
+     Slide view shows the full slide alone at the slide view's own size. */
+  function layoutWrap(wrap) {
+    const steps = Number(wrap.dataset.steps || 0);
+    const main = wrap.querySelector(".slidebody > .slideframe");
+    if (state.view === "slide") {
+      wrap.style.width = "";
+      if (main) sizeHolder(main, SLIDE_W * SCALE);
+      return;
+    }
+    const a = scrollAvail();
+    const L = rowLayout(a.w, a.h, steps);
+    wrap.style.width = L.rowW + "px";
+    if (main) sizeHolder(main, L.mainW);
+    wrap.querySelectorAll(".stepbox > .slideframe").forEach(h => sizeHolder(h, L.stepW));
+  }
+
   function relayoutFrames() {
     computeScale();
-    document.querySelectorAll(".slideframe").forEach(holder => {
-      holder.style.width = Math.round(SLIDE_W * SCALE) + "px";
-      holder.style.height = Math.round(SLIDE_H * SCALE) + "px";
-      const f = holder.querySelector("iframe");
-      if (f) f.style.transform = "scale(" + SCALE + ")";
-    });
+    document.querySelectorAll(".slidewrap").forEach(layoutWrap);
   }
 
   let resizeTimer = null;
@@ -135,11 +185,7 @@
   /* Each slide is shown by loading the whole deck document into its own frame
      and hiding every other slide. Cheaper and far more faithful than trying
      to re-render markup we do not own. */
-  function mountSlide(wrap, index) {
-    const holder = el("div", "slideframe");
-    holder.style.width = Math.round(SLIDE_W * SCALE) + "px";
-    holder.style.height = Math.round(SLIDE_H * SCALE) + "px";
-
+  function frameFor(index, holder) {
     const f = document.createElement("iframe");
     // The deck is a file the user owns, and it carries its own <script>. Same
     // origin without this attribute would let that script read the write
@@ -151,27 +197,91 @@
     f.height = SLIDE_H;
     f.style.width = SLIDE_W + "px";
     f.style.height = SLIDE_H + "px";
-    f.style.transform = "scale(" + SCALE + ")";
+    f.style.transform = "scale(" + (holder._scale || SCALE) + ")";
     f.style.transformOrigin = "0 0";
     f.src = BASE + "assets/content.html?v=" + state.modelVersion + "#slide-" + index;
+    holder.appendChild(f);
+    return f;
+  }
+
+  /* Each slide is shown by loading the whole deck document into its own frame
+     and hiding every other slide. */
+  function showOnly(doc, index) {
+    neutraliseHarness(doc);
+    slideSections(doc).forEach((s, i) => {
+      s.style.display = (i === index - 1) ? "" : "none";
+    });
+  }
+
+  function mountSlide(wrap, index) {
+    const holder = el("div", "slideframe");
+    const f = frameFor(index, holder);
     f.addEventListener("load", () => {
       const doc = f.contentDocument;
       if (!doc) return;
-      neutraliseHarness(doc);
-      slideSections(doc).forEach((s, i) => {
-        s.style.display = (i === index - 1) ? "" : "none";
-      });
-      attachTargets(doc, index, wrap);
+      showOnly(doc, index);
+      attachTargets(doc, index, wrap, holder, null);
       doc.addEventListener("keydown", onNavKey);
       try { renderChecks(wrap, doc, index); }
       catch (ex) { console.warn("deck checks failed on slide " + index, ex); }
+      try { slideLoaded(wrap, doc, index); }
+      catch (ex) { console.warn("deck reveal steps failed on slide " + index, ex); }
       wrap.dispatchEvent(new CustomEvent("deck:slide-ready", { detail: { doc, index } }));
     });
-    holder.appendChild(f);
     const body = wrap.querySelector(".slidebody");
     const pending = body.querySelector(".slideframe-pending");
     if (pending) body.replaceChild(holder, pending);
     else body.insertBefore(holder, body.firstChild);
+    layoutWrap(wrap);
+    return f;
+  }
+
+  /* The number of reveal steps a slide has, as the framework counts them. */
+  function stepCount(doc, index) {
+    const slide = slideSections(doc)[index - 1];
+    if (!slide) return 0;
+    const steps = fragSteps(slide);
+    return steps.length ? Math.max(...steps.map(s => s.step)) : 0;
+  }
+
+  /* After the full slide loads: a slide with reveal steps gets one frame per
+     step in its row, each showing the slide as it stands after that step. */
+  function slideLoaded(wrap, doc, index) {
+    const total = stepCount(doc, index);
+    addStepFrames(wrap, index, total);
+  }
+
+  function addStepFrames(wrap, index, total) {
+    const body = wrap.querySelector(".slidebody");
+    body.querySelectorAll(".stepbox").forEach(n => n.remove());
+    wrap.dataset.steps = String(total || 0);
+    wrap.classList.toggle("hassteps", total > 0);
+    for (let n = 1; n <= total; n++) mountStep(wrap, index, n);
+    layoutWrap(wrap);
+  }
+
+  function mountStep(wrap, index, n) {
+    const box = el("div", "stepbox");
+    box.dataset.step = String(n);
+    box.appendChild(el("div", "stepcap", "step " + n));
+    const holder = el("div", "slideframe");
+    const f = frameFor(index, holder);
+    f.addEventListener("load", () => {
+      const doc = f.contentDocument;
+      if (!doc) return;
+      showOnly(doc, index);
+      const slide = slideSections(doc)[index - 1];
+      if (slide) {
+        const css = doc.createElement("style");
+        css.textContent = ".deck-step-hidden{visibility:hidden !important}";
+        doc.head.appendChild(css);
+        showStep(slide, fragSteps(slide), n);
+      }
+      attachTargets(doc, index, wrap, holder, n);
+      doc.addEventListener("keydown", onNavKey);
+    });
+    box.appendChild(holder);
+    wrap.querySelector(".slidebody").appendChild(box);
     return f;
   }
 
@@ -243,7 +353,7 @@
     return !!(node.offsetWidth || node.offsetHeight || node.getClientRects().length);
   }
 
-  function fire(element, node, doc, wrap) {
+  function fire(element, node, doc, holder, step) {
     document.querySelectorAll("#deckbody iframe").forEach(f => {
       const d = f.contentDocument;
       if (d) d.querySelectorAll(".deck-selected")
@@ -252,13 +362,15 @@
     node.classList.add("deck-selected");
     selectListeners.forEach(fn => fn({
       element: element,
-      rect: rectToPage(node, wrap),
+      rect: rectToPage(node, holder),
       node: node,
       doc: doc,
+      step: step || null,
     }));
   }
 
-  function attachTargets(doc, slideIndex, wrap) {
+  function attachTargets(doc, slideIndex, wrap, holder, step) {
+    holder = holder || (wrap && wrap.querySelector(".slideframe"));
     const style = doc.createElement("style");
     style.textContent = FRAME_CSS;
     doc.head.appendChild(style);
@@ -279,20 +391,21 @@
       node.addEventListener("click", ev => {
         ev.preventDefault();
         ev.stopPropagation();
-        fire(element, node, doc, wrap);
+        fire(element, node, doc, holder, step);
       });
     }
   }
 
   /* A rect measured inside a scaled iframe, expressed in parent coordinates. */
-  function rectToPage(node, wrap) {
+  function rectToPage(node, holder) {
     const r = node.getBoundingClientRect();
-    const holder = wrap.querySelector(".slideframe").getBoundingClientRect();
+    const h = holder.getBoundingClientRect();
+    const k = holder._scale || SCALE;
     return {
-      left: holder.left + r.left * SCALE,
-      top: holder.top + r.top * SCALE,
-      width: r.width * SCALE,
-      height: r.height * SCALE,
+      left: h.left + r.left * k,
+      top: h.top + r.top * k,
+      width: r.width * k,
+      height: r.height * k,
     };
   }
 
@@ -472,10 +585,9 @@
      keeps a same-size placeholder until it comes near the viewport. */
   function placeholder(wrap) {
     const holder = el("div", "slideframe slideframe-pending");
-    holder.style.width = Math.round(SLIDE_W * SCALE) + "px";
-    holder.style.height = Math.round(SLIDE_H * SCALE) + "px";
     const body = wrap.querySelector(".slidebody");
     body.insertBefore(holder, body.firstChild);
+    layoutWrap(wrap);
   }
 
   const observer = new IntersectionObserver(entries => {
@@ -707,6 +819,10 @@
 
   window.ClaudeDeck.renderDeck = renderDeck;
   window.ClaudeDeck.mountSlide = mountSlide;
+  window.ClaudeDeck.rowLayout = rowLayout;
+  window.ClaudeDeck.stepCount = stepCount;
+  window.ClaudeDeck.addStepFrames = addStepFrames;
+  window.ClaudeDeck.slideLoaded = slideLoaded;
 
   /* ------------------------------------------------------------------ *
    * Comment popup
@@ -738,8 +854,8 @@
       scope === "deck" ? "The whole deck · " + state.model.slides.length + " slides" :
       scope === "slide" ? "Slide " + sel.slide.index + " · the whole slide · lines " +
                           sel.slide.line_start + "–" + sel.slide.line_end :
-      "Slide " + e.slide + " · " + e.path + (e.ord ? " #" + (e.ord + 1) : "") +
-      " · line " + e.line_start);
+      "Slide " + e.slide + (sel.step ? " · step " + sel.step : "") + " · " + e.path +
+      (e.ord ? " #" + (e.ord + 1) : "") + " · line " + e.line_start);
     const quote = el("div", "quote",
       scope === "deck" ? "Anything that spans slides: order, cuts, a rule for every slide." :
       scope === "slide" ? "“" + (sel.slide.title || "Slide " + sel.slide.index).slice(0, 220) + "”" :
@@ -814,6 +930,8 @@
           path: e.path, ord: e.ord || 0, component: e.component, line_start: e.line_start,
           line_end: e.line_end, text: e.text, comment: text,
         };
+        // Clicked in a reveal step's frame: which step the reader was looking at.
+        if (sel.step) envelope.step = sel.step;
       }
       try {
         await window.WebCompanion.api.submit({ anchor, text: JSON.stringify(envelope) });
@@ -859,8 +977,9 @@
   function reloadSlide(index) {
     const wrap = document.querySelector('.slidewrap[data-slide="' + index + '"]');
     if (!wrap) return;
-    const holder = wrap.querySelector(".slideframe");
-    if (holder) holder.remove();
+    wrap.querySelectorAll(".slidebody > .slideframe, .stepbox").forEach(n => n.remove());
+    wrap.dataset.steps = "0";
+    wrap.classList.remove("hassteps");
     placeholder(wrap);
     mountSlide(wrap, index);
     flash(index);

@@ -24,6 +24,11 @@ from the notification body. The daemon stores exactly
  "text":"Every proposal has to satisfy…","comment":"Open on the constraint."}
 ```
 
+  An element clicked in one of a slide's reveal-step frames (Scroll view) carries `"step": <n>`
+  as well: the reader was looking at the slide as it stands after reveal step `n`, so a remark
+  like "this appears too early" is about that step. The element and its lines are the same as
+  in the full slide; an envelope without `step` was clicked on the full slide.
+
 - `"slide"` — the whole slide, from the *comment* button on its label. `anchor` is
   `slide:<n>`; `line_start`/`line_end` span the slide's whole `<section>`, and `title` is its
   title. Read the whole range before editing.

@@ -18,13 +18,19 @@
 #deckhead .hdbtn:hover { background: var(--surface-soft); color: var(--accent); }
 #deckhead .hdbtn.present { color: var(--accent); }
 
-.slidewrap { position: relative; margin: 0 auto 26px; }
-.slidelabel { width: var(--frame-w); display: flex; align-items: center; gap: 8px;
+.slidewrap { position: relative; margin: 0 auto 26px; max-width: 100%; }
+.slidelabel { width: 100%; display: flex; align-items: center; gap: 8px;
   margin-bottom: 6px;
   font-family: monospace; font-size: 10px; letter-spacing: 1.4px;
   text-transform: uppercase; color: var(--text-dim); }
 .slidelabel .ln { flex: 1; height: 1px; background: var(--border); }
-.slidebody { display: flex; gap: 16px; align-items: flex-start; }
+.slidebody { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+/* a reveal step's frame in the slide's row: the slide as it stands after that step */
+.stepbox { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.stepbox .stepcap { font-family: monospace; font-size: 10px; letter-spacing: 1px;
+  text-transform: uppercase; color: #6A4FB3; }
+.stepbox .slideframe { box-shadow: 0 2px 8px rgba(18,22,28,.10); }
+#deckbody.single .stepbox { display: none; }
 .slideframe { position: relative; border-radius: 4px; overflow: hidden;
   box-shadow: 0 4px 12px rgba(18,22,28,.10); background: #fff; flex: 0 0 auto; }
 .slideframe > iframe { border: 0; display: block; }
@@ -100,6 +106,7 @@
 #deckbody.single { display: flex; justify-content: center; padding-top: 8px; }
 #deckbody.single .slidewrap { display: none; margin: 0; }
 #deckbody.single .slidewrap.cur { display: block; }
+#deckbody.single .slidelabel { width: var(--frame-w); }
 #deckstrip { display: none; }
 #app.single #deckstrip { display: flex; align-items: center; gap: 6px; position: fixed;
   left: 0; right: 0; bottom: 0; z-index: 30; height: 38px; padding: 0 8px;

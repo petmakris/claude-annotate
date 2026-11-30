@@ -189,7 +189,10 @@ bound beyond loopback, do not open a deck you would not hand over.
 ## What the page offers the user
 
 - Two views, switched by the two icons in the header: **Scroll** (every slide in one column,
-  each with its label row) and **Slide** (one slide at a time, filling everything between a 32px
+  each with its label row, as wide as the column while the whole slide still fits the window's
+  height; a slide with `.frag` reveal steps shares its row with one smaller frame per step,
+  "step 1" … "step n", each showing the slide after that step, wrapping under it, and an
+  element clicked there is commented on with its `step`) and **Slide** (one slide at a time, filling everything between a 32px
   header and a 38px bottom strip; the strip carries ‹ numbered slide chips whose dots mirror each
   slide's check badges ›, and the current slide's badges, reveal steps, comment and ▶). ← → move;
   the URL's `#slide-N` keeps the place.
