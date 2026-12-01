@@ -117,7 +117,8 @@ var changedOnly = !!CHANGES && load(CHANGED_KEY) === '1';
 // Changed only keeps the failure board too: it says where the run stopped.
 function keepChanged(b) { return b.status === 'failure' || !!changeOf(b); }
 // Above a group's first line: its panel's edge and the boards' titles (canvas-math.js firstView).
-var TITLE_ROOM = 72;
+// The panel padding round a group (M.spacing, from the boards' height) and the room above it for board titles.
+var PAD = 48, TITLE_ROOM = 72;
 // Collapsed groups: their title stays, their boards go, the groups below close up.
 var FOLD_KEY = 'canvas-folded:' + (DATA.id || location.pathname);
 function groupKey(gi) { var g = DATA.groups[gi]; return String(g.id != null ? g.id : g.name); }
@@ -125,10 +126,12 @@ var folded = {};
 try { (JSON.parse(load(FOLD_KEY) || '[]') || []).forEach(function (k) { folded[k] = true; }); } catch (e) {}
 function isFolded(gi) { return !!folded[groupKey(gi)]; }
 function relayout() {
+  var sp = M.spacing(DATA.height);
   layout = M.layoutCanvas(DATA.groups, isShown, { height: DATA.height, captionH: DATA.captionH || 0, keep: changedOnly ? keepChanged : null,
-    folded: isFolded, foldH: 0 });
+    folded: isFolded, foldH: 0, boardGap: sp.boardGap, rowGap: sp.rowGap, groupGap: sp.groupGap });
   if (emptyNote) emptyNote.hidden = !(changedOnly && !layout.groups.length);
-  var pad = 48;
+  var pad = PAD = sp.pad;
+  TITLE_ROOM = pad + 24;
   groupEls.forEach(function (ge) { ge.lblOn = false; ge.lbl.style.visibility = 'hidden'; ge.box = null; ge.bg.style.display = 'none'; });
   boardEls.forEach(function (bo) { bo.box = null; bo.el.style.display = 'none'; });
   shotEls.forEach(function (so) { so.box = null; so.el.style.display = 'none'; });
@@ -201,7 +204,7 @@ function fitFree(bx, by, bw, bh, pad) {
   var t = topRoom(), v = M.fitView(bx, by, bw, bh, box.w, Math.max(1, box.h - t - bottomRoom()), pad, 1);
   return { x: v.x, y: v.y + t, z: v.z };
 }
-function fitAll() { return fitFree(-48, -48, layout.w + 96, layout.h + 96, 16); }
+function fitAll() { return fitFree(-PAD, -PAD, layout.w + 2 * PAD, layout.h + 2 * PAD, 16); }
 function minZoom() { return Math.min(M.MIN_ZOOM, fitAll().z); }
 
 // ── Drawing a view ──
@@ -271,8 +274,8 @@ function render() {
   for (i = 0; i < groupEls.length; i++) {
     o = groupEls[i];
     if (!o.box) { show(o, 'lbl', false); continue; }
-    // Above the group's panel (72 above its first line), never closer to the boards than their titles.
-    sx = Math.max(x + (o.box.x - 48) * z, 8); sy = y + (o.box.y - 72) * z - 30;
+    // Above the group's panel (TITLE_ROOM above its first line), never closer to the boards than their titles.
+    sx = Math.max(x + (o.box.x - PAD) * z, 8); sy = y + (o.box.y - TITLE_ROOM) * z - 30;
     if (titles) sy = Math.min(sy, y + o.box.y * z - 48);
     on = sy < H && y + (o.box.y + o.box.h) * z > 0 && x + (o.box.x + o.box.w) * z > 0 && x + o.box.x * z < W && sy >= (o.box.x in below ? below[o.box.x] : -Infinity) &&
       !coversGroup(i, sx, sy, sx + (o.lblW || 0), sy + 26, x, y, z);

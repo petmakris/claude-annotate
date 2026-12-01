@@ -150,3 +150,10 @@ def test_a_collapsed_group_keeps_its_place_and_title_with_no_boards_and_the_next
     assert [x[:3] for x in r["folded"][1:]] == [[1, 3, False], [2, 2, False]]
     # The group below starts a short gap (120) under the collapsed one's title.
     assert r["groups"] == 3 and r["y1"] == 120 and r["ay1"] > 200
+
+
+def test_the_room_round_boards_grows_with_their_height_up_to_the_old_sizes():
+    slide = js("return M.spacing(270);")
+    assert slide == {"pad": 22, "boardGap": 32, "rowGap": 41, "groupGap": 148}
+    phone = js("return M.spacing(700);")
+    assert phone == {"pad": 48, "boardGap": 64, "rowGap": 72, "groupGap": 200}

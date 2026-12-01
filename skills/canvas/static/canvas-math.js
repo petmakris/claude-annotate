@@ -132,6 +132,18 @@ var CanvasMath = (function () {
   // wrap at six typical boards a line (more makes each board a speck when a
   // group fills the window's width), or the widest board when it is wider.
   var LINE_BOARDS = 6;
+
+  // The room round boards, in proportion to their drawn height: a fixed 48 px
+  // panel padding and 64 px between boards framed a 16:9 slide (270 tall) in a
+  // thick border (1 December 2026). Tall boards (a phone) keep the old sizes,
+  // the caps; short ones get less. The gap between groups keeps 80 px between
+  // one panel's bottom and the next panel's title row.
+  function spacing(height) {
+    var clamp = function (v, lo, hi) { return Math.round(Math.max(lo, Math.min(hi, v))); };
+    var pad = clamp(height * 0.08, 12, 48);
+    return { pad: pad, boardGap: clamp(height * 0.12, 16, 64), rowGap: clamp(height * 0.15, 40, 72),
+             groupGap: 2 * pad + 24 + 80 };
+  }
   function layoutCanvas(groups, shown, opts) {
     var o = {
       height: opts.height, shotGap: opts.shotGap || 16, boardGap: opts.boardGap || 64,
@@ -189,7 +201,7 @@ var CanvasMath = (function () {
   return {
     MIN_ZOOM: MIN_ZOOM, MAX_ZOOM: MAX_ZOOM, clampZoom: clampZoom, zoomAt: zoomAt, pinchView: pinchView,
     wheelAction: wheelAction, isDrag: isDrag, fitView: fitView, pointInBox: pointInBox, pinOnScreen: pinOnScreen,
-    frameOf: frameOf, layoutCanvas: layoutCanvas, firstView: firstView, thumbTier: thumbTier, inView: inView
+    frameOf: frameOf, layoutCanvas: layoutCanvas, spacing: spacing, firstView: firstView, thumbTier: thumbTier, inView: inView
   };
 })();
 if (typeof module !== 'undefined') module.exports = CanvasMath;
