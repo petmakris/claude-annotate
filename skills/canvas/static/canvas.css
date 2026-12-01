@@ -96,6 +96,17 @@ body { display: flex; flex-direction: column; position: relative; }
 .chg-tag { display: inline-block; font-size: 11px; font-weight: 700; line-height: 14px; padding: 0 5px; border-radius: 4px;
   color: var(--chg-on); background: var(--chg-changed); vertical-align: 1px; }
 .chg-tag-new { background: var(--chg-new); }
+.shot .mark { position: absolute; pointer-events: none; box-sizing: border-box; border-radius: 4px;
+  border: calc(2px / var(--z, 1)) solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.shot .mark-diff { border-color: var(--chg, var(--chg-changed)); border-style: dashed; background: none; }
+.shot .before-img { position: absolute; left: 0; top: 0; width: 100%; height: auto; display: none; }
+.board.show-before .before-img { display: block; }
+.board.show-before .mark { display: none; }
+.lbl-board .before-btn { pointer-events: auto; display: inline-block; font: inherit; font-size: 11px;
+  font-weight: 600; line-height: 12px; padding: 0 5px; margin-right: 2px; border-radius: 4px; cursor: pointer; vertical-align: 1px;
+  color: var(--chg-changed); background: transparent; border: 1px solid var(--chg-changed); }
+.lbl-board .before-btn svg { vertical-align: -2px; margin-right: 3px; }
+.lbl-board .before-btn[aria-pressed="true"] { color: var(--chg-on); background: var(--chg-changed); }
 .strip .chg-only[aria-pressed="true"] { background: var(--chg-changed); border-color: var(--chg-changed); color: var(--chg-on); }
 .chg-removed strong { color: var(--text); font-weight: 600; }
 .chg-empty { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); color: var(--muted); font-size: 16px; }

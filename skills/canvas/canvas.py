@@ -63,6 +63,10 @@ What changed since an earlier capture, all optional (the project compares; the p
               "previous": "previous/01-sign-in.png",               the earlier image, before and after
               "diff": {"x": 120, "y": 40, "width": 300, "height": 18}   where it differs, CSS pixels
 
+A shot may also carry `marks`, a list of boxes like `diff` drawn on it whatever changed: what to look at,
+such as what a slide's reveal step shows that the step before did not (skills/slides/bin/deck-canvas).
+A changed board whose shots have a `previous` gets a Before button that shows those images instead.
+
 A canvas with `changes` gets a Changed only button and a count; a board with no `change` counts
 as unchanged. A shot's `previous` is relative to the manifest, as its file is; it gets no
 thumbnail (the canvas draws only the new image).
@@ -338,7 +342,7 @@ def data_for(m: dict, base: Path, out: Path, thumbs: Callable = make_thumbs) -> 
                         "thumbs": paths, "thumbW": tw, "thumbH": th, "cropped": cropped}
                 if s.get("viewport"):
                     shot["viewport"] = {"width": s["viewport"]["width"], "height": s["viewport"]["height"]}
-                for k in ("previous", "change", "diff"):
+                for k in ("previous", "change", "diff", "marks"):
                     if s.get(k):
                         shot[k] = s[k]
                 shots.append(shot)

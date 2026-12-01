@@ -205,6 +205,17 @@ def test_the_changes_reach_the_page_and_the_earlier_images_get_no_thumbnails(tmp
         f"{s}.{t}.webp" for s in ("01-a", "01-a.phone", "02-b") for t in (1, 2))
 
 
+def test_a_shots_marks_reach_the_page(tmp_path):
+    """What a slide's reveal step shows that the step before did not, drawn on its board."""
+    man = journey(tmp_path)
+    m = json.loads(man.read_text())
+    m["groups"][0]["boards"][0]["shots"][0]["marks"] = [{"x": 19.5, "y": 371.5, "width": 501.5, "height": 28.0}]
+    man.write_text(json.dumps(m))
+    d = page_data(canvas.build(man, tmp_path))
+    assert d["groups"][0]["boards"][0]["shots"][0]["marks"] == [{"x": 19.5, "y": 371.5, "width": 501.5, "height": 28.0}]
+    assert "marks" not in d["groups"][0]["boards"][0]["shots"][1]
+
+
 def test_a_canvas_without_changes_carries_no_change_data(tmp_path):
     d = page_data(canvas.build(journey(tmp_path), tmp_path))
     assert "changes" not in d

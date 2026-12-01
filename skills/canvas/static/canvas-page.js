@@ -55,6 +55,8 @@ var LABELS = DATA.labels || [];
 var shown = 'all';
 function isShown(label) { return shown === 'all' || label === shown; }
 var groupEls = [], boardEls = [], shotEls = [];
+// A clock turning back, for Before.
+var BEFORE_ICON = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.6h2.6M8 5v3l2 1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 var CHEVRON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 DATA.groups.forEach(function (g, gi) {
   var bg = el('div', 'group-bg');
@@ -75,6 +77,7 @@ DATA.groups.forEach(function (g, gi) {
     fig.id = b.status === 'failure' ? 'failure' : 'b-' + boardKey(b);
     var title = b.status === 'failure' ? '<strong>Failed here</strong>' :
       (chg ? '<span class="chg-tag chg-tag-' + chg + '">' + esc(b.changeLabel || chg) + '</span> ' : '') +
+      (chg && b.shots.some(function (s) { return s.previous; }) ? '<button type="button" class="before-btn" aria-pressed="false" title="Show this board as it was before the change">' + BEFORE_ICON + '<span>Before</span></button> ' : '') +
       '<span class="num">' + esc(b.number) + '</span> ' + esc(b.title);
     var bo = { g: gi, b: bi, data: b, el: fig, shots: [],
       lbl: layer.appendChild(el('div', 'lbl lbl-board' + (b.status === 'failure' ? ' lbl-fail' : ''), title)),
@@ -97,6 +100,26 @@ DATA.groups.forEach(function (g, gi) {
       img.draggable = false;
       img.style.aspectRatio = s.thumbW + ' / ' + s.thumbH;
       btn.appendChild(img);
+      // The earlier image of a changed shot, over the new one while its board shows Before.
+      if (chg && s.previous) {
+        var prev = el('img', 'before-img');
+        prev.alt = '';
+        prev.draggable = false;
+        prev.setAttribute('data-src', s.previous);
+        btn.appendChild(prev);
+      }
+      // Boxes drawn on the shot: `marks` (what to look at, as a step's reveal) and, on a changed
+      // board, `diff` (where it differs from before). Both in the shot's CSS pixels.
+      var frameH = s.viewport ? s.viewport.height * s.width / s.viewport.width : s.height;
+      [['marks', 'mark'], ['diff', 'mark mark-diff']].forEach(function (kc) {
+        var list = s[kc[0]];
+        if (!list || (kc[0] === 'diff' && !chg)) return;
+        (Array.isArray(list) ? list : [list]).forEach(function (r) {
+          var m = btn.appendChild(el('span', kc[1]));
+          m.style.cssText = 'left:' + (100 * r.x / s.width) + '%;top:' + (100 * r.y / frameH) + '%;width:' +
+            (100 * r.width / s.width) + '%;height:' + (100 * r.height / frameH) + '%';
+        });
+      });
       if (s.cropped) btn.appendChild(el('span', 'more', '↓'));
       fig.appendChild(btn);
       var so = { board: bo, data: s, el: btn, img: img, tier: 0 };
@@ -366,6 +389,17 @@ function unfoldBoard(key) {
   var bo = boardEls.filter(function (o) { return String(boardKey(o.data)) === String(key); })[0];
   if (bo && isFolded(bo.g)) { delete folded[groupKey(bo.g)]; save(FOLD_KEY, JSON.stringify(Object.keys(folded))); relayout(); }
 }
+// Before: a changed board shows its earlier images until pressed again.
+layer.addEventListener('click', function (e) {
+  var btn = e.target.closest('.before-btn');
+  if (!btn) return;
+  var bo = boardEls.filter(function (o) { return o.lbl.contains(btn); })[0];
+  if (!bo) return;
+  var on = btn.getAttribute('aria-pressed') !== 'true';
+  btn.setAttribute('aria-pressed', String(on));
+  bo.el.classList.toggle('show-before', on);
+  if (on) bo.el.querySelectorAll('img.before-img:not([src])').forEach(function (im) { im.src = im.getAttribute('data-src'); });
+});
 layer.addEventListener('click', function (e) {
   var b = e.target.closest('.fold');
   if (!b) return;

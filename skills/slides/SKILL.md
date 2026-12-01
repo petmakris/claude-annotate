@@ -236,7 +236,8 @@ Reveal 1, …). It prints the link; a later run keeps the link and comments and 
 lines changed (`--all` for every slide, `--slides 3,5-7` for those). Each frame also records where every
 element of the deck's model (`deck_model.py`) is on screen, so `bin/deck-canvas comments DECK.html` gives
 each pinned comment the element and source lines under its pin. `watch`, `reply` and `ack` complete the
-loop; the `deck` skill has the steps.
+loop; the `deck` skill has the steps. Each reveal board outlines what that step adds, and the slides a run
+captured again show changed or unchanged against the run before, with a Before button on each changed step.
 
 ## Output
 

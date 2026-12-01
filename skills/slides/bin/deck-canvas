@@ -29,6 +29,10 @@ slides changed: a style, the theme); --all captures every slide, --slides
 only those named. Each frame also records where each element of the deck's
 model (deck_model.py) is on screen, so a comment names the element and the
 source lines under its pin.
+
+Each reveal board outlines what that step shows that the step before did not. A slide captured again
+keeps its earlier frames in DIR/previous: a step that looks different is marked changed, with a Before
+button and a dashed box where it differs, until a later run captures something again.
 """
 from __future__ import annotations
 
@@ -141,7 +145,8 @@ def capture(deck: Path, out: Path, only: set[int] | None, everything: bool) -> l
         slides = page.evaluate(SLIDES_JS)
         if len(slides) != len(model["slides"]):
             sys.exit(f"deck-canvas: the page shows {len(slides)} slides but the file has {len(model['slides'])}")
-        same_frame = before.get("outside") == outside and len(old) == len(slides)
+        same_count = len(old) == len(slides)
+        same_frame = before.get("outside") == outside and same_count
         if only is not None:
             todo = only
         elif everything or not same_frame:
@@ -154,6 +159,7 @@ def capture(deck: Path, out: Path, only: set[int] | None, everything: bool) -> l
             if n not in todo:
                 continue
             els = model["slides"][n - 1]["elements"]
+            keep_previous(out, n, old[n - 1]["reveals"] + 1 if n <= len(old) and same_count else 0)
             page.goto(f"{deck.resolve().as_uri()}#present-{n}")
             page.reload()
             page.wait_for_timeout(600)
@@ -171,31 +177,111 @@ def capture(deck: Path, out: Path, only: set[int] | None, everything: bool) -> l
         b.close()
     if not todo:
         print("  no slide changed", file=sys.stderr)
-    state_file.write_text(json.dumps({"outside": outside, "slides": [
+    # Before and after stay on the slides of the last run that captured any, until the next one does.
+    changed = sorted(todo) if todo else before.get("changed", [])
+    since = (before.get("captured") or ("the last capture" if old else None)) if todo else before.get("since")
+    for n, sl in enumerate(slides, 1):
+        sl["recaptured"], sl["since"] = n in changed, since
+    state_file.write_text(json.dumps({"outside": outside, "captured": _now() if todo else before.get("captured") or _now(),
+                                      "since": since, "changed": changed, "slides": [
         {"hash": sl["hash"], "reveals": sl["reveals"], "title": sl["title"],
          "lines": [m["line_start"], m["line_end"]]} for sl, m in zip(slides, model["slides"])]}, indent=1))
     return slides
 
 
-def manifest(deck: Path, title: str, slides: list[dict], key: str) -> dict:
+def _now() -> str:
+    from datetime import datetime
+    return datetime.now().strftime("%-d %b %Y, %H:%M")
+
+
+def keep_previous(out: Path, n: int, frames: int) -> None:
+    """Before slide n is captured again, move its frames to previous/ (the Before of the canvas), dropping
+    what an earlier run left there. `frames` 0 keeps nothing: the slide is new or slides moved."""
+    prev = out / "previous"
+    prev.mkdir(exist_ok=True)
+    for f in prev.glob(f"s{n:02d}-*.png"):
+        f.unlink()
+    for k in range(frames):
+        src = out / "shots" / f"s{n:02d}-{k:02d}.png"
+        if src.exists():
+            src.replace(prev / src.name)
+
+
+def boxes_of(out: Path, frame: str) -> dict[str, list[float]]:
+    try:
+        return {e["path"]: e["box"] for e in json.loads((out / "elements" / f"{frame}.json").read_text())}
+    except (OSError, ValueError):
+        return {}
+
+
+def revealed(out: Path, n: int, k: int) -> list[dict]:
+    """The boxes of what step k of slide n shows that step k-1 did not: the elements that appeared, an
+    element inside another one that appeared left out, else where the two images differ."""
+    was, now = boxes_of(out, f"s{n:02d}-{k - 1:02d}"), boxes_of(out, f"s{n:02d}-{k:02d}")
+    new = [b for p, b in now.items() if p not in was]
+    inside = lambda a, b: a is not b and a[0] >= b[0] - 1 and a[1] >= b[1] - 1 and \
+        a[0] + a[2] <= b[0] + b[2] + 1 and a[1] + a[3] <= b[1] + b[3] + 1
+    new = [a for a in new if not any(inside(a, b) for b in new)]
+    if not new:
+        d = differ(out / "shots" / f"s{n:02d}-{k - 1:02d}.png", out / "shots" / f"s{n:02d}-{k:02d}.png")
+        return [d] if d else []
+    return [pad_box(*b) for b in new]
+
+
+def pad_box(x: float, y: float, w: float, h: float, p: float = 6) -> dict:
+    x0, y0 = max(0.0, x - p), max(0.0, y - p)
+    return {"x": round(x0, 1), "y": round(y0, 1), "width": round(min(W, x + w + p) - x0, 1),
+            "height": round(min(H, y + h + p) - y0, 1)}
+
+
+def differ(a: Path, b: Path) -> dict | None:
+    """Where two frames differ, in CSS pixels, or None when they are the same."""
+    from PIL import Image, ImageChops
+
+    if not (a.exists() and b.exists()):
+        return None
+    with Image.open(a) as ia, Image.open(b) as ib:
+        if ia.size != ib.size:
+            return {"x": 0, "y": 0, "width": W, "height": H}
+        # Antialiasing noise is not a change: only differences above a small threshold count.
+        box = ImageChops.difference(ia.convert("RGB"), ib.convert("RGB")).convert("L").point(
+            lambda v: 255 if v > 24 else 0).getbbox()
+        s = ia.size[0] / W
+    return pad_box(box[0] / s, box[1] / s, (box[2] - box[0]) / s, (box[3] - box[1]) / s) if box else None
+
+
+def manifest(deck: Path, title: str, slides: list[dict], key: str, out: Path) -> dict:
     groups = []
     for n, sl in enumerate(slides, 1):
         boards = []
         for k in range(sl["frames"]):
-            boards.append({
-                "number": k + 1,
-                "id": f"s{n}/{k + 1}",
-                "title": "Slide" if sl["frames"] == 1 else ("Start" if k == 0 else f"Reveal {k}"),
-                "shots": [{"label": "Slide", "file": f"shots/s{n:02d}-{k:02d}.png", "width": W, "height": H,
-                           "viewport": {"width": W, "height": H}}],
-            })
+            name = f"s{n:02d}-{k:02d}.png"
+            shot = {"label": "Slide", "file": f"shots/{name}", "width": W, "height": H,
+                    "viewport": {"width": W, "height": H}}
+            if k:
+                shot["marks"] = revealed(out, n, k)
+            board = {"number": k + 1, "id": f"s{n}/{k + 1}",
+                     "title": "Slide" if sl["frames"] == 1 else ("Start" if k == 0 else f"Reveal {k}"), "shots": [shot]}
+            # A slide captured again this run: each step is changed (before and after), new, or the same.
+            if sl.get("recaptured") and sl.get("since"):
+                prev = out / "previous" / name
+                if prev.exists():
+                    d = differ(prev, out / "shots" / name)
+                    board["change"] = "changed" if d else "unchanged"
+                    if d:
+                        shot.update({"change": "changed", "previous": f"previous/{name}", "diff": d})
+                elif any((out / "previous").glob(f"s{n:02d}-*.png")):
+                    board["change"] = "new"  # a reveal the slide did not have before
+            boards.append(board)
         groups.append({"name": sl["title"] or f"Slide {n}", "id": f"s{n}", "boards": boards})
+    since = next((sl["since"] for sl in slides if sl.get("since")), None)
     return {
         "title": title, "subtitle": deck.name, "id": key,
         "session": {"kind": "deck", "slug": key, "cwd": str(deck.resolve().parent), "title": title, "reruns": True},
         "comments": {"canvas": key, "name": title},
         "board_width": 480,
         "groups": groups,
+        **({"changes": {"since": since}} if since else {}),
     }
 
 
@@ -315,7 +401,7 @@ def main() -> int:
     only = wanted(a.slides, 10_000) if a.slides else None
     print(f"Capturing {deck.name}", file=sys.stderr, flush=True)
     slides = capture(deck, out, only, a.all)
-    (out / "canvas.json").write_text(json.dumps(manifest(deck, title, slides, key), indent=1, ensure_ascii=False))
+    (out / "canvas.json").write_text(json.dumps(manifest(deck, title, slides, key, out), indent=1, ensure_ascii=False))
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "canvas.py"), "build", str(out / "canvas.json"),
                         "--out", str(out)], capture_output=True, text=True)
     sys.stderr.write(r.stderr)
