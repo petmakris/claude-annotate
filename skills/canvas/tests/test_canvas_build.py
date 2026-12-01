@@ -104,9 +104,9 @@ def test_build_writes_one_page_with_its_data_and_thumbnails_of_the_drawn_part(tm
     # The desktop shot is drawn 480 wide, so 300 tall; the phone at the same height.
     assert d["height"] == 300 and d["labels"] == ["Desktop", "Phone"] and d["captionH"] == canvas.CAPTION_H
     desk, phone = d["groups"][0]["boards"][0]["shots"]
-    assert desk["thumbs"] == ["thumbs/01-a.1.webp", "thumbs/01-a.2.webp"] and not desk["cropped"]
+    assert desk["thumbs"] == ["thumbs/01-a.1.webp", "thumbs/01-a.2.webp", "01-a.png"] and not desk["cropped"]
     sizes = [PIL.open(tmp_path / t).size for t in desk["thumbs"]]
-    assert sizes == [(480, 300), (960, 600)]
+    assert sizes == [(480, 300), (960, 600), (1600, 1000)]
     # The phone's first screen (390 × 844 of its 390 × 1904 page), 2x in its PNG; its key is its label.
     assert phone["key"] == "phone" and phone["cropped"] and (phone["width"], phone["height"]) == (390, 1904)
     frame_w = 300 * 390 / 844

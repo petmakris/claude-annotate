@@ -335,7 +335,7 @@ function loadInView() {
     if (!o.box || o.tier >= tier) continue;
     if (!M.inView(view, o.box.x, o.box.y, o.box.w, o.box.frameH, box.w, box.h, 0.5)) continue;
     o.tier = tier;
-    o.img.src = o.data.thumbs[tier - 1] || o.data.thumbs[0];
+    o.img.src = o.data.thumbs[Math.min(tier, o.data.thumbs.length) - 1];
   }
 }
 function rest() {

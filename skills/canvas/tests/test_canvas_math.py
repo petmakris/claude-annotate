@@ -132,6 +132,11 @@ def test_thumbnails_twice_the_size_only_when_the_zoom_needs_them():
     assert r == [1, 1, 2, 1, 2]
 
 
+def test_the_shots_own_image_past_twice_the_drawn_size():
+    r = js("return [M.thumbTier(1.26, 2), M.thumbTier(2.1, 1), M.thumbTier(1, 2)];")
+    assert r == [3, 3, 2]
+
+
 def test_a_shot_is_loaded_when_it_is_in_view_or_half_a_window_from_it():
     r = js("var v = { x: -1000, y: 0, z: 0.5 };"
            "return [M.inView(v, 2000, 0, 400, 300, 1440, 900, 0.5), M.inView(v, 5000, 0, 400, 300, 1440, 900, 0.5),"

@@ -51,6 +51,8 @@ without its session and says so.
 A shot's file is relative to the manifest. Its width and height are its size in CSS pixels (a 2x
 PNG of a 390 px window is 390 wide); left out, they are the image's own. With a viewport the shot
 is drawn as its first screen, the rest of a full-page shot in the viewer a click opens.
+Each shot gets WebP thumbnails at its drawn width and twice it; one that fits its frame also shows
+its own image once the zoom needs more than twice, so the text of a slide or a screen stays sharp.
 
 What changed since an earlier capture, all optional (the project compares; the page only shows):
 
@@ -267,6 +269,13 @@ def _image():
     return Image
 
 
+def _scale(src: Path, width: float) -> float:
+    """The image's pixels per CSS pixel (2 for a 2x capture)."""
+    Image = _image()
+    with Image.open(src) as im:
+        return im.size[0] / width if width else 1.0
+
+
 def make_thumbs(src: Path, out: Path, stem: str, aspect: float, frame_w: float) -> tuple[list[str], int, int, bool]:
     """WebP thumbnails of the frame's part of the image, at the drawn width and twice it.
 
@@ -290,7 +299,7 @@ def make_thumbs(src: Path, out: Path, stem: str, aspect: float, frame_w: float) 
             dest = out / rel
             if not (dest.is_file() and dest.stat().st_mtime >= src.stat().st_mtime):
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                part.resize((tw, th), Image.LANCZOS).save(dest, "WEBP", quality=80, method=4)
+                part.resize((tw, th), Image.LANCZOS).save(dest, "WEBP", quality=90, method=4)
             paths.append(rel)
             if tier == 1:
                 size = (tw, th)
@@ -338,6 +347,10 @@ def data_for(m: dict, base: Path, out: Path, thumbs: Callable = make_thumbs) -> 
                             shutil.copy2(base / f, dest)
                 stem = re.sub(r"[^A-Za-z0-9._-]+", "-", str(Path(s["file"]).with_suffix("")))
                 paths, tw, th, cropped = thumbs(base / s["file"], out, stem, aspect, frame_w)
+                # Zoomed in past twice the drawn size, a shot that is all in its frame shows its own image:
+                # a slide or a desktop screen is read there, and a thumbnail blurs its text.
+                if not cropped and len(paths) == 2 and tw * 2 < s["width"] * _scale(base / s["file"], s["width"]):
+                    paths = paths + [s["file"]]
                 shot = {"label": label, "key": key, "file": s["file"], "width": s["width"], "height": s["height"],
                         "thumbs": paths, "thumbW": tw, "thumbH": th, "cropped": cropped}
                 if s.get("viewport"):

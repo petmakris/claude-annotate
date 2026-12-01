@@ -279,7 +279,7 @@ def manifest(deck: Path, title: str, slides: list[dict], key: str, out: Path) ->
         "title": title, "subtitle": deck.name, "id": key,
         "session": {"kind": "deck", "slug": key, "cwd": str(deck.resolve().parent), "title": title, "reruns": True},
         "comments": {"canvas": key, "name": title},
-        "board_width": 480,
+        "board_width": 960,  # slides are read on the canvas, so each is drawn at three quarters of its 1280 px
         "groups": groups,
         **({"changes": {"since": since}} if since else {}),
     }

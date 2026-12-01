@@ -187,7 +187,8 @@ var CanvasMath = (function () {
   // Which thumbnail to draw a frame `frameW` wide at zoom z on a screen of
   // pixel ratio dpr: 1 (drawn size) while it is enough, else 2 (twice).
   function thumbTier(z, dpr) {
-    return z * (dpr || 1) <= 1.05 ? 1 : 2;
+    var need = z * (dpr || 1);
+    return need <= 1.05 ? 1 : need <= 2.05 ? 2 : 3;
   }
 
   // Whether the surface box (bx, by, bw, bh) is on screen, or within `margin`
