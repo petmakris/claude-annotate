@@ -1,0 +1,229 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["playwright", "pillow"]
+# ///
+"""Put a deck on the canvas: one row per slide, one board per reveal step.
+
+    deck-canvas DECK.html [--out DIR] [--slides 3,5-7]   capture and build; prints the canvas link
+    deck-canvas comments DECK.html                       the comments: batches sent, comments not sent
+    deck-canvas reply DECK.html COMMENT-ID TEXT          answer a comment on its board
+    deck-canvas ack DECK.html EVENT-ID                   mark a Send event read
+    deck-canvas watch DECK.html                          wait for Send (webcompanion watch), for a Monitor
+
+A comment's board is `s<slide>/<step>`: s3/2 is slide 3 after its first reveal.
+
+Every slide is shown in present mode at 1280 x 720 (2x) and captured once per
+press of Space, from its first state (nothing revealed) to its last reveal, so
+a slide with three reveals gives four boards and a slide with none gives one.
+The canvas (skills/canvas) then shows the deck as rows: the slide's title
+heads its row, and comments pin on any step. It lives in a webcompanion session
+of kind "deck", so its comments are kept, and Send hands them to the Claude
+session that watches it (`webcompanion watch --kind deck --sid <sid>`).
+
+DIR defaults to ~/.cache/claude-annotate/deck-canvas/<deck name>, outside
+~/Outbox as a canvas with a session must be. A later run writes the same folder
+and session, so the link stays the same and the comments stay. --slides
+captures only those slides again and keeps the others' boards.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]  # the claude-annotate checkout
+W, H = 1280, 720
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "deck"
+
+
+def wanted(spec: str | None, n: int) -> set[int]:
+    if not spec:
+        return set(range(1, n + 1))
+    out: set[int] = set()
+    for part in spec.split(","):
+        a, _, b = part.partition("-")
+        out.update(range(int(a), int(b or a) + 1))
+    return {k for k in out if 1 <= k <= n}
+
+
+# How many presses of Space a slide takes, and its title, read from the page as deck.js reads it.
+SLIDES_JS = """() => Array.from(document.querySelectorAll('.slide')).map((sl) => {
+  const frags = Array.from(sl.querySelectorAll('.frag'));
+  const keys = new Set(frags.map((f, k) => f.dataset.frag !== undefined ? parseFloat(f.dataset.frag) : 1e6 + k));
+  // The title: a heading, else the slide's largest words (a cover's big line).
+  let h = sl.querySelector('h1, h2, h3');
+  if (!h) {
+    let best = 0;
+    for (const el of sl.querySelectorAll('*')) {
+      const own = Array.from(el.childNodes).some((c) => c.nodeType === 3 && c.textContent.trim());
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (own && size > best) { best = size; h = el; }
+    }
+  }
+  return { reveals: keys.size, title: h ? h.textContent.replace(/\\s+/g, ' ').trim() : '' };
+})"""
+
+
+def capture(deck: Path, out: Path, only: set[int] | None) -> list[dict]:
+    from playwright.sync_api import sync_playwright
+
+    shots = out / "shots"
+    shots.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        page = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=2)
+        page.goto(deck.resolve().as_uri())
+        slides = page.evaluate(SLIDES_JS)
+        todo = set(range(1, len(slides) + 1)) if only is None else only
+        for n, sl in enumerate(slides, 1):
+            sl["frames"] = sl["reveals"] + 1  # the start, then one per reveal
+            if n not in todo:
+                continue
+            page.goto(f"{deck.resolve().as_uri()}#present-{n}")
+            page.reload()
+            page.wait_for_timeout(600)
+            for k in range(sl["frames"]):
+                if k:
+                    # Space as deck.js hears it, on the window: a key press would also click a focused button.
+                    page.evaluate("window.dispatchEvent(new KeyboardEvent('keydown', {key: ' '}))")
+                    page.wait_for_timeout(450)
+                page.screenshot(path=str(shots / f"s{n:02d}-{k:02d}.png"))
+            print(f"  slide {n}: {sl['frames']} step(s)", file=sys.stderr, flush=True)
+        b.close()
+    return slides
+
+
+def manifest(deck: Path, title: str, slides: list[dict], key: str) -> dict:
+    groups = []
+    for n, sl in enumerate(slides, 1):
+        boards = []
+        for k in range(sl["frames"]):
+            boards.append({
+                "number": k + 1,
+                "id": f"s{n}/{k + 1}",
+                "title": "Slide" if sl["frames"] == 1 else ("Start" if k == 0 else f"Reveal {k}"),
+                "shots": [{"label": "Slide", "file": f"shots/s{n:02d}-{k:02d}.png", "width": W, "height": H,
+                           "viewport": {"width": W, "height": H}}],
+            })
+        groups.append({"name": sl["title"] or f"Slide {n}", "id": f"s{n}", "boards": boards})
+    return {
+        "title": title, "subtitle": deck.name, "id": key,
+        "session": {"kind": "deck", "slug": key, "cwd": str(deck.resolve().parent), "title": title, "reruns": True},
+        "comments": {"canvas": key, "name": title},
+        "board_width": 480,
+        "groups": groups,
+    }
+
+
+def folder(deck: Path, out: Path | None = None) -> Path:
+    return (out or Path.home() / ".cache" / "claude-annotate" / "deck-canvas" / slug(deck.stem)).resolve()
+
+
+def session_of(deck: Path) -> str:
+    page = folder(deck) / "index.html"
+    m = re.search(r'"sid":"([^"]+)"', page.read_text()) if page.exists() else None
+    if not m:
+        sys.exit(f"deck-canvas: {deck.name} has no canvas yet; run deck-canvas {deck} first")
+    return m.group(1)
+
+
+def comments(deck: Path) -> dict:
+    sys.path.insert(0, str(ROOT))
+    from skills._shared import webcompanion_client as wc
+    from skills.journey import store
+
+    sid = session_of(deck)
+    st, _ = store.fold(wc.get_threads(sid, kind="deck"))
+    out = folder(deck)
+    batches: dict[str, list] = {}
+    not_sent = []
+    for c in sorted(st["comments"], key=lambda c: c["number"]):
+        if not store.waiting(c):
+            continue
+        b = str(c["board"])
+        sl, _, step = b.lstrip("s").partition("/")
+        row = {"id": c["id"], "number": c["number"], "slide": int(sl) if sl.isdigit() else b,
+               "step": int(step) if step.isdigit() else None, "point": [c["fx"], c["fy"]], "text": c["text"],
+               "replies": [{"by": r.get("by", "user"), "text": r["text"]} for r in c["replies"]],
+               "image": str(out / "shots" / f"s{int(sl):02d}-{int(step) - 1:02d}.png") if sl.isdigit() and step.isdigit() else None}
+        if c.get("sentAt") and c["sentAt"] >= c.get("askedAt", ""):
+            batches.setdefault(c["sentAt"], []).append(row)
+        else:
+            not_sent.append(row)
+    return {"sid": sid, "deck": str(deck), "batches": [{"sentAt": t, "comments": cs} for t, cs in sorted(batches.items())],
+            "not_sent": not_sent}
+
+
+def reply(deck: Path, cid: str, text: str) -> dict:
+    sys.path.insert(0, str(ROOT))
+    import hashlib
+    from skills._shared import webcompanion_client as wc
+    from skills.journey import store
+
+    sid = session_of(deck)
+    st, _ = store.fold(wc.get_threads(sid, kind="deck"))
+    c = next((c for c in st["comments"] if c["id"] == cid), None)
+    if c is None:
+        sys.exit(f"deck-canvas: no comment {cid}")
+    rid = "r" + hashlib.sha1(f"{cid}:{text}".encode()).hexdigest()[:14]
+    op = {"kind": "reply", "id": cid, "at": store.now_iso(), "uid": rid, "reply": {"id": rid, "text": text, "by": "claude"}}
+    anchor = c["board"] if isinstance(c["board"], str) else f"board-{c['board']}"
+    return wc.request("POST", f"/s/{sid}/threads/{wc.urllib.parse.quote(anchor, safe='')}",
+                      {"text": text, "role": "agent", "op": op, "source_event_id": rid})
+
+
+def wc_cli() -> str:
+    import shutil
+    return shutil.which("webcompanion") or str(Path.home() / ".local" / "bin" / "webcompanion")
+
+
+def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] in ("comments", "reply", "ack", "watch"):
+        verb, deck = sys.argv[1], Path(sys.argv[2]).resolve()
+        if verb == "comments":
+            print(json.dumps(comments(deck), indent=1, ensure_ascii=False))
+        elif verb == "reply":
+            print(json.dumps(reply(deck, sys.argv[3], " ".join(sys.argv[4:]))))
+        elif verb == "ack":
+            return subprocess.run([wc_cli(), "ack", "--sid", session_of(deck), "--event-id", sys.argv[3]]).returncode
+        else:
+            return subprocess.run([wc_cli(), "watch", "--kind", "deck", "--sid", session_of(deck)]).returncode
+        return 0
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("deck", type=Path)
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--slides", help="only these slides again, e.g. 3,5-7")
+    a = ap.parse_args()
+    deck = a.deck.resolve()
+    if not deck.is_file():
+        sys.exit(f"deck-canvas: no deck at {deck}")
+    key = slug(deck.stem)
+    out = folder(deck, a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    html = deck.read_text(errors="replace")
+    m = re.search(r"<title>(.*?)</title>", html, re.S)
+    title = re.sub(r"\s+", " ", m.group(1)).strip() if m else deck.stem
+    only = wanted(a.slides, 10_000) if a.slides else None
+    print(f"Capturing {deck.name}", file=sys.stderr, flush=True)
+    slides = capture(deck, out, only)
+    (out / "canvas.json").write_text(json.dumps(manifest(deck, title, slides, key), indent=1, ensure_ascii=False))
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "canvas.py"), "build", str(out / "canvas.json"),
+                        "--out", str(out)], capture_output=True, text=True)
+    sys.stderr.write(r.stderr)
+    if r.returncode:
+        return r.returncode
+    page = (out / "index.html").read_text()
+    link = re.search(r'"(https://[^"]+/s/[^"]+/)"', page)
+    print(link.group(1) if link else r.stdout.strip())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -11,6 +11,10 @@ allowed-tools:
 
 # /deck — comment on a rendered deck
 
+**Review a deck on the canvas first** (1 December 2026): `../slides/bin/deck-canvas DECK.html` lays it out
+as one row per slide and one board per reveal step, with comments; the slides skill's "The deck on the
+canvas" has the commands. Its session is the deck's own (kind `deck`), so it takes over this skill's page.
+
 The deck's `.html` is the document. The browser renders it; the user clicks any element and
 comments; **you** edit the file. Nothing else writes it.
 
