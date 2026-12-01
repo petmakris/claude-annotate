@@ -230,14 +230,13 @@ not treat an unpublished deck as unfinished work.
 ## The deck on the canvas
 
 To review or steer a deck, put it on the canvas (`/canvas`), never a page of its own (1 December 2026: "canvas
-can do everything"). `bin/deck-canvas DECK.html` shows every slide in present mode and captures it once per
-reveal: one row per slide, headed by its title, one board per step (Start, Reveal 1, …). It prints the link;
-a later run keeps the same link and comments, and `--slides 3,5-7` captures only those slides again.
-
-Comments pin on any step. Run `bin/deck-canvas watch DECK.html` in the background to hear Send, then
-`bin/deck-canvas comments DECK.html` lists the batches (each comment's slide, step, point, text and the
-step's image), `reply DECK.html ID TEXT` answers on the board, and `ack DECK.html EVENT-ID` marks the event
-read. Edit the deck's `.html`, then run `deck-canvas` again on the slides that changed.
+can do everything"); the `deck` skill drives it. `bin/deck-canvas DECK.html` shows every slide in present
+mode and captures it once per reveal: one row per slide, headed by its title, one board per step (Start,
+Reveal 1, …). It prints the link; a later run keeps the link and comments and captures only the slides whose
+lines changed (`--all` for every slide, `--slides 3,5-7` for those). Each frame also records where every
+element of the deck's model (`deck_model.py`) is on screen, so `bin/deck-canvas comments DECK.html` gives
+each pinned comment the element and source lines under its pin. `watch`, `reply` and `ack` complete the
+loop; the `deck` skill has the steps.
 
 ## Output
 

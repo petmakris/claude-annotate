@@ -16,7 +16,7 @@ import itertools
 import random
 import re
 
-from skills.deck import model
+from skills.slides import deck_model as model
 
 TAGS = ['<p>', '<p class="pro">', '<li>', '<div class="k">', '<span>',
         '<b></b>', '<em>e</em>', '<ul class="bul">', '</ul>', '</p>', '</div>',

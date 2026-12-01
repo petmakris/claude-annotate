@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from skills.deck import model as model_module
+from skills.slides import deck_model as model_module
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "mini-deck.html"
 
@@ -159,7 +159,7 @@ def test_the_title_is_the_first_of_a_repeated_title_block():
     assert model_module.parse_deck(html)["slides"][0]["title"] == "first"
 
 
-DEMO = Path(__file__).resolve().parents[1] / "demo" / "sample-deck.html"
+DEMO = Path(__file__).resolve().parent / "fixtures" / "sample-deck.html"
 
 
 def test_the_demo_deck_parses_into_every_shape_the_model_addresses():

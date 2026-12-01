@@ -18,7 +18,6 @@ PUSH_MODULES = [
     "skills.dataflow.push",
     "skills.walkthrough.push",
     "skills.ask_diff.push",
-    "skills.deck.push",
 ]
 
 
@@ -108,7 +107,6 @@ def test_every_push_main_reports_a_daemon_failure_in_one_line(
         "skills.walkthrough.push": ["--steps", "s.json", "--cwd", "/repo"],
         "skills.ask_diff.push": ["--pr", "1", "--cwd", "/repo",
                                  "--claude-session-id", "c"],
-        "skills.deck.push": ["--deck", "d.html", "--cwd", "/repo"],
     }[modname]
     rc = mod.main(argv)
     err = capsys.readouterr().err

@@ -23,8 +23,12 @@ session that watches it (`webcompanion watch --kind deck --sid <sid>`).
 
 DIR defaults to ~/.cache/claude-annotate/deck-canvas/<deck name>, outside
 ~/Outbox as a canvas with a session must be. A later run writes the same folder
-and session, so the link stays the same and the comments stay. --slides
-captures only those slides again and keeps the others' boards.
+and session, so the link stays the same and the comments stay, and captures
+only the slides whose lines changed (all of them when anything outside the
+slides changed: a style, the theme); --all captures every slide, --slides
+only those named. Each frame also records where each element of the deck's
+model (deck_model.py) is on screen, so a comment names the element and the
+source lines under its pin.
 """
 from __future__ import annotations
 
@@ -71,21 +75,85 @@ SLIDES_JS = """() => Array.from(document.querySelectorAll('.slide')).map((sl) =>
 })"""
 
 
-def capture(deck: Path, out: Path, only: set[int] | None) -> list[dict]:
-    from playwright.sync_api import sync_playwright
+# Where each of the model's elements is in the frame on screen, or null when it is not shown. The model
+# (deck_model.py) addresses an element by block_ord and leaf_n, never by its path as a selector.
+ELEMS_JS = """(arg) => {
+  const slide = document.querySelectorAll('.slide')[arg.n - 1];
+  const blocks = (cls) => [...slide.children].filter((n) => n.classList && n.classList[0] === cls);
+  const leaves = (block, tag) => [...block.querySelectorAll('p, li')].filter((n) => {
+    const o = n.parentElement && n.parentElement.closest('p, li');
+    return !(o && o !== block && block.contains(o));
+  }).filter((n) => n.tagName.toLowerCase() === tag);
+  return arg.els.map((e) => {
+    const b = blocks(e.block_class)[e.block_ord];
+    const node = !b ? null : (e.leaf_tag ? leaves(b, e.leaf_tag)[e.leaf_n - 1] : b);
+    if (!node) return null;
+    const r = node.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return null;
+    for (let x = node; x && x !== document.body; x = x.parentElement) {
+      const st = getComputedStyle(x);
+      if (st.visibility === 'hidden' || st.display === 'none' || parseFloat(st.opacity) < 0.05) return null;
+    }
+    return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+  });
+}"""
 
-    shots = out / "shots"
+
+def fingerprints(html: str, model: dict) -> tuple[str, list[str]]:
+    """A hash of each slide's own lines, and one of everything outside the slides (styles, scripts, theme):
+    a slide is captured again when its own hash or the outside one changes."""
+    import hashlib
+
+    lines = html.splitlines()
+    h = lambda t: hashlib.sha1(t.encode()).hexdigest()[:16]
+    inside, per = set(), []
+    for sl in model["slides"]:
+        a, b = sl["line_start"], sl["line_end"]
+        inside.update(range(a, b + 1))
+        per.append(h("\n".join(lines[a - 1:b])))
+    outside = h("\n".join(t for i, t in enumerate(lines, 1) if i not in inside))
+    return outside, per
+
+
+def capture(deck: Path, out: Path, only: set[int] | None, everything: bool) -> list[dict]:
+    """Capture the slides that changed since the last run (all on a first run or with --all; only
+    `only` with --slides), with every element's box per frame. Returns every slide's record."""
+    sys.path.insert(0, str(ROOT))
+    from playwright.sync_api import sync_playwright
+    from skills.slides.deck_model import parse_deck
+
+    html = deck.read_text(errors="replace")
+    model = parse_deck(html)
+    outside, per = fingerprints(html, model)
+    shots, elems = out / "shots", out / "elements"
     shots.mkdir(parents=True, exist_ok=True)
+    elems.mkdir(parents=True, exist_ok=True)
+    state_file = out / "state.json"
+    try:
+        before = json.loads(state_file.read_text())
+    except (OSError, ValueError):
+        before = {}
+    old = before.get("slides") or []
     with sync_playwright() as p:
         b = p.chromium.launch()
         page = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=2)
         page.goto(deck.resolve().as_uri())
         slides = page.evaluate(SLIDES_JS)
-        todo = set(range(1, len(slides) + 1)) if only is None else only
+        if len(slides) != len(model["slides"]):
+            sys.exit(f"deck-canvas: the page shows {len(slides)} slides but the file has {len(model['slides'])}")
+        same_frame = before.get("outside") == outside and len(old) == len(slides)
+        if only is not None:
+            todo = only
+        elif everything or not same_frame:
+            todo = set(range(1, len(slides) + 1))
+        else:
+            todo = {n for n in range(1, len(slides) + 1) if old[n - 1].get("hash") != per[n - 1]}
         for n, sl in enumerate(slides, 1):
             sl["frames"] = sl["reveals"] + 1  # the start, then one per reveal
+            sl["hash"] = per[n - 1]
             if n not in todo:
                 continue
+            els = model["slides"][n - 1]["elements"]
             page.goto(f"{deck.resolve().as_uri()}#present-{n}")
             page.reload()
             page.wait_for_timeout(600)
@@ -95,8 +163,17 @@ def capture(deck: Path, out: Path, only: set[int] | None) -> list[dict]:
                     page.evaluate("window.dispatchEvent(new KeyboardEvent('keydown', {key: ' '}))")
                     page.wait_for_timeout(450)
                 page.screenshot(path=str(shots / f"s{n:02d}-{k:02d}.png"))
+                boxes = page.evaluate(ELEMS_JS, {"n": n, "els": els})
+                shown = [{"line_start": e["line_start"], "line_end": e["line_end"], "path": e["path"],
+                          "text": e["text"][:200], "box": bx} for e, bx in zip(els, boxes) if bx]
+                (elems / f"s{n:02d}-{k:02d}.json").write_text(json.dumps(shown, ensure_ascii=False))
             print(f"  slide {n}: {sl['frames']} step(s)", file=sys.stderr, flush=True)
         b.close()
+    if not todo:
+        print("  no slide changed", file=sys.stderr)
+    state_file.write_text(json.dumps({"outside": outside, "slides": [
+        {"hash": sl["hash"], "reveals": sl["reveals"], "title": sl["title"],
+         "lines": [m["line_start"], m["line_end"]]} for sl, m in zip(slides, model["slides"])]}, indent=1))
     return slides
 
 
@@ -134,6 +211,27 @@ def session_of(deck: Path) -> str:
     return m.group(1)
 
 
+def element_at(out: Path, frame: str, fx: float, fy: float) -> dict | None:
+    """The smallest element shown under a pin (fx, fy are fractions of the shot), with its source lines."""
+    try:
+        shown = json.loads((out / "elements" / f"{frame}.json").read_text())
+    except (OSError, ValueError):
+        return None
+    x, y = fx * W, fy * H
+    under = [e for e in shown if e["box"][0] <= x <= e["box"][0] + e["box"][2] and e["box"][1] <= y <= e["box"][1] + e["box"][3]]
+    if not under:
+        return None
+    e = min(under, key=lambda e: e["box"][2] * e["box"][3])
+    return {"lines": [e["line_start"], e["line_end"]], "path": e["path"], "text": e["text"]}
+
+
+def slide_lines(out: Path, n: int) -> list[int] | None:
+    try:
+        return json.loads((out / "state.json").read_text())["slides"][n - 1]["lines"]
+    except (OSError, ValueError, IndexError, KeyError):
+        return None
+
+
 def comments(deck: Path) -> dict:
     sys.path.insert(0, str(ROOT))
     from skills._shared import webcompanion_client as wc
@@ -149,10 +247,13 @@ def comments(deck: Path) -> dict:
             continue
         b = str(c["board"])
         sl, _, step = b.lstrip("s").partition("/")
+        frame = f"s{int(sl):02d}-{int(step) - 1:02d}" if sl.isdigit() and step.isdigit() else None
         row = {"id": c["id"], "number": c["number"], "slide": int(sl) if sl.isdigit() else b,
                "step": int(step) if step.isdigit() else None, "point": [c["fx"], c["fy"]], "text": c["text"],
                "replies": [{"by": r.get("by", "user"), "text": r["text"]} for r in c["replies"]],
-               "image": str(out / "shots" / f"s{int(sl):02d}-{int(step) - 1:02d}.png") if sl.isdigit() and step.isdigit() else None}
+               "image": str(out / "shots" / f"{frame}.png") if frame else None,
+               "element": element_at(out, frame, c["fx"], c["fy"]) if frame else None,
+               "slide_lines": slide_lines(out, int(sl)) if sl.isdigit() else None}
         if c.get("sentAt") and c["sentAt"] >= c.get("askedAt", ""):
             batches.setdefault(c["sentAt"], []).append(row)
         else:
@@ -200,6 +301,7 @@ def main() -> int:
     ap.add_argument("deck", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--slides", help="only these slides again, e.g. 3,5-7")
+    ap.add_argument("--all", action="store_true", help="every slide again, changed or not")
     a = ap.parse_args()
     deck = a.deck.resolve()
     if not deck.is_file():
@@ -212,7 +314,7 @@ def main() -> int:
     title = re.sub(r"\s+", " ", m.group(1)).strip() if m else deck.stem
     only = wanted(a.slides, 10_000) if a.slides else None
     print(f"Capturing {deck.name}", file=sys.stderr, flush=True)
-    slides = capture(deck, out, only)
+    slides = capture(deck, out, only, a.all)
     (out / "canvas.json").write_text(json.dumps(manifest(deck, title, slides, key), indent=1, ensure_ascii=False))
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "canvas.py"), "build", str(out / "canvas.json"),
                         "--out", str(out)], capture_output=True, text=True)
@@ -222,6 +324,15 @@ def main() -> int:
     page = (out / "index.html").read_text()
     link = re.search(r'"(https://[^"]+/s/[^"]+/)"', page)
     print(link.group(1) if link else r.stdout.strip())
+    # Send wakes the Claude session that ran this by a fleet message (skills/_shared/README.md, "Waking a
+    # session by message"); `watch` is the fallback when it cannot be woken.
+    sys.path.insert(0, str(ROOT))
+    from skills._shared import webcompanion_client as wc
+    try:
+        wake = wc.wake_to(session_of(deck), kind="deck")
+    except Exception as e:  # the canvas is built either way
+        wake = {"note": f"wake by message failed: {e}"}
+    print(json.dumps({"wake": wake}))
     return 0
 
 

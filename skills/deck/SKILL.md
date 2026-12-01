@@ -1,6 +1,6 @@
 ---
 name: deck
-description: Use when the user wants to review or change a single-file HTML presentation deck in a browser — "open the deck", "let me comment on these slides", "show me the deck and let me steer it". Renders every slide, lets any element be commented on, and edits the .html in place. When the deck does not exist yet — /deck with a new path, or with a topic instead of a path — it has the `slides` skill create it from the shared deck framework first, then opens it. Not for generic HTML editing. Triggered by /deck <path or topic>. Events arrive as fleet messages from webcompanion: WEBCOMPANION_EVENT / WEBCOMPANION_FINISHED / WEBCOMPANION_CANCELLED.
+description: Use when the user wants to review or change a single-file HTML presentation deck — "open the deck", "let me comment on these slides", "show me the deck and let me steer it". Puts the deck on the canvas (one row per slide, one board per reveal step), takes the comments pinned on it, and edits the .html in place. When the deck does not exist yet — /deck with a new path, or with a topic instead of a path — it has the `slides` skill create it from the shared deck framework first, then opens it. Not for generic HTML editing. Triggered by /deck <path or topic>, and by a background task line `WEBCOMPANION_EVENT skill=deck`.
 argument-hint: "<path to a deck .html, a folder containing one, or a topic for a new deck>"
 allowed-tools:
   - Bash
@@ -9,11 +9,14 @@ allowed-tools:
   - Grep
 ---
 
-# /deck — comment on a rendered deck
+# /deck — comment on a deck on the canvas
 
-**Review a deck on the canvas first** (1 December 2026): `../slides/bin/deck-canvas DECK.html` lays it out
-as one row per slide and one board per reveal step, with comments; the slides skill's "The deck on the
-canvas" has the commands. Its session is the deck's own (kind `deck`), so it takes over this skill's page.
+The deck's `.html` is the document. The canvas (`/canvas`) shows it: one row per slide, headed by its
+title, one board per reveal step (Start, Reveal 1, …), each captured from the deck in present mode. The
+user pins comments on any step and presses Send; **you** edit the file. Nothing else writes it. The deck
+had a page of its own until 1 December 2026; the canvas replaced it ("canvas can do everything").
+
+`DC` below is `"$(claude-annotate root)/skills/slides/bin/deck-canvas"` (the slides skill's `bin/`).
 
 The deck's `.html` is the document. The browser renders it; the user clicks any element and
 comments; **you** edit the file. Nothing else writes it.
@@ -94,114 +97,55 @@ echo "DECK_PATH=$DECK_PATH"; echo "DECK_NAME=$DECK_NAME"
    If no style file exists, say so plainly in one line and carry on. Do not invent house rules,
    and do not go looking for them in other repositories.
 
-3. **The daemon must be running.** deck no longer ships its own server — storage, the event
-   queue and the page itself all belong to the **webcompanion daemon**, one always-on service
-   per machine, shared with every other skill and IDE plugin that talks to it. Confirm it is up
-   before doing anything else:
+3. **Put the deck on the canvas.** The webcompanion daemon must be up (`webcompanion status`; if it
+   fails, tell the user to run `webcompanion doctor` and stop: never start it yourself).
 
-```bash
-webcompanion status
-```
+   ```bash
+   DC="$(claude-annotate root)/skills/slides/bin/deck-canvas"
+   "$DC" "$DECK_PATH"
+   ```
 
-   If that fails, stop and tell the user — do **not** try to start it yourself (a client that
-   auto-starts a service races every other client doing the same):
+   It captures every slide (about two seconds a slide on a first run, only the changed slides after)
+   and prints the canvas link, the same on every run, with the comments kept.
 
-```
-webcompanion doctor      # both interpreters, config, zipapp, launchd job, health
-```
+4. **Send wakes you by a fleet message**, as every webcompanion skill here (`skills/_shared/README.md`,
+   "Waking a session by message"): its first line is `Fleet tell <n> from webcompanion: WEBCOMPANION_EVENT
+   skill=deck sid=<sid> event_id=<id>`. The run prints `{"wake": …}` last; when it has a `note`, do what it
+   says (`fleet join`). If the session still cannot be woken, run `"$DC" watch "$DECK_PATH"` with
+   `run_in_background: true` instead: it prints the same line when Send is pressed, then ends.
 
-   If `webcompanion` is not on PATH at all, the daemon has never been installed on this machine:
+5. Announce the link and end the turn.
 
-```
-pipx install webcompanion && webcompanion install-service
-```
+## Handling a batch
 
-   `skills.deck.push` runs out of the plugin's own tree, and `$CLAUDE_PLUGIN_ROOT` is **not**
-   exported into the Bash tool's shell. Reach it through `claude-annotate`, the plugin's runner:
-   Claude Code puts the plugin's `bin/` on `PATH`, the runner finds the plugin root from its own
-   location, and on a machine with no python3 it prints a sentence naming the plugin and the fix
-   instead of a traceback.
-
-   Then push the deck and keep it pushed. `--watch` does the first push, prints its JSON, and
-   then stays running, re-pushing every time the file changes on disk — whoever changed it, you
-   with the Edit tool, a script, or the user in their editor — until the session ends. Run it
-   with the Bash tool's `run_in_background: true`:
-
-```bash
-claude-annotate deck.push \
-  --deck "$DECK_PATH" --cwd "$PWD" --title "$DECK_NAME" --watch
-```
-
-   Read the JSON from the background task's output: `sid`, `slug`, `kind`, `url`, `wake`. Save
-   `sid` — you need it to ack. When `wake` has a `note`, do what it says (see "How a comment
-   reaches you" below).
-
-   **One deck, one URL.** A push without `--slug` attaches to the live session already showing
-   this deck file, so running it again (a new conversation, a restarted watcher) keeps the URL
-   the user has open. Never pass the id out of the URL as a way to "stay on the same session" —
-   there is no need, and before this was fixed it created a new session on every push.
-
-4. Announce the `url`.
-5. End the turn. There is no watcher to arm: see "How a comment reaches you".
-
-## How a comment reaches you
-
-Nothing to arm: no watcher, no `Monitor`. The daemon wakes this session with a
-**fleet message** each time a comment is asked on the deck's page, and a message reaches an
-idle session, however long it has been quiet. The design and every case are in
-"Waking a session by message" in `skills/_shared/README.md` under the plugin root (`claude-annotate root`).
-
-Check the push's `wake` field once. When it has a `note`, do what it says: not in
-the fleet means `fleet join` (no new push needed); a daemon too old means
-`webcompanion install-service`, then push again.
-
-A question arrives as a fleet message whose first line is
-`Fleet tell <n> from webcompanion: WEBCOMPANION_EVENT skill=deck sid=<sid> event_id=<id>`.
-Handle the event as below, ack it with `webcompanion ack`, **then
-`fleet ack <n>`**. An end the user makes in the IDE arrives the same way as
-`WEBCOMPANION_FINISHED` or `WEBCOMPANION_CANCELLED`.
-
-While this session is not running, the daemon keeps every question and the
-panel says "Claude isn't listening — your question is saved". After a resume,
-run `fleet join` if the session did not rejoin by itself, and handle every
-message not yet acked.
-
-## Handling a comment
-
-When a fleet message from webcompanion names
-`WEBCOMPANION_EVENT skill=deck sid=<sid> event_id=<id>`, **`Read`
-`references/handling-comments.md` and follow it** before touching the file. It
-covers the envelope's three scopes, reading the line range raw, grounding a
-product term before rewording it, the house-style rules every edit is held to
-(and the ones that are not negotiable: never reserialise the file, never touch
-the shared harness), re-pushing, reporting the change and acking.
-
-## One caution about sharing
-
-Reads under `/s/<slug>/` are ungated by design — that is what makes a workspace
-link shareable. For a deck that means anyone who can reach the daemon's port and knows the
-slug can read the whole file. On loopback that is only you. If the daemon has been
-bound beyond loopback, do not open a deck you would not hand over.
+1. `"$DC" comments "$DECK_PATH"` lists `batches` (sent) and `not_sent`. Each comment carries `slide`,
+   `step` (1 is Start, 2 is after the first reveal), `text`, its `image` (look at it), and:
+   - `element`: the element under the pin, with its source `lines` and `text`. Read those lines raw
+     (`sed -n 'A,Bp'`) and edit that substring: the file holds `&mdash;` and `&nbsp;` beside their
+     literal characters, so a grep for the shown text misses.
+   - `slide_lines`: the whole slide's `<section>`, when no element is under the pin (an empty spot, an
+     unclassed block). Read the whole range before editing.
+   A comment on step `n` is about the slide as it stands then: "this appears too early" is about the reveal
+   order (`data-frag`).
+2. **Ground the words before you write them.** When a comment asks to reword a product concept, find what
+   the project's own docs call it (a wiki or knowledge tool, then the repo's docs, then the ticket); keep the
+   wording and say it is unconfirmed when nothing confirms it. Grounding only reads. A comment asking for
+   options gets options in the reply, and the file waits.
+3. **Hold the edit to the house style.** Shorter is the default direction; report the words before and
+   after and the rule you applied; a slide that can only be fixed by shaving tight prose needs a picture
+   instead (propose it, do not draw it). When the comment and the style file disagree, the comment wins
+   for that edit; say which rule it departs from.
+4. **Rules that are not negotiable:** change only the substring you mean, never reserialise the file;
+   never touch the framework between `<!-- framework:css -->`/`<!-- /framework:css -->` or the
+   `framework:js` markers (new CSS goes in a new `<style>` before `</head>`); never hand-edit the
+   `/* pdf-export print rules */` block; never write `.pg` or renumber `.num`; do not regenerate the PDF.
+5. Run the theme's `adapt.py` when step 2 found one, then `"$DC" "$DECK_PATH"`: it captures only the
+   slides whose lines changed.
+6. Answer each comment on its board: `"$DC" reply "$DECK_PATH" <comment id> "<what changed>"`, then
+   `"$DC" ack "$DECK_PATH" <event id>`, then `fleet ack <n>` (or arm the watch again, step 4).
 
 ## What this skill does not do
 
 - It does not create decks itself. A missing deck is created by the `slides` skill (step 0), then opened here.
 - It does not edit in the browser; the user comments, you write.
 - It does not publish anywhere.
-- It does not fix what its badges report on its own; the user comments, you fix.
-
-## What the page offers the user
-
-- Two views, switched by the two icons in the header: **Scroll** (every slide in one column,
-  each with its label row, as wide as the column while the whole slide still fits the window's
-  height; a slide with `.frag` reveal steps shares its row with one smaller frame per step,
-  "step 1" … "step n", each showing the slide after that step, wrapping under it, and an
-  element clicked there is commented on with its `step`) and **Slide** (one slide at a time, filling everything between a 32px
-  header and a 38px bottom strip; the strip carries ‹ numbered slide chips whose dots mirror each
-  slide's check badges ›, and the current slide's badges, reveal steps, comment and ▶). ← → move;
-  the URL's `#slide-N` keeps the place.
-- A header with **Deck** (comment on the whole deck) and **Present** (the real deck, scripts
-  running, in a sandboxed tab).
-- On every slide label: the check badges, a **reveal** scrubber when the slide has `.frag`
-  steps (0 … n, or all — purple numbers on the slide show each element's step), a **comment**
-  button for the whole slide, and **▶** to present from that slide (decks on framework 2.1+).

@@ -154,20 +154,15 @@ mind, and the pick travels with the round.
 
 ## Decks
 
-`/deck <path to a deck .html>` opens a presentation the same way, except the
-document is a file you already own. Every slide renders as itself, in order, at
-the size it will be shown. Click any line — a title, a paragraph, a bullet —
-say what should change, and Claude edits that line in the file.
-
-The deck is never rewritten wholesale. A comment resolves to a line range, not
-to a search string, so an edit is one line in `git diff` and the entities,
-attribute case and formatting everywhere else survive untouched.
+`/deck <path to a deck .html>` puts a presentation on the canvas: one row per
+slide, one board per reveal step, every step captured from the deck in present
+mode. Pin a comment on any step and press Send; Claude finds the element and
+the source lines under the pin and edits that line in the file, then captures
+again only the slides that changed.
 
     /deck ~/decks/2026-quarterly-review
 
 A folder resolves to the `.html` inside it with the same name.
-
-![A bullet is clicked, "shorter" is typed and sent; the slide repaints and git diff shows one line changed](docs/img/ca-09.webp)
 
 `/slides` builds and extends these decks, and its layout audit measures every
 slide in a real browser. When a point runs off a slide, the audit names the

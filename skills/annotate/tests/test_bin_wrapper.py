@@ -79,7 +79,7 @@ def test_python_runs_with_the_plugin_root_importable(tmp_path):
 
 
 def test_other_skills_modules_are_reachable_as_skill_dot_module(tmp_path):
-    for cmd in ("ask_diff.push", "walkthrough.push", "deck.push", "dataflow.push"):
+    for cmd in ("ask_diff.push", "walkthrough.push", "dataflow.push"):
         r = _run(cmd, "--help", cwd=tmp_path)
         assert r.returncode == 0, (cmd, r.stderr)
         assert "--cwd" in r.stdout, cmd

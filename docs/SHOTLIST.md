@@ -274,37 +274,6 @@ The catalog's before/now beat is dropped: the viewer does not show a shot's `pre
 - Real: the canvas page, its build and thumbnails, wheel pan, Ctrl + wheel zoom, Fit all, the change outlines and Changed only.
 - Invented: the screens are drawings of a made-up shop, and the change marks are set in the manifest (the project compares; the canvas only shows). The cursor is the recorder's drawn cursor.
 
-## ca-09: Deck, click a bullet, one line changes in the file
-
-- **id:** ca-09
-- **file:** `docs/img/ca-09.webp` (800x500, 11.1 s, 46 frames, about 265 KB, lossless)
-- **priority:** P1
-- **hook:** Click one bullet, say "shorter", and the slide and the file both change on that one line.
-
-### Beats (as recorded)
-
-1. 0-1.5 s: the deck page in Slide view on slide 4 of an invented six-slide deck (checkout retry for shop-app).
-2. 1.5-4 s: the cursor clicks the first, long bullet. The comment popup opens with the slide, the element path and the line. "shorter" is typed.
-3. 4-5 s: Send to Claude. The banner says "Claude is editing the deck…" and the bullet is marked as being worked on.
-4. 5-7 s: the bullet is rewritten in the file on disk. The page repaints the slide with the short bullet and a green frame.
-5. 7-11 s: a terminal inset types `git diff -U0` and shows exactly one line removed and one added.
-
-### Staging
-
-- `tools/promo/fixtures/ca-09/checkout-retry.html` is `skills/deck/demo/sample-deck.html` with every text rewritten (same framework, six slides).
-- The clip copies it into a scratch git repo (one commit by Dana Example), starts its own webcompanion daemon (scratch HOME, port 19142), and runs the real `claude-annotate deck.push --deck ... --watch`.
-- The terminal inset is a real `git diff -U0` in that repo, captured in a pty by `termcast.capture` and replayed in xterm.js (served on port 19154). No rekeying was needed: the diff prints only relative paths.
-- At the end the watcher is stopped by PID, the session is forgotten and the daemon stopped by PID.
-
-### Re-record
-
-    uv run tools/promo/clips/ca-09-deck.py
-
-### Scripted versus real
-
-- **Scripted:** the edit itself. The clip writes the same one-line change Claude makes when it handles this comment (`skills/deck/references/handling-comments.md`: read the line range, edit those lines). The typed command line in the inset is typed by the replay page.
-- **Real:** the deck page, the click-to-line popup, the send, the busy banner, the `--watch` re-push and the repaint, and the `git diff` output.
-
 ## ca-10: slides: the audit names the overflow
 
 - **id:** ca-10 · **file:** `docs/img/ca-10.webp` · **priority:** P1 (cap 450 KB)
