@@ -46,6 +46,7 @@
     fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     zoomIn: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M8 11h6M11 8v6"/>',
     zoomOut: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M8 11h6"/>',
+    send: '<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>',
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   };
 
@@ -255,7 +256,7 @@
         <div class="dp-group dp-end">
           <span class="dp-status" aria-live="polite"></span>
           ${opts.noCancel ? "" : '<button type="button" class="dp-text-btn" data-act="cancel">Cancel</button>'}
-          <button type="button" class="dp-text-btn dp-primary" data-act="done">${opts.doneLabel || "Attach drawing"}</button>
+          <button type="button" class="dp-text-btn dp-primary dp-iconword" data-act="done" title="${opts.doneLabel || "Attach drawing"}">${icon("send")}<span class="dp-word">${opts.doneLabel || "Attach drawing"}</span></button>
         </div>
       </div>
       <div class="dp-stage">
@@ -280,7 +281,7 @@
     // The bar is one line at any width. When it does not fit, it gives up room
     // in steps: first the words beside icons (dp-compact), then the colours, the
     // line widths, the tools and the zoom each fold into one button that shows
-    // the current choice and opens the rest as a dropdown.
+    // the current choice and opens the rest as a dropdown; see fitBar for the order.
     const folds = [".dp-colors", ".dp-sizes", ".dp-tools", ".dp-zoom", ".dp-edit"].map((sel) => {
       const group = root.querySelector(sel);
       const wrap = document.createElement("div");
@@ -316,9 +317,12 @@
 
     function fitBar() {
       closeFolds();
-      root.classList.remove("dp-compact");
+      root.classList.remove("dp-compact", "dp-nozoom");
       for (const f of folds) f.wrap.classList.remove("dp-folded");
-      const steps = [() => root.classList.add("dp-compact"), ...folds.map((f) => () => f.wrap.classList.add("dp-folded"))];
+      // Trays fold first; the words beside icons (Update's) go next; on a phone
+      // the zoom tray goes last, since two fingers zoom anyway.
+      const steps = [...folds.map((f) => () => f.wrap.classList.add("dp-folded")),
+        () => root.classList.add("dp-compact"), () => root.classList.add("dp-nozoom")];
       for (const step of steps) {
         if (bar.scrollWidth <= bar.clientWidth + 1) break;
         step();
@@ -718,7 +722,7 @@
     }
 
     // One short word beside Done ("Sent", "nobody listening"); "" clears it.
-    this.setStatus = (text) => { statusEl.textContent = text || ""; };
+    this.setStatus = (text) => { statusEl.textContent = text || ""; statusEl.title = text || ""; };
 
     this.close = (notify) => { if (!closed) { teardown(); if (notify && opts.onCancel) opts.onCancel(); } };
 
