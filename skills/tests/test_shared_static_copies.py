@@ -32,12 +32,11 @@ STATIC_DIRS = sorted(p for p in SKILLS.glob("*/static") if p != CANONICAL) + \
 # Which skill is expected to carry which canonical file. A copy that is
 # deleted (or never made) fails as surely as one that drifts.
 EXPECTED = {
-    "core.css": ["deck"],
     "markdown-it.min.js": ["annotate", "dataflow"],
-    "fonts/BricolageGrotesque-Variable.woff2": ["annotate", "deck"],
-    "fonts/BRICOLAGE_LICENSE.txt": ["annotate", "deck"],
-    "fonts/MonaspaceRadon-Regular.woff2": ["annotate", "deck"],
-    "fonts/MONASPACE_LICENSE.txt": ["annotate", "deck"],
+    "fonts/BricolageGrotesque-Variable.woff2": ["annotate"],
+    "fonts/BRICOLAGE_LICENSE.txt": ["annotate"],
+    "fonts/MonaspaceRadon-Regular.woff2": ["annotate"],
+    "fonts/MONASPACE_LICENSE.txt": ["annotate"],
     "fonts/Inter-Variable.woff2": ["annotate", "stage"],
     "fonts/Inter-Greek-Variable.woff2": ["stage"],
     "fonts/INTER_LICENSE.txt": ["annotate", "stage"],
@@ -48,7 +47,7 @@ EXPECTED = {
     "vz-reveal.js": ["annotate", "stage"],
     "spotlight.js": ["stage"],
     "wc-threads.js": ["dataflow"],
-    "wc-boot.js": ["annotate", "dataflow", "deck"],
+    "wc-boot.js": ["annotate", "dataflow"],
     "wc-open.js": ["annotate", "dataflow", "specimen"],
 }
 

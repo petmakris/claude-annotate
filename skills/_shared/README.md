@@ -16,7 +16,7 @@ any does (its `SERVER_SKILLS` allowlist names talk only).
 | `atomic.py` | `write_text_atomic`: write a file whole under a unique temp name, then `os.replace` (with a `mode` for owner-only files). Annotate, journey, talk and the layout cache use it. |
 | `devdomains.py` | `webcompanion_url`: the daemon's public address from `@devdomains url webcompanion`. Canvas and journey use it. |
 | `visuals/` | The drawing tools: sequence diagrams and flowcharts, their layout (ELK through Node, with a Python fallback) and font metrics. Annotate draws them in its answers; stage and talk draw them on the stage, keyed for frames. `map_svg.py` (architecture maps) and `sequence_svg.py` (lane sequences), with `player.py`, are the two diagrams every project draws through; `docs/vz.md` is their guide. |
-| `static/` | The canonical page assets (`core.css`, `visuals.css`, `vz.css` and `vz-reveal.js` for maps and lane sequences, fonts with Inter and JetBrains Mono for the stage, `markdown-it.min.js`, `wc-threads.js`, `wc-boot.js`, `wc-open.js`). Each skill keeps a checked-in copy in its own `static/`, because the daemon serves one folder per session; `skills/tests/test_shared_static_copies.py` fails when a copy differs from its source here. |
+| `static/` | The canonical page assets (`visuals.css`, `vz.css` and `vz-reveal.js` for maps and lane sequences, fonts with Inter and JetBrains Mono for the stage, `markdown-it.min.js`, `wc-threads.js`, `wc-boot.js`, `wc-open.js`). Each skill keeps a checked-in copy in its own `static/`, because the daemon serves one folder per session; `skills/tests/test_shared_static_copies.py` fails when a copy differs from its source here. |
 
 ## The rule
 
