@@ -83,25 +83,24 @@ function mountPhotos(pad) {
   if (!end) return () => {};
   const style = document.createElement("style");
   style.textContent = `
-    .dw-thumbs { display: flex; gap: 6px; align-items: center; margin-right: 6px; }
+    .dw-thumbs { display: flex; gap: 6px; align-items: center; }
+    .dw-thumbs:empty { display: none; }
     .dw-thumb { position: relative; width: 36px; height: 36px; border-radius: 6px; overflow: hidden;
       border: 1px solid var(--dp-line, #ccc); background: var(--dp-hover, #eee); }
     .dw-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .dw-thumb button { position: absolute; top: 0; right: 0; width: 18px; height: 18px; padding: 0; border: 0;
       border-radius: 0 0 0 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; line-height: 18px; cursor: pointer; }
     .dw-thumb.dw-busy { opacity: .5; }
-    .dw-add { display: inline-flex; align-items: center; gap: 6px; }
-    @media (max-width: 560px) { .dw-add .dw-word { display: none; } }
   `;
   document.head.appendChild(style);
   const thumbs = document.createElement("div");
   thumbs.className = "dw-thumbs";
   const add = document.createElement("button");
   add.type = "button";
-  add.className = "dp-text-btn dw-add";
+  add.className = "dp-text-btn dp-iconword";
   add.title = "Add pictures: they go with the next Update";
   add.setAttribute("aria-label", "Add pictures");
-  add.innerHTML = `${PHOTO_ICON}<span class="dw-word">Pictures</span>`;
+  add.innerHTML = `${PHOTO_ICON}<span class="dp-word">Pictures</span>`;
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "image/*";
@@ -165,14 +164,14 @@ function mountFullscreen() {
   if (!end || !el.requestFullscreen) return;
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "dp-text-btn dw-add dw-full";
+  btn.className = "dp-text-btn dp-iconword dw-full";
   end.insertBefore(btn, end.firstChild);
   let auto = true;
   const on = () => !!document.fullscreenElement;
   const enter = () => el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
   function render() {
     const full = on();
-    btn.innerHTML = full ? `${EXIT_ICON}<span class="dw-word">Exit full screen</span>` : `${FULL_ICON}<span class="dw-word">Full screen</span>`;
+    btn.innerHTML = full ? `${EXIT_ICON}<span class="dp-word">Exit full screen</span>` : `${FULL_ICON}<span class="dp-word">Full screen</span>`;
     btn.title = full ? "Show the browser and Android's bars again" : "Hide the browser and Android's bars";
     btn.setAttribute("aria-label", full ? "Exit full screen" : "Full screen");
     btn.setAttribute("aria-pressed", String(full));

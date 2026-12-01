@@ -46,6 +46,7 @@
     fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     zoomIn: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M8 11h6M11 8v6"/>',
     zoomOut: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M8 11h6"/>',
+    more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   };
 
   function icon(name) {
@@ -240,12 +241,12 @@
         <div class="dp-group dp-sizes" role="radiogroup" aria-label="Line width">
           ${SIZES.map((s) => `<button type="button" class="dp-btn dp-size" role="radio" data-size="${s.value}" title="${s.name}" aria-label="${s.name}"><span style="--d:${Math.max(3, s.value * 1.6)}px"></span></button>`).join("")}
         </div>
-        <div class="dp-group">
+        <div class="dp-group dp-edit" aria-label="Undo, redo and clear">
           <button type="button" class="dp-btn" data-act="undo" title="Undo" aria-label="Undo">${icon("undo")}</button>
           <button type="button" class="dp-btn" data-act="redo" title="Redo" aria-label="Redo">${icon("redo")}</button>
           <button type="button" class="dp-btn" data-act="clear" title="Clear the page" aria-label="Clear the page">${icon("clear")}</button>
         </div>
-        <div class="dp-group dp-zoom">
+        <div class="dp-group dp-zoom" aria-label="Zoom">
           <button type="button" class="dp-btn" data-act="zoom-out" title="Zoom out" aria-label="Zoom out">${icon("zoomOut")}</button>
           <button type="button" class="dp-btn dp-zoom-label" data-act="fit" title="Show the whole drawing" aria-label="Show the whole drawing"></button>
           <button type="button" class="dp-btn" data-act="zoom-in" title="Zoom in" aria-label="Zoom in">${icon("zoomIn")}</button>
@@ -272,7 +273,59 @@
     const zoomLabel = root.querySelector(".dp-zoom-label");
     const doneBtn = root.querySelector('[data-act="done"]');
     const statusEl = root.querySelector(".dp-status");
+    const bar = root.querySelector(".dp-bar");
     let dpr = 1, sw = 0, sh = 0;
+
+    // ── one-line bar ──
+    // The bar is one line at any width. When it does not fit, it gives up room
+    // in steps: first the words beside icons (dp-compact), then the colours, the
+    // line widths, the tools and the zoom each fold into one button that shows
+    // the current choice and opens the rest as a dropdown.
+    const folds = [".dp-colors", ".dp-sizes", ".dp-tools", ".dp-zoom", ".dp-edit"].map((sel) => {
+      const group = root.querySelector(sel);
+      const wrap = document.createElement("div");
+      wrap.className = "dp-fold" + (sel === ".dp-zoom" || sel === ".dp-edit" ? " dp-fold-row" : "");
+      group.before(wrap);
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.setAttribute("aria-haspopup", "true");
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.title = group.getAttribute("aria-label");
+      trigger.setAttribute("aria-label", trigger.title);
+      wrap.append(trigger, group);
+      return { wrap, group, trigger };
+    });
+
+    function syncFolds() {
+      for (const f of folds) {
+        const on = f.group.querySelector('[aria-checked="true"]') || f.group.querySelector(".dp-zoom-label");
+        if (!on) {
+          // A group with no current choice (undo, redo, clear) folds into a "more" button.
+          if (!f.trigger.innerHTML) { f.trigger.className = "dp-fold-btn dp-btn"; f.trigger.innerHTML = icon("more"); }
+          continue;
+        }
+        f.trigger.className = "dp-fold-btn " + on.className;
+        f.trigger.innerHTML = on.innerHTML;
+        f.trigger.style.cssText = on.style.cssText;
+      }
+    }
+
+    function closeFolds() {
+      for (const f of folds) { f.wrap.classList.remove("dp-open"); f.trigger.setAttribute("aria-expanded", "false"); }
+    }
+
+    function fitBar() {
+      closeFolds();
+      root.classList.remove("dp-compact");
+      for (const f of folds) f.wrap.classList.remove("dp-folded");
+      const steps = [() => root.classList.add("dp-compact"), ...folds.map((f) => () => f.wrap.classList.add("dp-folded"))];
+      for (const step of steps) {
+        if (bar.scrollWidth <= bar.clientWidth + 1) break;
+        step();
+      }
+    }
+    let fitFrame = 0;
+    const refit = () => { if (!fitFrame) fitFrame = requestAnimationFrame(() => { fitFrame = 0; fitBar(); }); };
 
     // ── layout and paint ──
     // The pad covers what is on screen, not the page: on a phone or tablet the
@@ -363,6 +416,7 @@
       for (const b of root.querySelectorAll("[data-color]")) b.setAttribute("aria-checked", String(b.dataset.color === color));
       for (const b of root.querySelectorAll("[data-size]")) b.setAttribute("aria-checked", String(Number(b.dataset.size) === size));
       root.dataset.tool = tool;
+      syncFolds();
     }
 
     function setView(v) {
@@ -619,6 +673,7 @@
     let closed = false;
     function teardown() {
       closed = true;
+      if (fitWatch) fitWatch.disconnect();
       window.removeEventListener("resize", resize);
       if (window.visualViewport) {
         window.visualViewport.removeEventListener("resize", resize);
@@ -671,6 +726,15 @@
     root.addEventListener("click", (ev) => {
       const b = ev.target instanceof Element ? ev.target.closest("button") : null;
       if (!b || b.disabled) return;
+      if (b.classList.contains("dp-fold-btn")) {
+        const w = b.parentElement;
+        const opening = !w.classList.contains("dp-open");
+        closeFolds();
+        if (opening) { w.classList.add("dp-open"); b.setAttribute("aria-expanded", "true"); }
+        return;
+      }
+      // A choice closes its dropdown; the zoom buttons keep theirs open for the next step.
+      if (!b.closest(".dp-open") || b.getAttribute("role") === "radio") closeFolds();
       if (b.dataset.tool) { tool = b.dataset.tool; sync(); return; }
       if (b.dataset.color) { color = b.dataset.color; if (tool === "eraser") tool = "pen"; sync(); return; }
       if (b.dataset.size) { size = Number(b.dataset.size); if (tool === "eraser") tool = "pen"; sync(); return; }
@@ -690,6 +754,7 @@
     for (const t of ["pointerdown", "mousedown", "touchstart", "contextmenu"]) {
       root.addEventListener(t, (ev) => { ev.stopPropagation(); if (t === "contextmenu") ev.preventDefault(); });
     }
+    stage.addEventListener("pointerdown", closeFolds);
     stage.addEventListener("pointerdown", onDown);
     stage.addEventListener("pointermove", onMove);
     stage.addEventListener("pointerup", onUp);
@@ -700,6 +765,10 @@
       window.visualViewport.addEventListener("resize", resize);
       window.visualViewport.addEventListener("scroll", place);
     }
+    // A page that adds its own buttons to the bar (draw's Pictures, Full screen)
+    // or a status word changes what has to fit, so the bar's end is watched too.
+    const fitWatch = window.ResizeObserver ? new ResizeObserver(refit) : null;
+    if (fitWatch) { fitWatch.observe(bar); fitWatch.observe(root.querySelector(".dp-end")); }
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("keyup", onKey, true);
 
@@ -708,6 +777,7 @@
     resize();
     if (strokes.length) fit();
     sync();
+    fitBar();
     // Focus goes to the pad itself, so its keys work and Tab reaches the
     // tools, without a focus ring on the pen button at first sight.
     root.tabIndex = -1;
