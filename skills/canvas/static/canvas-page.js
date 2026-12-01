@@ -441,6 +441,17 @@ if (LABELS.length > 1) {
   });
 }
 
+// Hide the change marks: the boards look as captured, the changes stay counted.
+var HIDE_KEY = 'canvas-hide-changes:' + (DATA.id || location.pathname), hideBtn = document.getElementById('chg-hide');
+function setHideChanges(on) {
+  root.setAttribute('data-hide-changes', on ? '1' : '0');
+  if (hideBtn) hideBtn.setAttribute('aria-pressed', String(on));
+  save(HIDE_KEY, on ? '1' : '0');
+}
+if (hideBtn) {
+  setHideChanges(load(HIDE_KEY) === '1');
+  hideBtn.addEventListener('click', function () { setHideChanges(root.getAttribute('data-hide-changes') !== '1'); });
+}
 // Changed only: the boards that changed or are new, laid out alone, in view.
 var emptyNote = null, changedBtn = document.getElementById('chg-only');
 if (CHANGES) {

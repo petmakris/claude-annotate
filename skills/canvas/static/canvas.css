@@ -102,6 +102,8 @@ body { display: flex; flex-direction: column; position: relative; }
 .shot .before-img { position: absolute; left: 0; top: 0; width: 100%; height: auto; display: none; }
 .board.show-before .before-img { display: block; }
 .board.show-before .mark { display: none; }
+[data-hide-changes="1"] .chg-tag, [data-hide-changes="1"] .lbl-board .before-btn, [data-hide-changes="1"] .shot .mark-diff { display: none; }
+[data-hide-changes="1"] .board.chg .shot.chg-shot { outline: none; }
 .lbl-board .before-btn { pointer-events: auto; display: inline-block; font: inherit; font-size: 11px;
   font-weight: 600; line-height: 12px; padding: 0 5px; margin-right: 2px; border-radius: 4px; cursor: pointer; vertical-align: 1px;
   color: var(--chg-changed); background: transparent; border: 1px solid var(--chg-changed); }

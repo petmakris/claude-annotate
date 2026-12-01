@@ -14,6 +14,7 @@
     collapse: '<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>',
     expand: '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
     changed: '<path d="M12 3v14"/><path d="M5 10h14"/><path d="M5 21h14"/>',
+    marks: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
     out: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/>',
     in: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
     fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
@@ -73,6 +74,7 @@
     count = moved + ' of ' + all + ' board' + (all === 1 ? '' : 's') + ' changed' + (CH.since ? ' since ' + CH.since : '') +
       (fresh ? ' (' + fresh + ' new)' : '');
     changed = btn('id="chg-only" class="ib chg-only" aria-pressed="false"', 'changed', 'Changed only: ' + count, '<span class="n chg-n">' + moved + '</span>');
+    changed += btn('id="chg-hide" class="ib" aria-pressed="false"', 'marks', 'Hide the change marks (changed, Before, the dashed boxes)');
   }
 
   // Everything about the capture, on the info button's tooltip.
