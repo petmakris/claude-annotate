@@ -33,7 +33,7 @@ fi
 
 EXTENSION_ID="petros-makris.petros-makris-vscode"
 
-if [[ ! -d "$REPO/.git" ]]; then
+if ! git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1; then  # a linked worktree has a .git file, not a folder
   echo "not a checkout: $REPO" >&2
   exit 2
 fi

@@ -186,6 +186,13 @@ case "$stale_out" in
 esac
 assert_contains "$stale_out" "opened in VS Code" "the diff still opens even though webcompanion is stale"
 
+# --- 12. a linked worktree is a checkout too ---------------------------------------------
+# Its .git is a file pointing at the main clone, not a folder (2 Dec 2026: refused as "not a checkout").
+mkdir -p "$WORK/wt"; git -C "$CLONE" worktree add -q "$WORK/wt/clone" HEAD
+wt_out="$("$SCRIPT" "$WORK/wt/clone" master HEAD 2>&1)"; wt_rc=$?
+assert_eq "0" "$wt_rc" "a linked worktree opens like a clone"
+case "$wt_out" in *"not a checkout"*) FAIL=$((FAIL+1)); echo "FAIL: refused a linked worktree";; *) PASS=$((PASS+1));; esac
+
 echo
 echo "passed $PASS, failed $FAIL"
 [ "$FAIL" -eq 0 ]
