@@ -152,6 +152,16 @@
     if (!document.fullscreenElement && on) exit();
   });
 
+  // window.deckGo(el): jump to the slide holding el (a slide, or anything inside one),
+  // at its first step when presenting, scrolled to it otherwise. Deck-local navigation
+  // (a menu of links between slides) calls it.
+  window.deckGo = (el) => {
+    const sl = el && (el.closest ? el.closest('.slide') : null);
+    const k = slides.indexOf(sl);
+    if (k < 0) return;
+    if (on) show(k); else sl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+
   const bar = document.createElement('div');
   bar.className = 'present-bar';
   const win = document.createElement('button');
