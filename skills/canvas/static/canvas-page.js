@@ -4,7 +4,8 @@
 // Every board is drawn at one size, its shots side by side at one height, in
 // a grid under its group's title. Two fingers or the wheel pan, a pinch or
 // Ctrl/Cmd + wheel zooms round the pointer, a drag pans, and the toolbar zooms
-// and fits all. A click on a shot opens nothing: the page only pans and zooms.
+// and fits all. A click on a shot opens nothing: the page only pans and zooms,
+// except the arrow on a tall shot, which opens the whole shot to scroll through.
 // Titles and captions stay one size on screen. The view is remembered per
 // canvas, and #board-36 centres that board. The canvas draws thumbnails made
 // at build time, loaded for what is in view; a tall shot shows its first
@@ -120,7 +121,15 @@ DATA.groups.forEach(function (g, gi) {
             (100 * r.width / s.width) + '%;height:' + (100 * r.height / frameH) + '%';
         });
       });
-      if (s.cropped) btn.appendChild(el('span', 'more', '↓'));
+      if (s.cropped) {
+        // A tall shot's arrow opens its whole image (openFull); it is a span, as a button may not hold a button.
+        var more = btn.appendChild(el('span', 'more', '↓'));
+        more.setAttribute('role', 'button');
+        more.setAttribute('title', 'Show the whole screen');
+        more.setAttribute('aria-label', 'Show the whole screen: ' + caption);
+        more.setAttribute('data-full', s.file);
+        more.setAttribute('data-w', s.width);
+      }
       fig.appendChild(btn);
       var so = { board: bo, data: s, el: btn, img: img, tier: 0 };
       bo.shots.push(so);
@@ -559,8 +568,28 @@ canvas.addEventListener('click', function (e) {
   if (e.target.closest('.c-panel')) return;
   if (dragged || space) { e.stopPropagation(); e.preventDefault(); dragged = false; return; }
   dragged = false;
+  var more = e.target.closest('.more[data-full]');
+  if (more) { e.stopPropagation(); e.preventDefault(); openFull(more.getAttribute('data-full'), more.closest('.shot').getAttribute('data-caption'), +more.getAttribute('data-w')); return; }
   if (hooks.click && hooks.click(e)) { e.stopPropagation(); e.preventDefault(); }
 }, true);
+
+// A tall shot's whole image over the canvas at its own width (a phone's or a desktop's), scrolled from its top;
+// ✕, Esc or a click beside it closes it.
+var full = null;
+function openFull(src, caption, w) {
+  closeFull();
+  full = el('div', 'full-view');
+  full.setAttribute('role', 'dialog');
+  full.setAttribute('aria-modal', 'true');
+  full.setAttribute('aria-label', caption);
+  full.innerHTML = '<div class="full-head"><span>' + esc(caption) + '</span><button type="button" class="full-close" aria-label="Close" title="Close (Esc)">✕</button></div>' +
+    '<div class="full-scroll"><img alt="" src="' + esc(src) + '" style="width:min(' + (w || 430) + 'px, 92vw)"></div>';
+  full.addEventListener('click', function (e) { if (e.target === full || e.target.closest('.full-close')) closeFull(); });
+  document.body.appendChild(full);
+  full.querySelector('.full-close').focus();
+}
+function closeFull() { if (full) { full.remove(); full = null; } }
+document.addEventListener('keydown', function (e) { if (full && e.key === 'Escape') { e.stopPropagation(); closeFull(); } }, true);
 canvas.addEventListener('dragstart', function (e) { e.preventDefault(); });
 
 // Group links, #board-36 (or #36), #c-3 and #failure move the view there.

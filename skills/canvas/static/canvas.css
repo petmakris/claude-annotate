@@ -82,8 +82,16 @@ body { display: flex; flex-direction: column; position: relative; }
   background: var(--panel); box-shadow: var(--shadow); cursor: inherit; }
 .shot img { display: block; width: 100%; height: auto; }
 /* A full-page shot shows its first screen; the arrow says there is more. */
-.shot .more { position: absolute; right: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 11px; font-size: 13px;
-  line-height: 22px; text-align: center; color: #fff; background: rgba(0,0,0,.55); pointer-events: none; }
+.shot .more { position: absolute; right: 6px; bottom: 6px; width: 28px; height: 28px; border-radius: 14px; font-size: 15px;
+  line-height: 28px; text-align: center; color: #fff; background: rgba(0,0,0,.6); cursor: pointer; }
+.shot .more:hover { background: var(--accent, #2563eb); }
+.full-view { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 16px; background: rgba(0,0,0,.72); }
+.full-head { display: flex; align-items: center; gap: 12px; color: #fff; font-size: 14px; font-weight: 600; max-width: 92vw; }
+.full-close { width: 36px; height: 36px; border-radius: 18px; border: 0; background: rgba(255,255,255,.16); color: #fff; font-size: 16px; cursor: pointer; }
+.full-close:hover { background: rgba(255,255,255,.3); }
+.full-scroll { overflow: auto; max-height: calc(100vh - 80px); border-radius: 18px; background: #fff; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.full-scroll img { display: block; height: auto; }
 .board.hit .shot { outline: 8px solid var(--accent); outline-offset: 6px; }
 .board.failure .shot { border: 4px solid var(--bad); }
 /* What changed since the earlier capture: an outline 3 screen pixels wide at
