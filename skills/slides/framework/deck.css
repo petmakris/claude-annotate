@@ -116,7 +116,8 @@
   .tslide .home-toc a:hover{border-color:var(--accent);color:#fff;background:var(--dark-hover)}
   .tslide .home-toc a .n{font-family:var(--head);font-weight:bold;font-size:17px;color:var(--accent);line-height:1}
 
-  .present-btn{position:fixed;right:16px;bottom:16px;z-index:1001;background:var(--dark);color:var(--on-dark);
+  .present-bar{position:fixed;right:16px;bottom:16px;z-index:1001;display:flex;gap:8px}
+  .present-btn{background:var(--dark);color:var(--on-dark);
     border:1px solid var(--accent);border-radius:6px;padding:8px 14px;font-family:var(--mono);
     font-size:13px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4)}
   .present-btn:hover{color:var(--accent)}
@@ -126,7 +127,7 @@
   body.present .slide.current{display:block;position:fixed;left:50%;top:50%;
     transform:translate(-50%,-50%) scale(var(--present-scale,1));transform-origin:center center;box-shadow:none;
     transition:left .28s ease}
-  body.present .present-btn{display:none}
+  body.present .present-bar{display:none}
   /* progressive reveal: hidden only while presenting; deck.js steps .frag-on */
   body.present .frag{opacity:0;visibility:hidden;transition:opacity .25s ease,visibility .25s ease}
   body.present .frag.frag-on{opacity:1;visibility:visible}
@@ -138,7 +139,7 @@
   body.present .frag.frag-on.frag-out,body.present .frag-out{opacity:0;visibility:hidden}
   /* outside present mode (scrolling view, PDF) a slide shows its finished state: data-out parts are gone */
   body:not(.present) [data-out]{display:none}
-  @media print{.present-btn{display:none}}
+  @media print{.present-bar{display:none}}
 
   /* persistent floating nav — hover the left-edge tab to reveal jump links */
   .floatnav{position:fixed;top:50%;left:0;transform:translateY(-50%);z-index:999;display:flex;flex-direction:row-reverse;align-items:stretch}

@@ -85,7 +85,9 @@
     });
     return best;
   }
-  function enter(at) {
+  // full=false fills the browser window only (the Window button, W): reveals
+  // and keys work the same, but macOS never switches to a full-screen Space.
+  function enter(at, full = true) {
     const start = at === undefined ? nearestToViewportCenter() : at;
     on = true;
     document.body.classList.add('present');
@@ -93,7 +95,7 @@
     fit();
     show(start);
     const el = document.documentElement;
-    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    if (full && el.requestFullscreen) el.requestFullscreen().catch(() => {});
   }
   function exit() {
     on = false;
@@ -112,6 +114,13 @@
       if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => exit());
       } else { on ? exit() : enter(); }
+      return;
+    }
+    if ((e.key === 'w' || e.key === 'W') && !e.metaKey && !e.ctrlKey) {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+      on ? exit() : enter(undefined, false);
       return;
     }
     // All four arrows move to the previous/next slide everywhere, not just in
@@ -143,12 +152,20 @@
     if (!document.fullscreenElement && on) exit();
   });
 
+  const bar = document.createElement('div');
+  bar.className = 'present-bar';
+  const win = document.createElement('button');
+  win.className = 'present-btn present-win';
+  win.textContent = '▢ Window';
+  win.title = 'Present in this window, not full screen (W). ←/→ or Space to move, Esc to exit.';
+  win.onclick = () => enter(undefined, false);
   const btn = document.createElement('button');
   btn.className = 'present-btn';
   btn.textContent = '▶ Present';
   btn.title = 'Full-screen present (F). ←/→ or Space to move (one reveal at a time), Esc to exit.';
   btn.onclick = () => enter();
-  document.body.appendChild(btn);
+  bar.append(win, btn);
+  document.body.appendChild(bar);
 
   // Opened as deck.html#present or #present-4: straight into present mode at
   // that slide. Fullscreen needs a user gesture, so it is refused here and the
