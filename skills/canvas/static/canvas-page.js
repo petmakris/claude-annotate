@@ -471,12 +471,19 @@ if (changedBtn) {
   changedBtn.addEventListener('click', function () { setChangedOnly(!changedOnly); });
 }
 
+// Whether the Control key itself is down: a trackpad pinch also arrives as a
+// wheel with ctrlKey, so only the key events tell Ctrl + scroll from a pinch.
+var ctrlHeld = false;
+window.addEventListener('keydown', function (e) { if (e.key === 'Control') ctrlHeld = true; });
+window.addEventListener('keyup', function (e) { if (e.key === 'Control') ctrlHeld = false; });
+window.addEventListener('blur', function () { ctrlHeld = false; });
+
 // The wheel: two fingers on a trackpad pan any way, a mouse wheel pans down
 // (Shift: sideways); a pinch or Ctrl/Cmd + wheel zooms round the pointer.
 canvas.addEventListener('wheel', function (e) {
   e.preventDefault();
   cancelAnimationFrame(anim);
-  var a = M.wheelAction(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey || e.metaKey, e.shiftKey, box.h);
+  var a = M.wheelAction(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey || e.metaKey, e.shiftKey, box.h, ctrlHeld);
   if (a.factor !== 1) {
     setView(M.zoomAt(view, e.clientX - box.left, e.clientY - box.top, M.clampZoom(view.z * a.factor, minZoom(), M.MAX_ZOOM)));
   } else {

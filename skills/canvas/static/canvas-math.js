@@ -31,15 +31,18 @@ var CanvasMath = (function () {
   // One wheel event, as Chromium reports it, turned into a pan (dx, dy, in
   // screen pixels) or a zoom factor. A trackpad pinch arrives as a wheel with
   // ctrlKey; Ctrl or Cmd with a mouse wheel zooms too. Shift turns a mouse
-  // wheel sideways. Lines and pages are scaled to pixels.
-  function wheelAction(deltaX, deltaY, deltaMode, ctrl, shift, pageH) {
+  // wheel sideways. Lines and pages are scaled to pixels. ctrlHeld says the
+  // Control key itself is down (a pinch sets ctrlKey without it): macOS zooms
+  // in on a scroll up then, which Chromium reports as deltaY > 0 under natural
+  // scrolling, so the sign flips; a pinch keeps spread-to-zoom-in.
+  function wheelAction(deltaX, deltaY, deltaMode, ctrl, shift, pageH, ctrlHeld) {
     var unit = deltaMode === 1 ? 16 : deltaMode === 2 ? pageH : 1;
     var dx = deltaX * unit, dy = deltaY * unit;
     if (ctrl) {
       // A pinch sends small deltas many times a second; a mouse notch sends
       // 100 at once. Capping one event keeps a notch to about 1.5x.
       var capped = Math.max(-40, Math.min(40, dy));
-      return { dx: 0, dy: 0, factor: Math.exp(-capped * 0.01) };
+      return { dx: 0, dy: 0, factor: Math.exp((ctrlHeld ? capped : -capped) * 0.01) };
     }
     if (shift && dx === 0) { dx = dy; dy = 0; }
     return { dx: dx, dy: dy, factor: 1 };

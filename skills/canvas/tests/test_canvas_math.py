@@ -37,6 +37,16 @@ def test_the_wheel_pans_any_way_and_zooms_with_ctrl_capped_per_notch():
     assert r[4:] == [math.exp(0.05), math.exp(-0.4), math.exp(0.4)]
 
 
+def test_ctrl_held_on_the_keyboard_zooms_the_way_macos_does_while_a_pinch_keeps_its_way():
+    # A pinch arrives as a wheel with ctrlKey but no Control key down: spreading the fingers
+    # (deltaY < 0) zooms in. With the Control key held, macOS zooms in on a scroll up, which
+    # Chromium reports as deltaY > 0 under natural scrolling: the sign is the other way.
+    r = js("return [M.wheelAction(0, 100, 0, true, false, 800, true).factor,"
+           "M.wheelAction(0, -100, 0, true, false, 800, true).factor,"
+           "M.wheelAction(0, -100, 0, true, false, 800, false).factor];")
+    assert r == [math.exp(0.4), math.exp(-0.4), math.exp(0.4)]
+
+
 def test_a_press_is_a_click_until_it_moves_past_the_slop_more_for_a_finger():
     r = js("return [M.isDrag(0,0,'mouse'), M.isDrag(3,2,'mouse'), M.isDrag(4,0,'mouse'), M.isDrag(4,1,'mouse'),"
            "M.isDrag(6,6,'touch'), M.isDrag(6,6,'mouse'), M.isDrag(10,1,'touch')];")
