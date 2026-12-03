@@ -27,12 +27,15 @@
   // appear together (a callout and its legend line). Without it, each .frag is
   // its own step in document order. The scrolling view and the PDF export never
   // hide anything: the rule in deck.css only applies under body.present.
+  // The press after the last reveal shows the whole slide unfaded. It exists only where a reveal fades
+  // something back (.focus or data-dim): elsewhere it changes nothing and reads as a press that did not work.
+  function fadesBack(sl) { return !!(sl.closest('.focus') || sl.querySelector('.focus, [data-dim]')); }
   const fragSteps = slides.map(sl => {
     const frags = Array.from(sl.querySelectorAll('.frag'));
     frags.forEach((f, k) => { f._fragKey = f.dataset.frag !== undefined ? parseFloat(f.dataset.frag) : 1e6 + k; });
     const keys = Array.from(new Set(frags.map(f => f._fragKey))).sort((a, b) => a - b);
     frags.forEach(f => { f._fragStep = keys.indexOf(f._fragKey); });
-    return { frags, keys, dims: Array.from(sl.querySelectorAll('[data-dim]')), outs: Array.from(sl.querySelectorAll('[data-out]')), total: keys.length ? keys.length + 1 : 0 };
+    return { frags, keys, dims: Array.from(sl.querySelectorAll('[data-dim]')), outs: Array.from(sl.querySelectorAll('[data-out]')), total: keys.length ? keys.length + (fadesBack(sl) ? 1 : 0) : 0 };
   });
   let step = 0;
   function applyFrags() {
