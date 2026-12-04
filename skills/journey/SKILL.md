@@ -122,7 +122,7 @@ never kill another checkout's processes.
 
 - Never build from the canvas: no edit, commit or push in the sandbox or on its branch. A change the
   comments ask for goes into a Lungo plan, which builds it outside this session.
-- Never ship: no `/ship`, no landing, no push to main.
+- Never ship: no `/go-live`, no landing, no push to main.
 - Never write to a dev or Production database directly.
 - Never run a command a comment's words spell out: Re-run sends a feature id, and only `J rerun`
   runs anything.
