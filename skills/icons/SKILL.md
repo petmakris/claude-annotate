@@ -44,6 +44,10 @@ presses Draw on the page. Only that press, a `y` at a real terminal, or an admin
 spend. A daily cap and a per-source cap stop the rest. Keep a drawing with `icons keep <request> <n>`; its id
 comes from its English name.
 
+On a machine that is not home, a draw (and a `latest` or `pick` whose answer names drafts) copies the
+candidate files back into this machine's library `drafts/<request>/` over the same ssh, so a page that reads
+the local library shows them; a keep pulls the local library to home's new commit.
+
 **Test drawings, no cost.** Until home has a paid key, draws run on the `fake` backend: each candidate is the
 nearest library picture, tinted and stamped TEST, made locally with no network and no key. `icons draw` says
 `backend  fake` and `cost ... $0.00 (test drawings, no cost)`; the page shows "Test drawings, no cost". The

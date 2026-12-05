@@ -19,6 +19,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tarfile
 import time
 
 from . import common
@@ -1114,6 +1115,27 @@ def main(argv=None, stdout=None):
         return 130
 
 
+# Forwarded verbs whose answer can point at drafts on home; their files are copied into this machine's library.
+DRAFT_VERBS = ("draw", "latest", "pick")
+
+
+class Tee:
+    """Writes through to `out` and keeps a copy, so the forwarded answer can be read after it streamed."""
+
+    def __init__(self, out):
+        self.out, self.parts = out, []
+
+    def write(self, s):
+        self.parts.append(s)
+        return self.out.write(s)
+
+    def flush(self):
+        self.out.flush()
+
+    def text(self):
+        return "".join(self.parts)
+
+
 def run_forward(verb, argv, cfg, stdout):
     from . import forward
 
@@ -1132,7 +1154,17 @@ def run_forward(verb, argv, cfg, stdout):
         code = forward.run(cfg, verb, args, out=stdout, quiet=True)
         os.unlink(os.path.join(folder, ".icons-manifest.json"))
         return code
-    code = forward.run(cfg, verb, args, out=stdout)
+    tee = Tee(stdout) if verb in DRAFT_VERBS else stdout
+    code = forward.run(cfg, verb, args, out=tee)
+    if code == OK and verb in DRAFT_VERBS:
+        rids = forward.draft_requests(verb, tee.text())
+        try:
+            got = forward.fetch_drafts(cfg, rids, library_root(cfg)) if rids else {}
+            for rid, n in got.items():
+                print("copied %d drawing%s of %s from %s into %s" % (n, "" if n == 1 else "s", rid, cfg["home"],
+                                                                   os.path.join(library_root(cfg), "drafts", rid)), file=sys.stderr)
+        except (IconsError, OSError, tarfile.TarError) as e:
+            print("icons: copying the drafts from %s: %s" % (cfg["home"], getattr(e, "message", e)), file=sys.stderr)
     if code == OK and verb in ("keep", "retire", "restore", "import-lomem", "import-env"):
         from . import upkeep
         try:

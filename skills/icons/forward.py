@@ -7,10 +7,13 @@ same ssh) and its path rewritten in the forwarded line.
 """
 from __future__ import annotations
 
+import io
 import json
 import os
+import re
 import secrets
 import shlex
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -104,6 +107,52 @@ def run(cfg, verb, args, out=None, err=None, popen=None, run_=None, quiet=False)
     if stderr:
         err.write(stderr)
     return code
+
+
+DRAFT_RID = re.compile(r"drafts/(r-[0-9a-f]+)/")
+ANSWER_RID = re.compile(r'(?:"request":\s*"|^request\s+)(r-[0-9a-f]+)', re.M)
+
+
+def draft_requests(verb, text):
+    """The requests whose drafts a forwarded answer points at: a draw's own, and any `drafts/<id>/` it names."""
+    rids = DRAFT_RID.findall(text)
+    if verb == "draw":
+        rids = ANSWER_RID.findall(text) + rids
+    return list(dict.fromkeys(rids))
+
+
+def fetch_drafts(cfg, rids, root, run_=None):
+    """Copy `drafts/<id>/` of each request from home's library into this machine's (tar over the same ssh).
+
+    Readers such as an app's admin page read a candidate from the local library, so a draw made on home must
+    leave its files here too. {request id: number of drawings copied}; a request with no drafts on home is left
+    out, and a member of the archive outside its own folder is refused."""
+    run_ = run_ or subprocess.run
+    lib = remote_word((cfg.get("remote_library") or "~/projects/icons").rstrip("/"))
+    got = {}
+    for rid in rids:
+        folder = "drafts/%s" % rid
+        cmd = ["ssh"] + SSH_OPTS + [cfg["home"], "cd %s && test -d %s && tar -czf - %s" % (lib, folder, folder)]
+        res = run_(cmd, capture_output=True)
+        if res.returncode != 0 or not res.stdout:
+            continue
+        with tarfile.open(fileobj=io.BytesIO(res.stdout), mode="r:gz") as tar:
+            members = tar.getmembers()
+            for m in members:
+                parts = m.name.split("/")
+                if not (m.isfile() or m.isdir()) or parts[:2] != ["drafts", rid] or ".." in parts:
+                    raise IconsError(HOME_FAIL, "refused a draft archive from %s: %s" % (cfg["home"], m.name))
+            dest = os.path.join(root, folder)
+            if os.path.isdir(dest):
+                shutil.rmtree(dest)
+            for m in members:
+                if m.isfile():
+                    target = os.path.join(root, m.name)
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    with tar.extractfile(m) as src, open(target, "wb") as f:
+                        shutil.copyfileobj(src, f)
+            got[rid] = len([m for m in members if m.isfile() and not m.name.endswith(".raw.webp")])
+    return got
 
 
 def ping(cfg, run_=None, timeout=20):

@@ -242,3 +242,88 @@ def test_approve_needs_a_person_at_a_terminal(env):
     item = rq.create("draw", state="awaiting-approval", text="x", n=4)
     code, _, err = run(["approve", item["id"]])
     assert code == 2 and "press Draw on the page" in err
+
+
+FAKE_SSH = r'''#!/usr/bin/env python3
+"""A fake ssh: the program's verbs print the answer the test left; anything else runs in the fake home."""
+import os, subprocess, sys
+args = sys.argv[1:]
+while args and args[0] == "-o":
+    args = args[2:]
+host, remote = args[0], args[1]
+home = os.environ["FAKE_SSH_HOME"]
+if remote.startswith("python3 "):
+    verb = remote.split()[2]
+    hook = os.path.join(home, "on-" + verb)
+    if os.path.exists(hook):
+        subprocess.run(["sh", hook], check=True, stdout=sys.stderr)
+    sys.stdout.write(open(os.path.join(home, "answer-" + verb)).read())
+    sys.exit(0)
+sys.exit(subprocess.run(["sh", "-c", remote], env=dict(os.environ, HOME=home)).returncode)
+'''
+
+
+def fake_ssh(env, monkeypatch):
+    """A fake `ssh` on PATH and its home folder, with the library at ~/projects/icons there."""
+    bin_dir = env["tmp"] / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "ssh").write_text(FAKE_SSH)
+    (bin_dir / "ssh").chmod(0o755)
+    home = env["tmp"] / "hub-home"
+    (home / "projects").mkdir(parents=True)
+    monkeypatch.setenv("PATH", "%s%s%s" % (bin_dir, os.pathsep, os.environ["PATH"]))
+    monkeypatch.setenv("FAKE_SSH_HOME", str(home))
+    mac(env)
+    return home
+
+
+def test_a_forwarded_draw_brings_its_candidate_files_into_this_machines_drafts(env, monkeypatch):
+    home = fake_ssh(env, monkeypatch)
+    drafts = home / "projects" / "icons" / "drafts" / "r-dd2d"
+    drafts.mkdir(parents=True)
+    for n in range(1, 5):
+        (drafts / ("%d.webp" % n)).write_bytes(b"picture %d" % n)
+        (drafts / ("%d.raw.webp" % n)).write_bytes(b"raw %d" % n)
+    cands = [{"n": n, "file": "drafts/r-dd2d/%d.webp" % n, "clear": 0.9, "fake": True} for n in range(1, 5)]
+    (home / "answer-draw").write_text(json.dumps({"request": "r-dd2d", "state": "ready", "candidates": cands}) + "\n")
+    code, out, err = run(["draw", "pocket watch", "--json"])
+    assert code == 0, err
+    assert json.loads(out.strip().splitlines()[-1])["request"] == "r-dd2d"
+    local = os.path.join(env["lib"], "drafts", "r-dd2d")
+    assert sorted(os.listdir(local)) == ["1.raw.webp", "1.webp", "2.raw.webp", "2.webp",
+                                         "3.raw.webp", "3.webp", "4.raw.webp", "4.webp"]
+    assert open(os.path.join(local, "3.webp"), "rb").read() == b"picture 3"
+    assert "copied 4 drawings of r-dd2d from hub" in err
+
+
+def test_a_forwarded_keep_leaves_this_machines_clone_at_the_new_commit(env, monkeypatch, tmp_path):
+    from skills.icons.tests.kit import git_init, git_out
+    home = fake_ssh(env, monkeypatch)
+    hub_lib = home / "projects" / "icons"
+    import shutil
+    shutil.copytree(env["lib"], hub_lib)
+    git_init(hub_lib)
+    shutil.rmtree(env["lib"])
+    subprocess.run(["git", "clone", "-q", str(hub_lib), env["lib"]], check=True)
+    (home / "on-keep").write_text(
+        "cd %s && echo kept > kept.txt && git add kept.txt && git commit -q -m 'keep pocket-watch'\n" % hub_lib)
+    (home / "answer-keep").write_text(json.dumps({"ref": "drawn/pocket-watch", "commit": "abc"}) + "\n")
+    code, out, err = run(["keep", "r-dd2d", "1", "--id", "pocket-watch", "--json"])
+    assert code == 0, err
+    assert git_out(env["lib"], "rev-parse", "HEAD") == git_out(hub_lib, "rev-parse", "HEAD")
+    assert open(os.path.join(env["lib"], "kept.txt")).read() == "kept\n"
+
+
+def test_a_draft_archive_with_a_file_outside_its_own_folder_is_refused(env):
+    import tarfile
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        info = tarfile.TarInfo("drafts/r-dd2d/../../evil.txt")
+        info.size = 4
+        tar.addfile(info, io.BytesIO(b"evil"))
+    answer = subprocess.CompletedProcess([], 0, stdout=buf.getvalue(), stderr=b"")
+    cfg = dict(common.DEFAULTS, home="hub", remote_cli=REMOTE)
+    with pytest.raises(common.IconsError) as e:
+        forward.fetch_drafts(cfg, ["r-dd2d"], env["lib"], run_=lambda cmd, **kw: answer)
+    assert "refused a draft archive from hub: drafts/r-dd2d/../../evil.txt" in e.value.message
+    assert not os.path.exists(os.path.join(env["tmp"], "evil.txt"))
