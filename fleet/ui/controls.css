@@ -67,3 +67,19 @@
 :root .fx-card .fx-b { height: 44px; min-height: 44px; }
 :root .fx-card .fx-folder { height: 44px; min-height: 44px; }
 .fx, #s-filter { align-items: center; }
+
+/* the switch: a choice of two. Track 36 x 20, white knob; green when on (3.2:1 against the page), grey when off. */
+:root { --tgl-on: #28a64c; --tgl-off: #8b93a3; }
+.tgl { display: inline-flex; align-items: center; justify-content: flex-start; flex: none; box-sizing: border-box; height: var(--ctl-h-row); min-width: 36px; padding: 0; background: none; border: 0; border-radius: 99px; cursor: pointer; }
+.tgl-track { position: relative; display: block; width: 36px; height: 20px; border-radius: 99px; background: var(--tgl-off); transition: background-color .16s ease; }
+.tgl-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .16s ease; }
+.tgl[aria-checked="true"] .tgl-track { background: var(--tgl-on); }
+.tgl[aria-checked="true"] .tgl-knob { transform: translateX(16px); }
+.tgl:hover:not(:disabled) .tgl-track { filter: brightness(.94); }
+.tgl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tgl.changed .tgl-track { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+.tgl:disabled { cursor: default; }
+.tgl:disabled .tgl-track { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .tgl-track, .tgl-knob { transition: none; } }
+@media (max-width: 860px) { .tgl { height: var(--ctl-h); min-width: 44px; } }
+@media (min-width: 861px) { .sk-row > .sk-mode-cell { display: flex; align-items: center; } }

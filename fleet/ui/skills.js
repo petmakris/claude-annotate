@@ -199,8 +199,9 @@ function modeSelect(n, cls, cfgIn) {
   const m = rootOf(n), cfg = cfgIn || cfgOf(m);
   if (!cfg || (n.k !== "skill" && !(n.k === "source" && n.kind === "plugin") && !(n.k === "source" && n.kind === "profile plugin dir"))) return null;
   let opts, val, locked = "", orig;
-  if (n.k === "source") {
-    opts = [["on", "On"], ["off", "Off"]]; val = sourceOn(n, cfg) ? "on" : "off"; orig = n.on[cfg.name] ? "on" : "off";
+  if (n.k === "source") {  // a plugin is on or off: a switch, not a menu
+    const on = sourceOn(n, cfg), was = !!n.on[cfg.name], word = "Plugin " + n.t + " for " + cfg.name;
+    return toggleSwitch(word, on, (v) => stagePlugin(n, cfg, v), false, { cls: cls, changed: on !== was, stop: true, tip: on !== was ? "Staged: " + (on ? "on" : "off") : word + (on ? ": on" : ": off") });
   } else {
     const mo = modeOptions(n);
     locked = mo.locked || "";

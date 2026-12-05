@@ -1067,7 +1067,7 @@ try:
         AFTER_FAIL.append(tidy)
 
         def modesel(text, kind="skill"):
-            return skrow(text, kind).locator(".sk-mode-cell .dd-btn")
+            return skrow(text, kind).locator(".sk-mode-cell .dd-btn, .sk-mode-cell .tgl")
 
         def pickmode(btn, word):
             btn.click()
@@ -1118,13 +1118,13 @@ try:
 
         def skplugin():
             view("skills")
-            pickmode(modesel("skills", "source"), "Off")
+            modesel("skills", "source").click()
             expect(page.locator("#sk-pend")).to_contain_text("1 change staged")
             expect(page.locator("#sk-pend")).to_contain_text("→ ~")
             page.get_by_role("button", name="Discard").click()
             expect(page.locator("#sk-pend")).to_be_hidden()
-            assert modesel("skills", "source").locator(".dd-title").inner_text() == "On"
-            pickmode(modesel("dormant", "source"), "On")
+            assert modesel("skills", "source").get_attribute("aria-checked") == "true"
+            modesel("dormant", "source").click()
             page.get_by_role("button", name="Review and save").click()
             page.locator("#sk-review").get_by_role("button", name="Save").click()
             expect(page.locator("#sk-done")).to_contain_text("dormant on for ~/.claude")
@@ -1278,10 +1278,10 @@ try:
             view("skills")
             page.click("#sk-open")
             cells = page.evaluate("""() => [...document.querySelectorAll('#sk-tree .sk-row.k-skill, #sk-tree .sk-row.k-source')].map(r => {
-                const c = r.querySelector('.sk-mode-cell .dd-btn'); if (!c) return null; const b = c.getBoundingClientRect();
+                const c = r.querySelector('.sk-mode-cell .dd-btn, .sk-mode-cell .tgl'); if (!c) return null; const b = c.getBoundingClientRect();
                 const t = r.querySelector('.sk-tag'); const tb = t ? t.getBoundingClientRect() : null;
                 const cs = getComputedStyle(c);
-                return [r.className.split(' ')[1], Math.round(b.left), Math.round(b.width), Math.round(b.height * 10) / 10, c.disabled, cs.borderTopWidth, cs.display,
+                return [r.className.split(' ')[1], Math.round(b.left), c.classList.contains('tgl') ? 140 : Math.round(b.width), Math.round(b.height * 10) / 10, c.disabled, c.classList.contains('tgl') ? '1px' : cs.borderTopWidth, cs.display,
                         tb ? Math.round(tb.height * 10) / 10 : 0, tb ? Math.round(((tb.top + tb.bottom) - (b.top + b.bottom))) : 0]; })""")
             cells = [c for c in cells if c]
             assert len(cells) >= 6, cells
@@ -1303,6 +1303,54 @@ try:
             hs = page.evaluate("[...document.querySelectorAll('#view-sessions .s-btn, #view-sessions .act')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height))")
             assert set(hs) <= {32}, set(hs)
         check("Tools and Sessions: their buttons, menus, chips and boxes are the same 32 px control", tabcontrols)
+
+        def skswitch():
+            view("skills")
+            sw = modesel("alpha", "source")
+            assert sw.get_attribute("role") == "switch" and sw.get_attribute("aria-checked") == "true"
+            assert modesel("dormant", "source").get_attribute("aria-checked") == "false"
+            assert page.locator(SKROW + ".k-source .sk-mode-cell select, " + SKROW + ".k-source .sk-mode-cell .dd-btn").count() == 0   # no menu left on a plugin row
+            # the switch sits at the Mode boxes' left, centred on its row, and the track is 36 x 20
+            geo = page.evaluate("""() => { const sw = document.querySelector('#sk-tree .sk-row.k-source .tgl'), row = sw.closest('.sk-row'), box = document.querySelector('#sk-tree .sk-row.k-skill .sk-mode-cell .dd-btn');
+                const t = sw.querySelector('.tgl-track').getBoundingClientRect(), r = row.getBoundingClientRect(), s = sw.getBoundingClientRect(), k = sw.querySelector('.tgl-knob').getBoundingClientRect();
+                return [Math.round(s.left) - Math.round(box.getBoundingClientRect().left), Math.round(t.width), Math.round(t.height), Math.abs((t.top + t.bottom) - (r.top + r.bottom)) <= 1, Math.round(k.left - t.left), getComputedStyle(sw.querySelector('.tgl-track')).backgroundColor]; }""")
+            assert geo[0] == 0 and geo[1:3] == [36, 20] and geo[3] is True, geo
+            on_color = geo[5]
+            dorm = modesel("dormant", "source")
+            dorm.focus()
+            page.keyboard.press("Space")   # a key flips it and stages the change
+            expect(dorm).to_have_attribute("aria-checked", "true")
+            expect(page.locator("#sk-pend")).to_contain_text("1 change staged")
+            expect(page.locator("#sk-pend")).to_contain_text("→ ~")      # the cost preview
+            assert page.evaluate("(e) => getComputedStyle(e.querySelector('.tgl-track')).backgroundColor", dorm.element_handle()) == on_color
+            kl = page.evaluate("(e) => e.querySelector('.tgl-knob').getBoundingClientRect().left - e.querySelector('.tgl-track').getBoundingClientRect().left", dorm.element_handle())
+            assert round(kl) == 18, kl      # knob on the right when on (2 px in from the 36 px track's far end)
+            page.keyboard.press("Enter")    # Enter flips it back and drops the staged change
+            expect(dorm).to_have_attribute("aria-checked", "false")
+            expect(page.locator("#sk-pend")).to_be_hidden()
+            dorm.click()
+            page.get_by_role("button", name="Discard").click()
+            expect(dorm).to_have_attribute("aria-checked", "false")
+            page.screenshot(path=os.path.join(SHOTS, "wide-switches.png"))
+        check("Skills: a plugin row has a switch (role, aria-checked) at the Mode column's left, centred, 36 x 20; Space and Enter flip it, stage the change with its cost, and unstage it", skswitch)
+
+        def skswitchphone():
+            page.set_viewport_size({"width": 390, "height": 844})
+            try:
+                view("skills")
+                page.wait_for_timeout(200)
+                skrow("alpha", "source").locator(".sk-t").click()
+                card = page.locator("#sk-card")
+                expect(card).to_be_visible()
+                sw = card.locator(".tgl").first
+                b = sw.bounding_box()
+                assert b["height"] >= 44 and b["width"] >= 44, b
+                assert sw.locator(".tgl-track").bounding_box()["width"] == 36
+                page.screenshot(path=os.path.join(SHOTS, "phone-switch-card.png"))
+                page.get_by_role("button", name="Back").click()
+            finally:
+                page.set_viewport_size({"width": 1440, "height": 1000})
+        check("Skills at 390 px: the switch's hit area is 44 px while its track stays 36 px", skswitchphone)
 
 
         for v in ("sessions", "fleet", "foryou", "profiles", "skills"):

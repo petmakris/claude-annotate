@@ -548,6 +548,26 @@ function dropdown(label, value, options, onPick, disabled, lead, more) {
   return box;
 }
 
+// A switch for a choice of two, on or off: a pill track and a round knob. A real control (role="switch", aria-checked): a click, Space or
+// Enter flips it, a locked one shows its state and cannot move. `more`: { cls, tip, changed, stop }.
+function toggleSwitch(label, on, onChange, disabled, more) {
+  more = more || {};
+  const btn = el("button", { type: "button", class: "tgl" + (more.cls ? " " + more.cls : "") + (more.changed ? " changed" : ""), role: "switch", "aria-checked": String(!!on),
+    "aria-label": label, title: more.tip || label, disabled: !!disabled }, el("span", { class: "tgl-track" }, el("span", { class: "tgl-knob" })));
+  btn.addEventListener("click", (e) => {
+    if (more.stop) e.stopPropagation();
+    if (btn.disabled) return;
+    const home = btn.closest("#sk-tree, #sk-pane, #sk-card"), had = document.activeElement === btn;
+    onChange(btn.getAttribute("aria-checked") !== "true");
+    if (had && !btn.isConnected && home) {  // the list was drawn again: keep the keyboard on the same switch
+      const again = [...home.querySelectorAll(".tgl")].find((x) => x.getAttribute("aria-label") === label);
+      if (again) again.focus({ preventScroll: true });
+    }
+  });
+  if (more.stop) for (const t of ["keydown", "dblclick"]) btn.addEventListener(t, (e) => e.stopPropagation());
+  return btn;
+}
+
 function sourceLine(s) {
   if (s.kind === "here") return [el("span", {}, "New sessions here run"), chip(s.profile), el("span", { class: "dim" }, "set in this folder")];
   if (s.kind === "inherited" && s.profile) return [el("span", {}, "New sessions here run"), chip(s.profile), el("span", { class: "dim" }, "inherited from "), el("code", {}, s.from)];
