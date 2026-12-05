@@ -129,7 +129,7 @@ Every row in a list carries `observed`:
 - `kind_of` also reads `worker_prompts` in `sessions.json`: how a script's one-shot call starts its prompt. A row whose
   first prompt starts so is a `worker`.
 - A later journal entry may move a `chat` row to `job` or `worker` (a name a worker rule matches often arrives after
-  the start), never the other way. `fleet index reclassify [--apply]`, on the hub, refiles the chat rows the rules
+  the start), never the other way. `fleet session reclassify [--apply]`, on the hub, refiles the chat rows the rules
   now call a job or a worker.
 - A take refuses `job` and `worker` rows: they can be read, never taken.
 
