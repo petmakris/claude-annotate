@@ -32,8 +32,10 @@ def jread(path):
 def git_init(path):
     run = lambda *a: subprocess.run(["git", "-C", path] + list(a), check=True, capture_output=True)  # noqa: E731
     run("init", "-q", ".")
+    run("config", "user.email", "t@t")  # the page's own commit runs in this repo too, under a HOME with no identity
+    run("config", "user.name", "t")
     run("add", "-A")
-    run("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init")
+    run("commit", "-qm", "init")
 
 
 def op(name, **kw):
