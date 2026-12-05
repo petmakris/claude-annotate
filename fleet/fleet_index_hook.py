@@ -115,6 +115,9 @@ def entry_for(hook, *, environ, fleet_home, machine, rules, now=None):
         fields["name"], fields["name_source"] = name, src
     if is_job:
         fields["kind"] = "job"
+    elif environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli":
+        # `claude -p`: a script's one-shot call (Lungo's model picker, card writer), never a chat a person typed
+        fields["kind"] = "worker"
     else:
         fields["kind"] = fleet_sessions.kind_of(fields.get("name"), cwd, _sessions_rules(fleet_home))
     if cwd and len(cwd) <= store.LIMITS["cwd"]:

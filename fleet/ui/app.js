@@ -58,6 +58,17 @@ function ago(t, now) {
   if (s < 86400) return Math.floor(s / 3600) + " h ago";
   return Math.floor(s / 86400) + " d ago";
 }
+// Text with its http(s) links as anchors that open in a new tab; everything else stays text.
+function linkify(text) {
+  const out = [];
+  let last = 0;
+  for (const m of String(text || "").matchAll(/https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/g)) {
+    out.push(text.slice(last, m.index), el("a", { href: m[0], target: "_blank", rel: "noopener" }, m[0]));
+    last = m.index + m[0].length;
+  }
+  out.push(String(text || "").slice(last));
+  return out;
+}
 const when = (t) => (t ? new Date(t * 1000).toLocaleString() : "");
 
 function copy(text, btn) {
@@ -293,7 +304,7 @@ const fymsg = (text, bad) => flash("fy-msg", text, bad);
 function setBadge(n) {
   const b = document.querySelector('#tabs button[data-view="foryou"]');
   if (!b) return;
-  b.replaceChildren(sicon(VIEW_ICONS.foryou), "For you", n ? el("span", { class: "badge", "aria-label": n + " waiting for you" }, String(n)) : "");
+  b.replaceChildren(sicon(VIEW_ICONS.foryou), el("span", { class: "w" }, "For you"), n ? el("span", { class: "badge", "aria-label": n + " waiting for you" }, String(n)) : "");
   document.title = n ? "(" + n + ") Fleet" : "Fleet";
 }
 
@@ -302,7 +313,7 @@ function lungoItem(i, now) {  // read from Lungo when the page loaded; acted on 
     el("div", { class: "fy-head" }, el("span", { class: "kind k-lungo" }, i.lungo_kind || i.attention),
       el("strong", {}, i.title), machineTag(i.machine),
       i.created_at ? el("span", { class: "dim", title: when(i.created_at) }, ago(i.created_at, now)) : null),
-    el("div", { class: "msg-body" }, i.body),
+    el("div", { class: "msg-body" }, linkify(i.body)),
     el("div", { class: "fy-reply" }, "From Lungo (job " + i.job + "). Act on it in Lungo."));
 }
 
@@ -313,7 +324,7 @@ function fyItem(i, now) {
   const kids = [el("div", { class: "fy-head" }, el("span", { class: "kind k-" + i.kind }, kind),
     el("strong", {}, i.sender), SELF.machine && i.machine !== SELF.machine ? machineTag(i.machine) : null,
     el("span", { class: "dim", title: when(i.created_at) }, ago(i.created_at, now))),
-    el("div", { class: "msg-body" }, i.body)];
+    el("div", { class: "msg-body" }, linkify(i.body))];
   if (done) { kids.push(el("div", { class: "fy-reply" }, i.reply ? "You answered: " + i.reply : "Dismissed")); return el("li", { class: "fy-item done" }, kids); }
   const input = el("textarea", { rows: "2", class: "h-input", "aria-label": "Your answer to " + i.sender, placeholder: i.kind === "ask" ? "Your answer" : "Reply to " + i.sender + " (optional)" });
   input.value = Y.drafts.get(i.ref) || "";
@@ -727,7 +738,7 @@ const pickLine = (r) => "@claude pick --open " + r.key;
 const mInfo = (r) => ((S.data && S.data.machines) || {})[r.machine] || {};
 const isStale = (r) => mInfo(r).reachable === false;
 const label = (r) => (r.name ? r.name : hiddenRow(r) ? "work session" : (r.first_prompt || "(no prompt yet)").slice(0, 30) + ((r.first_prompt || "").length > 30 ? "…" : ""));
-const seenText = (r) => (isLive(r) ? "now" : r.updated ? ago(r.updated, S.data.as_of * 1000) : "");
+const seenText = (r) => (r.updated ? ago(r.updated, S.data.as_of * 1000) : "");
 const onPhone = (r) => String(r.owner).startsWith("phone:");
 const ownerText = (r) => (onPhone(r) ? "phone" : r.owner);
 
@@ -850,7 +861,8 @@ function sessionRow(r) {
     el("div", { class: "s-c", "data-col": "state", title: stateTip(r) }, dot),
     nameCell,
     el("div", { class: "s-c", "data-col": "machine", title: stale ? r.machine + " not answering" + (mInfo(r).as_of ? ", read " + hhmm(mInfo(r).as_of) : "") : "The transcript is on " + r.machine }, chip(r.machine)),
-    el("div", { class: "s-c", "data-col": "owner", title: "Owned by " + r.owner }, chip(ownerText(r), onPhone(r) ? "" : "ghost")),
+    r.owner === r.machine ? el("div", { class: "s-c none", "data-col": "owner", title: "Owned by " + r.machine + ", where its transcript is" }, "–")
+      : el("div", { class: "s-c", "data-col": "owner", title: "Owned by " + r.owner }, chip(ownerText(r), onPhone(r) ? "" : "ghost")),
     slot("where", where, where ? "Runs in " + where : "Not running anywhere"),
     slot("folder", hiddenRow(r) ? "" : homeless(r.cwd), hiddenRow(r) ? "A work session: its folder stays on its own machine" : r.cwd),
     slot("seen", seenText(r), r.updated ? when(r.updated) : ""),
@@ -1006,7 +1018,7 @@ async function loadMachines() {
     const d = await getJSON("/api/machines");
     S.machines = d.machines; S.self = d.self;
     const tab = document.querySelector('#tabs button[data-view="profiles"]');
-    if (tab) tab.replaceChildren(sicon(VIEW_ICONS.profiles), "Profiles on " + d.self);
+    if (tab) { tab.replaceChildren(sicon(VIEW_ICONS.profiles), el("span", { class: "w" }, "Profiles on " + d.self)); tab.title = "Profiles on " + d.self; }
     document.getElementById("p-where").textContent = "Folders on " + d.self;
     renderSessions();
   } catch (e) { smsg("Machines: " + e.message, true); }
@@ -1108,7 +1120,7 @@ function start() {
   initProfiles();
   initTodoForm();
   const tabs = document.getElementById("tabs");
-  VIEWS.forEach((v) => tabs.append(el("button", { type: "button", "data-view": v.id }, sicon(VIEW_ICONS[v.id]), v.label)));
+  VIEWS.forEach((v) => tabs.append(el("button", { type: "button", "data-view": v.id, title: v.label, "aria-label": v.label }, sicon(VIEW_ICONS[v.id]), el("span", { class: "w" }, v.label))));
   tabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.view; }));
   addEventListener("hashchange", () => showView(location.hash.slice(1)));
   showView(location.hash.slice(1));

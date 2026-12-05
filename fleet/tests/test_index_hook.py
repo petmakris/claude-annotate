@@ -60,6 +60,14 @@ def test_a_detached_job_is_kind_job_named_by_its_detach_name_unless_interactive(
     assert chat["fields"]["kind"] == "chat" and "name" not in chat["fields"]
 
 
+def test_a_print_mode_call_is_a_worker_and_a_typed_session_a_chat(index_env):
+    fh = str(index_env / "fleet")
+    payload = {"session_id": sid(4), "hook_event_name": "SessionStart", "cwd": "/home/me/app"}
+    assert entry(payload, fh, CLAUDE_CODE_ENTRYPOINT="sdk-cli")["fields"]["kind"] == "worker"
+    assert entry(payload, fh, CLAUDE_CODE_ENTRYPOINT="cli")["fields"]["kind"] == "chat"
+    assert entry(payload, fh, CLAUDE_CODE_ENTRYPOINT="claude-desktop")["fields"]["kind"] == "chat"
+
+
 def test_a_resumed_session_the_machine_does_not_know_journals_epoch_0(index_env):
     fh = str(index_env / "fleet")
     e = entry({"session_id": sid(3), "hook_event_name": "SessionStart", "source": "resume"}, fh)

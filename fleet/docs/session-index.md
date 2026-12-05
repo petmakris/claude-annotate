@@ -123,6 +123,7 @@ Every row in a list carries `observed`:
 - `voice`: only a Claude Voice server writes it.
 - `job`: `CLAUDE_DETACH_NAME` is set and `CLAUDE_CODE_ENTRYPOINT` is not `cli`. An interactive session wins, as in
   the registry.
+- `worker`: `CLAUDE_CODE_ENTRYPOINT` is `sdk-cli`, a `claude -p` call a script made, such as Lungo's model picker.
 - Otherwise `fleet_sessions.kind_of(name, cwd, rules)` decides `worker`, `job` or `chat`, with the rules of
   `$FLEET_HOME/sessions.json`.
 - A take refuses `job` and `worker` rows: they can be read, never taken.
