@@ -54,7 +54,7 @@ def keys(svg: str) -> list[str]:
 def test_a_map_without_keys_is_drawn_exactly_as_before_and_keys_only_add_the_attribute():
     plain, keyed = map_svg.render(MAP, "m1"), map_svg.render(MAP, "m1", keyed=True)
     assert "data-key" not in plain
-    assert re.sub(r' data-key="[^"]*"', "", keyed) == plain
+    assert re.sub(r' data-(?:key|ends)="[^"]*"', "", keyed) == plain
 
 
 def test_every_drawn_part_of_a_keyed_map_carries_the_key_of_its_zone_box_or_arrow():
@@ -87,7 +87,7 @@ def test_a_key_is_escaped_like_every_other_word_of_the_spec():
 def test_a_sequence_without_keys_is_drawn_exactly_as_before_and_keyed_names_its_steps_and_actors():
     plain, keyed = sequence_svg.render(SEQ, "s1"), sequence_svg.render(SEQ, "s1", keyed=True)
     assert "data-key" not in plain
-    assert re.sub(r' data-key="[^"]*"', "", keyed) == plain
+    assert re.sub(r' data-(?:key|ends)="[^"]*"', "", keyed) == plain
     assert keys(keyed) == ["actor:p", "actor:s", "actor:c", "step:s1", "step:s2", "step:s3", "step:s4"]
     # an actor's head, its name, its role and its lifeline
     assert len(re.findall(r'data-key="actor:p"', keyed)) == 4

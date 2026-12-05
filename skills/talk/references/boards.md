@@ -24,7 +24,7 @@ The core guide (`SKILL.md`) says which board to pick and shows one example each.
 - The box a route step arrives at is said with it, and the parts the request has not reached yet are faint.
 - An answer that never names a route step leaves the route alone.
 - Verbs: `[[next]]`, `[[all]]`, `[[+ box ask]]`, `[[+ zone 0]]` (a zone by its place in `zones`, from 0), `[[+ route 2]]` and `[[+ ask->svc]]` (a structure arrow by its two boxes).
-- Points: `[[point: box ask]]`, `[[point: zone 0]]`, `[[point: route 2]]`. A map has no `edge a->b` point (that is a flowchart's): point at the box the arrow ends in, or at its `route N`. A map point of any other form is refused with a `board:` line naming these three.
+- Points: `[[point: box ask]]`, `[[point: zone 0]]`, `[[point: route 2]]`. `route N` is the route arrow's step `r`, or its badge `n` when it has no `r`, so with only `n` set `route 3` is the arrow badged 3. A map has no `edge a->b` point (that is a flowchart's): point at the box the arrow ends in, or at its `route N`. A map point of any other form is refused with a `board:` line naming these three.
 - The reader can tap any part shown for Ask about this and Play from here.
 
 ## Sequence

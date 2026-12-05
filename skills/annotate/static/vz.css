@@ -93,7 +93,8 @@ svg.vz .n { font-size: 12.5px; font-weight: 700; fill: var(--vz-blue); text-anch
    the whole structure, and no route. */
 svg.vz:not(.mode-route) [data-route] { display: none }
 svg.vz.mode-route [data-base]:not([data-r]) { display: none }
-svg.vz.mode-route [data-p]:not([data-r]):not([data-route]) { opacity: .28 }
+svg.vz.mode-route [data-p]:not([data-r]):not([data-route]):not(.r-on) { opacity: .28 }
+svg.vz.mode-route .r-on { opacity: 1 }
 svg.vz [data-p] { transition: opacity .45s ease }
 svg.vz [data-p].fut { opacity: 0 }
 svg.vz.outline rect.bx.fut, svg.vz.outline rect.zone.fut { opacity: 1; fill: none; stroke: var(--vz-line); stroke-width: 1.2; stroke-dasharray: 4 4 }

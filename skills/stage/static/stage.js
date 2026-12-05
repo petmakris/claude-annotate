@@ -915,8 +915,19 @@ function layoutVzMap(box, scene, n) {
   if (svg.dataset.vz === "graph") layoutGraph(box, svg, frame, n < scene.rest);
   const pointed = svg.classList.contains("tall") && n < scene.rest ? ["before", "after"].find((m) => (frame.focus || []).includes("mode:" + m)) : null;
   const on = svg.querySelector('marker[id$="-on"]')?.id, said = [];
+  // a box the request has reached (an end of a route step shown so far) keeps its full colour, whether or not the spec gave
+  // it a step `r`; a zone does while any box it holds does
+  const reached = new Set();
+  if (at !== null) {
+    for (const a of svg.querySelectorAll("[data-route][data-ends]")) {
+      if (a.dataset.key?.startsWith("route:") && +a.dataset.key.slice(6) <= at) for (const id of a.dataset.ends.split(" ")) reached.add(id);
+    }
+  }
   for (const el of svg.querySelectorAll("[data-key]")) {
     const now = cur.has(el.dataset.key);
+    const id = el.dataset.key.startsWith("box:") ? el.dataset.key.slice(4) : null;
+    const lit = now || (id !== null && reached.has(id)) || (el.dataset.ends !== undefined && !el.dataset.route && el.dataset.ends.split(" ").some((i) => reached.has(i)));
+    el.classList.toggle("r-on", at !== null && lit);
     el.classList.toggle("now", now);
     el.classList.toggle("r-later", at !== null && el.dataset.r !== undefined && +el.dataset.r > at);  // the request is not there yet
     if (now) said.push(el);

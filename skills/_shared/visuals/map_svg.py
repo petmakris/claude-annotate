@@ -511,18 +511,27 @@ def _route(a: dict, A: _Box, B: _Box, g: _Grid, lanes: dict, taken: list[Seg] | 
     cand: list[tuple[str, list[Pt]]] = []
     lo, hi = max(A.y, B.y), min(A.btm, B.btm)
     lx, hx = max(A.x, B.x), min(A.r, B.r)
+    # a straight run first on the middle line, then beside it (14 px apart) while the boxes face each other there
+    # and an arrow already drawn does not lie on it
+    slide = [0.0] + [d * k for k in (1, 2) for d in (14.0, -14.0)]
     if hi - lo >= 24:
-        y = (lo + hi) / 2 + off_a
-        if B.x >= A.r:
-            cand.append(("straight", [(A.r, y), (B.x - ARROW_GAP, y)]))
-        elif B.r <= A.x:
-            cand.append(("straight", [(A.x, y), (B.r + ARROW_GAP, y)]))
+        for d in slide:
+            y = (lo + hi) / 2 + off_a + d
+            if d and not (lo + 8 <= y <= hi - 8):
+                continue
+            if B.x >= A.r:
+                cand.append(("straight", [(A.r, y), (B.x - ARROW_GAP, y)]))
+            elif B.r <= A.x:
+                cand.append(("straight", [(A.x, y), (B.r + ARROW_GAP, y)]))
     if hx - lx >= 24:
-        x = (lx + hx) / 2 + off_a
-        if B.y >= A.btm:
-            cand.append(("straight", [(x, A.btm), (x, B.y - ARROW_GAP)]))
-        elif B.btm <= A.y:
-            cand.append(("straight", [(x, A.y), (x, B.btm + ARROW_GAP)]))
+        for d in slide:
+            x = (lx + hx) / 2 + off_a + d
+            if d and not (lx + 8 <= x <= hx - 8):
+                continue
+            if B.y >= A.btm:
+                cand.append(("straight", [(x, A.btm), (x, B.y - ARROW_GAP)]))
+            elif B.btm <= A.y:
+                cand.append(("straight", [(x, A.y), (x, B.btm + ARROW_GAP)]))
 
     right, down = B.cx > A.cx, B.cy > A.cy
     ax, ay = (A.r if right else A.x), A.cy + off_a
@@ -560,6 +569,23 @@ def _route(a: dict, A: _Box, B: _Box, g: _Grid, lanes: dict, taken: list[Seg] | 
         named = [c for c in pool if c[0] == want]
         if named:
             pick = min(named, key=lambda c: (crossings(c[1]), _length(c[1])))
+    mine = (taken or []) if a.get("layer", "base") == "route" else []   # a route is the one thing drawn over the structure: its arrows each keep a line
+    if pick is None:
+        # each arrow keeps a line of its own: a way that runs along an arrow already drawn is a last resort
+        pick = next(((n, p, None) for n, p in cand if clear(p) and not _shares(p, mine)), None)
+    if pick is None:
+        ok = sorted((c for c in chan if clear(c[1]) and not _shares(c[1], mine)),
+                    key=lambda c: (sum(_crosses(sg, t) for sg in zip(c[1], c[1][1:]) for t in mine), _length(c[1])))
+        pick = ok[0] if ok else None
+    walk = [o for o in (A, B) if o.parent is None]
+    if pick is None and mine:
+        # nothing clear that has a line of its own: the cheapest way round, any number of turns, if it has one
+        found = _grid_route(A, B, g, lanes, off_a, off_b, blockers, walk, mine)
+        if found is not None and not _shares(found, mine):
+            return found
+        lanes_after = found
+    else:
+        lanes_after = None
     if pick is None:
         pick = next(((n, p, None) for n, p in cand if clear(p)), None)
     if pick is None:
@@ -568,14 +594,29 @@ def _route(a: dict, A: _Box, B: _Box, g: _Grid, lanes: dict, taken: list[Seg] | 
     if pick is None:
         # no single-gap route is clear (a box stands between, or a caption lies in the gap): search the lines
         # between the boxes for the cheapest way round, any number of turns
-        walk = [o for o in (A, B) if o.parent is None]
-        found = _grid_route(A, B, g, lanes, off_a, off_b, blockers, walk, taken or [])
+        found = lanes_after if lanes_after is not None else _grid_route(A, B, g, lanes, off_a, off_b, blockers, walk, taken or [])
         if found is not None:
             return found
         pick = (cand[0][0], cand[0][1], None) if cand else ("line", [(A.cx, A.cy), (B.cx, B.cy)], None)
     if pick[2] is not None:
         lanes[pick[2]] = lanes.get(pick[2], 0) + 1
     return pick[1]
+
+
+def _shares(pts: list[Pt], others: list[Seg]) -> bool:
+    """A run of `pts` lies along a run of `others` (the same line, more than 2 px in common). Two runs that start or
+    end at the very same point do not count: `_spread` moves those apart."""
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        for (x3, y3), (x4, y4) in others:
+            if {(x1, y1), (x2, y2)} & {(x3, y3), (x4, y4)}:
+                continue
+            if abs(y1 - y2) < 0.5 and abs(y3 - y4) < 0.5 and abs(y1 - y3) < 1:
+                if min(max(x1, x2), max(x3, x4)) - max(min(x1, x2), min(x3, x4)) > 2:
+                    return True
+            elif abs(x1 - x2) < 0.5 and abs(x3 - x4) < 0.5 and abs(x1 - x3) < 1:
+                if min(max(y1, y2), max(y3, y4)) - max(min(y1, y2), min(y3, y4)) > 2:
+                    return True
+    return False
 
 
 def _lane(coord: float, k: int) -> float:
@@ -786,10 +827,13 @@ def _badge_at(pts: list[Pt]) -> Pt:
 
 # ---------------------------------------------------------------- drawing
 
-def _attrs(b: Any = None, r: Any = None, *, base: bool = False, route: bool = False, key: str = "") -> str:
+def _attrs(b: Any = None, r: Any = None, *, base: bool = False, route: bool = False, key: str = "",
+           ends: list[str] | None = None) -> str:
     out = ' data-p="1"'
     if key:
         out += f' data-key="{escape(key, quote=True)}"'
+        if ends:    # the boxes a route arrow joins or a zone holds: the stage keeps those in the light while the route runs
+            out += f' data-ends="{escape(" ".join(ends), quote=True)}"'
     if b is not None:
         out += f' data-b="{int(b)}"'
     if r is not None:
@@ -824,14 +868,23 @@ def _markers(uid: str) -> str:
         for k, c in heads) + "</defs>"
 
 
+def route_step(a: dict[str, Any]) -> int:
+    """The route step a route arrow belongs to: its `r`, else its badge number `n` (so `route 3` lights the arrow
+    badged 3, as the docs say), else 1."""
+    for k in ("r", "n"):
+        if a.get(k) is not None:
+            return int(a[k])
+    return 1
+
+
 def arrow_keys(spec: dict[str, Any]) -> list[str]:
     """Each arrow's key, in spec order: a structure arrow is ``edge:<from>-><to>#<n>`` (the n-th from that box to
-    that one, counted from 0), a route arrow ``route:<r>``, the route step it belongs to (1 when it has none)."""
+    that one, counted from 0), a route arrow ``route:<r>``, the route step it belongs to (its ``r``, else its badge ``n``, else 1)."""
     seen: dict[tuple[str, str], int] = {}
     out = []
     for a in spec.get("arrows") or []:
         if a.get("layer", "base") == "route":
-            out.append(f"route:{a['r'] if a.get('r') is not None else 1}")
+            out.append(f"route:{route_step(a)}")
         else:
             pair = (a["from"], a["to"])
             out.append(f"edge:{pair[0]}->{pair[1]}#{seen.get(pair, 0)}")
@@ -871,7 +924,7 @@ def _draw(spec: dict, uid: str, g: _Grid, keyed: bool = False, report: dict | No
         y1 = max(b.btm for b in mem) + ZONE_FOOT - 4
         zr = z.get("r", min((g.boxes[m].spec["r"] for m in z["boxes"] if g.boxes[m].spec.get("r") is not None), default=None))
         zb = z.get("b", min((g.boxes[m].spec["b"] for m in z["boxes"] if g.boxes[m].spec.get("b") is not None), default=None))
-        att = _attrs(zb, zr, key=f"zone:{zi}" if keyed else "")
+        att = _attrs(zb, zr, key=f"zone:{zi}" if keyed else "", ends=list(z["boxes"]))
         zone_edges += [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1))]
         out.append(f'<rect class="{_cls("zone", z.get("tone", "plain"))}" x="{x0:.0f}" y="{y0:.0f}" width="{x1 - x0:.0f}" height="{y1 - y0:.0f}" rx="10"{att}/>')
         for i, ln in enumerate(lines):
@@ -931,7 +984,7 @@ def _draw(spec: dict, uid: str, g: _Grid, keyed: bool = False, report: dict | No
     for n, ((a, pts), key) in enumerate(zip(routed, keys)):
         tone = a.get("tone", "plain")
         route = a.get("layer", "base") == "route"
-        att = _attrs(a.get("b"), a.get("r"), base=not route, route=route, key=key)
+        att = _attrs(a.get("b"), a.get("r"), base=not route, route=route, key=key, ends=[a["from"], a["to"]] if route else None)
         d = "M" + " L".join(f"{x:.0f},{y:.0f}" for x, y in pts)
         out.append(f'<path class="{_cls("ar", tone, "dash" if a.get("dash") else "")}" d="{d}" marker-end="url(#{uid}-{MARK[tone]})"{att}/>')
         badge = None
