@@ -2,6 +2,7 @@
    with a chevron), a text box and a toggle chip share one height, radius, border, type and icon size; a control in a
    table row uses the smaller row height. Idle controls have no shadow (an open menu has one); hover is a tint and a
    stronger border; focus is the page's accent ring. */
+[hidden] { display: none !important; }  /* a control's display must never show what the page hid */
 :root {
   --ctl-h: 32px; --ctl-h-row: 24px; --ctl-r: 8px; --ctl-fs: 13px; --ctl-fw: 500; --ctl-ic: 16px; --ctl-ls: -.006em;
   --ctl-bd: color-mix(in srgb, var(--dim) 28%, var(--line));
@@ -83,3 +84,4 @@
 @media (prefers-reduced-motion: reduce) { .tgl-track, .tgl-knob { transition: none; } }
 @media (max-width: 860px) { .tgl { height: var(--ctl-h); min-width: 44px; } }
 @media (min-width: 861px) { .sk-row > .sk-mode-cell { display: flex; align-items: center; } }
+.sk-acctrow .tgl { justify-self: start; }
