@@ -317,16 +317,20 @@ code { font-family: var(--mono); font-size: 13px; }
 .s-dot.ok { background: var(--ok); } .s-dot.warn { background: var(--warn); } .s-dot.bad { background: var(--bad); }
 .s-dot.dimc { background: var(--dim); } .s-dot.none { background: none; border: 1.5px solid var(--dim); }
 .s-list { --cols: 28px minmax(150px, 1.5fr) 92px 92px 60px minmax(90px, 1.2fr) 76px 40px 40px 136px; }
-.s-row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 0 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); cursor: pointer; min-width: 0; }
+.s-row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 0 12px; min-height: 44px; padding: 5px 16px; border-bottom: 1px solid var(--line); cursor: pointer; min-width: 0; font-size: 14px; line-height: 20px; }
 .s-row:not(.s-head):hover { background: color-mix(in srgb, var(--chip) 60%, var(--card)); }
 .s-row.stale:not(.s-head) { opacity: .65; }
-.s-head { cursor: default; padding-top: 6px; padding-bottom: 6px; font-size: 12px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--dim); background: var(--chip); }
+.s-head { cursor: default; min-height: 32px; padding-top: 6px; padding-bottom: 6px; font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--dim); background: var(--chip); }
 .s-c { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s-c.none { color: var(--dim); opacity: .6; }
 .s-name { font-weight: 600; }
 .s-name.standin { font-weight: 400; color: var(--dim); }
 .s-name .s-rename { width: 100%; }
-.s-c[data-col="folder"], .s-c[data-col="seen"] { color: var(--dim); font-size: 13.5px; }
+.s-row:not(.s-head) :is(.s-c[data-col="where"], .s-c[data-col="folder"], .s-c[data-col="seen"]) { color: var(--dim); }
+.s-c[data-col="seen"] { font-variant-numeric: tabular-nums; }
+.s-c[data-col="machine"] { display: flex; align-items: center; }
+.s-row .mach { font-size: inherit; font-weight: 500; line-height: 24px; }
+.s-row .mach img { width: 24px; height: 24px; }
 .s-acts { display: flex; gap: 6px; justify-content: flex-start; overflow: visible; }
 .s-split { position: relative; display: inline-flex; }
 .s-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 10px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-size: 13.5px; white-space: nowrap; }
@@ -410,8 +414,8 @@ code { font-family: var(--mono); font-size: 13px; }
 .fx-folder.on { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
 .fx-folder .ic { width: 16px; height: 16px; }
 .fx-sel { min-height: 34px; max-width: 260px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
-.fx-clear { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; color: var(--dim); background: none; border: 1px dashed var(--line); border-radius: 10px; cursor: pointer; font-size: 13.5px; }
-.fx-clear:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); border-style: solid; }
+.fx-clear { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; color: var(--dim); background: var(--card); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-size: 13.5px; white-space: nowrap; }
+.fx-clear:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
 .fx-clear:disabled { opacity: .45; cursor: default; }
 .fx-clear .ic { width: 16px; height: 16px; }
 #s-fbtn { display: none; align-items: center; gap: 6px; }
@@ -445,8 +449,11 @@ code { font-family: var(--mono); font-size: 13px; }
 /* The filter pictures (ui/filter-*.webp) and the menus beside the search box. */
 .fx-img { width: 22px; height: 22px; flex: none; object-fit: contain; }
 .fx-menus { display: contents; }
+.fx-dd { display: inline-flex; }  /* level with the buttons beside it; before the phone rule that hides the menus */
 .fx-menus .fx-sel { max-width: 170px; }
 #s-filter #s-q { min-width: 0; }
+#s-filter { border-bottom: 0; padding-bottom: 8px; }
+@media (max-width: 720px) { #s-filter { padding-bottom: 12px; } }
 @media (max-width: 720px) { .fx-menus > * { display: none; } }
 .fx { gap: 8px 10px; }
 .fx-b { gap: 6px; padding: 4px 9px; }

@@ -1060,7 +1060,7 @@ const ROW_FACETS = ["machine", "kind", "state"];  // the button groups on the fi
 function fxMenu(label, value, options, set, lead) {
   const box = dropdown(label, value, options, (v) => { set(v); saveFilters(); S.shown = SHOW_STEP; renderSessions(); }, false, lead);
   box.classList.add("fx-dd");
-  if (value) box.classList.add("on");
+  if (value && value !== "*") box.classList.add("on");  // "*" is every account: nothing is narrowed
   return box;
 }
 function menuOf(id, kids) {  // a facet's buttons as one menu: "Any …" first, then each option with its count
@@ -1078,7 +1078,7 @@ function facetRow() {
   const all = facetGroups();
   const groups = all.filter(([id]) => ROW_FACETS.includes(id)).map(([id, name, kids]) => el("div", { class: "fx-g", role: "group", "aria-label": name, "data-facet": id }, kids));
   const on = filtersOn();
-  const clear = el("button", { type: "button", class: "fx-clear", title: "Back to every machine, chats and voice, any time", disabled: !on }, sicon("x"), el("span", { class: "w" }, "Clear"));
+  const clear = el("button", { type: "button", class: "fx-clear", title: "Back to every machine, chats and voice, any time", disabled: !on }, sicon("x"), el("span", { class: "w" }, "Clear filters"));
   clear.addEventListener("click", clearFilters);
   const named = all.find(([id]) => id === "named");
   document.getElementById("s-menus").replaceChildren(el("div", { class: "fx-g", role: "group", "aria-label": "Name", "data-facet": "named" }, named[2]),

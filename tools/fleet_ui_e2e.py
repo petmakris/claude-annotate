@@ -1304,6 +1304,26 @@ try:
             assert set(hs) <= {32}, set(hs)
         check("Tools and Sessions: their buttons, menus, chips and boxes are the same 32 px control", tabcontrols)
 
+        def sbar():
+            page.set_viewport_size({"width": 1440, "height": 900})
+            view("sessions")
+            page.wait_for_selector("#s-rows .s-row:not(.s-head)")
+            got = page.evaluate("""() => { const q = (s) => [...document.querySelectorAll(s)];
+              const box = (e) => e.getBoundingClientRect();
+              const bar = [...q('#s-filter > *'), ...q('#s-menus > *')].filter(e => box(e).width > 0);
+              return { tops: [...new Set(bar.map(e => box(e).top))], heights: [...new Set(bar.map(e => box(e).height))],
+                clear: getComputedStyle(document.querySelector('#s-clear')).display, on: q('#s-menus .fx-dd.on').length,
+                gap: box(document.querySelector('#s-strip > *')).top - box(document.querySelector('#s-q')).bottom,
+                head: [...new Set(q('.s-head .s-c').map(e => getComputedStyle(e).fontSize))],
+                row: [...new Set(q('#s-rows .s-row:not(.s-head) .s-c').map(e => getComputedStyle(e).fontSize))],
+                mid: q('#s-rows .s-row:not(.s-head)').slice(0, 1).map(r => [...r.children].map(c => Math.round((box(c).top + box(c).bottom) - (box(r).top + box(r).bottom))))[0] }; }""")
+            assert len(got["tops"]) == 1 and got["heights"] == [32], got   # the search box, the menus and the buttons: one line, one height
+            assert got["clear"] == "none" and got["on"] == 0, got         # the hidden Clear stays hidden; no menu is lit with nothing picked
+            assert got["gap"] == 8, got                                    # the facet row sits 8 px under the search row, no rule between
+            assert len(got["head"]) == 1 and len(got["row"]) == 1, got     # one text size in the head, one in the rows
+            assert all(abs(m) <= 2 for m in got["mid"]), got               # every cell centred on its row
+        check("Sessions: the search row is one line of 32 px controls, the unused Clear is hidden, head and rows have one text size each", sbar)
+
         def skswitch():
             view("skills")
             sw = modesel("alpha", "source")
