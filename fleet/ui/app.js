@@ -727,12 +727,21 @@ function initProfiles() {
 // it only joins each row to the fleet member that holds its conversation, for Held, Asks and Wrap up.
 // The list refreshes when the tab opens, when the browser tab regains focus and after an action. It adds no interval.
 // Open posts {key, target} and the server runs only its own opener on that machine; Copy never asks the server.
-const S = { data: null, machines: {}, self: "", q: "", kind: "chat", machine: null, renaming: null, card: null, busy: false, found: null, shown: 200, asked: new Map() };
+const S = { data: null, machines: {}, self: "", q: "", renaming: null, card: null, busy: false, found: null, shown: 200, asked: new Map() };
 const SHOW_STEP = 200;
 const LIST = "/api/sessions?limit=2000";
 const currentView = () => { const id = location.hash.slice(1); return VIEWS.some((v) => v.id === id) ? id : VIEWS[0].id; };
 const smsg = (text, bad) => flash("s-msg", text, bad);
 Object.assign(ICONS, {
+  "mic": [["path", { d: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" }], ["path", { d: "M19 10v2a7 7 0 0 1-14 0v-2" }], ["line", { x1: "12", x2: "12", y1: "19", y2: "22" }]],
+  "bot": [["path", { d: "M12 8V4H8" }], ["rect", { width: "16", height: "12", x: "4", y: "8", rx: "2" }], ["path", { d: "M2 14h2" }], ["path", { d: "M20 14h2" }], ["path", { d: "M15 13v2" }], ["path", { d: "M9 13v2" }]],
+  "briefcase": [["path", { d: "M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" }], ["rect", { width: "20", height: "14", x: "2", y: "6", rx: "2" }]],
+  "circle-dot": [["circle", { cx: "12", cy: "12", r: "10" }], ["circle", { cx: "12", cy: "12", r: "1" }]],
+  "bell": [["path", { d: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" }], ["path", { d: "M10.3 21a1.94 1.94 0 0 0 3.4 0" }]],
+  "circle-check": [["circle", { cx: "12", cy: "12", r: "10" }], ["path", { d: "m9 12 2 2 4-4" }]],
+  "clock": [["circle", { cx: "12", cy: "12", r: "10" }], ["polyline", { points: "12 6 12 12 16 14" }]],
+  "user": [["path", { d: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" }], ["circle", { cx: "12", cy: "7", r: "4" }]],
+  "funnel": [["polygon", { points: "22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" }]],
   "smartphone": [["rect", { width: "14", height: "20", x: "5", y: "2", rx: "2", ry: "2" }], ["path", { d: "M12 18h.01" }]],
   "sparkles": [["path", { d: "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" }]],
 });
@@ -887,49 +896,153 @@ function sessionRow(r) {
 
 const rowByKey = (key) => (S.data ? S.data.rows.find((x) => x.key === key) : null);
 
+// ---- Filters: one row of facets over the list. Each facet is a set of values (empty: every value); a row shows
+// when it matches every facet and the words typed. Each option counts the rows it would show with the other facets
+// as they are, so a click never leads to an empty list unawares. The choice is kept in this browser.
+const FILTER_KEY = "fleet-session-filters";
+const F = { machine: new Set(), kind: new Set(["chat", "voice"]), state: new Set(), since: "", account: new Set(), folder: "" };
+const DAY = 86400;
+const SINCE = [["1", "Today", 1], ["7", "7 days", 7], ["30", "30 days", 30]];
+const KINDS = [["chat", "Chats", "message-square", "Sessions a person typed in"], ["voice", "Voice", "mic", "Claude Voice sessions, from the phone"],
+  ["job", "Jobs", "briefcase", "Lungo's detached jobs"], ["worker", "Workers", "bot", "One-off claude -p calls a script made"]];
+const STATES = [["open", "Open", "circle-dot", "Running now"], ["waiting", "Waiting on you", "bell", "A prompt or a permission waits for an answer"],
+  ["ended", "Ended", "circle-check", "Not running"]];
+function loadFilters() {
+  try {
+    const v = JSON.parse(localStorage.getItem(FILTER_KEY) || "null");
+    if (!v) return;
+    for (const k of ["machine", "kind", "state", "account"]) if (Array.isArray(v[k])) F[k] = new Set(v[k]);
+    F.since = typeof v.since === "string" ? v.since : ""; F.folder = typeof v.folder === "string" ? v.folder : "";
+  } catch (e) {}
+}
+function saveFilters() {
+  try { localStorage.setItem(FILTER_KEY, JSON.stringify({ machine: [...F.machine], kind: [...F.kind], state: [...F.state], since: F.since, account: [...F.account], folder: F.folder })); } catch (e) {}
+}
+const stateKey = (r) => (!isLive(r) ? "ended" : ["waiting", "blocked"].includes(stateOf(r)) ? "waiting" : "open");
+// A row's project: ~/projects/<name> for a folder under it, else the folder itself; "" when it has none.
+function projectOf(r) {
+  if (!r.cwd || hiddenRow(r)) return "";
+  const home = (S.data && S.data.home) || "";
+  const c = home && (r.cwd === home || r.cwd.startsWith(home + "/")) ? "~" + r.cwd.slice(home.length) : r.cwd.replace(/^\/(home|Users)\/[^/]+/, "~");
+  const m = c.match(/^~\/projects\/[^/]+/);
+  return m ? m[0] : c;
+}
+const FACETS = {
+  machine: (r) => F.machine.size === 0 || F.machine.has(r.machine),
+  kind: (r) => F.kind.size === 0 || F.kind.has(r.kind),
+  state: (r) => F.state.size === 0 || F.state.has(stateKey(r)),
+  since: (r) => !F.since || isLive(r) || S.data.as_of - r.updated <= Number(F.since) * DAY,
+  account: (r) => F.account.size === 0 || F.account.has(r.account || ""),
+  folder: (r) => !F.folder || projectOf(r) === F.folder,
+};
+function wordsMatch(r, q) {
+  return !q || [r.name, hiddenRow(r) ? "" : r.first_prompt, hiddenRow(r) ? "" : r.last_prompt, hiddenRow(r) ? "" : r.cwd, r.description, r.machine, ownerText(r), obs(r).tmux, r.account].join(" ").toLowerCase().includes(q);
+}
+// The rows that pass every facet but `skip`, and the words: what a facet's options are counted against.
+function passing(skip) {
+  const q = S.q.trim().toLowerCase();
+  return S.data.rows.filter((r) => wordsMatch(r, q) && Object.entries(FACETS).every(([k, f]) => k === skip || f(r)));
+}
+const filtersOn = () => F.machine.size + F.state.size + F.account.size + (F.since ? 1 : 0) + (F.folder ? 1 : 0) + (F.kind.size && !(F.kind.size === 2 && F.kind.has("chat") && F.kind.has("voice")) ? 1 : 0);
+
 function visibleSessions() {
-  const d = S.data, q = S.q.trim().toLowerCase();
   if (S.found) return S.found.hits.map((h) => rowByKey(h.key)).filter(Boolean);
-  return d.rows.filter((r) => {
-    if (S.machine && r.machine !== S.machine) return false;
-    const chat = r.kind === "chat" || r.kind === "voice";
-    if (S.kind === "chat" && !(chat && (r.name || isLive(r) || d.as_of - r.updated <= 14 * 86400))) return false;
-    if (S.kind === "job" && chat) return false;
-    if (!q) return true;
-    return [r.name, hiddenRow(r) ? "" : r.first_prompt, hiddenRow(r) ? "" : r.last_prompt, hiddenRow(r) ? "" : r.cwd, r.description, r.machine, ownerText(r), obs(r).tmux].join(" ").toLowerCase().includes(q);
-  }).sort((a, b) => (isLive(b) - isLive(a)) || b.updated - a.updated);
+  return passing(null).sort((a, b) => (isLive(b) - isLive(a)) || b.updated - a.updated);
 }
 
-function machineStrip() {
-  const chips = Object.entries(S.data.machines).map(([m, i]) => {
-    const down = i.reachable === false, stale = down || i.stale;
-    const tip = [m + (down ? " is not answering" : " answers"), stale && i.as_of ? "read " + hhmm(i.as_of) : "", down && i.reason ? i.reason : ""].filter(Boolean).join(". ");
-    const b = el("button", { type: "button", class: "s-m" + (stale ? " stale" : ""), "aria-pressed": S.machine === m ? "true" : "false", title: tip },
-      el("span", { class: "s-dot " + (down ? "bad" : stale ? "warn" : "ok") }), el("strong", {}, m),
-      stale ? el("span", { class: "dim" }, i.as_of ? "as of " + hhmm(i.as_of) : "never read") : null);
-    b.addEventListener("click", () => { S.machine = S.machine === m ? null : m; S.shown = SHOW_STEP; renderSessions(); });
-    return b;
-  });
-  if (S.data.index === "down") chips.unshift(el("span", { class: "tag gone", title: S.data.reason || "The hub did not answer: this is the last list it gave" }, "index down"));
-  return chips;
+function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); }
+function fbtn(opts) {  // one filter option: picture or icon, word, count; pressed when chosen
+  const b = el("button", { type: "button", class: "fx-b" + (opts.n === 0 && !opts.on ? " zero" : ""), "aria-pressed": opts.on ? "true" : "false", title: opts.title || opts.word },
+    opts.pic || (opts.icon ? sicon(opts.icon) : null), el("span", { class: "w" }, opts.word), el("span", { class: "fx-n" }, String(opts.n)));
+  b.addEventListener("click", () => { opts.click(); saveFilters(); S.shown = SHOW_STEP; renderSessions(); });
+  return b;
+}
+const countBy = (rows, key) => rows.reduce((m, r) => { const k = key(r); m.set(k, (m.get(k) || 0) + 1); return m; }, new Map());
+
+function facetGroups() {
+  const d = S.data, groups = [];
+  // Machine: every machine the hub knows, with its picture and whether it answers
+  const mRows = countBy(passing("machine"), (r) => r.machine);
+  const names = [...new Set([...Object.keys(d.machines), ...mRows.keys()])].filter(Boolean).sort();
+  groups.push(["machine", "Machine", names.map((m) => {
+    const i = d.machines[m] || {}, down = i.reachable === false, stale = down || i.stale;
+    const tip = [m + (down ? " is not answering" : i.reachable ? " answers" : ""), stale && i.as_of ? "read " + hhmm(i.as_of) : stale && i.reachable !== undefined ? "never read" : "", down && i.reason ? i.reason : ""].filter(Boolean).join(". ");
+    const pic = el("span", { class: "fx-pic" }, picOnly(m),
+      i.reachable !== undefined ? el("span", { class: "s-dot " + (down ? "bad" : stale ? "warn" : "ok") }) : null);
+    return fbtn({ pic, word: m, n: mRows.get(m) || 0, on: F.machine.has(m), title: tip, click: () => toggle(F.machine, m) });
+  })]);
+  const kRows = countBy(passing("kind"), (r) => r.kind);
+  groups.push(["kind", "Kind", KINDS.map(([k, w, ic, tip]) => fbtn({ icon: ic, word: w, n: kRows.get(k) || 0, on: F.kind.has(k), title: tip, click: () => toggle(F.kind, k) }))]);
+  const sRows = countBy(passing("state"), stateKey);
+  groups.push(["state", "State", STATES.map(([k, w, ic, tip]) => fbtn({ icon: ic, word: w, n: sRows.get(k) || 0, on: F.state.has(k), title: tip, click: () => toggle(F.state, k) }))]);
+  const tRows = passing("since");
+  groups.push(["since", "Changed", SINCE.map(([k, w, days]) => fbtn({ icon: "clock", word: w, n: tRows.filter((r) => isLive(r) || d.as_of - r.updated <= days * DAY).length, on: F.since === k,
+    title: "Changed in the last " + (days === 1 ? "24 hours" : days + " days") + ", or open now", click: () => { F.since = F.since === k ? "" : k; } }))]);
+  const aRows = countBy(passing("account"), (r) => r.account || "");
+  const accts = [...aRows.keys()].sort((a, b) => (a === "") - (b === "") || a.localeCompare(b));
+  groups.push(["account", "Account", accts.map((a) => fbtn({ icon: "user", word: a || "none", n: aRows.get(a), on: F.account.has(a), title: a ? "Claude account " + a : "No account recorded", click: () => toggle(F.account, a) }))]);
+  // Folder: a menu of projects, most sessions first
+  const fRows = countBy(passing("folder"), projectOf);
+  const sel = el("select", { class: "fx-sel", "aria-label": "Folder", title: "Folder" }, el("option", { value: "" }, "Every folder"),
+    [...fRows.entries()].filter(([k]) => k).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => el("option", { value: k }, k + "  " + n)));
+  if (F.folder && !fRows.has(F.folder)) sel.append(el("option", { value: F.folder }, F.folder + "  0"));
+  sel.value = F.folder;
+  sel.addEventListener("change", () => { F.folder = sel.value; saveFilters(); S.shown = SHOW_STEP; renderSessions(); });
+  groups.push(["folder", "Folder", [el("label", { class: "fx-folder" + (F.folder ? " on" : "") }, sicon("folder"), sel)]]);
+  return groups;
+}
+// The picture alone, for a filter button; a machine without one gets nothing here (its name is the word).
+function picOnly(m) {
+  if (!/^[a-z0-9-]+$/.test(m) || NO_PICTURE.has(m)) return null;
+  const img = el("img", { src: "/machine-" + m + ".webp", width: "24", height: "24", alt: "" });
+  img.addEventListener("error", () => { NO_PICTURE.add(m); img.remove(); });
+  return img;
+}
+function clearFilters() {
+  F.machine.clear(); F.state.clear(); F.account.clear(); F.since = ""; F.folder = ""; F.kind = new Set(["chat", "voice"]);
+  saveFilters(); S.shown = SHOW_STEP; renderSessions();
+}
+function facetRow() {
+  const groups = facetGroups().map(([id, name, kids]) => el("div", { class: "fx-g", role: "group", "aria-label": name, "data-facet": id }, kids));
+  const on = filtersOn();
+  const clear = el("button", { type: "button", class: "fx-clear", title: "Back to every machine, chats and voice, any time", disabled: !on }, sicon("x"), el("span", { class: "w" }, "Clear"));
+  clear.addEventListener("click", clearFilters);
+  const out = [...groups, clear];
+  if (S.data.index === "down") out.unshift(el("span", { class: "tag gone", title: S.data.reason || "The hub did not answer: this is the last list it gave" }, "index down"));
+  return out;
+}
+// On a phone the facets live in a full card behind one button, with room for icon and word.
+function openFilters() {
+  const dlg = document.getElementById("s-filters");
+  const draw = () => {
+    const close = el("button", { type: "button", class: "ib", "aria-label": "Close", title: "Close" }, sicon("x"));
+    close.addEventListener("click", () => dlg.close());
+    const done = el("button", { type: "button", class: "s-btn primary big" }, sicon("check"), el("span", { class: "w" }, "Show " + visibleSessions().length));
+    done.addEventListener("click", () => dlg.close());
+    const clear = el("button", { type: "button", class: "s-btn big", disabled: !filtersOn() }, sicon("x"), el("span", { class: "w" }, "Clear"));
+    clear.addEventListener("click", clearFilters);
+    dlg.replaceChildren(el("div", { class: "s-card-head" }, el("h2", {}, "Filters"), close),
+      ...facetGroups().map(([id, name, kids]) => el("section", { class: "fx-sec", "data-facet": id }, el("h4", {}, name), el("div", { class: "fx-g" }, kids))),
+      el("div", { class: "s-card-acts" }, done, clear));
+  };
+  dlg.redraw = draw;
+  draw();
+  if (!dlg.open) dlg.showModal();
 }
 
 function renderSessions() {
   if (!S.data) return;
   const rows = visibleSessions();
   headCount("n-sessions", rows.length);
-  document.getElementById("s-strip").replaceChildren(...machineStrip());
+  document.getElementById("s-strip").replaceChildren(...facetRow());
+  const fb = document.getElementById("s-fbtn"), n = filtersOn();
+  fb.replaceChildren(sicon("funnel"), el("span", { class: "w" }, "Filters"), n ? el("span", { class: "badge" }, String(n)) : "");
+  const fd = document.getElementById("s-filters");
+  if (fd.open && fd.redraw) fd.redraw();
   document.getElementById("s-clear").hidden = !S.found;
   const note = document.getElementById("s-found");
   note.hidden = !S.found;
   if (S.found) note.textContent = (S.found.hits.length ? "Matches by meaning, best first: " + S.found.hits.length : "No description matches that") + " (" + S.found.described + " of " + S.found.total + " described)";
-  const kinds = document.getElementById("s-kinds");
-  if (!kinds.firstChild) for (const [k, t] of [["chat", "Chats"], ["job", "Jobs and workers"], ["all", "All"]]) {
-    const b = el("button", { type: "button", "data-kind": k }, t);
-    b.addEventListener("click", () => { S.kind = k; S.shown = SHOW_STEP; renderSessions(); });
-    kinds.append(b);
-  }
-  kinds.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.kind === S.kind ? "true" : "false"));
   const head = el("div", { class: "s-row s-head", "aria-hidden": "true" }, ...[["state", ""], ["name", "Name"], ["machine", "Machine"], ["owner", "Owner"], ["where", "Where"], ["folder", "Folder"], ["seen", "Changed"], ["held", "Held"], ["asks", "Asks"], ["acts", ""]].map(([c, t]) => el("div", { class: "s-c", "data-col": c }, t)));
   const more = rows.length > S.shown ? el("button", { type: "button", class: "act more" }, "Show " + Math.min(SHOW_STEP, rows.length - S.shown) + " more of " + (rows.length - S.shown)) : null;
   if (more) more.addEventListener("click", () => { S.shown += SHOW_STEP; renderSessions(); });
@@ -1049,6 +1162,8 @@ async function loadSessions(fresh) {
 function initSessions() {
   const q = document.getElementById("s-q");
   q.addEventListener("input", () => { S.q = q.value; S.found = null; S.shown = SHOW_STEP; renderSessions(); });
+  loadFilters();
+  document.getElementById("s-fbtn").addEventListener("click", openFilters);
   document.getElementById("s-clear").addEventListener("click", () => { S.found = null; S.q = ""; q.value = ""; smsg(""); renderSessions(); });
   document.getElementById("s-filter").addEventListener("submit", (e) => {
     e.preventDefault();

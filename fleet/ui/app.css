@@ -393,3 +393,46 @@ code { font-family: var(--mono); font-size: 13px; }
   .s-card-acts .s-btn.big .w { display: inline; }
 }
 .s-rule { border: 0; border-top: 1px solid var(--line); margin: 14px 0 12px; }
+
+/* Filters: one wrapping row of facet groups under the search box. A group is a segmented control; a button is
+   picture or icon, word and count. A phone shows the Filters button instead, which opens the facets as a card. */
+.fx { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 16px 12px; }
+.fx-g { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+.fx-b { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 4px 11px; color: var(--text); background: none; border: 0; border-right: 1px solid var(--line); cursor: pointer; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.fx-g > :last-child { border-right: 0; }
+.fx-b .ic { width: 16px; height: 16px; color: var(--dim); }
+.fx-b:hover { background: var(--chip); }
+.fx-b[aria-pressed="true"] { color: var(--accent); background: var(--sel); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.fx-b[aria-pressed="true"] .ic { color: var(--accent); }
+.fx-b.zero { color: var(--dim); }
+.fx-n { min-width: 18px; padding: 0 6px; border-radius: 99px; background: var(--chip); color: var(--dim); font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.fx-b[aria-pressed="true"] .fx-n { background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--accent); }
+.fx-pic { position: relative; display: inline-flex; width: 24px; height: 24px; flex: none; }
+.fx-pic img { width: 24px; height: 24px; object-fit: contain; }
+.fx-pic .s-dot { position: absolute; right: -3px; bottom: -1px; width: 9px; height: 9px; box-shadow: 0 0 0 2px var(--card); }
+.fx-folder { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--dim); }
+.fx-folder.on { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.fx-folder .ic { width: 16px; height: 16px; }
+.fx-sel { min-height: 34px; max-width: 260px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.fx-clear { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; color: var(--dim); background: none; border: 1px dashed var(--line); border-radius: 10px; cursor: pointer; font-size: 13.5px; }
+.fx-clear:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); border-style: solid; }
+.fx-clear:disabled { opacity: .45; cursor: default; }
+.fx-clear .ic { width: 16px; height: 16px; }
+#s-fbtn { display: none; align-items: center; gap: 6px; }
+#s-fbtn .ic { width: 16px; height: 16px; }
+.fx-card .fx-sec { margin: 0 0 14px; }
+.fx-card .fx-sec h4 { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
+.fx-card .fx-g { display: flex; }
+.fx-card .fx-b { flex: 1 1 auto; min-height: 44px; justify-content: flex-start; }
+.fx-card .fx-b .w { display: inline; }
+.fx-card .fx-folder { display: flex; min-height: 44px; }
+.fx-card .fx-sel { flex: 1; max-width: none; }
+@media (max-width: 1040px) { .fx-b .w { display: none; } .fx-b[aria-pressed="true"] .w, .fx-g[data-facet="since"] .w, .fx-g[data-facet="account"] .w, .fx-g[data-facet="machine"] .w { display: inline; } }
+@media (max-width: 720px) {
+  #s-strip.fx { display: none; }
+  #s-fbtn { display: inline-flex; min-height: 40px; }
+}
+.fx-card .fx-g { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
+.fx-card .fx-b { border-right: 0; background: var(--card); }
+.fx-card .fx-b[aria-pressed="true"] { background: var(--sel); }
+.fx-card .fx-folder { box-sizing: border-box; width: 100%; }
