@@ -316,6 +316,11 @@ def test_titles_are_made_once_for_sentences_and_never_for_named_or_hidden_rows(h
     assert hub.row(sid(1))["short_title"] == "Title 1" and hub.row(sid(2))["short_title"] is None
     assert store.set_titles(hub.con, {sid(1): "Another"}) == [] and hub.row(sid(1))["short_title"] == "Title 1"
     assert store.titles_due(hub.con) == []
+    hub.start("main", sid(4), {"name": "", "name_source": ""})  # imported: no name, no first prompt
+    assert store.titles_due(hub.con) == []
+    store.apply_text(hub.con, "main", [text_item(sid(4), 0, 10, ("user", "why is my watch silent"), replace=True,
+                                                 turns=1)])
+    assert [(r["sid"], r["first_prompt"]) for r in store.titles_due(hub.con)] == [(sid(4), "why is my watch silent")]
 
 
 def test_masking_reaches_the_backups_made_before_it(hub, index_env, monkeypatch):

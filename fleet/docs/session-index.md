@@ -941,8 +941,8 @@ rows count.
 
 ### 19.2 Made titles
 
-- The hub makes a title once for a real chat whose name is a sentence or that has no name, from its first prompt
-  (`store.titles_due`), and stores it in `short_title` (`store.set_titles`: a row that has one keeps it). A work
+- The hub makes a title once for a real chat whose name is a sentence or that has no name, from its first prompt,
+  or, for a row that has none (an imported one), the first prompt its kept text holds (`store.titles_due`), and stores it in `short_title` (`store.set_titles`: a row that has one keeps it). A work
   row gets none: the hub does not hold its prompt.
 - `fleet session titles` makes them, 20 to one headless `claude -p --tools ""` call (`fleet_history.headless`,
   model `FLEET_TITLE_MODEL`, haiku by default), no tools since the prompt holds text that may carry instructions.

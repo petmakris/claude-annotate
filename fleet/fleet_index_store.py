@@ -1138,17 +1138,30 @@ def search(con, q, *, sids=None, limit=200):
     return out
 
 
+def first_said(con, sid):
+    """The first prompt the kept text holds of a session, or None."""
+    r = con.execute("SELECT said FROM session_text WHERE sid=? AND role='user' ORDER BY rowid LIMIT 1",
+                    (sid,)).fetchone()
+    return r[0] if r else None
+
+
 def titles_due(con, limit=20):
-    """Rows whose name is a sentence and that have no made title yet, newest first: real chats, not work, with a
-    first prompt to make it from."""
+    """Rows whose name is a sentence, or that have none, and no made title yet, newest first: real chats, not work,
+    with a first prompt to make it from (the row's, else the first one the kept text holds, as `first_prompt`)."""
     out = []
-    for r in con.execute("SELECT * FROM sessions WHERE short_title IS NULL AND work=0 AND first_prompt IS NOT NULL "
-                         "AND kind='chat' ORDER BY updated DESC"):
+    for r in con.execute("SELECT * FROM sessions WHERE short_title IS NULL AND work=0 AND kind='chat' "
+                         "ORDER BY updated DESC"):
         row = _row_dict(r)
-        if fleet_index_view.hidden_by(row) is None and (fleet_index_view.is_sentence(row) or not row["name"]):
-            out.append(row)
-            if len(out) >= limit:
-                break
+        if fleet_index_view.hidden_by(row) is not None or not (fleet_index_view.is_sentence(row) or not row["name"]):
+            continue
+        if not row["first_prompt"]:
+            said = first_said(con, row["sid"])
+            if not said:
+                continue
+            row["first_prompt"] = cut(said, LIMITS["first_prompt"])
+        out.append(row)
+        if len(out) >= limit:
+            break
     return out
 
 
