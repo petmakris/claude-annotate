@@ -1,0 +1,14 @@
+{
+ "answer": {
+  "asks": [
+   "bank",
+   "wallet",
+   "pocket watch"
+  ],
+  "kind": "pick",
+  "request": "r-0000",
+  "state": "open",
+  "text": "bank, wallet, pocket watch"
+ },
+ "exit": 6
+}

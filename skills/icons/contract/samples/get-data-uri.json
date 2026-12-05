@@ -1,0 +1,11 @@
+{
+ "answer": {
+  "bytes": 430,
+  "library": "1.0+<commit>",
+  "licence": "generated",
+  "ref": "billpod-categories/dentist",
+  "sha256": "602e145c02d101a832d8a83de84fc4bb5b0918e8557ce53136c5902e10b2940d",
+  "size": 128
+ },
+ "exit": 0
+}

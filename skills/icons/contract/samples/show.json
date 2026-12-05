@@ -1,0 +1,45 @@
+{
+ "answer": {
+  "family": "Gemini clay",
+  "file": "own/shared-clay/key/128.webp",
+  "file128": "own/shared-clay/key/128.webp",
+  "group": "home",
+  "keywords": {
+   "el": [
+    "κλειδί"
+   ],
+   "en": [
+    "key",
+    "house",
+    "door"
+   ],
+   "es": [
+    "llave"
+   ],
+   "fr": [
+    "clé"
+   ],
+   "it": [
+    "chiave"
+   ]
+  },
+  "licence": "generated",
+  "name": "house key",
+  "new": false,
+  "origin": {
+   "from": "lomem 2026-12-05",
+   "how": "imported"
+  },
+  "path": "<tmp>/library/own/shared-clay/key/128.webp",
+  "redistribute": "any",
+  "ref": "shared-clay/key",
+  "retired": false,
+  "sha256": "95af3882204522ac5fae6c7b0dbddb81ce820ff0e49f069c58f5816f37e00b95",
+  "sizes": [
+   128
+  ],
+  "style": "clay",
+  "tone": "any"
+ },
+ "exit": 0
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# icons <verb> [args...]: the shared icon library's program (skills/icons/icons.py), on PATH in every session.
+exec python3 "$(dirname "$0")/../skills/icons/icons.py" "$@"

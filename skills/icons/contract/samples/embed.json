@@ -1,0 +1,19 @@
+{
+ "answer": {
+  "added_bytes": 768,
+  "budget_bytes": 5242880,
+  "exit": 0,
+  "file": "mock.html",
+  "left": 0,
+  "licences": [
+   "generated"
+  ],
+  "pictures": 1,
+  "placeholders": 1,
+  "refs": [
+   "billpod-categories/dentist"
+  ],
+  "total_bytes": 835
+ },
+ "exit": 0
+}

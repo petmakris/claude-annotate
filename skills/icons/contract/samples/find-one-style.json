@@ -1,0 +1,22 @@
+{
+ "answer": {
+  "covers": [
+   "camera",
+   "bank"
+  ],
+  "missing": [
+   "wallet"
+  ],
+  "other": {
+   "wallet": {
+    "clay": "billpod-categories/wallet"
+   }
+  },
+  "picks": {
+   "bank": "fluent/bank",
+   "camera": "fluent/camera"
+  },
+  "style": "3d"
+ },
+ "exit": 3
+}

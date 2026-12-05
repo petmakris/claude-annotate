@@ -144,10 +144,12 @@ def test_every_shell_marker_file_exists():
 
 def test_marketplace_publishes_two_plugins_from_one_root():
     plugins = _marketplace()["plugins"]
-    # The third plugin, fleet, lives in its own subdirectory and shares nothing.
-    assert [p["name"] for p in plugins] == ["claude-annotate", "claude-ide-review", "fleet"]
+    # The third plugin, fleet, lives in its own subdirectory and shares nothing. The fourth, icons, shares the
+    # root like the first two, so it reuses skills/_shared with no copy.
+    assert [p["name"] for p in plugins] == ["claude-annotate", "claude-ide-review", "fleet", "icons"]
     assert plugins[2]["source"] == "./fleet"
-    for plugin in plugins[:2]:
+    assert plugins[3]["skills"] == ["./skills/icons"]
+    for plugin in plugins[:2] + plugins[3:]:
         # One root, shared. The skills array is what separates the plugins;
         # a subdirectory source would force a second copy of _shared.
         assert plugin["source"] == "./", plugin["name"]

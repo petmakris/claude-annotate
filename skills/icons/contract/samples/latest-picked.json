@@ -1,0 +1,17 @@
+{
+ "answer": {
+  "asks": [
+   "bank",
+   "wallet",
+   "pocket watch"
+  ],
+  "kind": "pick",
+  "picks": {
+   "bank": "billpod-categories/bank"
+  },
+  "request": "r-0000",
+  "state": "picked",
+  "text": "bank, wallet, pocket watch"
+ },
+ "exit": 0
+}

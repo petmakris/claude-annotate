@@ -1,0 +1,15 @@
+{
+ "answer": {
+  "by": "from",
+  "month": "2026-12",
+  "note": "estimates; the Google console is the truth",
+  "rows": {},
+  "total": {
+   "est_usd": 0.0,
+   "images": 0,
+   "retries": 0,
+   "text_calls": 0
+  }
+ },
+ "exit": 0
+}

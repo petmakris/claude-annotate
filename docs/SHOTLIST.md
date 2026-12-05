@@ -458,6 +458,18 @@ The plan's per-machine Tools table does not exist (Tools has a summary line per 
 - **re-record:** `uv run tools/promo/clips/ca-16-draw.py` (option `--port 19145`)
 - **real vs scripted:** real: the pad, its full-screen switch, Update, and the `WEBCOMPANION_EVENT skill=draw ...` line the watch printed (its random sid and event id are swapped for `d1` and `e1`, names only; the raw line is kept in the scratch folder). Scripted: the reply in the inset (no model runs; the inset's title bar says "reply scripted"), the inset window itself (an overlay drawn on the recording, standing for the terminal; the pad never shows replies), and the pointer path.
 
+## ca-19: icons: find a picture, embed it, pick on the page
+
+- **id:** ca-19 · `docs/img/ca-19.webp` · P2 · status: planned (not recorded: the picker page lands in its own change)
+- **hook:** Ask for "camera, wallet, tooth" in any language, embed the hits into a mock-up, and choose the one that has no match on the page.
+- **beats (planned, about 10 s):**
+  - 0-3 s: a terminal runs `icons find camera wallet "pocket watch"`: two hits and a miss with its near matches.
+  - 3-5 s: `icons embed mock.html` turns three `icon:` placeholders into pictures; the mock-up shows them.
+  - 5-10 s: `icons pick tooth` prints its link; the picker page opens on the request, a tile fills the slot, Use; the terminal prints `picked`.
+- **staging:** the 20-icon fixture library (`skills/icons/contract/library`, plain shapes under real refs), an own webcompanion daemon under a scratch HOME, config and state in the scratch folder (`ICONS_CONFIG`, `ICONS_STATE`). No Gemini call: drawing is not shown.
+- **re-record:** none yet; the clip script comes with the page.
+- **real vs scripted:** everything would be real: the CLI's answers, the embed, the page's request and its answer item. Scripted: only the pointer.
+
 ## ca-17: show-diff, every changed file of a branch in one scroll
 
 - **File:** `docs/img/ca-17.webp`, 800x500, about 12 s, cap 450 KB (P1).

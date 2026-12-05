@@ -8,7 +8,7 @@ block* — not the whole answer, not a fresh reply appended below it.
 
 ## What is in it
 
-Seventeen skills and one plugin, counted from `skills/` and `fleet/`. Every row
+Eighteen skills and one plugin, counted from `skills/` and `fleet/`. Every row
 links to its section, and every row with a clip shows that clip there.
 
 | Skill | What it does | Shown |
@@ -27,14 +27,15 @@ links to its section, and every row with a clip shows that clip there.
 | [`fleet`](#people-and-fleets) | Every session on every machine, one page; sessions message each other | clip |
 | [`journey`](#people-and-fleets) | Pin comments on an app's screens and send them as one batch | clip |
 | [`draw`](#people-and-fleets) | A drawing pad at a fixed link; Update sends the sketch to your session | clip |
+| [`icons`](#icons) | Find, pick and draw pictures from one shared library; embed them in a mock-up | text only: its picker page has no clip yet |
 | [`show-diff`](#ide) | Every changed file of a branch in one VS Code scroll; ask on a line | clip |
 | [`ask_diff`](#ide) | Ask questions on a PR diff line in IntelliJ | clip |
 | [`walkthrough`](#ide) | A codebase answer walked step by step in IntelliJ | clip |
 | [`pr-diff`](#ide) | Open a PR's diff in the IntelliJ window that has its branch | text only: needs a GitHub sign-in and a real PR |
 | [`annotate-doctor`](#how-it-works) | Check this machine can run everything, and install the daemon | text only: a utility |
 
-Fifteen of the seventeen skills and `fleet` have a clip; `pr-diff` and
-`annotate-doctor` are described in text. How each
+Fifteen of the eighteen skills and `fleet` have a clip; `pr-diff`,
+`annotate-doctor` and `icons` are described in text. How each
 clip was made, and how to record it again, is in [docs/SHOTLIST.md](docs/SHOTLIST.md).
 
 ## Requirements
@@ -61,13 +62,14 @@ your machine.
 
     /plugin marketplace add petmakris/claude-annotate
 
-That registers the marketplace, which publishes three plugins. Install any of them:
+That registers the marketplace, which publishes four plugins. Install any of them:
 
     /plugin install claude-annotate      # comment on a long answer, build and review slide decks, draw a feature's
                                          # data flow, or see one Java object filled with real values
     /plugin install claude-ide-review    # ask questions on a PR diff line or walkthrough step in IntelliJ,
                                          # or open any diff in VS Code and ask on its lines (show-diff)
     /plugin install fleet                # join sessions into a fleet whose members message each other
+    /plugin install icons                # find, pick, draw and embed pictures from a shared icon library
 
 `claude-ide-review` also needs the IDE half for whichever editor you use, each a
 separate install:
@@ -82,7 +84,7 @@ separate install:
   `/show-diff` drives nothing else.
 
 
-Twelve skills — `annotate`, `ask_diff`, `canvas`, `dataflow`, `deck`, `draw`,
+Thirteen skills — `annotate`, `ask_diff`, `canvas`, `dataflow`, `deck`, `draw`, `icons`,
 `journey`, `show-diff`, `specimen`, `stage`, `talk` and `walkthrough` — push to the same
 **webcompanion daemon**, a standalone service installed separately from its own
 repository (`pipx install webcompanion && webcompanion install-service`; see
@@ -312,6 +314,21 @@ tablet while you talk to a session. Each Update sends the drawing to it.
 
 ![A sign-in wireframe drawn by hand, Update pressed, and the event arriving in the session](docs/img/ca-16.webp)
 
+## Icons
+
+`/icons` (and the `icons` command it puts on your `PATH`) finds pictures in one
+shared library, in any of five languages, with no network: `icons find camera
+wallet`. A mock-up writes `icon:<ref>` placeholders and `icons embed page.html`
+turns them into data URIs, with each family's licence text in the page.
+`icons export` copies pictures into an app with a lock file and `LICENCES.txt`.
+
+The library itself is a separate git repository of pictures, never part of
+this one. One machine is its home: it serves a picker page on the webcompanion
+daemon where a person chooses for a session (`icons pick`) or draws new
+pictures with Gemini. A draw asked for by a session waits for that person to
+approve it on the page, under a daily cap. The other machines forward those
+verbs to home over `ssh`.
+
 ## IDE
 
 `/show-diff` opens every changed file of a branch, or any other pair, as one
@@ -358,8 +375,8 @@ not over a LAN hostname.
 
 ## Related
 
-Twelve of the seventeen skills (`annotate`, `ask_diff`, `canvas`, `dataflow`, `deck`,
-`draw`, `journey`, `show-diff`, `specimen`, `stage`, `talk`, `walkthrough`) push to the same
+Thirteen of the eighteen skills (`annotate`, `ask_diff`, `canvas`, `dataflow`, `deck`,
+`draw`, `icons`, `journey`, `show-diff`, `specimen`, `stage`, `talk`, `walkthrough`) push to the same
 **webcompanion daemon** — `slides`, `spotlight` and `app_map` never do, `annotate-doctor`
 only checks it and `pr-diff` hands off to the IDE plugin. It is one always-on process
 per machine, installed separately (`pipx install webcompanion`) from its own

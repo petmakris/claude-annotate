@@ -1,0 +1,43 @@
+{
+ "answer": {
+  "candidates": [
+   {
+    "clear": 0.8,
+    "file": "drafts/r-0000/1.webp",
+    "n": 1
+   }
+  ],
+  "kept": {
+   "commit": "<commit>",
+   "pushed": false,
+   "ref": "glossy/pocket-watch"
+  },
+  "kind": "draw",
+  "request": "r-0000",
+  "state": "kept",
+  "style": "glossy",
+  "suggest": {
+   "group": "accessories",
+   "keywords": {
+    "el": [
+     "ρολόι"
+    ],
+    "en": [
+     "watch"
+    ],
+    "es": [
+     "reloj"
+    ],
+    "fr": [
+     "montre"
+    ],
+    "it": [
+     "orologio"
+    ]
+   },
+   "name": "pocket watch"
+  },
+  "text": "pocket watch"
+ },
+ "exit": 0
+}

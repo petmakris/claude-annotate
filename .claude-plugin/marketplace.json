@@ -45,6 +45,16 @@
       "name": "fleet",
       "source": "./fleet",
       "description": "Join Claude Code sessions into a fleet whose members message each other: tell, ask, answer and wait, with no model polling. Opt-in per session with /fleet join. Requires Python 3.9+ on PATH."
+    },
+    {
+      "name": "icons",
+      "version": "0.1.0",
+      "source": "./",
+      "strict": false,
+      "description": "Find, choose, draw and embed icons and pictures from one shared library (/icons): `icons find` in any language, `icons embed` puts pictures into a mock-up as data URIs, `icons export` copies them into an app with a lock and licences, and a picker page lets a person choose or draw new ones with Gemini. Requires Python 3.9+ on PATH and a clone of an icon library; drawing, keeping and the picker page also need the separately-installed webcompanion daemon on the library's home machine, and uv for the image work.",
+      "skills": [
+        "./skills/icons"
+      ]
     }
   ]
 }

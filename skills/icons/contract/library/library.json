@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "version": "1.0",
+ "sets": [
+  {
+   "set": "fluent",
+   "family": "Fluent 3D",
+   "style": "3d",
+   "licence": "mit",
+   "redistribute": "any",
+   "kind": "free"
+  },
+  {
+   "set": "noto",
+   "family": "Noto 3D",
+   "style": "3d",
+   "licence": "ofl",
+   "redistribute": "any",
+   "kind": "free"
+  },
+  {
+   "set": "noto-flat",
+   "family": "Noto flat",
+   "style": "flat",
+   "licence": "apache",
+   "redistribute": "any",
+   "kind": "free"
+  },
+  {
+   "set": "shared-glossy",
+   "family": "Gemini glossy",
+   "style": "glossy",
+   "licence": "generated",
+   "redistribute": "any",
+   "kind": "own",
+   "owner": "lomem"
+  },
+  {
+   "set": "billpod-categories",
+   "family": "Gemini clay",
+   "style": "clay",
+   "licence": "generated",
+   "redistribute": "any",
+   "kind": "own",
+   "owner": "lomem"
+  },
+  {
+   "set": "shared-clay",
+   "family": "Gemini clay",
+   "style": "clay",
+   "licence": "generated",
+   "redistribute": "any",
+   "kind": "own",
+   "owner": "lomem"
+  },
+  {
+   "set": "clay",
+   "family": "Gemini clay",
+   "style": "clay",
+   "licence": "generated",
+   "redistribute": "any",
+   "kind": "own"
+  },
+  {
+   "set": "glossy",
+   "family": "Gemini glossy",
+   "style": "glossy",
+   "licence": "generated",
+   "redistribute": "any",
+   "kind": "own"
+  }
+ ],
+ "styles": [
+  "clay",
+  "glossy"
+ ],
+ "licences": {
+  "mit": {
+   "name": "MIT",
+   "files": [
+    "fluent.txt"
+   ]
+  },
+  "ofl": {
+   "name": "SIL Open Font License 1.1 (the Noto 3D README also names Apache 2.0; both texts ship)",
+   "files": [
+    "noto-ofl.txt",
+    "noto-apache.txt"
+   ]
+  },
+  "apache": {
+   "name": "Apache License 2.0",
+   "files": [
+    "noto-flat.txt"
+   ]
+  },
+  "generated": {
+   "name": "generated: drawn by a model, no exclusive right claimed",
+   "files": []
+  },
+  "licensed-private": {
+   "name": "licensed for private use",
+   "files": []
+  }
+ }
+}

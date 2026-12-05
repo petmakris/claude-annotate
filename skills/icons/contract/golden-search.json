@@ -1,0 +1,710 @@
+{
+ "version": 1,
+ "about": "Golden queries for the picture search scorer. The page's JS, the CLI's Python and lomem's TypeScript each run every case (design 16.10). 'scorer' cases read every language; 'find' cases are the CLI's English-first layer on top.",
+ "catalog": [
+  {
+   "ref": "fluent/camera",
+   "family": "Fluent 3D",
+   "name": "camera",
+   "group": "light-video",
+   "keywords": {
+    "en": [
+     "camera",
+     "photo"
+    ],
+    "el": [
+     "κάμερα",
+     "φωτογραφία"
+    ],
+    "es": [
+     "cámara"
+    ],
+    "fr": [
+     "appareil photo"
+    ],
+    "it": [
+     "fotocamera"
+    ]
+   },
+   "file": "thumbs/fluent/camera.webp"
+  },
+  {
+   "ref": "fluent/watch",
+   "family": "Fluent 3D",
+   "name": "watch",
+   "group": "time",
+   "keywords": {
+    "en": [
+     "watch",
+     "clock"
+    ],
+    "el": [
+     "ρολόι"
+    ],
+    "es": [
+     "reloj"
+    ],
+    "fr": [
+     "montre"
+    ],
+    "it": [
+     "orologio"
+    ]
+   },
+   "file": "thumbs/fluent/watch.webp"
+  },
+  {
+   "ref": "fluent/bank",
+   "family": "Fluent 3D",
+   "name": "bank",
+   "group": "place-building",
+   "keywords": {
+    "en": [
+     "bank",
+     "money"
+    ],
+    "el": [
+     "τράπεζα"
+    ],
+    "es": [
+     "banco"
+    ],
+    "fr": [
+     "banque"
+    ],
+    "it": [
+     "banca"
+    ]
+   },
+   "file": "thumbs/fluent/bank.webp"
+  },
+  {
+   "ref": "fluent/laptop",
+   "family": "Fluent 3D",
+   "name": "laptop",
+   "group": "computer",
+   "keywords": {
+    "en": [
+     "laptop",
+     "computer"
+    ],
+    "el": [
+     "φορητός υπολογιστής"
+    ],
+    "es": [
+     "portátil"
+    ],
+    "fr": [
+     "ordinateur portable"
+    ],
+    "it": [
+     "portatile"
+    ]
+   },
+   "file": "thumbs/fluent/laptop.webp"
+  },
+  {
+   "ref": "fluent/bread",
+   "family": "Fluent 3D",
+   "name": "bread",
+   "group": "food-prepared",
+   "keywords": {
+    "en": [
+     "bread",
+     "loaf"
+    ],
+    "el": [
+     "ψωμί"
+    ],
+    "es": [
+     "pan"
+    ],
+    "fr": [
+     "pain",
+     "baguette"
+    ],
+    "it": [
+     "pane"
+    ]
+   },
+   "file": "thumbs/fluent/bread.webp"
+  },
+  {
+   "ref": "fluent/speaker",
+   "family": "Fluent 3D",
+   "name": "speaker high volume",
+   "group": "sound",
+   "keywords": {
+    "en": [
+     "speaker",
+     "loud"
+    ],
+    "el": [
+     "ηχείο"
+    ],
+    "es": [
+     "altavoz"
+    ],
+    "fr": [
+     "haut-parleur",
+     "son"
+    ],
+    "it": [
+     "altoparlante"
+    ]
+   },
+   "file": "thumbs/fluent/speaker.webp"
+  },
+  {
+   "ref": "noto/camera",
+   "family": "Noto 3D",
+   "name": "camera",
+   "group": "light-video",
+   "keywords": {
+    "en": [
+     "camera",
+     "photo"
+    ],
+    "el": [
+     "κάμερα"
+    ],
+    "es": [
+     "cámara"
+    ],
+    "fr": [
+     "appareil photo"
+    ],
+    "it": [
+     "fotocamera"
+    ]
+   },
+   "file": "thumbs/noto/camera.webp"
+  },
+  {
+   "ref": "noto/watch",
+   "family": "Noto 3D",
+   "name": "watch",
+   "group": "time",
+   "keywords": {
+    "en": [
+     "watch",
+     "clock"
+    ],
+    "el": [
+     "ρολόι"
+    ],
+    "es": [
+     "reloj"
+    ],
+    "fr": [
+     "montre"
+    ],
+    "it": [
+     "orologio"
+    ]
+   },
+   "file": "thumbs/noto/watch.webp"
+  },
+  {
+   "ref": "noto-flat/camera",
+   "family": "Noto flat",
+   "name": "camera",
+   "group": "light-video",
+   "keywords": {
+    "en": [
+     "camera",
+     "photo"
+    ],
+    "el": [
+     "κάμερα"
+    ],
+    "es": [
+     "cámara"
+    ],
+    "fr": [
+     "appareil photo"
+    ],
+    "it": [
+     "fotocamera"
+    ]
+   },
+   "file": "thumbs/noto-flat/camera.webp"
+  },
+  {
+   "ref": "noto-flat/watch",
+   "family": "Noto flat",
+   "name": "watch",
+   "group": "time",
+   "keywords": {
+    "en": [
+     "watch",
+     "clock"
+    ],
+    "el": [
+     "ρολόι"
+    ],
+    "es": [
+     "reloj"
+    ],
+    "fr": [
+     "montre"
+    ],
+    "it": [
+     "orologio"
+    ]
+   },
+   "file": "thumbs/noto-flat/watch.webp"
+  },
+  {
+   "ref": "noto-flat/bank",
+   "family": "Noto flat",
+   "name": "bank",
+   "group": "place-building",
+   "keywords": {
+    "en": [
+     "bank"
+    ],
+    "el": [
+     "τράπεζα"
+    ],
+    "es": [
+     "banco"
+    ],
+    "fr": [
+     "banque"
+    ],
+    "it": [
+     "banca"
+    ]
+   },
+   "file": "thumbs/noto-flat/bank.webp"
+  },
+  {
+   "ref": "noto-flat/teddy-bear",
+   "family": "Noto flat",
+   "name": "teddy bear",
+   "group": "game",
+   "keywords": {
+    "en": [
+     "teddy bear",
+     "toy"
+    ],
+    "el": [
+     "αρκουδάκι"
+    ],
+    "es": [
+     "osito"
+    ],
+    "fr": [
+     "ours en peluche",
+     "sale"
+    ],
+    "it": [
+     "orsacchiotto"
+    ]
+   },
+   "file": "thumbs/noto-flat/teddy-bear.webp"
+  },
+  {
+   "ref": "noto-flat/gear",
+   "family": "Noto flat",
+   "name": "gear",
+   "group": "tool",
+   "keywords": {
+    "en": [
+     "gear",
+     "settings",
+     "cog"
+    ],
+    "el": [
+     "γρανάζι"
+    ],
+    "es": [
+     "engranaje"
+    ],
+    "fr": [
+     "engrenage"
+    ],
+    "it": [
+     "ingranaggio"
+    ]
+   },
+   "file": "thumbs/noto-flat/gear.webp"
+  },
+  {
+   "ref": "shared-glossy/camera",
+   "family": "Gemini glossy",
+   "name": "camera",
+   "group": "Shared glossy",
+   "keywords": {
+    "en": [
+     "camera",
+     "photo",
+     "lens",
+     "photography"
+    ],
+    "el": [
+     "κάμερα",
+     "φωτογραφία"
+    ],
+    "es": [
+     "cámara"
+    ],
+    "fr": [
+     "appareil photo"
+    ],
+    "it": [
+     "fotocamera"
+    ]
+   },
+   "file": "own/shared-glossy/camera/128.webp"
+  },
+  {
+   "ref": "shared-glossy/watch",
+   "family": "Gemini glossy",
+   "name": "black watch",
+   "group": "Shared glossy",
+   "keywords": {
+    "en": [
+     "wrist",
+     "steps"
+    ],
+    "el": [
+     "ρολόι χειρός",
+     "ρολόγιο"
+    ],
+    "es": [
+     "reloj de pulsera"
+    ],
+    "fr": [
+     "montre"
+    ],
+    "it": [
+     "orologio da polso"
+    ]
+   },
+   "file": "own/shared-glossy/watch/128.webp"
+  },
+  {
+   "ref": "shared-glossy/scale",
+   "family": "Gemini glossy",
+   "name": "weighing scale",
+   "group": "Shared glossy",
+   "keywords": {
+    "en": [
+     "scale",
+     "weight",
+     "bathroom"
+    ],
+    "el": [
+     "ζυγαριά"
+    ],
+    "es": [
+     "báscula"
+    ],
+    "fr": [
+     "balance"
+    ],
+    "it": [
+     "bilancia"
+    ]
+   },
+   "file": "own/shared-glossy/scale/128.webp"
+  },
+  {
+   "ref": "shared-glossy/settings",
+   "family": "Gemini glossy",
+   "name": "settings sliders",
+   "group": "Shared glossy",
+   "keywords": {
+    "en": [
+     "settings",
+     "sliders",
+     "options"
+    ],
+    "el": [
+     "ρυθμίσεις"
+    ],
+    "es": [
+     "ajustes"
+    ],
+    "fr": [
+     "réglages"
+    ],
+    "it": [
+     "impostazioni"
+    ]
+   },
+   "file": "own/shared-glossy/settings/128.webp"
+  },
+  {
+   "ref": "billpod-categories/dentist",
+   "family": "Gemini clay",
+   "name": "tooth",
+   "group": "health",
+   "keywords": {
+    "en": [
+     "tooth",
+     "dentist",
+     "teeth"
+    ],
+    "el": [
+     "δόντι",
+     "οδοντίατρος"
+    ],
+    "es": [
+     "diente"
+    ],
+    "fr": [
+     "dent"
+    ],
+    "it": [
+     "dente"
+    ]
+   },
+   "file": "own/billpod-categories/dentist/128.webp"
+  },
+  {
+   "ref": "billpod-categories/wallet",
+   "family": "Gemini clay",
+   "name": "wallet",
+   "group": "money",
+   "keywords": {
+    "en": [
+     "wallet",
+     "purse",
+     "money"
+    ],
+    "el": [
+     "πορτοφόλι"
+    ],
+    "es": [
+     "cartera"
+    ],
+    "fr": [
+     "portefeuille"
+    ],
+    "it": [
+     "portafoglio"
+    ]
+   },
+   "file": "own/billpod-categories/wallet/128.webp"
+  },
+  {
+   "ref": "shared-clay/key",
+   "family": "Gemini clay",
+   "name": "house key",
+   "group": "home",
+   "keywords": {
+    "en": [
+     "key",
+     "house",
+     "door"
+    ],
+    "el": [
+     "κλειδί"
+    ],
+    "es": [
+     "llave"
+    ],
+    "fr": [
+     "clé"
+    ],
+    "it": [
+     "chiave"
+    ]
+   },
+   "file": "own/shared-clay/key/128.webp"
+  }
+ ],
+ "scorer": [
+  {
+   "query": "wach",
+   "why": "a typo in a word of 5 letters is forgiven",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ]
+  },
+  {
+   "query": "ρολοι",
+   "why": "Greek without its accent",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ]
+  },
+  {
+   "query": "ΡΟΛΌΙ",
+   "why": "Greek in capitals with its accent",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ]
+  },
+  {
+   "query": "ρολόγια",
+   "why": "a Greek inflection, one letter from ρολόγιο",
+   "refs": [
+    "shared-glossy/watch"
+   ]
+  },
+  {
+   "query": "montre",
+   "why": "French",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ]
+  },
+  {
+   "query": "cam",
+   "why": "a prefix of three letters",
+   "refs": [
+    "shared-glossy/camera",
+    "fluent/camera",
+    "noto/camera",
+    "noto-flat/camera"
+   ]
+  },
+  {
+   "query": "something on the wrist",
+   "why": "filler words are dropped; the description matches by its keyword",
+   "refs": [
+    "shared-glossy/watch"
+   ]
+  },
+  {
+   "query": "w",
+   "why": "one letter matches nothing",
+   "refs": []
+  },
+  {
+   "query": "pocket watch",
+   "why": "a word with no picture still lets the other word score",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ]
+  }
+ ],
+ "scores": [
+  {
+   "query": "watch",
+   "ref": "fluent/watch",
+   "score": 10
+  },
+  {
+   "query": "wat",
+   "ref": "fluent/watch",
+   "score": 8
+  },
+  {
+   "query": "clock",
+   "ref": "fluent/watch",
+   "score": 6
+  },
+  {
+   "query": "clo",
+   "ref": "fluent/watch",
+   "score": 4
+  },
+  {
+   "query": "clocc",
+   "ref": "fluent/watch",
+   "score": 2
+  },
+  {
+   "query": "watch clock",
+   "ref": "fluent/watch",
+   "score": 16
+  },
+  {
+   "query": "w",
+   "ref": "fluent/watch",
+   "score": 0
+  }
+ ],
+ "one_edit": {
+  "near": [
+   "wach",
+   "watcch",
+   "match",
+   "wacth",
+   "watc",
+   "watchs"
+  ],
+  "far": [
+   "watch",
+   "wach s",
+   "mach",
+   "hctaw"
+  ],
+  "target": "watch"
+ },
+ "words": [
+  {
+   "text": "Café-crème, 2",
+   "words": [
+    "cafe",
+    "creme",
+    "2"
+   ]
+  },
+  {
+   "text": "Ρολόι χειρός",
+   "words": [
+    "ρολοι",
+    "χειροσ"
+   ]
+  }
+ ],
+ "find": [
+  {
+   "ask": "pain",
+   "lang": "en",
+   "confident": false,
+   "first": null
+  },
+  {
+   "ask": "son",
+   "lang": "en",
+   "confident": false,
+   "first": null
+  },
+  {
+   "ask": "sale",
+   "lang": "en",
+   "confident": false,
+   "first": "shared-glossy/scale"
+  },
+  {
+   "ask": "camera",
+   "lang": "en",
+   "confident": true,
+   "first": "shared-glossy/camera"
+  },
+  {
+   "ask": "tooth",
+   "lang": "en",
+   "confident": true,
+   "first": "billpod-categories/dentist"
+  },
+  {
+   "ask": "ρολόι",
+   "lang": "en",
+   "confident": false,
+   "first": "shared-glossy/watch"
+  }
+ ]
+}

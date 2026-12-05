@@ -1,0 +1,103 @@
+{
+ "answer": [
+  {
+   "ask": "camera",
+   "hits": [
+    {
+     "family": "Gemini glossy",
+     "group": "Shared glossy",
+     "licence": "generated",
+     "name": "camera",
+     "ref": "shared-glossy/camera",
+     "score": 10,
+     "style": "glossy",
+     "via": {
+      "keyword": null,
+      "lang": "en"
+     }
+    },
+    {
+     "family": "Fluent 3D",
+     "group": "light-video",
+     "licence": "mit",
+     "name": "camera",
+     "ref": "fluent/camera",
+     "score": 10,
+     "style": "3d",
+     "via": {
+      "keyword": null,
+      "lang": "en"
+     }
+    },
+    {
+     "family": "Noto 3D",
+     "group": "light-video",
+     "licence": "ofl",
+     "name": "camera",
+     "ref": "noto/camera",
+     "score": 10,
+     "style": "3d",
+     "via": {
+      "keyword": null,
+      "lang": "en"
+     }
+    },
+    {
+     "family": "Noto flat",
+     "group": "light-video",
+     "licence": "apache",
+     "name": "camera",
+     "ref": "noto-flat/camera",
+     "score": 10,
+     "style": "flat",
+     "via": {
+      "keyword": null,
+      "lang": "en"
+     }
+    }
+   ]
+  },
+  {
+   "ask": "wallet",
+   "hits": [
+    {
+     "family": "Gemini clay",
+     "group": "money",
+     "licence": "generated",
+     "name": "wallet",
+     "ref": "billpod-categories/wallet",
+     "score": 10,
+     "style": "clay",
+     "via": {
+      "keyword": null,
+      "lang": "en"
+     }
+    }
+   ]
+  },
+  {
+   "ask": "pocket watch",
+   "hint": "icons draw \"pocket watch\" --style clay   (costs about $0.28; ask first)",
+   "hits": [],
+   "near": [
+    {
+     "ref": "shared-glossy/watch",
+     "score": 10
+    },
+    {
+     "ref": "fluent/watch",
+     "score": 10
+    },
+    {
+     "ref": "noto/watch",
+     "score": 10
+    },
+    {
+     "ref": "noto-flat/watch",
+     "score": 10
+    }
+   ]
+  }
+ ],
+ "exit": 3
+}

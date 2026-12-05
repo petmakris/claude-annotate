@@ -1,0 +1,10 @@
+{
+ "answer": {
+  "estimate": "about $0.28 (estimate)",
+  "images": 4,
+  "link": "https://companion.example/s/icons/#r=r-0000",
+  "request": "r-0000",
+  "state": "awaiting-approval"
+ },
+ "exit": 6
+}

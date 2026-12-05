@@ -1,0 +1,25 @@
+Pictures drawn with the Gemini API (sets clay and glossy, and lomem's own sets): licence key "generated".
+
+Read on 5 December 2026 from the Gemini API Additional Terms of Service,
+https://ai.google.dev/gemini-api/terms (redirects to https://aistudio.google.com/docs/terms),
+"Effective March 23, 2026". Quoted verbatim:
+
+Use of Generated Content:
+  "Some of our Services allow you to generate original content."
+  "Google won't claim ownership over that content."
+  "You acknowledge that Google may generate the same or similar content for others and that we reserve all rights to do so."
+  "As required by the API Terms, you'll comply with applicable law in using generated content, which may require the provision of attribution to your users when returned as part of an API call."
+  "You're responsible for your use of generated content, and for the use of that content by anyone you share it with."
+
+Paid Services, How Google Uses Your Data:
+  "Your access to Gemini API is a "Paid Service" only when accessing the API through a Cloud Project associated with an active billing account."
+  "When you use Paid Services, including, for example, the paid quota of the Gemini API, Google doesn't use your prompts (including associated system instructions, cached content, and files such as images, videos, or documents) or responses to improve our products, and will process your prompts and responses in accordance with the Data Processing Addendum for Products Where Google is a Data Processor."
+  "For Paid Services, Google logs prompts and responses for a limited period of time, solely for detecting and preventing violations of the Prohibited Use Policy to maintain the safety and security of the Services, and any required legal or regulatory disclosures."
+
+Unpaid Services, How Google Uses Your Data:
+  "When you use Unpaid Services, including, for example, Google AI Studio and the unpaid quota on Gemini API, Google uses the content you submit to the Services and any generated responses to provide, improve, and develop Google products and services and machine learning technologies, including Google's enterprise features, products, and services, consistent with our Privacy Policy."
+
+What follows for this library: Google claims no ownership of the drawings, and may draw the same or
+similar pictures for others, so the label "generated" claims no exclusive right. Draw only with a key of
+a paid project: its prompts and pictures are not used to improve Google's products. The terms name no
+retention period for paid services, and say nothing about watermarks or SynthID.

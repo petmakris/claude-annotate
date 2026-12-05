@@ -1,0 +1,13 @@
+{
+ "answer": {
+  "bytes": 866,
+  "file": "<tmp>/app/movementSource.webp",
+  "library": "1.0+<commit>",
+  "licence": "mit",
+  "note": "the stored 128 px file, copied byte for byte",
+  "ref": "fluent/watch",
+  "sha256": "d8a967b10c18da6a6212022bed065f590f57962c28a9d595760946f9244af325",
+  "size": 128
+ },
+ "exit": 0
+}

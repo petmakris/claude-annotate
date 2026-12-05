@@ -1,0 +1,43 @@
+{
+ "answer": {
+  "link": "https://companion.example/s/icons/#r=r-0000",
+  "nearest": {
+   "bank": {
+    "near": false,
+    "ref": "fluent/bank"
+   },
+   "pocket watch": {
+    "near": true,
+    "ref": "shared-glossy/watch"
+   },
+   "wallet": {
+    "near": false,
+    "ref": "billpod-categories/wallet"
+   }
+  },
+  "pending": [
+   {
+    "near": false,
+    "place": "bank",
+    "ref": "fluent/bank",
+    "request": "r-0000"
+   },
+   {
+    "near": false,
+    "place": "wallet",
+    "ref": "billpod-categories/wallet",
+    "request": "r-0000"
+   },
+   {
+    "near": true,
+    "place": "pocket watch",
+    "ref": "shared-glossy/watch",
+    "request": "r-0000"
+   }
+  ],
+  "request": "r-0000",
+  "state": "open",
+  "waiting": false
+ },
+ "exit": 6
+}
