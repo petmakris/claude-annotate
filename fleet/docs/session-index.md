@@ -562,6 +562,7 @@ All under `$FLEET_HOME/index/` (default `~/.claude/fleet/index/`), the folder 07
 |---|---|---|
 | `hub.db` | hub | The index: tables `sessions` and `journal_high (machine PRIMARY KEY, seq)`, and for search `session_text` (FTS5) and `text_state` (section 19.3). SQLite, WAL. |
 | `text.json` | every | `{sid: {offset, turns, entrypoint, size, cwd, skip}}`: how far each transcript was sent (section 19.3). |
+| `local/<sid>.jsonl` | every | The messages of a session whose words stay on this machine, for its local search (section 19.3). Never sent. |
 | `journal.jsonl`, `journal.state.json`, `journal.lock` | every | Section 5.3. |
 | `cache/<sid>.json` | every | One `cache_row` per session (below). |
 | `observed/<machine>.json` | hub | Section 10.3. |
@@ -970,7 +971,9 @@ rows count.
 - Whose words stay on their machine (`fleet_index_text.stays_here`): a session the cache holds as work, one the work
   rule calls work, and a background job of a work session (its folder is `<config>/jobs/<id8>/...` and the session
   `id8...` is work in the cache, `fleet_index_hook.parent_is_work`). Such a session sends only facts, `work: true`
-  among them. The hub refuses its text whole (`work-refused`).
+  among them. The hub refuses its text whole (`work-refused`). Its messages are kept on its own machine instead, in
+  `$FLEET_HOME/index/local/<sid>.jsonl` (0600, appended by the same sync, removed by `sync-text --all` once the
+  transcript is gone), so a search reads a few megabytes, not the gigabytes of tool output a transcript holds.
 - The work rule (section 7.1) knows one more fact: a transcript's `session-owner` record names the Claude account
   that wrote it (`accountUuid`), and each config folder's `.claude.json` names its account (`oauthAccount`). A
   transcript whose account belongs to a config folder no listed account has is work, even when it sits in a listed
@@ -994,8 +997,8 @@ rows count.
   first user message that holds the most, else an assistant one, else the row's field (`field`), cut to about 160
   characters round the first word. `n` is how many kept messages hold a word.
 - Every machine of `machines.json` but a satellite also searches the sessions whose words stay on it
-  (`fleet session _search-local` over ssh, 15 s; on the hub in process): the transcripts `text.json` marks
-  `skip: "work"`, read now and kept nowhere. Its hits carry `local: true` and count only for a row the index says is
+  (`fleet session _search-local` over ssh, 15 s; on the hub in process): the sessions `text.json` marks
+  `skip: "work"`, from their messages kept on that machine (section 19.3), else from the transcript. Its hits carry `local: true` and count only for a row the index says is
   on that machine. The line of such a hit passes through the hub's answer to show it; the hub never writes it to a
   file.
 - The reply's `search` says what was searched: `{"q", "words", "hits", "machines": {name: {"searched", "complete",

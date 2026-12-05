@@ -5,7 +5,8 @@ ends (the recorder's Stop and SessionEnd entries) and, by hand, for every transc
 --all`). Only what a person asked and the text Claude answered is sent, never tool output. A session whose words
 must stay on its machine (the work rule, section 7; an account no listed config folder holds, by the transcript's
 `session-owner` record) sends only facts that are no words (`entrypoint`, `turns`, `work`), and its text is
-searched where it is (`search_local`), when the hub asks. Contract: `fleet/docs/session-index.md`, section 19.
+searched where it is (`search_local`), when the hub asks, from its messages kept on this machine
+(`index/local/<sid>.jsonl`, never sent anywhere). Contract: `fleet/docs/session-index.md`, section 19.
 Stdlib only, Python 3.9+, no fleet imports.
 """
 import calendar
@@ -20,6 +21,7 @@ import fleet_index_parse as parse
 import fleet_work
 
 STATE = "text.json"           # {sid: {"offset", "turns", "entrypoint", "size", "skip"}} under $FLEET_HOME/index
+LOCAL = "local"               # $FLEET_HOME/index/local/<sid>.jsonl: the messages of a session whose words stay here
 BATCH_CHARS = 600_000         # characters of text one batch to the hub carries
 SEARCH_BUDGET = 8.0           # seconds a local search may take
 SKIP_KINDS = ("job", "worker")
@@ -54,6 +56,50 @@ def save_state(fleet_home, state):
     os.replace(tmp, path)
 
 
+def local_path(fleet_home, sid):
+    d = os.path.join(fleet_home, "index", LOCAL)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    return os.path.join(d, sid + ".jsonl")
+
+
+def keep_local(fleet_home, sid, messages, replace):
+    """Append (or with `replace`, write anew) the messages of a session whose words stay on this machine, so a
+    search reads them instead of the whole transcript. The file never leaves the machine."""
+    path = local_path(fleet_home, sid)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if replace else os.O_APPEND), 0o600)
+    with os.fdopen(fd, "w") as f:
+        for m in messages:
+            f.write(json.dumps(m, ensure_ascii=False) + "\n")
+
+
+def read_local(fleet_home, sid):
+    """The kept messages of a session whose words stay here, or None when there is no such file."""
+    try:
+        with open(os.path.join(fleet_home, "index", LOCAL, sid + ".jsonl")) as f:
+            out = []
+            for line in f:
+                try:
+                    m = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(m, dict) and isinstance(m.get("text"), str):
+                    out.append(m)
+            return out
+    except OSError:
+        return None
+
+
+def drop_local(fleet_home, keep):
+    """Remove the kept messages of sessions whose transcript is gone (`keep`: the sids that still have one)."""
+    d = os.path.join(fleet_home, "index", LOCAL)
+    for name in os.listdir(d) if os.path.isdir(d) else []:
+        if name.endswith(".jsonl") and name[:-len(".jsonl")] not in keep:
+            try:
+                os.unlink(os.path.join(d, name))
+            except OSError:
+                pass
+
+
 # ---------------------------------------------------------------- reading
 
 def _epoch(ts):
@@ -63,6 +109,33 @@ def _epoch(ts):
         return float(calendar.timegm(time.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S")))
     except ValueError:
         return None
+
+
+def messages_with(raw, words):
+    """The messages of a transcript's bytes (`raw`, lower case is fine to pass) that may hold one of `words`: a
+    line is parsed only when it holds one of the ASCII words (all lines when a word is not ASCII, which is compared
+    folded later)."""
+    quick = [w.encode("utf-8") for w in words] if all(w.isascii() for w in words) else None
+    out = []
+    for line in raw.splitlines():
+        if quick is not None and not any(q in line.lower() for q in quick):
+            continue
+        if b'"user"' not in line and b'"assistant"' not in line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(rec, dict):
+            continue
+        if hist.human_prompt(rec):
+            text = parse._prompt_text(rec) or hist.human_prompt(rec)
+            out.append({"role": "user", "text": text, "at": _epoch(rec.get("timestamp"))})
+            continue
+        said = parse._answer_text(rec)
+        if said:
+            out.append({"role": "assistant", "text": said, "at": _epoch(rec.get("timestamp"))})
+    return out
 
 
 def read_from(path, offset):
@@ -164,6 +237,9 @@ def _item(fleet_home, sid, path, st, rules, known=None):
     except OSError:
         return None, None
     prev = st.get(sid) or {}
+    unkept = prev.get("skip") == "work" and not os.path.exists(os.path.join(fleet_home, "index", LOCAL, sid + ".jsonl"))
+    if unkept:
+        prev = {}  # a session whose words stay here, synced before they were kept here: read it whole again
     if prev.get("size") == size and prev.get("offset", 0) >= size:
         return None, None
     offset = prev.get("offset", 0) if prev.get("offset", 0) <= size else 0
@@ -181,6 +257,8 @@ def _item(fleet_home, sid, path, st, rules, known=None):
     if why:
         facts["work"] = True
     item = {"sid": sid, "facts": facts}
+    if why:
+        keep_local(fleet_home, sid, got["messages"], replace)
     skip = prev.get("skip")
     if not why and cached.get("kind") not in SKIP_KINDS and skip != "kind":
         item["text"] = {"offset": offset, "end": got["end"], "replace": replace, "messages": got["messages"]}
@@ -230,10 +308,14 @@ def sync(fleet_home, machine, send, *, sids=None, every=False, home=None, rules=
                 report["refused"] += 1
         save_state(fleet_home, st)
 
+    if every:
+        drop_local(fleet_home, set(found))
     for sid, path in sorted(paths.items()):
         item, new = _item(fleet_home, sid, path, st, rules, known)
         if item is None:
             continue
+        if (new or {}).get("skip") == "work":
+            st[sid] = new  # its messages are kept here already, whatever the hub answers
         n = sum(len(m["text"]) for m in (item.get("text") or {}).get("messages") or [])
         if batch and chars + n > BATCH_CHARS:
             flush_batch(batch, pending)
@@ -249,9 +331,9 @@ def sync(fleet_home, machine, send, *, sids=None, every=False, home=None, rules=
 
 def search_local(fleet_home, q, *, home=None, limit=200, budget=SEARCH_BUDGET):
     """Search the sessions whose words stay on this machine for every word of `q`, in what was said: the ones the
-    last sync found must stay (`skip: "work"` in text.json; a session syncs at the end of every turn).
-    -> {"hits": [{sid, line, role, at, n}], "searched": n, "complete": bool}. Nothing is kept: the transcripts are
-    read now."""
+    last sync found must stay (`skip: "work"` in text.json; a session syncs at the end of every turn), from the
+    messages kept for them here (`keep_local`), else from the transcript.
+    -> {"hits": [{sid, line, role, at, n}], "searched": n, "complete": bool}."""
     import fleet_index_store as store
     words = store.words_of(q)
     out = {"hits": [], "searched": 0, "complete": True}
@@ -267,14 +349,17 @@ def search_local(fleet_home, q, *, home=None, limit=200, budget=SEARCH_BUDGET):
             out["complete"] = False
             break
         out["searched"] += 1
-        try:
-            with open(path, "rb") as f:
-                raw = f.read().lower()
-        except OSError:
-            continue
-        if not all(w.encode("utf-8") in raw for w in words if w.isascii()):
-            continue  # a quick look first; a word with letters beyond ASCII is compared folded, below
-        msgs = read_from(path, 0)["messages"]
+        msgs = read_local(fleet_home, sid)
+        if msgs is None:  # not kept yet: the transcript itself
+            try:
+                with open(path, "rb") as f:
+                    raw = f.read()
+            except OSError:
+                continue
+            low = raw.lower()
+            if not all(w.encode("utf-8") in low for w in words if w.isascii()):
+                continue  # a quick look first; a word with letters beyond ASCII is compared folded, below
+            msgs = messages_with(raw, words)
         for m in msgs:
             m["fold"] = store.fold(m["text"])
         hold = [m for m in msgs if any(w in m["fold"] for w in words)]

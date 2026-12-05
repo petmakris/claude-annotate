@@ -262,7 +262,9 @@ def test_sync_sends_what_is_new_and_a_work_sessions_words_stay_on_its_machine(hu
     msgs = sent[0]["items"][0]["text"]["messages"]
     assert [m["text"] for m in msgs] == ["and the watch face?"] and sent[0]["items"][0]["facts"]["turns"] == 2
     assert textidx.sync(fh, "mac", send, sids=[sid(1)], home=home, rules=rules)["sent"] == 0
-    # the work session is searched where it is, from its own transcript
+    # the work session is searched where it is, from the messages kept on its machine
+    assert textidx.read_local(fh, sid(2)) == [{"role": "user", "text": "the firm's garmin secret plan",
+                                               "at": 1796378400.0}]
     local = textidx.search_local(fh, "garmin plan", home=home)
     assert local["hits"] == [{"sid": sid(2), "line": "the firm's garmin secret plan", "role": "user",
                               "at": 1796378400.0, "n": 1}]  # 2026-12-04T10:00:00Z
