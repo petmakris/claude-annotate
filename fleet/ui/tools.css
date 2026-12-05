@@ -42,10 +42,9 @@
 /* filters */
 .tt-bar { position: sticky; top: 57px; z-index: 5; display: grid; gap: 8px; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; }
 .tt-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.tt-bar input[type=search] { height: 40px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 0 12px; font: inherit; min-width: 0; }
 .tt-bar input[type=search] { flex: 1 1 260px; }
 .tt-bar .tt-dd { flex: 0 1 200px; }
-.tt-bar .tt-dd .dd-btn { width: 100%; min-height: 40px; justify-content: space-between; }
+.tt-bar .tt-dd .dd-btn { width: 100%; }
 .tt-chip { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 20px; cursor: pointer; white-space: nowrap; }
 .tt-chip .n { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
 .tt-chip[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 12%, var(--card)); border-color: var(--accent); color: var(--accent); font-weight: 600; }
@@ -99,7 +98,6 @@
   .tt-row .c-prov, .tt-row .c-mach, .tt-row .c-co, .tt-row .c-purp { display: none; }
   .tt-bar { position: static; padding: 12px; }
   .tt-bar .tt-dd { flex: 1 1 140px; }
-  .tt-bar .tt-dd .dd-btn { min-height: 44px; }
   .tt-chip .w { display: none; }
   .tt-chip { padding: 0 10px; min-width: 40px; justify-content: center; }
   .tt-mrow { grid-template-columns: minmax(0, 1fr) repeat(var(--np, 5), 26px); gap: 4px; }

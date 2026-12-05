@@ -1246,6 +1246,64 @@ try:
                 assert n == 0, "%d native <select> in the %s view" % (n, v)
         check("No native <select> is left in any view of the rendered page", nonative)
 
+        PROBE = """(sels) => sels.map(s => { const e = document.querySelector(s); const r = e.getBoundingClientRect(); const c = getComputedStyle(e);
+            return [s, Math.round(r.height * 10) / 10, Math.round(r.top * 10) / 10, c.borderTopWidth, c.borderTopLeftRadius, c.fontSize, c.fontWeight, c.borderTopColor]; })"""
+
+        def toolbar_same(width):
+            page.set_viewport_size({"width": width, "height": 900})
+            view("skills")
+            page.wait_for_timeout(250)
+            got = page.evaluate(PROBE, ["#sk-q", "#sk-acct .dd-btn", "#sk-launch .dd-btn", "#sk-open", "#sk-close", "#sk-refresh"])
+            heights = {g[1] for g in got}
+            assert len(heights) == 1, got
+            if width > 860:   # a phone wraps the toolbar onto lines: there only the height is one
+                tops = {g[2] for g in got[:5]}   # the toolbar row; Refresh sits in the card head above it
+                assert len(tops) == 1, got
+            want = 44 if width < 861 else 32
+            assert heights == {want}, (heights, want)
+            style = {tuple(g[3:6] + g[7:]) for g in got}
+            assert len(style) == 1, got   # one border width, radius, font size and border colour
+            weights = {g[6] for g in got[1:]}  # buttons and menus: one weight
+            assert len(weights) == 1, got
+
+        def sktoolbar():
+            try:
+                toolbar_same(1440)
+                toolbar_same(390)
+            finally:
+                page.set_viewport_size({"width": 1440, "height": 1000})
+        check("Skills: the search box, both menus and the buttons have one height, top, border, radius and font (32 px wide, 44 px at 390 px)", sktoolbar)
+
+        def skmodecells():
+            view("skills")
+            page.click("#sk-open")
+            cells = page.evaluate("""() => [...document.querySelectorAll('#sk-tree .sk-row.k-skill, #sk-tree .sk-row.k-source')].map(r => {
+                const c = r.querySelector('.sk-mode-cell .dd-btn'); if (!c) return null; const b = c.getBoundingClientRect();
+                const t = r.querySelector('.sk-tag'); const tb = t ? t.getBoundingClientRect() : null;
+                const cs = getComputedStyle(c);
+                return [r.className.split(' ')[1], Math.round(b.left), Math.round(b.width), Math.round(b.height * 10) / 10, c.disabled, cs.borderTopWidth, cs.display,
+                        tb ? Math.round(tb.height * 10) / 10 : 0, tb ? Math.round(((tb.top + tb.bottom) - (b.top + b.bottom))) : 0]; })""")
+            cells = [c for c in cells if c]
+            assert len(cells) >= 6, cells
+            assert len({c[1] for c in cells}) == 1 and len({c[2] for c in cells}) == 1, cells    # one left, one width
+            assert len({c[3] for c in cells}) == 1 and cells[0][3] == 24, cells                   # one height
+            assert any(c[4] for c in cells) and any(not c[4] for c in cells), cells               # locked and changeable rows both there
+            assert len({c[5] for c in cells}) == 1 and cells[0][5] == "1px", cells                # a locked row has the same box, no bare text
+            assert all(c[7] == 24 and abs(c[8]) <= 1 for c in cells), cells                      # the Read pill: same height and centre
+        check("Skills: every Mode cell is the same box (left, width, height, border), a locked row shows it quietly, and the Read pill shares its height and centre", skmodecells)
+
+        def tabcontrols():
+            page.set_viewport_size({"width": 1440, "height": 900})
+            view("tools")
+            page.wait_for_selector("#tt-q")
+            got = page.evaluate(PROBE, ["#tt-q", "#tt-prov .dd-btn", "#tt-prof .dd-btn", "#tt-acct .dd-btn", ".tt-chip"])
+            assert {g[1] for g in got} == {32.0}, got
+            assert len({g[2] for g in got[:4]}) == 1, got
+            view("sessions")
+            hs = page.evaluate("[...document.querySelectorAll('#view-sessions .s-btn, #view-sessions .act')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height))")
+            assert set(hs) <= {32}, set(hs)
+        check("Tools and Sessions: their buttons, menus, chips and boxes are the same 32 px control", tabcontrols)
+
 
         for v in ("sessions", "fleet", "foryou", "profiles", "skills"):
             view(v)

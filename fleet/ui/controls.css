@@ -1,0 +1,69 @@
+/* One family of controls for every tab. Loaded after the other stylesheets, so it decides: a button, a menu (a button
+   with a chevron), a text box and a toggle chip share one height, radius, border, type and icon size; a control in a
+   table row uses the smaller row height. Idle controls have no shadow (an open menu has one); hover is a tint and a
+   stronger border; focus is the page's accent ring. */
+:root {
+  --ctl-h: 32px; --ctl-h-row: 24px; --ctl-r: 8px; --ctl-fs: 13px; --ctl-fw: 500; --ctl-ic: 16px; --ctl-ls: -.006em;
+  --ctl-bd: color-mix(in srgb, var(--dim) 28%, var(--line));
+  --ctl-bd-hover: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+@media (max-width: 860px) { :root { --ctl-h: 44px; } }
+
+:root :is(.act, .s-btn, .dd-btn, .tt-chip, .s-m, input[type=search], input.h-input, .sk-ask-q, .sk-msgline) {
+  height: var(--ctl-h); min-height: var(--ctl-h); box-sizing: border-box; padding-block: 0;
+  border: 1px solid var(--ctl-bd); border-radius: var(--ctl-r); background: var(--card); color: var(--text);
+  font: inherit; font-size: var(--ctl-fs); font-weight: var(--ctl-fw); letter-spacing: var(--ctl-ls); line-height: 1; box-shadow: none;
+}
+:where(.act, .s-btn, .dd-btn, .tt-chip, .s-m) { display: inline-flex; align-items: center; gap: 6px; padding-inline: 12px; cursor: pointer; white-space: nowrap; }
+:where(.act, .s-btn, .dd-btn, .tt-chip, .s-m) :is(.ic, svg) { width: var(--ctl-ic); height: var(--ctl-ic); flex: none; }
+:root :is(input[type=search], input.h-input, .sk-ask-q, .sk-msgline) { padding-inline: 12px; background: var(--card); min-width: 0; }
+:root :is(.act, .s-btn, .dd-btn, .tt-chip, .s-m):hover:not(:disabled):not([aria-pressed=true]) { background: var(--chip); border-color: var(--ctl-bd-hover); color: var(--text); }
+:root :is(input[type=search], input.h-input, .sk-ask-q, .sk-msgline):hover { border-color: var(--ctl-bd-hover); }
+:root :is(input[type=search], input.h-input, .sk-ask-q, .sk-msgline):focus { border-color: var(--accent); box-shadow: none; outline: 2px solid var(--accent); outline-offset: 1px; }
+:root :is(.act, .s-btn, .dd-btn, .tt-chip, .s-m):disabled { opacity: .55; cursor: default; }
+:root :is(.act, .s-btn).primary { background: var(--accent); border-color: var(--accent); color: var(--card); font-weight: 600; }
+:root :is(.act, .s-btn).primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, #000); border-color: transparent; color: var(--card); filter: none; }
+:root :is(.act, .s-btn).danger { color: var(--bad); border-color: var(--bad); }
+:root .s-btn.confirming, :root .s-btn.confirming:hover:not(:disabled) { color: #fff; background: var(--bad); border-color: var(--bad); }
+:root :is(.tt-chip, .s-m)[aria-pressed=true] { background: var(--sel); border-color: var(--accent); color: var(--accent); }
+:root .tt-chip .n { font-size: 12px; font-weight: 500; }
+:root .dd-btn { justify-content: space-between; }
+:root .dd-btn .dd-title { font-weight: var(--ctl-fw); }
+:root .dd.open .dd-btn { border-color: var(--accent); background: var(--card); }
+:root .dd.changed .dd-btn { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); box-shadow: none; }
+:root .dd-menu { border-color: var(--ctl-bd); box-shadow: 0 10px 28px rgb(0 0 0 / .16); }
+:root .dd-menu li { font-size: var(--ctl-fs); font-weight: var(--ctl-fw); letter-spacing: var(--ctl-ls); min-height: 32px; align-items: center; }
+:root .dd-menu li.sel .dd-title { font-weight: 600; }
+:root .dd-menu li:hover, :root .dd-menu li:focus { background: var(--chip); }
+@media (max-width: 860px) { :root .dd-menu li { min-height: 44px; } }
+.s-split .s-btn:first-child { border-radius: var(--ctl-r) 0 0 var(--ctl-r); }
+.s-split .s-more { border-radius: 0 var(--ctl-r) var(--ctl-r) 0; }
+@media (max-width: 860px) { .s-split .s-btn:first-child { border-radius: var(--ctl-r); } }
+
+/* a control inside a table row: the row height, the same box on every row */
+:root .sk-mode .dd-btn { width: 100%; height: var(--ctl-h-row); min-height: var(--ctl-h-row); padding-inline: 8px 6px; font-size: var(--ctl-fs); }
+:root .sk-mode .dd-btn:disabled { background: var(--chip); border-color: var(--line); color: var(--dim); opacity: 1; cursor: default; }
+:root .sk-mode .dd-btn:disabled:hover { background: var(--chip); border-color: var(--line); }
+:root .sk-mode .dd-btn:disabled .dd-chev { display: none; }
+:root .sk-mode.dd { display: block; width: 100%; }
+:root .sk-acct-sel .dd-btn { width: 100%; }
+:root .sk-acct-sel .dd-btn:disabled { background: var(--chip); border-color: var(--line); color: var(--dim); opacity: 1; }
+:root .sk-acct-sel .dd-btn:disabled .dd-chev { display: none; }
+:root .sk-tag { height: var(--ctl-h-row); display: inline-flex; align-items: center; padding: 0 9px; line-height: 1; letter-spacing: var(--ctl-ls); }
+@media (min-width: 861px) { :root .sk-read { display: flex; align-items: center; } }
+:root .sk-toolbar-gap { gap: 8px; }
+.sk-bar, .tt-bar .tt-line { align-items: center; }
+.sk-bar .act, #sk-refresh { min-height: var(--ctl-h); }
+@media (max-width: 860px) { :root .sk-mode .dd-btn { height: var(--ctl-h); min-height: var(--ctl-h); } }
+:root .tt-chip.co[aria-pressed=true] { background: color-mix(in srgb, var(--bad) 12%, var(--card)); border-color: var(--bad); color: var(--bad); }
+
+/* the Sessions filters: segmented groups, the folder box and Clear are the same control height */
+:root :is(.fx-g, .s-seg) { height: var(--ctl-h); border: 1px solid var(--ctl-bd); border-radius: var(--ctl-r); flex-wrap: nowrap; align-items: stretch; }
+:root :is(.fx-folder, .fx-clear) { height: var(--ctl-h); min-height: var(--ctl-h); border-radius: var(--ctl-r); font-size: var(--ctl-fs); font-weight: var(--ctl-fw); letter-spacing: var(--ctl-ls); box-sizing: border-box; }
+:root .fx-clear { border-color: var(--ctl-bd); }
+:root :is(.fx-g .fx-b, .s-seg button) { min-height: 0; height: 100%; font-size: var(--ctl-fs); letter-spacing: var(--ctl-ls); padding-block: 0; }
+:root .fx-g .fx-b[aria-pressed="true"] { box-shadow: none; }
+:root .fx-card .fx-g { height: auto; }
+:root .fx-card .fx-b { height: 44px; min-height: 44px; }
+:root .fx-card .fx-folder { height: 44px; min-height: 44px; }
+.fx, #s-filter { align-items: center; }
