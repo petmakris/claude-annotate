@@ -133,7 +133,8 @@ echo "DECK_PATH=$DECK_PATH"; echo "DECK_NAME=$DECK_NAME"
    options gets options in the reply, and the file waits.
 3. **Hold the edit to the house style.** Shorter is the default direction; report the words before and
    after and the rule you applied; a slide that can only be fixed by shaving tight prose needs a picture
-   instead (propose it, do not draw it). When the comment and the style file disagree, the comment wins
+   instead (propose it, do not draw it; an icon is a ref from `icons find <words>`, embedded with
+   `icons embed`). When the comment and the style file disagree, the comment wins
    for that edit; say which rule it departs from.
 4. **Rules that are not negotiable:** change only the substring you mean, never reserialise the file;
    never touch the framework between `<!-- framework:css -->`/`<!-- /framework:css -->` or the

@@ -98,6 +98,9 @@ Run both from `$(claude-annotate root)/skills/spotlight/`.
   proposed design; a design screen's chip says Design.
 - `title`, `text`, `facts`, `examples` and `source` take inline HTML (`<code>`, `<em>`, `<b>`, a
   link). The spec's author is Claude; nothing from a reader goes in unescaped.
+- An icon in an `html` screen or a part's text comes from the shared icon library: write
+  `<img src="icon:<ref>?size=48">` (a ref from `icons find <words>`) and run `icons embed` on the built
+  page after every build.
 - A spec in the older feature-walkthrough shape (`ticket`, `ticket_url`, `summary`) builds as is:
   `ticket` becomes the tag, `ticket_url` the link, and the page is named after the ticket.
 

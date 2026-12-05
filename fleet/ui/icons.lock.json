@@ -1,0 +1,4 @@
+{"entries":{
+  "machine-lat":{"ref": "clay/laptop-spacegrey-purple", "lib": "1.0", "sha256": "5a9da7958641d73ed9ae727b776af59775a650dee36c7c240efd7a381747b240", "size": 96, "family": "Gemini clay", "licence": "generated", "file": "machine-lat.webp"},
+  "machine-mac":{"ref": "clay/laptop-graphite-blue", "lib": "1.0", "sha256": "ac0834651f1147a670a493e66f69a673f0c68d8654fdf8ed1449ee425fed392b", "size": 96, "family": "Gemini clay", "licence": "generated", "file": "machine-mac.webp"},
+  "machine-main":{"ref": "clay/desktop-tower-white", "lib": "1.0", "sha256": "b5b37cf55ee2dd12400c20851a820f1b0112a51c9ecb81058cbb97a0793121ab", "size": 96, "family": "Gemini clay", "licence": "generated", "file": "machine-main.webp"}}}

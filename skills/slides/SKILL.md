@@ -118,6 +118,8 @@ Hard rules from the README:
 - **Decks embed their own content.** Every image is embedded as a `data:` URI. `assets/`
   holds the editable original; the deck holds the embedded copy. The shared CSS/JS is
   embedded the same way, as the framework snapshot (see below).
+- **Icons come from the shared icon library.** Find a ref with `icons find <words> --one-style`, write
+  `<img src="icon:<ref>?size=64">`, and run `icons embed <deck>.html` once at the end (the `icons` skill).
 - A folder ending in **`-working-draft`** is local-only, gitignored, and never published.
   Drop the suffix when the talk ships.
 - `.pdf` and `png/` are gitignored and regenerated — never hand-edit either.
