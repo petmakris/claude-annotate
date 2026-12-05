@@ -74,6 +74,9 @@ sys.exit(0)
 results = []
 
 
+AFTER_FAIL = []  # run after a failed check, so an open dialog does not fail the checks that follow
+
+
 def check(name, fn):
     try:
         fn()
@@ -83,6 +86,11 @@ def check(name, fn):
         msg = " / ".join((str(e).strip().splitlines() or [repr(e)])[:12])[:1500]
         results.append((name, False, msg))
         print("FAIL  " + name + "\n      " + msg, flush=True)
+        for fix in AFTER_FAIL:
+            try:
+                fix()
+            except Exception:  # noqa: BLE001
+                pass
         if os.environ.get("E2E_TRACE"):
             traceback.print_exc()
 
@@ -109,6 +117,7 @@ ENV = dict(os.environ, HOME=HOME, FLEET_HOME=FH, FLEET_SESSIONS_DIR=os.path.join
            GIT_COMMITTER_EMAIL="e2e@example.invalid", GIT_CONFIG_NOSYSTEM="1")
 for k in ("FLEET_JOIN_NAME", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_MESSAGING_SOCKET", "FLEET_AS"):
     ENV.pop(k, None)
+ENV["CLAUDE_CONFIG_DIR"] = os.path.join(HOME, ".claude")  # never the real account's folder
 os.makedirs(os.path.join(BASE, "sessions"))
 write(ENV["FLEET_CLAUDE_BIN"], STUB % {"base": BASE, "flag": FAILFLAG})
 os.chmod(ENV["FLEET_CLAUDE_BIN"], 0o755)
@@ -294,7 +303,7 @@ try:
         page = ctx.new_page()
         page.set_default_timeout(8000)
         page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
-        page.on("pageerror", lambda e: console_errors.append(str(e)))
+        page.on("pageerror", lambda e: console_errors.append(str(e) + " " + str(getattr(e, "stack", "") or "")[:300]))
         dialogs = []
         confirm_answer = {"accept": False}  # what the next confirm() is answered (never page.evaluate inside a dialog)
 
@@ -742,7 +751,7 @@ try:
             assert sorted(kinds) == ["Plugin", "Plugin", "Profile dir", "User skills"], kinds
             read = page.locator(SKROW + ".k-source .sk-read").all_inner_texts()
             assert "Disabled" in read and "Enabled" in read and any(r.startswith("Profile: ") and "work" in r and "bare" in r for r in read), read
-            expect(page.locator("#n-skills .n")).to_have_text("6")
+            expect(page.locator("#n-skills .n")).to_have_text("5")
         check("Skills: opens with the machine, its four sources (plugin on and off, profile dir, user skills) and the count", skopen)
 
         def skexpand():
@@ -766,11 +775,11 @@ try:
 
         def skcolumns():
             lefts = page.evaluate("""() => { const rows = [...document.querySelectorAll('#sk-tree .sk-row')];
-              return [1, 2, 3, 4, 5].map(i => [...new Set(rows.map(r => Math.round(r.children[i - 1].getBoundingClientRect().left) + '|' + Math.round(r.children[i - 1].getBoundingClientRect().width)))]); }""")
-            # the name column follows the same grid, so columns 2 to 5 start at one place and share one width in every row
+              return [1, 2, 3, 4, 5, 6, 7].map(i => [...new Set(rows.map(r => Math.round(r.children[i - 1].getBoundingClientRect().left) + '|' + Math.round(r.children[i - 1].getBoundingClientRect().width)))]); }""")
+            # the name column follows the same grid, so columns 2 to 7 start at one place and share one width in every row
             assert all(len(c) == 1 for c in lefts[1:]), lefts
             assert len(lefts[0]) == 1 or len({x.split("|")[0] for x in lefts[0]}) == 1, lefts  # names start at one place
-        check("Skills: the rows line up in columns (Kind, Read, Size, Inside start at one place in every row)", skcolumns)
+        check("Skills: the rows line up in columns (Kind, Read, Tokens, Mode, Size, Inside start at one place in every row)", skcolumns)
 
         def sksearch():
             page.fill("#sk-q", "quartz")
@@ -901,15 +910,15 @@ try:
             view("skills")
             page.fill("#sk-q", "typed-helper")
             skrow("typed-helper", "skill").click()
-            head = page.locator("#sk-pane h4").first.inner_text()
+            head = page.locator("#sk-pane h4.sk-deschead").inner_text()
             assert "every session" not in head and "typed" in head, head
             page.fill("#sk-q", "sleeper")
             skrow("sleeper", "skill").click()
-            head = page.locator("#sk-pane h4").first.inner_text()
+            head = page.locator("#sk-pane h4.sk-deschead").inner_text()
             assert "every session" not in head and "plugin is off" in head, head
             page.fill("#sk-q", "export-guide")
             skrow("export-guide", "skill").click()
-            assert "every session" in page.locator("#sk-pane h4").first.inner_text()
+            assert "every session" in page.locator("#sk-pane h4.sk-deschead").inner_text()
             page.fill("#sk-q", "")
         check("Skills: the description heading says a typed-only or plugin-off skill's description is not in a session", skdesc)
 
@@ -933,12 +942,12 @@ try:
                 page.click("#sk-refresh")
                 expect(page.locator(SKROW + ".k-machine")).to_have_count(2)
                 page.locator(SKROW + ".k-machine").first.click()
-                facts = page.locator("#sk-pane .sk-facts").inner_text()
+                facts = page.locator("#sk-pane").inner_text()
                 assert "Only here, not on far" in facts, facts
                 assert "Differs on far" in facts and "Your skills/" in facts, facts
                 page.fill("#sk-q", "export-guide")
                 skrow("export-guide", "skill").click()
-                note = page.locator("#sk-pane .sk-facts").inner_text()
+                note = page.locator("#sk-pane").inner_text()
                 assert "On far" in note, note
                 page.fill("#sk-q", "")
             finally:
@@ -960,7 +969,7 @@ try:
         def sksmall():
             view("skills")
             page.fill("#sk-q", "run.sh")
-            size = skrow("scripts/run.sh", "file").locator(".sk-num").first.inner_text()
+            size = skrow("scripts/run.sh", "file").locator(".sk-num:not(.sk-tok)").first.inner_text()
             assert re.fullmatch(r"\d+ B", size), size  # a few bytes, not "0 KB"
             page.fill("#sk-q", "")
         check("Skills: a small file shows its size in bytes, not 0 KB", sksmall)
@@ -980,7 +989,7 @@ try:
                 page.click("#sk-refresh")
                 page.fill("#sk-q", "export-guide")
                 skrow("export-guide", "skill").click()
-                expect(page.locator("#sk-pane .sk-facts")).to_contain_text("7 more files are not listed")
+                expect(page.locator("#sk-pane")).to_contain_text("7 more files are not listed")
             finally:
                 page.unroute("**/api/skills?fresh=1")
                 page.fill("#sk-q", "")
@@ -1045,6 +1054,132 @@ try:
             page.fill("#sk-q", "")
             assert not bad, sorted(set(bad))[:6]
         check("Skills: every text on the tree, the pane and the bar is at least 4.5:1 against its background, with a light and a dark system setting", skcontrast)
+
+        # ---- Skills control
+        SETTINGS = os.path.join(HOME, ".claude", "settings.json")
+        OWN_MD = os.path.join(HOME, ".claude", "skills", "own-skill", "SKILL.md")
+        PROF_MD = os.path.join(HOME, "projects", "skills", "skills", "profile-skill", "SKILL.md")
+
+        def tidy():
+            page.keyboard.press("Escape")
+            page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
+
+        AFTER_FAIL.append(tidy)
+
+        def modesel(text, kind="skill"):
+            return skrow(text, kind).locator("select.sk-mode")
+
+        def skmodecol():
+            view("skills")
+            expect(page.locator(SKROW).first).to_be_visible()
+            assert modesel("own-skill").is_enabled() and modesel("profile-skill").is_enabled()
+            locked = modesel("export-guide")  # a skill of an installed plugin copy: shown, cannot be switched
+            assert locked.is_disabled() and "plugin" in (locked.get_attribute("title") or "").lower(), locked.get_attribute("title")
+            assert modesel("alpha", "source").is_enabled() and modesel("skills", "source").is_enabled()
+            assert page.locator(SKROW + ".k-machine select").count() == 0
+            tok = skrow("own-skill", "skill").locator(".sk-tok").inner_text()
+            assert re.fullmatch(r"~\d+", tok), tok
+        check("Skills: every skill and plugin row has its Mode control in one column; an installed plugin copy's skills are shown locked, with the reason", skmodecol)
+
+        def skstage():
+            view("skills")
+            before = open(SETTINGS).read()
+            modesel("own-skill").select_option("off")
+            bar = page.locator("#sk-pend")
+            expect(bar).to_contain_text("1 change staged")
+            expect(bar).to_contain_text("every session of ~/.claude: ~")   # the cost change, worked out by the machine
+            assert open(SETTINGS).read() == before, "a staged change wrote something"
+            page.get_by_role("button", name="Review and save").click()
+            rv = page.locator("#sk-review")
+            expect(rv).to_be_visible()
+            expect(rv).to_contain_text("own-skill off for ~/.claude")
+            expect(rv.locator(".sk-diff").first).to_contain_text("skillOverrides")
+            assert open(SETTINGS).read() == before, "the review wrote something"
+            rv.get_by_role("button", name="Save").click()
+            expect(page.locator("#sk-done")).to_contain_text("Read back from disk")
+            expect(page.locator("#sk-done")).to_contain_text("1 of 1 confirmed")
+            expect(page.locator("#sk-done")).to_contain_text("/reload-plugins")
+            assert json.load(open(SETTINGS))["skillOverrides"] == {"own-skill": "off"}
+            assert json.load(open(os.path.join(FH, "settings-overrides.json")))
+            expect(skrow("own-skill", "skill").locator(".sk-read")).to_have_text("Off")
+            assert skrow("own-skill", "skill").locator(".sk-tok").inner_text() == "~0"
+            page.locator("#sk-done").get_by_role("button", name="Undo").click()
+            expect(page.locator("#sk-done").get_by_role("button", name="Undo")).to_have_count(0)
+            expect(skrow("own-skill", "skill").locator(".sk-read")).to_have_text("Every session")
+            assert "skillOverrides" not in json.load(open(SETTINGS))
+        check("Skills: a switch is staged with its cost, reviewed with the file diff, saved, read back from disk and undone from the page", skstage)
+
+        def skplugin():
+            view("skills")
+            modesel("skills", "source").select_option("off")
+            expect(page.locator("#sk-pend")).to_contain_text("1 change staged")
+            expect(page.locator("#sk-pend")).to_contain_text("→ ~")
+            page.get_by_role("button", name="Discard").click()
+            expect(page.locator("#sk-pend")).to_be_hidden()
+            assert modesel("skills", "source").input_value() == "on"
+            modesel("dormant", "source").select_option("on")
+            page.get_by_role("button", name="Review and save").click()
+            page.locator("#sk-review").get_by_role("button", name="Save").click()
+            expect(page.locator("#sk-done")).to_contain_text("dormant on for ~/.claude")
+            expect(page.locator("#sk-done")).to_contain_text("1 of 1 confirmed")
+            assert json.load(open(SETTINGS))["enabledPlugins"]["dormant@mk"] is True
+            assert json.load(open(SETTINGS))["enabledPlugins"]["alpha@mk"] is True   # the other keys stay
+            page.locator("#sk-done").get_by_role("button", name="Undo").click()
+            expect(page.locator("#sk-done").get_by_role("button", name="Undo")).to_have_count(0)
+            expect(skrow("dormant", "source").locator(".sk-read")).to_have_text("Disabled")
+        check("Skills: a plugin is switched on from its row, a discard drops the staged change, an undo puts the setting back", skplugin)
+
+        def skedit():
+            view("skills")
+            skrow("profile-skill", "skill").click()
+            page.get_by_role("button", name="Edit description").click()
+            ta = page.locator("#sk-pane textarea")
+            expect(ta).to_have_value("From a profile folder.")
+            ta.fill("Shorter.")
+            page.get_by_role("button", name="Stage change").click()
+            expect(page.locator("#sk-pend")).to_contain_text("1 change staged")
+            expect(page.locator("#sk-pane")).to_contain_text("A change to this description is staged")
+            page.get_by_role("button", name="Review and save").click()
+            rv = page.locator("#sk-review")
+            expect(rv.locator(".sk-diff .add").first).to_contain_text("description: Shorter.")
+            expect(rv.locator(".sk-diff .del").first).to_contain_text("From a profile folder.")
+            expect(rv).to_contain_text("not in a git checkout")
+            rv.get_by_role("button", name="Save").click()
+            expect(page.locator("#sk-done")).to_contain_text("profile-skill: description")
+            expect(page.locator("#sk-done")).to_contain_text("1 of 1 confirmed")
+            assert "description: Shorter." in open(PROF_MD).read()
+            expect(page.locator("#sk-done")).to_contain_text("Left uncommitted")
+            page.locator("#sk-done").get_by_role("button", name="Undo").click()
+            expect(page.locator("#sk-done").get_by_role("button", name="Undo")).to_have_count(0)
+            assert "From a profile folder." in open(PROF_MD).read()
+        check("Skills: a description is edited in the pane, shown as a diff before saving, saved to the file, and undone", skedit)
+
+        def skreadonly():
+            view("skills")
+            skrow("export-guide", "skill").click()
+            expect(page.locator("#sk-pane .sk-note").first).to_be_visible()
+            expect(page.locator("#sk-pane")).to_contain_text("Read only")
+            assert page.get_by_role("button", name="Edit description").count() == 0
+        check("Skills: a skill of an installed plugin copy has no edit button and says why", skreadonly)
+
+        def skcontrolphone():
+            page.set_viewport_size({"width": 390, "height": 844})
+            view("skills")
+            page.wait_for_timeout(200)
+            skrow("own-skill", "skill").locator(".sk-t").click()
+            card = page.locator("#sk-card")
+            expect(card).to_be_visible()
+            sel = card.locator("select.sk-acct-sel").first
+            assert sel.bounding_box()["height"] >= 44, sel.bounding_box()
+            sel.select_option("off")
+            expect(page.locator("#sk-pend")).to_contain_text("1 change staged")
+            over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            assert over <= 0, over
+            page.screenshot(path=os.path.join(SHOTS, "phone-skill-control.png"))
+            page.get_by_role("button", name="Back").click()
+            page.get_by_role("button", name="Discard").click()
+            page.set_viewport_size({"width": 1440, "height": 1000})
+        check("Skills at 390 px: the card holds the mode controls (44 px tall) and a staged change shows above the list", skcontrolphone)
 
 
         for v in ("sessions", "fleet", "foryou", "profiles", "skills"):

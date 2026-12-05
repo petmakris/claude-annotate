@@ -274,7 +274,7 @@ def test_fleet_skills_verb_prints_this_machines_tree_as_json(home, world):
     world.link()
     assert fleet.main(["_skills"]) == 0
     out = json.loads(world.capsys.readouterr().out)
-    assert out["machine"] == "here" and set(out) == {"machine", "as_of", "home", "sources"}
+    assert out["machine"] == "here" and set(out) == {"machine", "as_of", "home", "sources", "configs", "launches", "totals", "last"}
 
 
 # ---------------------------------------------------------------- the page's API

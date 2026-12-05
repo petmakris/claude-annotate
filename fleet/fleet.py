@@ -36,6 +36,7 @@ import fleet_index_parse as idxparse
 import fleet_sessions as fs
 import fleet_sessions_api as sapi
 import fleet_skills as skills
+import fleet_skills_ctl as skills_ctl
 import fleet_tools as tools
 import fleet_work
 
@@ -3834,6 +3835,14 @@ def skills_ctx():
     return skills.Ctx(fleet_home=fleet_home(), claude_bin=claude_bin(), machine=self_machine())
 
 
+def skills_scan():
+    """This machine's tree, with its last undoable change."""
+    ctx = skills_ctx()
+    env = skills.scan(ctx)
+    env["last"] = skills_ctl.last_change(ctx)
+    return env
+
+
 def skills_ask(machine):
     env = run_remote_json(machine, ["_skills"], timeout=SKILLS_TIMEOUT, kind=dict, keys=("sources",))
     env["as_of"] = env.get("as_of") or time.time()
@@ -3848,12 +3857,16 @@ class SkillsFeed:
     def __init__(self, ttl=SKILLS_TTL, local_ttl=SKILLS_LOCAL_TTL):
         self.ttl, self.local_ttl, self.lock, self.got = ttl, local_ttl, threading.Lock(), {}
 
+    def forget(self, machine):
+        with self.lock:
+            self.got.pop(machine, None)
+
     def get(self, fresh=False):
         me, now = self_machine(), time.time()
         with self.lock:
             mine = self.got.get(me)
         if fresh or not mine or now - mine[0] > self.local_ttl:
-            mine = (now, skills.scan(skills_ctx()))
+            mine = (now, skills_scan())
             with self.lock:
                 self.got[me] = mine
         answers, bad = {me: mine[1]}, {}
@@ -3878,14 +3891,44 @@ class SkillsFeed:
 SKILLS_FEED = SkillsFeed()
 
 
+def cmd_skills_op():
+    """Internal: `fleet _skills_op`: one control op (JSON on stdin) for this machine's skills; prints the answer."""
+    try:
+        op = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        op = {}
+    print(json.dumps(skills_ctl.run(skills_ctx(), op if isinstance(op, dict) else {})))
+
+
 def cmd_skills():
     """Internal: `fleet _skills`: this machine's skills tree as JSON, as another machine asks it."""
-    print(json.dumps(skills.scan(skills_ctx())))
+    print(json.dumps(skills_scan()))
+
+
+def skills_op(body):
+    """A control op (preview, apply, undo, commit, file) for one machine: run here, or on the machine over ssh."""
+    machine = body.get("machine")
+    me = self_machine()
+    op = {k: v for k, v in body.items() if k != "machine"}
+    if machine == me:
+        res = skills_ctl.run(skills_ctx(), op)
+    elif machine in other_machines() and machine not in set(satellites()):
+        try:
+            res = run_remote_json(machine, ["_skills_op"], stdin=json.dumps(op), timeout=SKILLS_ASK_TIMEOUT, kind=dict)
+        except RemoteError as e:
+            return 502, {"error": "%s: %s" % (machine, str(e).splitlines()[-1] if str(e) else "failed")}
+    else:
+        return 400, {"error": "no such machine: %r" % machine}
+    if op.get("op") in ("apply", "undo", "commit") and "error" not in res:
+        SKILLS_FEED.forget(machine)
+    return (400 if "error" in res else 200), res
 
 
 def ui_skills_write(path, body):
     """The Skills view's one write: a question about a row, answered by one headless call with no tools. The row's
     place, text and the skill's description come from the page; nothing reads a file named by the request."""
+    if path == "/api/skills/op":
+        return skills_op(body)
     if path != "/api/skills/ask":
         return 404, {"error": "not found"}
     try:
@@ -4067,7 +4110,8 @@ def on_machine(machine, verb, key, quiet_fn):
 
 
 PROFILE_WRITES = ("/api/profiles/folder", "/api/profiles/save")
-SKILLS_WRITES = ("/api/skills/ask",)
+SKILLS_WRITES = ("/api/skills/ask", "/api/skills/op")
+SKILLS_POST_MAX = 1024 * 1024   # a skill file the page edits is sent whole (up to 256 KB), more than once
 PAGE_WRITES = ("/api/todos/add", "/api/tell", "/api/inbox/answer", "/api/inbox/dismiss", "/api/members/stop",
                "/api/members/respawn", "/api/members/attach")
 
@@ -4183,7 +4227,7 @@ def make_ui_handler(cache, token):
                 return
             try:
                 n = int(self.headers.get("Content-Length") or 0)
-                if n > POST_MAX:
+                if n > (SKILLS_POST_MAX if path in SKILLS_WRITES else POST_MAX):
                     raise ValueError("too large")
                 body = json.loads(self.rfile.read(n) or b"{}")
                 if not isinstance(body, dict):
@@ -4397,6 +4441,7 @@ def main(argv=None):
     s.add_argument("what", nargs="?", choices=["url", "token"],
                    help="`url`: print the sign-in link; `token`: the address and token as JSON, for a local server")
     sub.add_parser("_skills")
+    sub.add_parser("_skills_op")
     sub.add_parser("_threads").add_argument("limit", type=int, nargs="?", default=30)
     sub.add_parser("_deliver"); sub.add_parser("_deliver-session"); sub.add_parser("_answer");
     sub.add_parser("_session-state").add_argument("session_id")
@@ -4473,6 +4518,7 @@ def main(argv=None):
             else: ui(a.port, a.host)
         elif a.cmd == "_threads": cmd_threads(a.limit)
         elif a.cmd == "_skills": cmd_skills()
+        elif a.cmd == "_skills_op": cmd_skills_op()
         elif a.cmd == "_deliver": cmd_deliver()
         elif a.cmd == "_deliver-session": cmd_deliver_session()
         elif a.cmd == "_session-state": cmd_session_state(a.session_id)

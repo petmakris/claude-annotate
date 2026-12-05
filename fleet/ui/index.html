@@ -106,16 +106,21 @@
       <div id="sk-notices" role="status"></div>
       <form id="sk-bar" class="sk-bar" role="search">
         <input id="sk-q" type="search" placeholder="Search every skill, file and rule" aria-label="Search every skill, file and rule" autocomplete="off">
+        <label class="sk-sel"><span class="w dim">Account</span><select id="sk-acct" aria-label="Account whose settings the rows show and change"></select></label>
+        <label class="sk-sel"><span class="w dim">Launch</span><select id="sk-launch" aria-label="Launch profile whose plugin folders the totals count"></select></label>
         <button class="act ic-btn" type="button" id="sk-open"></button>
         <button class="act ic-btn" type="button" id="sk-close"></button>
         <span id="sk-stat" class="dim sk-stat" aria-live="polite"></span>
       </form>
+      <div id="sk-done" class="sk-done" role="status" hidden></div>
+      <div id="sk-pend" class="sk-pend" role="status" hidden></div>
       <div class="sk-layout">
         <div id="sk-tree" class="sk-tree" role="tree" aria-label="Skills"></div>
         <aside id="sk-pane" class="sk-pane" aria-label="Reading pane"></aside>
       </div>
     </section>
     <dialog id="sk-card" class="sk-card" aria-label="Skill row"></dialog>
+    <dialog id="sk-review" class="sk-review" aria-label="Review the changes before saving"></dialog>
   </section>
 </main>
 <script src="/app.js"></script>

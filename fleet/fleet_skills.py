@@ -25,8 +25,10 @@ MD_LIMIT = 512 * 1024      # a markdown file is parsed up to this many bytes
 TEXT_LIMIT = 20000         # one row's full text is cut here
 MAX_FILES = 400            # files listed per skill
 SHORT = 110
-KIND_PLUGIN, KIND_PROFILE, KIND_USER = "plugin", "profile plugin dir", "user skills"
+KIND_PLUGIN, KIND_PROFILE, KIND_USER, KIND_PROJECT = "plugin", "profile plugin dir", "user skills", "project skills"
 TYPED_ONLY = "disable-model-invocation"
+DESC_CAP = 1536            # characters of a description Claude Code lists (skillListingMaxDescChars)
+CHARS_PER_TOKEN = 3        # measured against `claude -p /context` (a skill's line is about one token per 3 characters)
 
 
 # ---------------------------------------------------------------- markdown
@@ -177,6 +179,17 @@ def read_text(path, limit=MD_LIMIT):
         return ""
 
 
+def est_tokens(chars):
+    """An estimate of the tokens in `chars` characters; the page says it is an estimate."""
+    return max(1, -(-(chars + 2) // CHARS_PER_TOKEN)) if chars > 0 else 0
+
+
+def listing_tokens(qname, desc, name_only=False):
+    """What one skill adds to every session: its listed line (name and description, the description cut at
+    DESC_CAP), or the name alone."""
+    return est_tokens(len(qname) + (0 if name_only else min(len(desc or ""), DESC_CAP)))
+
+
 def kb(n):
     return round(n / 1024, 1)
 
@@ -202,9 +215,11 @@ def read_skill(folder, tilde=lambda p: p):
     md = os.path.join(folder, "SKILL.md")
     if not os.path.isfile(md):
         return None
-    fm, _ = parse_md(read_text(md))
+    text = read_text(md)
+    fm, _ = parse_md(text)
     skill = {"k": "skill", "t": fm.get("name") or os.path.basename(folder), "x": fm.get("description", ""),
-             "typed": truthy(fm.get(TYPED_ONLY, "")), "path": tilde(folder), "c": []}
+             "typed": truthy(fm.get(TYPED_ONLY, "")), "path": tilde(folder), "c": [],
+             "tc": est_tokens(len(frontmatter(text)[1].encode("utf-8")))}
     files = skill_files(folder)
     if len(files) > MAX_FILES:
         skill["hidden"] = len(files) - MAX_FILES  # the page says how many files are not listed
@@ -250,8 +265,10 @@ class Ctx:
         self.fleet_home, self.claude_bin, self.machine = fleet_home, claude_bin, machine
 
     def tilde(self, p):
-        h = self.home.rstrip("/")
-        return "~" + p[len(h):] if p == h or p.startswith(h + "/") else p
+        for h in (self.home.rstrip("/"), os.path.realpath(self.home)):  # a path that went through realpath too
+            if p == h or p.startswith(h + "/"):
+                return "~" + p[len(h):]
+        return p
 
 
 def real(p):
@@ -313,9 +330,89 @@ def profile_plugin_dirs(ctx):
     return out
 
 
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            v = json.load(f)
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def git_top(path):
+    """The git work tree holding `path`, or ''."""
+    try:
+        r = subprocess.run(["git", "-C", path, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                           timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def config_dirs(ctx):
+    """The Claude config dirs (accounts) of this machine: ~/.claude and every ~/.claude-<name> that holds a
+    settings.json or a projects folder, one entry per distinct settings.json (a symlinked one is listed under the
+    first name, the others in `shared`). Each: {name, dir, settings (real path), shared, plugins, overrides, bad,
+    skills (real skills folder or "")}."""
+    dirs = [os.path.join(ctx.home, ".claude")]
+    try:
+        names = sorted(os.listdir(ctx.home))
+    except OSError:
+        names = []
+    for n in names:
+        d = os.path.join(ctx.home, n)
+        if n.startswith(".claude-") and os.path.isdir(d) and (
+                os.path.exists(os.path.join(d, "settings.json")) or os.path.isdir(os.path.join(d, "projects"))):
+            dirs.append(d)
+    if ctx.config_dir not in dirs and os.path.isdir(ctx.config_dir):
+        dirs.insert(0, ctx.config_dir)
+    out, by_real = [], {}
+    for d in dirs:
+        st = os.path.join(d, "settings.json")
+        rs = real(st)
+        if rs in by_real:
+            by_real[rs]["shared"].append(ctx.tilde(d))
+            continue
+        data, bad = {}, ""
+        if os.path.exists(rs):
+            try:
+                with open(rs, encoding="utf-8") as f:
+                    data = json.load(f)
+                if not isinstance(data, dict):
+                    data, bad = {}, "settings.json is not a JSON object"
+            except (OSError, ValueError) as e:
+                data, bad = {}, "settings.json cannot be read: %s" % e
+        ep, ov = data.get("enabledPlugins"), data.get("skillOverrides")
+        sk = os.path.join(d, "skills")
+        cfg = {"name": ctx.tilde(d), "dir": d, "settings": rs, "shared": [], "bad": bad,
+               "plugins": {k: v for k, v in ep.items() if isinstance(v, bool)} if isinstance(ep, dict) else {},
+               "overrides": {k: v for k, v in ov.items() if isinstance(v, str)} if isinstance(ov, dict) else {},
+               "skills": real(sk) if os.path.isdir(sk) else ""}
+        by_real[rs] = cfg
+        out.append(cfg)
+    return out
+
+
+OVERRIDE_MODE = {"name-only": "name", "user-invocable-only": "typed", "off": "off"}
+MODE_OVERRIDE = {v: k for k, v in OVERRIDE_MODE.items()}
+
+
+def marketplace_origin(ctx, market):
+    for base in (ctx.config_dir, os.path.join(ctx.home, ".claude")):
+        ent = read_json(os.path.join(base, "plugins", "known_marketplaces.json")).get(market)
+        if isinstance(ent, dict) and isinstance(ent.get("source"), dict):
+            src = ent["source"]
+            return str(src.get("repo") or src.get("url") or src.get("path") or market)
+    return market
+
+
+def is_cache(path):
+    return "/plugins/cache/" in path + "/" or "/plugins/marketplaces/" in path + "/"
+
+
 def discover(ctx):
-    """[source node without its skills: {k, t, kind, sub, path, enabled, scope, version, profiles, root}], in order:
-    plugins, profile plugin dirs, the user's own skills."""
+    """[source node without its skills: {k, t, kind, sub, path, enabled, scope, version, profiles, root, id, ...}], in
+    order: plugins, profile plugin dirs, the project skills of those folders' repositories, the user's own skills."""
     sources, seen = [], {}
     by_id = {}
     for e in plugin_list(ctx):
@@ -328,40 +425,158 @@ def discover(ctx):
             continue
         name, _, market = pid.partition("@")
         key = real(path)
-        src = {"k": "source", "t": name, "kind": KIND_PLUGIN, "sub": market, "path": ctx.tilde(path),
+        src = {"k": "source", "t": name, "kind": KIND_PLUGIN, "sub": market, "path": ctx.tilde(path), "pid": pid,
                "enabled": e.get("enabled") is True, "scope": e.get("scope") or "", "version": str(e.get("version") or ""),
-               "versions": len(by_id[pid]), "profiles": list(profile_dirs.get(key, ("", []))[1]), "root": path, "c": []}
+               "versions": len(by_id[pid]), "profiles": list(profile_dirs.get(key, ("", []))[1]), "root": path, "key": key,
+               "c": []}
         if key in seen:  # one folder under two ids: shown once
             continue
         seen[key] = src
         sources.append(src)
+    repos = {}
     for key in sorted(profile_dirs, key=lambda k: profile_dirs[k][0]):
         shown, names = profile_dirs[key]
         if key in seen or not os.path.isdir(shown):
             continue
-        src = {"k": "source", "t": plugin_name(shown, os.path.basename(shown.rstrip("/"))), "kind": KIND_PROFILE,
-               "sub": "", "path": ctx.tilde(shown), "enabled": None, "scope": "", "version": "", "versions": 1,
-               "profiles": names, "root": shown, "c": []}
+        name = plugin_name(shown, os.path.basename(shown.rstrip("/")))
+        src = {"k": "source", "t": name, "kind": KIND_PROFILE, "sub": "", "path": ctx.tilde(shown), "pid": name + "@inline",
+               "enabled": None, "scope": "", "version": "", "versions": 1, "profiles": names, "root": shown, "key": key,
+               "c": []}
         seen[key] = src
         sources.append(src)
-    user = os.path.join(ctx.config_dir, "skills")
-    if os.path.isdir(user):
-        sources.append({"k": "source", "t": "Your skills", "kind": KIND_USER, "sub": "", "path": ctx.tilde(user),
-                        "enabled": None, "scope": "", "version": "", "versions": 1, "profiles": [],
-                        "root": os.path.dirname(user), "c": []})
+        top = git_top(shown)
+        if top and real(top) not in repos and os.path.isdir(os.path.join(top, ".claude", "skills")):
+            repos[real(top)] = top
+    for rk, top in sorted(repos.items()):
+        sources.append({"k": "source", "t": "Project skills, " + os.path.basename(top), "kind": KIND_PROJECT, "sub": "",
+                        "path": ctx.tilde(os.path.join(top, ".claude", "skills")), "pid": "", "enabled": None, "scope": "",
+                        "version": "", "versions": 1, "profiles": [], "root": os.path.join(top, ".claude"),
+                        "key": os.path.join(rk, ".claude"), "c": []})
+    done = set()
+    for cfg in config_dirs(ctx):
+        user = os.path.join(cfg["dir"], "skills")
+        if not os.path.isdir(user) or real(user) in done:
+            continue
+        done.add(real(user))
+        sources.append({"k": "source", "t": "Your skills" if len(done) == 1 else "Your skills, " + cfg["name"],
+                        "kind": KIND_USER, "sub": "", "path": ctx.tilde(user), "pid": "", "enabled": None, "scope": "",
+                        "version": "", "versions": 1, "profiles": [], "root": cfg["dir"], "key": real(user), "c": []})
     return sources
 
 
+def writable_facts(ctx, src):
+    """Whether the page may edit this source's files, and where the real copy lives when it may not."""
+    base = os.path.join(src["root"], "skills")
+    src["ro"], src["repo"] = "", ""
+    if is_cache(real(src["root"])):
+        src["ro"] = "An installed copy in the plugin cache: an update replaces it. The real source is %s." % \
+            marketplace_origin(ctx, src.get("sub") or src["t"])
+    elif not os.access(base, os.W_OK):
+        src["ro"] = "This folder is not writable by the user fleet runs as."
+    if not src["ro"]:
+        top = git_top(src["root"])
+        src["repo"] = ctx.tilde(top) if top else ""
+
+
+def launch_list(ctx):
+    cfg_conf = prof.Config(prof.settings(ctx.fleet_home))
+    try:
+        profiles = prof.read_profiles(cfg_conf)
+    except (OSError, ValueError):
+        profiles = []
+    launches = [{"name": "default", "dirs": [real(prof.untilde(d)) for d in cfg_conf.default_dirs], "off": []}]
+    for p in profiles:
+        launches.append({"name": p["name"], "dirs": [real(prof.untilde(d)) for d in p["pluginDirs"]],
+                         "off": list(p["disabledPlugins"])})
+    return launches
+
+
+def annotate(ctx, sources):
+    """Adds what each account (config dir) makes of every source and skill, and the cost of it, to the tree; returns
+    {configs, launches, totals} for the machine. See the module docstring of fleet_skills_ctl for the rules."""
+    cfgs, launches = config_dirs(ctx), launch_list(ctx)
+    return compute(sources, cfgs, launches)
+
+
+def compute(sources, cfgs, launches):
+    """The pure part of annotate: it sets `pinned`, `on`, and each skill's `q`, `tl`, `tn`, `mode` and `cost`."""
+    for src in sources:
+        src["pinned"] = [l["name"] for l in launches if src.get("pid") and src["pid"] in l["off"]]
+        src["on"] = {c["name"]: source_on(src, c) for c in cfgs}
+        for sk in src["c"]:
+            plug = src["kind"] in (KIND_PLUGIN, KIND_PROFILE)
+            sk["q"] = (src["t"] + ":" + sk["t"]) if plug else sk["t"]
+            sk["tl"] = listing_tokens(sk["q"], sk["x"])
+            sk["tn"] = listing_tokens(sk["q"], "", True)
+            sk["mode"] = {c["name"]: skill_mode(sk, src, c) for c in cfgs}
+            sk["cost"] = {c["name"]: skill_cost(sk, sk["mode"][c["name"]]) if src["on"][c["name"]] else 0 for c in cfgs}
+    return {"configs": [{k: c[k] for k in ("name", "settings", "shared", "bad", "plugins", "overrides")} for c in cfgs],
+            "launches": launches, "totals": totals(sources, cfgs, launches)}
+
+
+def source_on(src, cfg):
+    k = src["kind"]
+    if k == KIND_PLUGIN:
+        return cfg["plugins"].get(src["pid"]) is True
+    if k == KIND_PROFILE:
+        return cfg["plugins"].get(src["pid"]) is not False
+    if k == KIND_USER:
+        return bool(cfg["skills"]) and cfg["skills"] == src["key"]
+    return True
+
+
+def skill_mode(sk, src, cfg):
+    """on, name (name only), typed (typed only) or off, for one account. A plugin's skills are not touched by
+    skillOverrides (documented, and shown by `/context`); a skill whose frontmatter says typed only stays typed
+    unless an override turns it off."""
+    if src["kind"] in (KIND_USER, KIND_PROJECT):
+        m = OVERRIDE_MODE.get(cfg["overrides"].get(sk["t"]))
+        if m == "off":
+            return "off"
+        if sk["typed"]:
+            return "typed"
+        return m or "on"
+    return "typed" if sk["typed"] else "on"
+
+
+def skill_cost(sk, mode):
+    return {"on": sk["tl"], "name": sk["tn"]}.get(mode, 0)
+
+
+def totals(sources, cfgs, launches):
+    """{account: {launch: tokens every session of that account adds}}: the listed skills of every enabled plugin the
+    launch loads, and the account's own skills. Project skills count only inside their folder, so they are left out."""
+    out = {}
+    for c in cfgs:
+        row = {}
+        for l in launches:
+            n = 0
+            for src in sources:
+                if src["kind"] == KIND_PROJECT or not src["on"][c["name"]] or l["name"] in src["pinned"]:
+                    continue
+                if src["kind"] == KIND_PROFILE and src["key"] not in l["dirs"]:
+                    continue
+                n += sum(sk["cost"][c["name"]] for sk in src["c"])
+            row[l["name"]] = n
+        out[c["name"]] = row
+    return out
+
+
 def scan(ctx, now=None):
-    """This machine's tree: {machine, as_of, home, sources: [source nodes with their skills]}. A source with no
-    skill is left out (a plugin of only commands or hooks has nothing to show)."""
+    """This machine's tree: {machine, as_of, home, sources: [source nodes with their skills], configs, launches,
+    totals}. A source with no skill is left out (a plugin of only commands or hooks has nothing to show)."""
     out = []
     for src in discover(ctx):
-        root = src.pop("root")
+        root = src["root"]
         src["c"] = skills_in(root, ctx.tilde)
         if src["c"]:
+            writable_facts(ctx, src)
             out.append(src)
-    return {"machine": ctx.machine, "as_of": now or time.time(), "home": ctx.home, "sources": out}
+    env = annotate(ctx, out)
+    for src in out:
+        del src["root"]
+    env.update({"machine": ctx.machine, "as_of": now or time.time(), "home": ctx.home, "sources": out})
+    return env
 
 
 def merge(answers, notices=()):
@@ -370,7 +585,9 @@ def merge(answers, notices=()):
     machines = []
     for name, env in answers.items():
         machines.append({"k": "machine", "t": name, "home": env.get("home") or "", "as_of": env.get("as_of"),
-                         "c": env.get("sources") or []})
+                         "c": env.get("sources") or [], "configs": env.get("configs") or [],
+                         "launches": env.get("launches") or [], "totals": env.get("totals") or {},
+                         "last": env.get("last")})
     return {"machines": machines, "notices": list(notices), "as_of": time.time()}
 
 
