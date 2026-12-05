@@ -89,6 +89,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("ICONS_NO_PULL", "1")
     monkeypatch.delenv("ICON_LIBRARY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("ICONS_DRAW", raising=False)
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.delenv("CLAUDE_LAUNCH_PROFILE", raising=False)
     monkeypatch.delenv("ICONS_FAIL_AT", raising=False)

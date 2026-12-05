@@ -416,7 +416,7 @@ def latest_anywhere(cfg, rid):
 # --- DRAW -----------------------------------------------------------------------------------------------
 
 def do_draw(a, cfg, out):
-    from . import daemon, drawing, requests as rq, worker
+    from . import daemon, drawing, fake, requests as rq, worker
 
     subject = a.subject.strip()
     if not subject:
@@ -425,9 +425,12 @@ def do_draw(a, cfg, out):
     source = source_of(a)
     today = drawing.used_today()
     cap = int(cfg["daily_cap"])
-    est = estimate(n)
+    backend = fake.backend(cfg)
+    est = "$0.00 (test drawings, no cost)" if backend == fake.FAKE else estimate(n)
+    if backend == fake.FAKE:
+        out.line("backend  fake: test drawings from the library, stamped TEST, no cost, no network")
     if a.estimate:
-        out.data({"images": n, "estimate": est, "today": today, "cap": cap})
+        out.data({"images": n, "estimate": est, "today": today, "cap": cap, "backend": backend})
         out.line("estimate %d images   %s   today %d of %d" % (n, est, today, cap))
         return OK
     tty_yes = bool(a.tty_approved)
@@ -446,7 +449,7 @@ def do_draw(a, cfg, out):
         waiting = [r for r, v in rq.all_requests().items() if v.get("state") == "queued"]
         raise IconsError(HOME_FAIL, "worker is down%s. Nothing was spent." % (", %d requests wait" % len(waiting) if waiting else ""))
     fields = {"text": subject, "style": a.style, "n": n, "refs": a.ref or [], "ref_files": a.ref_file or [],
-              "from": source, "for": a.for_ or "", "estimate": est}
+              "from": source, "for": a.for_ or "", "estimate": est, "backend": backend}
     if not approved:
         item = rq.create("draw", state="awaiting-approval", approved=None, **fields)
         link = rq.link(item["id"])
@@ -482,7 +485,7 @@ def do_draw(a, cfg, out):
     cands = done.get("candidates") or []
     res = {"request": rid, "state": done["state"], "candidates": cands, "suggest": done.get("suggest"),
            "error": done.get("error"), "link": rq.link(rid, draft=True), "seconds": secs, "estimate": est,
-           "today": drawing.used_today(), "cap": cap}
+           "today": drawing.used_today(), "cap": cap, "backend": done.get("backend") or backend}
     out.data(res)
     if done["state"] == "failed":
         raise IconsError(HOME_FAIL, done.get("error") or "the draw failed", res)
@@ -497,6 +500,8 @@ def do_draw(a, cfg, out):
     s = done.get("suggest") or {}
     out.line("names    %s   group %s   keywords %s" % (s.get("name") or "(English name needed)", s.get("group") or "-",
                                                      "suggestion failed: retry" if s.get("failed") else "en/el/es/fr/it suggested"))
+    if res["backend"] == fake.FAKE:
+        est = "$0.00 (test drawings, no cost)"
     out.line("cost     %d images   %s   today %d of %d" % (n, est, res["today"], cap))
     out.line("review   %s" % res["link"])
     return OK
@@ -545,7 +550,10 @@ def do_keep(a, cfg, out):
     out.data(res)
     if res.get("note"):
         out.line("note     %s" % res["note"])
+    from . import fake
+    test_copy = fake.is_test_copy(lib_here(cfg).root)
     out.line('kept     %s   commit %s "add %s"   %s' % (res["ref"], res["commit"], res["ref"],
+                                                       "in the test copy, never pushed" if test_copy else
                                                        "pushed" if res["pushed"] else "not pushed (the worker retries)"))
     return OK
 
@@ -599,6 +607,9 @@ def do_spend(a, cfg, out):
     body.append(["total", total["images"], total["retries"], total["text_calls"], "$%.2f" % total["est_usd"]])
     for l in table(body, [month, "images", "retries", "text calls", "about (estimate)"]):
         out.line(l)
+    fakes = sum(int(r.get("images", 0)) for r in drawing.ledger(month=month) if r.get("backend") == "fake")
+    if fakes:
+        out.line("test     %d of these images were test drawings (fake backend), at no cost" % fakes)
     out.line("compare with the Google console; the console is the truth")
     return OK
 
@@ -654,12 +665,33 @@ def do_up(a, cfg, out):
         # The page's header says so; a running worker rewrites this item itself.
         worker.Worker(lib, cfg).write_status(alive=False)
     rows.append(["key", "gemini", "set (name only)" if cfg.get("key_command") or os.environ.get("GEMINI_API_KEY") else "none"])
+    rows.append(["draw", draw_backend_text(cfg), ""])
     rows.append(["cap", "today", "%d of %d images" % (drawing.used_today(), int(cfg["daily_cap"]))])
     link = b.link()
     rows.append(["link", link, ""])
     out.data({"session": sid, "library": lib.version(), "icons": len(lib.catalog()), "worker": bool(pid), "link": link})
     for l in table(rows, ["", "", ""])[1:]:
         out.line(l)
+    return OK
+
+
+def draw_backend_text(cfg):
+    from . import fake
+    b = fake.backend(cfg)
+    return "fake (test drawings, no cost)" if b == fake.FAKE else "gemini (paid)"
+
+
+def do_test_library(a, cfg, out):
+    """A copy of the library a test drawing may be kept in: no remote, marked as a test copy."""
+    from . import fake
+
+    source = library_root(cfg)
+    if fake.is_test_copy(source):
+        raise IconsError(USAGE, "%s is already a test copy; give the real library as the source" % source)
+    dest = fake.make_test_copy(source, a.dir or os.path.join(common.state_dir(), "test-library"))
+    out.data({"library": dest, "source": source, "test_copy": True})
+    out.line("test copy  %s   (no remote; Keeps of test drawings land here only)" % dest)
+    out.line("use it     export ICON_LIBRARY=%s" % dest)
     return OK
 
 
@@ -720,7 +752,13 @@ def do_doctor(a, cfg, out):
         add("worker", bool(pid), "running (pid %d)" % pid if pid else "down: start the icons service")
         has_key = bool(cfg.get("key_command") or os.environ.get("GEMINI_API_KEY"))
         res["key"] = "set (name only)" if has_key else "none"
-        add("key", has_key, "set (name only)" if has_key else "no Gemini key command. Drawing is off. Browsing works.")
+        from . import fake
+        res["draw"] = fake.backend(cfg)
+        if res["draw"] == fake.FAKE:
+            add("key", True, "not needed: draws use the fake backend (test drawings, no cost)")
+        else:
+            add("key", has_key, "set (name only)" if has_key else "no Gemini key command. Drawing is off. Browsing works.")
+        add("draw", True, draw_backend_text(cfg))
         add("cap", True, "%d of %d images today" % (drawing.used_today(), int(cfg["daily_cap"])))
         served = os.path.join(common.state_dir(), "page")
         here, there = page_hash(page_dir()), page_hash(served)
@@ -975,6 +1013,8 @@ def parser():
     s = verb("doctor", do_doctor, "check this machine")
     s.add_argument("--env-minimal", action="store_true")
     verb("ping", do_ping, "a no-op that proves the program runs")
+    s = verb("test-library", do_test_library, "copy the library for test drawings (no remote, marked)")
+    s.add_argument("dir", nargs="?")
     s = verb("sync", do_sync, "pull the library, push it (home), or clone it")
     s.add_argument("--push", action="store_true")
     s.add_argument("--bootstrap", action="store_true")

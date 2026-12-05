@@ -21,7 +21,7 @@ import json
 import os
 import shutil
 
-from . import drawing
+from . import drawing, fake
 from .common import HOME_FAIL, OK, USAGE, IconsError, slug_of, state_dir, stamp, write_atomic
 from .library import Library, git, sha256_file
 
@@ -104,6 +104,7 @@ def keep(lib, item, n, id_=None, name=None, group=None, keywords=None, force=Fal
     cand = next((c for c in item["candidates"] if c.get("n") == n and c.get("file")), None)
     if cand is None:
         raise IconsError(USAGE, "request %s has no drawing %s" % (item["id"], n))
+    fake.refuse_keep(lib, item, cand)
     if cand.get("flag") == "tile" and not force:
         raise IconsError(USAGE, "drawing %s drew a tile (clear %.2f). Keep it anyway with --force." % (n, cand.get("clear", 0)))
     suggest = item.get("suggest") or {}
@@ -155,6 +156,7 @@ def keep(lib, item, n, id_=None, name=None, group=None, keywords=None, force=Fal
             if os.path.isfile(lib.path(raw)):
                 shutil.copyfile(lib.path(raw), os.path.join(tmp, "raw.webp"))
             meta = {"subject": item.get("text", ""), "style": style, "model": item.get("model") or drawing.IMAGE_MODEL,
+                    "backend": item.get("backend") or "gemini",
                     "prompt": item.get("prompt", ""), "date": stamp()[:10], "from": item.get("from", ""),
                     "clear": cand.get("clear"), "parent": (item.get("refs") or [None])[0], "request": item["id"]}
             write_atomic(os.path.join(tmp, "icon.json"), json.dumps(meta, ensure_ascii=False, indent=1) + "\n")

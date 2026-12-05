@@ -144,6 +144,14 @@ export function scenario(name) {
     case "s5-working": add(R.working()); o.hash = "#d=r-7f3a"; break;
     case "s5-kept": add(R.kept()); o.hash = ""; break;
     case "s5-narrow": add(R.ready()); o.hash = "#d=r-7f3a"; o.width = 390; break;
+    case "s5-fake": case "s5-fake-narrow": {
+      // The fake backend: test drawings, no cost (no key on home, and none needed).
+      items.status = { body: status({ key: false, draw: "fake" }), version: 1 };
+      const r = R.ready();
+      r.backend = "fake";
+      r.candidates.forEach((c) => { c.fake = true; });
+      add(r); o.hash = "#d=r-7f3a"; o.width = name === "s5-fake" ? 1440 : 390; break;
+    }
     case "s7": add(R.pick(), R.ready(), R.kept(), R.expired(), R.approval()); o.hash = "#none"; break;
     case "s14": add(R.pick(), R.approval()); o.hash = "#none"; break;
     case "s16": add(R.pick(), R.approval()); break;

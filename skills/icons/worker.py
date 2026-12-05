@@ -19,7 +19,7 @@ import shutil
 import sys
 import time
 
-from . import daemon, drawing, keep as keeping, requests as rq
+from . import daemon, drawing, fake, keep as keeping, requests as rq
 from .common import (HOME_FAIL, LANGS, OK, IconsError, config, now, slug_of, stamp, state_dir)
 from .library import Library
 
@@ -67,6 +67,10 @@ class Worker:
     def key(self):
         return self._key or drawing.api_key(self.cfg)
 
+    def backend(self):
+        """`fake` (the free test stand-in) or `gemini`; an injected key counts as a known key."""
+        return fake.backend(self.cfg, self._key)
+
     def key_state(self):
         if self._key or os.environ.get("GEMINI_API_KEY"):
             return "ok"
@@ -84,7 +88,7 @@ class Worker:
         month = drawing.ledger(month=drawing.month_of())
         status = {"version": self.lib.version(), "home": self.cfg.get("home_label") or socket.gethostname().split(".")[0],
                   "worker": bool(alive), "pid": os.getpid() if alive else None, "at": stamp(),
-                  "key": self.key_state() == "ok", "today": drawing.used_today(), "cap": int(self.cfg["daily_cap"]),
+                  "key": self.key_state() == "ok", "draw": self.backend(), "today": drawing.used_today(), "cap": int(self.cfg["daily_cap"]),
                   "month_images": sum(int(r.get("images", 0)) for r in month),
                   "dirty": bool(dirty) or bool(self.keep_problems), "dirty_lines": (dirty or self.keep_problems)[:10],
                   "unpushed": {"count": self.lib.unpushed(), "hours": round(hours, 1)},
@@ -207,6 +211,7 @@ class Worker:
             return (rid, "kept", res["ref"])
         if action == "redo":
             cand = next((c for c in item.get("candidates") or [] if c.get("n") == ans.get("n")), None)
+            # A redo draws on whichever backend is chosen now; the new request records it when it runs.
             new = rq.create("draw", state="queued", approved="page", text=item.get("text"), style=item.get("style"),
                             n=item.get("n", 4), refs=item.get("refs") or [], ref_files=[cand["file"]] if cand else [],
                             note=ans.get("note"), parent=rid, **{"from": "page", "for": item.get("for")})
@@ -230,25 +235,44 @@ class Worker:
         style_name = item.get("style") or "clay"
         with drawing.flock("lock"):
             try:
+                backend = self.backend()
                 style = drawing.style_of(self.lib, style_name)
-                key = self.key()
-                drawing.reserve(rid, n, source, style_name, self.cfg)
+                # The fake backend never asks for a key: it reads no vault and calls no network.
+                key = self.key() if backend != fake.FAKE else None
+                drawing.reserve(rid, n, source, style_name, self.cfg, backend=backend)
             except IconsError as e:
                 item.update(state="failed", error=e.message)
                 rq.put(item)
                 return (rid, "failed", e.message)
+            is_fake = backend == fake.FAKE
             item.update(state="working", started=stamp(), candidates=[{"n": i + 1} for i in range(n)],
-                        model=style.get("model", drawing.IMAGE_MODEL))
+                        backend=backend, model=fake.MODEL if is_fake else style.get("model", drawing.IMAGE_MODEL))
             rq.put(item)
-            refs = self._references(item, style)
             prompt = drawing.prompt_of(style, item.get("text", ""), item.get("note"))
             item["prompt"] = prompt
-            cells = drawing.draw_cells(key, style, prompt, refs, n, image=self.image)
+            if is_fake:
+                try:
+                    cells = fake.cells(self.lib, style_name, style, item.get("text", ""), n)
+                except (IconsError, OSError) as e:
+                    cells = [("failed", drawing.CellFailed("test drawing: %s" % getattr(e, "message", e)))] * n
+            else:
+                refs = self._references(item, style)
+                cells = drawing.draw_cells(key, style, prompt, refs, n, image=self.image)
             cands, usage, blocked, retries = self._save_cells(rid, cells)
-            drawing.settle(rid, source, style_name, usage, blocked, retries)
-            suggest = self.text(key, item.get("text", ""))
+            if is_fake:
+                for c in cands:
+                    c["fake"] = True
+            drawing.settle(rid, source, style_name, usage, blocked, retries, backend=backend)
+            if is_fake:
+                try:
+                    suggest = fake.suggest(self.lib, item.get("text", ""), style_name)
+                except IconsError:
+                    suggest = None
+            else:
+                suggest = self.text(key, item.get("text", ""))
             drawing.append({"kind": "text", "request": rid, "from": source, "style": style_name, "images": 0,
-                            "retries": 0, "text_calls": 1, "usage": None, "est_usd": 0, "blocked": 0})
+                            "retries": 0, "text_calls": 1, "usage": None, "est_usd": 0, "blocked": 0,
+                            "backend": backend})
             if suggest is not None and item.get("english"):
                 suggest["name"] = item["english"]
             if suggest is None:

@@ -100,8 +100,10 @@ def used_today(source=None):
     return sum(int(r.get("images", 0)) for r in rows if source is None or r.get("from") == source)
 
 
-def reserve(request, images, source, style, cfg=None):
-    """Count `images` against today's caps before any call; refuses past either cap (exit 5)."""
+def reserve(request, images, source, style, cfg=None, backend="gemini"):
+    """Count `images` against today's caps before any call; refuses past either cap (exit 5).
+
+    A `fake` draw (the free test stand-in, `fake.py`) counts against the caps too, at no cost."""
     cfg = cfg or config()
     with flock("ledger.lock"):
         day_used = used_today()
@@ -114,13 +116,15 @@ def reserve(request, images, source, style, cfg=None):
             raise IconsError(HOME_FAIL, "%s used %d of %d images today (per-source limit)." % (source, src_used, from_cap))
         return append({"kind": "reserve", "request": request, "from": source, "style": style, "n": images,
                        "images": images, "retries": 0, "text_calls": 0, "usage": None,
-                       "est_usd": round(images * EST_USD_PER_IMAGE, 4), "blocked": 0})
+                       "est_usd": 0 if backend == "fake" else round(images * EST_USD_PER_IMAGE, 4), "blocked": 0,
+                       "backend": backend})
 
 
-def settle(request, source, style, usage, blocked, retries):
+def settle(request, source, style, usage, blocked, retries, backend="gemini"):
     """The real outcome of a reserved draw; images stay counted (a failed call may still be billed)."""
     return append({"kind": "settle", "request": request, "from": source, "style": style, "images": 0,
-                   "retries": retries, "text_calls": 0, "usage": usage, "est_usd": 0, "blocked": blocked})
+                   "retries": retries, "text_calls": 0, "usage": usage, "est_usd": 0, "blocked": blocked,
+                   "backend": backend})
 
 
 def spend_rows(month=None, by="from"):

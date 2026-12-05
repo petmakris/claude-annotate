@@ -45,8 +45,10 @@ def collect(tmp):
     cfg = os.path.join(tmp, "config.json")
     json.dump({"home": "local", "library": lib, "accounts_file": ""}, open(cfg, "w"))
     saved = {k: os.environ.get(k) for k in ("ICONS_CONFIG", "ICONS_STATE", "ICONS_NO_PULL", "ICON_LIBRARY",
-                                             "CLAUDE_LAUNCH_PROFILE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR")}
-    os.environ.update({"ICONS_CONFIG": cfg, "ICONS_STATE": state, "ICONS_NO_PULL": "1"})
+                                             "CLAUDE_LAUNCH_PROFILE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR",
+                                             "ICONS_DRAW")}
+    # The samples are the paid Gemini path's shapes; the fake backend's are pinned by tests/test_fake.py.
+    os.environ.update({"ICONS_CONFIG": cfg, "ICONS_STATE": state, "ICONS_NO_PULL": "1", "ICONS_DRAW": "gemini"})
     for k in ("ICON_LIBRARY", "CLAUDE_LAUNCH_PROFILE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR"):
         os.environ.pop(k, None)
     old_backend, old_cwd = daemon.BACKEND, os.getcwd()

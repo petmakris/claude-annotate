@@ -44,6 +44,14 @@ presses Draw on the page. Only that press, a `y` at a real terminal, or an admin
 spend. A daily cap and a per-source cap stop the rest. Keep a drawing with `icons keep <request> <n>`; its id
 comes from its English name.
 
+**Test drawings, no cost.** Until home has a paid key, draws run on the `fake` backend: each candidate is the
+nearest library picture, tinted and stamped TEST, made locally with no network and no key. `icons draw` says
+`backend  fake` and `cost ... $0.00 (test drawings, no cost)`; the page shows "Test drawings, no cost". The
+choice is home's: `ICONS_DRAW=fake|gemini`, else `draw.backend` in config.json (`fake`, `gemini` or `auto`;
+`auto` is gemini only when `GEMINI_API_KEY` is set). The caps still count test images. Keep refuses a test
+drawing in the real library; `icons test-library [dir]` makes a copy with no remote, then
+`ICON_LIBRARY=<copy>`. Never present a test drawing as a real one.
+
 ## Exit codes
 
 `0` ok. `2` usage. `3` nothing found, no confident hit, or a placeholder left after embed. `4` no library, or a

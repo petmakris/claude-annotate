@@ -351,3 +351,31 @@ test("the header says what the worker says: version, home, worker, key and today
   assert.match(down.text(".chips"), /worker down.*no key.*40 of 40 today/);
   assert.equal(down.$$(".ban").length, 6);
 });
+
+// ---- the fake backend: test drawings, no cost ---------------------------------------------------
+
+test("the fake backend shows its chip instead of the key, and no key banner while it draws", () => {
+  const chips = core.headerChips({ worker: true, key: false, draw: "fake", cap: 40, today: 3 });
+  assert.deepEqual(chips.map((c) => [c.kind, c.text]), [["ok", "worker"], ["test", "Test drawings, no cost"], ["plain", "3 of 40 today"]]);
+  assert.equal(chips[1].keep, true);
+  assert.deepEqual(core.banners({ worker: true, key: false, draw: "fake" }, [], ""), []);
+  assert.equal(core.banners({ worker: true, key: false, draw: "gemini", home: "main" }, [], "")[0].text, "No Gemini key on main. Drawing is off. Browsing works.");
+  assert.equal(core.isFakeDraw({ draw: "fake" }, { backend: "gemini" }), false);
+  assert.equal(core.isFakeDraw({ draw: "gemini" }, { backend: "fake" }), true);
+  assert.equal(core.failure({ error: "drawing 1 of r-1 is a test drawing (fake backend) and /x is the real library." }).tone, "warn");
+});
+
+test("a ready test drawing says so in the header and on each candidate, and Keep stays on", async () => {
+  const p = await boot("s5", { patch: (it) => {
+    it.status.body = { ...it.status.body, key: false, draw: "fake" };
+    const r = it["req-r-7f3a"].body;
+    r.backend = "fake";
+    // A fresh suggestion: an earlier test deletes a language from the fixture's shared one.
+    r.suggest = { name: "pocket watch", group: "accessories", keywords: { en: ["watch"], el: ["ρολόι"], es: ["reloj"], fr: ["montre"], it: ["orologio"] } };
+    r.candidates.forEach((c) => { c.fake = true; });
+  } });
+  assert.equal(p.text(".chips .chip.test"), "Test drawings, no cost");
+  assert.deepEqual(p.$$(".cand .chip.test").map((c) => c.textContent), Array(4).fill("Test drawing, no cost"));
+  assert.equal(p.$$(".ban").filter((b) => /Gemini key/.test(b.textContent)).length, 0);
+  assert.equal(p.$("#keep").disabled, false, p.text("#blockers"));
+});

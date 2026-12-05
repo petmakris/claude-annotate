@@ -38,6 +38,9 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .chip.ok{color:var(--ok)} .chip.bad{color:var(--bad);background:var(--bad-bg)} .chip.warn{color:var(--warn);background:var(--warn-bg)}
 .chip.mono{font-family:var(--mono)}
 .chip.info{color:var(--info);background:var(--info-bg)}
+.chip.test{color:var(--warn);background:var(--warn-bg);border-color:currentColor;font-weight:600}
+.chip.test svg{width:14px;height:14px}
+.crow .chip.test{height:22px;padding:0 8px;font-size:11px}
 
 /* banners under the header (S8) */
 .ban{display:flex;align-items:center;gap:12px;padding:9px 24px;font-weight:550;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -318,6 +321,7 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
   .chips .chip:not(.keep){display:none}
   .chips .chip.keep{display:inline-flex;padding:0 8px;font-size:0;gap:0}
   .chips .chip.keep .dot{width:10px;height:10px}
+  .chips .chip.test.keep{color:var(--warn)}
   .ban{padding:9px 12px}
   .searchrow{grid-template-columns:1fr 44px;padding:10px 12px;gap:8px}
   .searchrow .fams{display:none}

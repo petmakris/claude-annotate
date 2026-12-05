@@ -174,6 +174,7 @@
       const open = openReqs().length;
       const tab = (id, icon, word) => `<button class="tab" role="tab" data-tab="${id}" aria-selected="${S.tab === id}" aria-label="${word}${id === "requests" && open ? `, ${open} open` : ""}">${I(icon)}<span class="w">${word}</span>${id === "requests" && open ? `<span class="badge">${open}</span>` : ""}</button>`;
       const chips = C.headerChips(S.status, S.lib && S.lib.library).map((c) => {
+        if (c.kind === "test") return `<span class="chip test keep" title="${E(c.text)}">${I("alert")}<span class="w">${E(c.text)}</span></span>`;
         const keep = c.dot ? " keep" : "";
         return `<span class="chip ${c.kind === "plain" ? "" : c.kind}${keep}">${c.dot ? '<span class="dot"></span>' : ""}<span class="${c.dot ? "w" : ""}">${E(c.text)}</span></span>`;
       }).join("");
@@ -369,7 +370,7 @@
     function drawBlocked() {
       const s = S.status || {};
       if (s.worker === false) return `worker is down, ${S.requests.filter((r) => r.state === "queued").length} requests wait`;
-      if (s.key === false) return "no key on " + (s.home || "main");
+      if (s.key === false && s.draw !== "fake") return "no key on " + (s.home || "main");
       if (s.cap && s.today + D().n > s.cap) return `${s.today} of ${s.cap} images used today`;
       if (s.dirty) return "library tree is not clean";
       return "";
@@ -390,7 +391,7 @@
           <div class="rule">${d.refs.length ? "" : d.style === "clay" ? "none chosen: clay sends its own reference" : "none chosen"}</div>${refChooserHtml()}</div>
         <div><div class="lab">Name preview</div><div id="nameprev">${namePrevHtml()}</div></div>
         <div class="drawrow"><button class="btn primary big" id="draw" ${d.subject.trim() && nameOk && !blocked ? "" : "disabled"}>${I("pencil")}<span>Draw ${d.n}</span></button>
-          <span class="cost">${C.money(usd, S.status && S.status.measured ? S.status.per_image : null)}</span></div>
+          <span class="cost">${C.isFakeDraw(S.status) ? `<span class="chip test">${E(C.TEST_CHIP)}</span>` : C.money(usd, S.status && S.status.measured ? S.status.per_image : null)}</span></div>
         ${blocked ? `<span class="why bad">${I("alert")}${E(blocked)}</span>` : ""}${spendHtml()}`;
       const add = `<div class="drop${d.drag ? " over" : ""}" id="drop">${I("upload")}<b>Drop a picture drawn elsewhere</b><span>Same cutout, same results area.</span>
           <label class="btn" tabindex="0">${I("image")}<span>Choose a file</span><input type="file" id="addup" accept="image/png,image/jpeg,image/webp" hidden></label></div>
@@ -407,10 +408,10 @@
     function approvalCard(r) {
       const s = S.status || {};
       const per = (s.by_from || {})[r.from] || null;
-      const off = (per && per.today + r.n > per.cap) || (s.cap && s.today + r.n > s.cap) || s.worker === false || s.key === false;
+      const off = (per && per.today + r.n > per.cap) || (s.cap && s.today + r.n > s.cap) || s.worker === false || (s.key === false && s.draw !== "fake");
       const usd = C.estimateUsd(r.n || 4, s.measured ? s.per_image : null);
       return `<div class="askcard" data-askcard="${E(r.id)}"><h3>${E(r.text || "")} <span class="chip">${E(r.style || "")}</span></h3>
-        <dl class="facts"><dt>asked by</dt><dd>${E(r.from || "")}</dd><dt>request</dt><dd class="m">${E(r.id)}</dd><dt>cost</dt><dd>${r.n || 4} images, ${C.money(usd, s.measured ? s.per_image : null)}</dd><dt>for</dt><dd>${E(r.for || "")}</dd></dl>
+        <dl class="facts"><dt>asked by</dt><dd>${E(r.from || "")}</dd><dt>request</dt><dd class="m">${E(r.id)}</dd><dt>cost</dt><dd>${r.n || 4} images, ${C.isFakeDraw(s, r) ? E(C.TEST_CHIP) : C.money(usd, s.measured ? s.per_image : null)}</dd><dt>for</dt><dd>${E(r.for || "")}</dd></dl>
         ${per ? `<span class="why ${per.today >= per.cap ? "warn" : ""}">from ${E(r.from)}: ${per.today} of ${per.cap} images today</span>` : ""}
         <div class="acts"><button class="btn primary" data-approve="${E(r.id)}" ${off ? "disabled" : ""}>${I("pencil")}<span>Draw ${r.n || 4}</span></button><button class="btn" data-dismiss="${E(r.id)}">Dismiss</button></div></div>`;
     }
@@ -427,12 +428,12 @@
             : `<div class="cand"><div class="tray busy"><div class="spin" role="status" aria-label="Drawing"></div><span class="num">${i + 1}</span></div></div>`;
         }).join("");
         const secs = Math.max(0, Math.round((Date.now() - Date.parse(r.started || r.created)) / 1000));
-        return `<div class="prog"><b>${r.state === "queued" ? "queued" : `${cands.length} of ${total}`}</b><span class="bar"><i style="width:${Math.round((cands.length / total) * 100)}%"></i></span><span class="mono" id="elapsed">${secs} s</span></div><div class="cands">${cells}</div>`;
+        return `<div class="prog"><b>${r.state === "queued" ? "queued" : `${cands.length} of ${total}`}</b>${C.isFakeDraw(S.status, r) ? `<span class="chip test">${E(C.TEST_CHIP)}</span>` : ""}<span class="bar"><i style="width:${Math.round((cands.length / total) * 100)}%"></i></span><span class="mono" id="elapsed">${secs} s</span></div><div class="cands">${cells}</div>`;
       }
       return `<div class="cands" role="group" aria-label="Candidates">${cands.map((c) => {
         const tone = C.clearTone(c);
         return `<button class="cand${c.flag ? " flagged" : ""}" data-cand="${c.n}" aria-pressed="${sel === c.n}"><span class="tray"><img src="${imgUrl(c.file)}" alt="Candidate ${c.n}"><span class="num">${c.n}</span>${sel === c.n ? `<span class="tick">${I("check")}</span>` : ""}</span>
-          <span class="crow"><span class="clr ${tone}">${tone === "bad" ? I("alert") : ""}${c.clear.toFixed(2)}${c.flag === "tile" ? " !" : ""}</span>${c.flag === "tile" ? '<span class="clr bad">drew a tile</span>' : ""}</span></button>`;
+          <span class="crow">${c.fake || r.backend === "fake" ? `<span class="chip test">Test drawing, no cost</span>` : ""}<span class="clr ${tone}">${tone === "bad" ? I("alert") : ""}${c.clear.toFixed(2)}${c.flag === "tile" ? " !" : ""}</span>${c.flag === "tile" ? '<span class="clr bad">drew a tile</span>' : ""}</span></button>`;
       }).join("")}</div>`;
     }
 

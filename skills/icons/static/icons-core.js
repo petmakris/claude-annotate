@@ -158,6 +158,12 @@
     return `about $${usd.toFixed(2)}${measured == null ? " (estimate)" : ""}`;
   }
 
+  /** The words of the fake backend: a test drawing costs nothing and is stamped TEST. */
+  const TEST_CHIP = "Test drawings, no cost";
+  function isFakeDraw(status, req) {
+    return !!((req && req.backend === "fake") || (status && status.draw === "fake" && !(req && req.backend)));
+  }
+
   // ---- requests -------------------------------------------------------------------------------
 
   /** The newest request `proto` this page understands (design 8). */
@@ -269,7 +275,9 @@
     if (version) chips.push({ kind: "mono", text: version });
     if (s.home) chips.push({ kind: "plain", text: s.home });
     chips.push(s.worker === false ? { kind: "bad", dot: true, text: "worker down" } : s.worker ? { kind: "ok", dot: true, text: "worker" } : { kind: "plain", text: "worker ?" });
-    if (s.key === false) chips.push({ kind: "warn", text: "no key" });
+    // The fake backend (the free test stand-in) draws without a key; its chip stays on a phone too.
+    if (s.draw === "fake") chips.push({ kind: "test", keep: true, text: TEST_CHIP });
+    else if (s.key === false) chips.push({ kind: "warn", text: "no key" });
     else if (s.key) chips.push({ kind: "plain", text: "key ok" });
     if (s.cap) chips.push({ kind: s.today >= s.cap ? "warn" : "plain", text: `${s.today || 0} of ${s.cap} today` });
     return chips;
@@ -284,7 +292,7 @@
     const out = [];
     const waiting = requests.filter((r) => r.state === "queued" || r.state === "working").length;
     if (s.worker === false) out.push({ tone: "bad", text: `Worker is down on ${s.home || "main"}. ${waiting} request${waiting === 1 ? "" : "s"} wait.`, copy: "icons doctor" });
-    if (s.key === false) out.push({ tone: "warn", text: `No Gemini key on ${s.home || "main"}. Drawing is off. Browsing works.` });
+    if (s.key === false && s.draw !== "fake") out.push({ tone: "warn", text: `No Gemini key on ${s.home || "main"}. Drawing is off. Browsing works.` });
     if (s.cap && s.today >= s.cap) out.push({ tone: "warn", text: `Today's limit is used: ${s.today} of ${s.cap} images.` });
     if (s.dirty) out.push({ tone: "warn", text: "Library working tree is not clean. New Keeps are off.", lines: s.dirty_lines || [] });
     const up = s.unpushed || null;
@@ -306,7 +314,7 @@
   function failure(req) {
     const e = String(req.error || "");
     if (!e) return null;
-    const tone = /^(no key|\d+ of \d+ images)/.test(e) ? "warn" : "bad";
+    const tone = /^(no key|\d+ of \d+ images)/.test(e) || / is a test drawing /.test(e) ? "warn" : "bad";
     return { tone, text: e };
   }
 
@@ -336,7 +344,7 @@
   const api = {
     FAMILIES, LANGS, SCORE, PROTO, OPEN_STATES, TERMINAL_STATES, CLEAR_TILE, PER_IMAGE_USD,
     words, oneEditAway, indexPictures, searchPictures, similarPictures, visiblePictures, familyCounts,
-    idFor, needsEnglishName, keepId, estimateUsd, money,
+    idFor, needsEnglishName, keepId, estimateUsd, money, TEST_CHIP, isFakeDraw,
     requestsFrom, isOpen, tooNew, route, slotsOf, sentState,
     pickAnswer, selectionItem, approveAnswer, discardAnswer, redoAnswer, keepAnswer, retireAnswer, restoreAnswer, drawRequest,
     keepBlockers, clearTone, headerChips, banners, failure, age, requestRow, stateTone,

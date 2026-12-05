@@ -208,6 +208,7 @@ def test_apply_swaps_in_the_answers(env, monkeypatch):
 
 def test_a_draw_from_a_session_waits_for_approval_and_spends_nothing(env, monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "abc")
+    monkeypatch.setenv("ICONS_DRAW", "gemini")
     code, out, err = run(["draw", "pocket watch", "--style", "glossy"])
     assert code == 6
     assert out.splitlines()[0].endswith("awaiting-approval   4 images   about $0.28 (estimate)")
@@ -231,7 +232,8 @@ def test_an_admin_draw_behind_another_withdraws_after_the_queue_wait(env, monkey
     assert mine["state"] == "withdrawn" and mine["waiting"] is False
 
 
-def test_draw_estimate(env):
+def test_draw_estimate(env, monkeypatch):
+    monkeypatch.setenv("ICONS_DRAW", "gemini")
     code, data, _ = run_json(["draw", "drone", "-n", "2", "--estimate"])
     assert code == 0 and data["estimate"] == "about $0.14 (estimate)" and data["images"] == 2
 

@@ -128,6 +128,7 @@ def test_a_blocked_cell_is_a_failed_cell_that_still_counts(env):
 
 
 def test_no_key_fails_the_request_and_spends_nothing(env):
+    set_config(env, draw={"backend": "gemini"})
     add_styles(env["lib"])
     git_init(env["tmp"] / "library")
     w = worker.Worker(Library(env["lib"]), image=fake_image(), text=fake_text())

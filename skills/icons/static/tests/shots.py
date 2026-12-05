@@ -93,6 +93,8 @@ SHOTS = {
     "s3-narrow-card": ("s3", 390, s3_card),
     "s5-ready-wide": ("s5", 1440, s5),
     "s5-ready-narrow": ("s5-narrow", 390, s5),
+    "s5-fake-wide": ("s5-fake", 1440, s5),
+    "s5-fake-narrow": ("s5-fake-narrow", 390, s5),
     "s5-working-wide": ("s5-working", 1440, s5_working),
     "s5-kept-wide": ("s5-kept", 1440, lambda p: p.click("[data-tab=draw]")),
     "s7-wide": ("s7", 1440, s7),
