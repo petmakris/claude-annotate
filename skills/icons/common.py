@@ -116,10 +116,13 @@ def stamp(t=None):
 
 
 def parse_stamp(text):
-    try:
-        return datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
-    except (TypeError, ValueError):
-        return None
+    """A UTC time written by this program (`...:03Z`) or by a browser's toISOString (`...:03.123Z`)."""
+    for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S.%fZ"):
+        try:
+            return datetime.datetime.strptime(text, fmt).replace(tzinfo=datetime.timezone.utc)
+        except (TypeError, ValueError):
+            continue
+    return None
 
 
 def write_atomic(path, data, mode=0o644):

@@ -13,16 +13,18 @@ def refs(q):
     return [m["picture"]["ref"] for m in search.search_pictures(INDEX, q)]
 
 
-def test_every_scorer_case_of_the_golden_file():
-    for case in G["scorer"]:
-        assert refs(case["query"]) == case["refs"], case["query"]
+def test_every_case_of_the_golden_file_with_its_pinned_scores():
+    for case in G["cases"]:
+        found = search.search_pictures(INDEX, case["q"])
+        assert [m["picture"]["ref"] for m in found] == case["refs"], case["q"]
+        for ref, score in (case.get("scores") or {}).items():
+            assert next(m["score"] for m in found if m["picture"]["ref"] == ref) == score, (case["q"], ref)
+    assert len(G["cases"]) >= 15
 
 
 def test_the_golden_scores_name_over_keyword_and_sum_over_words():
-    for s in G["scores"]:
-        got = next((m["score"] for m in search.search_pictures(INDEX, s["query"]) if m["picture"]["ref"] == s["ref"]), 0)
-        assert got == s["score"], s["query"]
-    assert [s["score"] for s in G["scores"]] == [10, 8, 6, 4, 2, 16, 0]
+    pinned = {c["q"]: (c.get("scores") or {}).get("fluent/watch") for c in G["cases"]}
+    assert [pinned[q] for q in ("watch", "wat", "clock", "clo", "clocc", "watch clock", "w")] == [10, 8, 6, 4, 2, 16, None]
 
 
 def test_one_edit_and_words_as_the_golden_file_says():
@@ -36,7 +38,7 @@ def test_one_edit_and_words_as_the_golden_file_says():
 
 
 def test_the_golden_file_pins_the_cases_the_design_names():
-    queries = [c["query"] for c in G["scorer"]]
+    queries = [c["q"] for c in G["cases"]]
     for q in ("wach", "ρολοι", "ρολόγια", "cam", "something on the wrist"):
         assert q in queries
     assert {f["ask"] for f in G["find"]} >= {"pain", "son", "sale"}

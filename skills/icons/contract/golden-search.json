@@ -1,6 +1,6 @@
 {
- "version": 1,
- "about": "Golden queries for the picture search scorer. The page's JS, the CLI's Python and lomem's TypeScript each run every case (design 16.10). 'scorer' cases read every language; 'find' cases are the CLI's English-first layer on top.",
+ "schema": 1,
+ "note": "Golden queries for the picture search scorer. The page's JS, the CLI's Python and lomem's TypeScript each assert every case (design 16.10): `refs` is every match in order, `scores` pins the first scores by ref. `one_edit` and `words` pin the helpers; `find` is the CLI's English-first layer on top, which only the CLI runs. Written by hand from the 20-icon fixture; lomem copies it with `icons export-golden`.",
  "catalog": [
   {
    "ref": "fluent/camera",
@@ -517,122 +517,295 @@
    "file": "own/shared-clay/key/128.webp"
   }
  ],
- "scorer": [
+ "cases": [
   {
-   "query": "wach",
+   "q": "wach",
    "why": "a typo in a word of 5 letters is forgiven",
    "refs": [
     "shared-glossy/watch",
     "fluent/watch",
     "noto/watch",
     "noto-flat/watch"
-   ]
+   ],
+   "scores": {
+    "shared-glossy/watch": 2,
+    "fluent/watch": 2,
+    "noto/watch": 2
+   }
   },
   {
-   "query": "ρολοι",
+   "q": "ρολοι",
    "why": "Greek without its accent",
    "refs": [
     "shared-glossy/watch",
     "fluent/watch",
     "noto/watch",
     "noto-flat/watch"
-   ]
+   ],
+   "scores": {
+    "shared-glossy/watch": 6,
+    "fluent/watch": 6,
+    "noto/watch": 6
+   }
   },
   {
-   "query": "ΡΟΛΌΙ",
+   "q": "ΡΟΛΌΙ",
    "why": "Greek in capitals with its accent",
    "refs": [
     "shared-glossy/watch",
     "fluent/watch",
     "noto/watch",
     "noto-flat/watch"
-   ]
+   ],
+   "scores": {
+    "shared-glossy/watch": 6,
+    "fluent/watch": 6,
+    "noto/watch": 6
+   }
   },
   {
-   "query": "ρολόγια",
+   "q": "ρολόγια",
    "why": "a Greek inflection, one letter from ρολόγιο",
    "refs": [
     "shared-glossy/watch"
-   ]
+   ],
+   "scores": {
+    "shared-glossy/watch": 2
+   }
   },
   {
-   "query": "montre",
+   "q": "montre",
    "why": "French",
    "refs": [
     "shared-glossy/watch",
     "fluent/watch",
     "noto/watch",
     "noto-flat/watch"
-   ]
+   ],
+   "scores": {
+    "shared-glossy/watch": 6,
+    "fluent/watch": 6,
+    "noto/watch": 6
+   }
   },
   {
-   "query": "cam",
+   "q": "cam",
    "why": "a prefix of three letters",
    "refs": [
     "shared-glossy/camera",
     "fluent/camera",
     "noto/camera",
     "noto-flat/camera"
-   ]
+   ],
+   "scores": {
+    "shared-glossy/camera": 8,
+    "fluent/camera": 8,
+    "noto/camera": 8
+   }
   },
   {
-   "query": "something on the wrist",
+   "q": "something on the wrist",
    "why": "filler words are dropped; the description matches by its keyword",
    "refs": [
     "shared-glossy/watch"
-   ]
+   ],
+   "scores": {
+    "shared-glossy/watch": 6
+   }
   },
   {
-   "query": "w",
+   "q": "watch",
+   "why": "a whole name",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "shared-glossy/watch": 10,
+    "fluent/watch": 10,
+    "noto/watch": 10
+   }
+  },
+  {
+   "q": "wat",
+   "why": "a name's start",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "shared-glossy/watch": 8,
+    "fluent/watch": 8,
+    "noto/watch": 8
+   }
+  },
+  {
+   "q": "clock",
+   "why": "a whole keyword",
+   "refs": [
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "fluent/watch": 6,
+    "noto/watch": 6,
+    "noto-flat/watch": 6
+   }
+  },
+  {
+   "q": "clo",
+   "why": "a keyword's start",
+   "refs": [
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "fluent/watch": 4,
+    "noto/watch": 4,
+    "noto-flat/watch": 4
+   }
+  },
+  {
+   "q": "clocc",
+   "why": "one typo in a keyword",
+   "refs": [
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "fluent/watch": 2,
+    "noto/watch": 2,
+    "noto-flat/watch": 2
+   }
+  },
+  {
+   "q": "watch clock",
+   "why": "scores add up over the words",
+   "refs": [
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch",
+    "shared-glossy/watch"
+   ],
+   "scores": {
+    "fluent/watch": 16,
+    "noto/watch": 16,
+    "noto-flat/watch": 16
+   }
+  },
+  {
+   "q": "w",
    "why": "one letter matches nothing",
    "refs": []
   },
   {
-   "query": "pocket watch",
+   "q": "tooth",
+   "why": "a name that is not the id (billpod-categories/dentist)",
+   "refs": [
+    "billpod-categories/dentist"
+   ],
+   "scores": {
+    "billpod-categories/dentist": 10
+   }
+  },
+  {
+   "q": "δοντι",
+   "why": "Greek without its accent, through a keyword",
+   "refs": [
+    "billpod-categories/dentist"
+   ],
+   "scores": {
+    "billpod-categories/dentist": 6
+   }
+  },
+  {
+   "q": "camera",
+   "why": "four families, in the families' order",
+   "refs": [
+    "shared-glossy/camera",
+    "fluent/camera",
+    "noto/camera",
+    "noto-flat/camera"
+   ],
+   "scores": {
+    "shared-glossy/camera": 10,
+    "fluent/camera": 10,
+    "noto/camera": 10
+   }
+  },
+  {
+   "q": "cameras",
+   "why": "one letter added: a typo",
+   "refs": [
+    "shared-glossy/camera",
+    "fluent/camera",
+    "noto/camera",
+    "noto-flat/camera"
+   ],
+   "scores": {
+    "shared-glossy/camera": 2,
+    "fluent/camera": 2,
+    "noto/camera": 2
+   }
+  },
+  {
+   "q": "pain",
+   "why": "French for bread: the scorer reads every language (the CLI's find does not)",
+   "refs": [
+    "fluent/bread"
+   ],
+   "scores": {
+    "fluent/bread": 6
+   }
+  },
+  {
+   "q": "son",
+   "why": "French for sound",
+   "refs": [
+    "fluent/speaker"
+   ],
+   "scores": {
+    "fluent/speaker": 6
+   }
+  },
+  {
+   "q": "sale",
+   "why": "French for dirty, and one typo from scale",
+   "refs": [
+    "noto-flat/teddy-bear",
+    "shared-glossy/scale"
+   ],
+   "scores": {
+    "noto-flat/teddy-bear": 6,
+    "shared-glossy/scale": 2
+   }
+  },
+  {
+   "q": "pocket watch",
    "why": "a word with no picture still lets the other word score",
    "refs": [
     "shared-glossy/watch",
     "fluent/watch",
     "noto/watch",
     "noto-flat/watch"
-   ]
-  }
- ],
- "scores": [
-  {
-   "query": "watch",
-   "ref": "fluent/watch",
-   "score": 10
+   ],
+   "scores": {
+    "shared-glossy/watch": 10,
+    "fluent/watch": 10,
+    "noto/watch": 10
+   }
   },
   {
-   "query": "wat",
-   "ref": "fluent/watch",
-   "score": 8
-  },
-  {
-   "query": "clock",
-   "ref": "fluent/watch",
-   "score": 6
-  },
-  {
-   "query": "clo",
-   "ref": "fluent/watch",
-   "score": 4
-  },
-  {
-   "query": "clocc",
-   "ref": "fluent/watch",
-   "score": 2
-  },
-  {
-   "query": "watch clock",
-   "ref": "fluent/watch",
-   "score": 16
-  },
-  {
-   "query": "w",
-   "ref": "fluent/watch",
-   "score": 0
+   "q": "air fryer",
+   "why": "nothing in names or keywords",
+   "refs": []
   }
  ],
  "one_edit": {

@@ -138,3 +138,22 @@ def test_uses_reads_the_consumers_locks(env):
     assert data["uses"] == [{"app": "lomem", "key": "mealy/movementSource", "ref": "fluent/watch", "sha256": "9c1e04aa",
                              "lock": "packages/used.json"}]
     assert data["none"] == ["fleet"]
+
+
+def test_up_mounts_the_library_serves_the_page_and_says_the_worker_is_down(env):
+    import pytest
+    pytest.importorskip("PIL.Image")
+    pytest.importorskip("numpy")
+    code, data, err = run_json(["up"])
+    assert code == 0, err
+    fake = env["daemon"]
+    assert fake.mounted == env["lib"]
+    page = os.path.join(ROOT, "skills", "icons", "static", "icons.js")
+    if os.path.isfile(page):
+        root, entry = fake.assets_at
+        assert entry == "icons.js" and os.path.isfile(os.path.join(root, "icons.js"))
+        assert not os.path.exists(os.path.join(root, "tests"))
+    assert data["worker"] is False and fake.get("status")["worker"] is False
+    assert data["link"] == "https://companion.example/s/icons/"
+    sheets = os.listdir(os.path.join(env["lib"], "build", "sheets"))
+    assert len([s for s in sheets if s.endswith(".webp")]) == 6

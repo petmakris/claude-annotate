@@ -650,6 +650,9 @@ def do_up(a, cfg, out):
         rows.append(["sheets", "-", "need pillow: icons build"])
     pid = worker.alive()
     rows.append(["worker", "icons worker", "running (pid %d)" % pid if pid else "DOWN"])
+    if not pid:
+        # The page's header says so; a running worker rewrites this item itself.
+        worker.Worker(lib, cfg).write_status(alive=False)
     rows.append(["key", "gemini", "set (name only)" if cfg.get("key_command") or os.environ.get("GEMINI_API_KEY") else "none"])
     rows.append(["cap", "today", "%d of %d images" % (drawing.used_today(), int(cfg["daily_cap"]))])
     link = b.link()

@@ -170,7 +170,8 @@ def test_start_takes_missed_queued_requests(env):
     w.run(once=True)
     assert rq.get(item["id"])["state"] == "ready" and len(calls) == 4
     status = env["daemon"].get("status")
-    assert status["today"] == 4 and status["key"] == "ok" and status["keeps_off"] == []
+    assert status["today"] == 4 and status["cap"] == 40 and status["key"] is True and status["worker"] is True
+    assert status["dirty"] is False and status["unpushed"] == {"count": 0, "hours": 0} and status["month_images"] == 4
 
 
 def test_a_dropped_stream_reconnects_and_lists_again(env):
@@ -229,3 +230,40 @@ def test_the_worker_binds_no_port():
     for name in os.listdir(here):
         if name.endswith(".py"):
             assert not pattern.search(open(os.path.join(here, name)).read()), name
+
+
+def test_a_draw_the_page_files_itself_is_drawn(env):
+    """The page writes its own `req-<id>` with a browser's time (design 3.3); `english` names a Greek subject."""
+    calls = []
+    w = make(env, calls)
+    env["daemon"].put("req-r-0a1b", {"id": "r-0a1b", "proto": 2, "kind": "draw", "state": "queued", "approved": "page",
+                                     "from": "page", "text": "ρολόι τσέπης", "style": "clay", "n": 2, "refs": ["fluent/watch"],
+                                     "english": "pocket watch", "created": "2026-12-05T10:14:03.123Z"})
+    w.handle_all()
+    got = rq.get("r-0a1b")
+    assert got["state"] == "ready" and len(calls) == 2
+    assert calls[0]["refs"] == 2                       # the clay reference picture, then fluent/watch
+    assert got["suggest"]["name"] == "pocket watch"
+
+
+def test_a_picture_the_page_uploaded_becomes_a_draft_without_gemini(env):
+    from skills.icons.tests.kit import mint_picture
+    calls = []
+    w = make(env, calls)
+    up = env["tmp"] / "upload.png"
+    up.write_bytes(mint_picture(128))
+    env["daemon"].put("req-r-0c0d", {"id": "r-0c0d", "proto": 2, "kind": "add", "state": "queued", "approved": "page",
+                                     "from": "page", "text": "drone", "upload": str(up), "created": "2026-12-05T10:14:03.123Z"})
+    w.handle_all()
+    got = rq.get("r-0c0d")
+    assert calls == [] and got["state"] == "ready" and got["candidates"][0]["file"] == "drafts/r-0c0d/1.webp"
+    assert got["suggest"]["name"] == "drone"
+    assert drawing.used_today() == 0
+
+
+def test_a_browser_time_expires_like_ours(env):
+    w = make(env)
+    env["daemon"].put("req-r-0e0f", {"id": "r-0e0f", "proto": 2, "kind": "draw", "state": "awaiting-approval",
+                                     "from": "session", "text": "x", "created": "2026-11-20T10:14:03.123Z"})
+    changed = dict(w.recover(t=drawing.now().replace(year=2026, month=12, day=5)))
+    assert changed["r-0e0f"] == "expired"

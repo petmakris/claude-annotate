@@ -72,14 +72,25 @@ class Worker:
             return "ok"
         return "ok" if self.cfg.get("key_command") else "missing"
 
-    def write_status(self):
+    def write_status(self, alive=True):
+        """The `status` item the page's header and banners read (design S1, S8)."""
+        import socket
+        from .cli import page_hash
+
         b = daemon.backend()
         reqs = rq.all_requests()
-        status = {"pid": os.getpid(), "at": stamp(), "key": self.key_state(),
-                  "today": drawing.used_today(), "cap": int(self.cfg["daily_cap"]),
-                  "unpushed": self.lib.unpushed(), "unpushed_hours": round(keeping.unpushed_hours(self.lib), 1),
-                  "unpushed_alert": keeping.unpushed_hours(self.lib) > float(self.cfg["unpushed_alert_hours"]),
-                  "keeps_off": self.keep_problems[:5], "version": self.lib.version(),
+        dirty = self.lib.dirty()
+        hours = keeping.unpushed_hours(self.lib)
+        month = drawing.ledger(month=drawing.month_of())
+        status = {"version": self.lib.version(), "home": self.cfg.get("home_label") or socket.gethostname().split(".")[0],
+                  "worker": bool(alive), "pid": os.getpid() if alive else None, "at": stamp(),
+                  "key": self.key_state() == "ok", "today": drawing.used_today(), "cap": int(self.cfg["daily_cap"]),
+                  "month_images": sum(int(r.get("images", 0)) for r in month),
+                  "dirty": bool(dirty) or bool(self.keep_problems), "dirty_lines": (dirty or self.keep_problems)[:10],
+                  "unpushed": {"count": self.lib.unpushed(), "hours": round(hours, 1)},
+                  "unpushed_alert_hours": float(self.cfg["unpushed_alert_hours"]),
+                  "page_hash": page_hash(os.path.join(state_dir(), "page")),
+                  "measured": False, "per_image": None,
                   "awaiting": sorted(r for r, v in reqs.items() if v.get("state") == "awaiting-approval"),
                   "waiting": sorted(r for r, v in reqs.items() if v.get("state") == "queued")}
         b.put(STATUS, status)
@@ -153,10 +164,10 @@ class Worker:
                 except IconsError:
                     pass
                 did.append((rid, "error", e.message))
-        queued = sorted((v.get("created", ""), r) for r, v in rq.all_requests().items()
-                        if v.get("state") == "queued" and v.get("kind") == "draw")
-        for _, rid in queued:
-            did.append(self.draw(rid))
+        queued = sorted((v.get("created", ""), r, v.get("kind")) for r, v in rq.all_requests().items()
+                        if v.get("state") == "queued" and v.get("kind") in ("draw", "add"))
+        for _, rid, kind in queued:
+            did.append(self.draw(rid) if kind == "draw" else self.add(rid))
         if did:
             if self.lib.unpushed():
                 keeping.push(self.lib)
@@ -238,8 +249,10 @@ class Worker:
             suggest = self.text(key, item.get("text", ""))
             drawing.append({"kind": "text", "request": rid, "from": source, "style": style_name, "images": 0,
                             "retries": 0, "text_calls": 1, "usage": None, "est_usd": 0, "blocked": 0})
+            if suggest is not None and item.get("english"):
+                suggest["name"] = item["english"]
             if suggest is None:
-                name = item.get("text", "") if slug_of(item.get("text", "")) else ""
+                name = item.get("english") or (item.get("text", "") if slug_of(item.get("text", "")) else "")
                 suggest = {"name": name, "group": "", "keywords": {l: [] for l in LANGS}, "failed": True}
                 suggest["keywords"]["en"] = [item.get("text", "")] if name else []
             ok = [c for c in cands if c.get("file")]
@@ -248,6 +261,18 @@ class Worker:
                         error=None if ok else next((c.get("error") for c in cands if c.get("error")), "no drawing"))
             rq.put(item)
             return (rid, item["state"])
+
+    def add(self, rid):
+        """A picture the page uploaded (`upload`, a path on this machine): cut out into a draft, no Gemini."""
+        item = rq.get(rid)
+        path = item.get("upload") or ""
+        if not os.path.isfile(path):
+            item.update(state="failed", error="the uploaded picture is not on this machine: %s" % path)
+            rq.put(item)
+            return (rid, "failed")
+        with drawing.flock("lock"):
+            fill_draft(self.lib, item, path)
+        return (rid, item["state"])
 
     def _references(self, item, style):
         refs = []
@@ -329,28 +354,37 @@ class Worker:
 def add_picture(lib, path, subject, style="clay"):
     """`icons add`: cut out a picture drawn elsewhere into a draft request (no Gemini, no spend)."""
     from .copyout import imaging
-    from .cutout import cutout, flag_of
 
-    Image = imaging()
+    imaging()
     if not os.path.isfile(path):
         raise IconsError(2, "no file %s" % path)
     with drawing.flock("lock"):
         item = rq.create("add", state="working", approved="page", text=subject, style=style, n=1,
                          **{"from": "cli"})
-        rid = item["id"]
-        folder = os.path.join(lib.root, "drafts", rid)
-        os.makedirs(folder, exist_ok=True)
-        raw = Image.open(path).convert("RGB")
-        raw.save(os.path.join(folder, "1.raw.webp"), "WEBP", quality=90, method=4)
-        cut, clear = cutout(raw)
-        cut.save(os.path.join(folder, "1.webp"), "WEBP", quality=90, method=4)
-        c = {"n": 1, "file": "drafts/%s/1.webp" % rid, "raw": "drafts/%s/1.raw.webp" % rid, "clear": round(clear, 2)}
-        if flag_of(clear):
-            c["flag"] = flag_of(clear)
-        name = subject if slug_of(subject) else ""
-        keywords = {l: [] for l in LANGS}
-        if name:
-            keywords["en"] = [subject]
-        item.update(state="ready", candidates=[c], suggest={"name": name, "group": "", "keywords": keywords})
-        rq.put(item)
-        return item
+        return fill_draft(lib, item, path)
+
+
+def fill_draft(lib, item, path):
+    """Cut `path` out into `drafts/<id>/1.webp` and make the request ready with one candidate."""
+    from .copyout import imaging
+    from .cutout import cutout, flag_of
+
+    Image = imaging()
+    rid = item["id"]
+    folder = os.path.join(lib.root, "drafts", rid)
+    os.makedirs(folder, exist_ok=True)
+    raw = Image.open(path).convert("RGB")
+    raw.save(os.path.join(folder, "1.raw.webp"), "WEBP", quality=90, method=4)
+    cut, clear = cutout(raw)
+    cut.save(os.path.join(folder, "1.webp"), "WEBP", quality=90, method=4)
+    c = {"n": 1, "file": "drafts/%s/1.webp" % rid, "raw": "drafts/%s/1.raw.webp" % rid, "clear": round(clear, 2)}
+    if flag_of(clear):
+        c["flag"] = flag_of(clear)
+    subject = item.get("text", "")
+    name = subject if slug_of(subject) else ""
+    keywords = {l: [] for l in LANGS}
+    if name:
+        keywords["en"] = [subject]
+    item.update(state="ready", candidates=[c], suggest={"name": name, "group": "", "keywords": keywords})
+    rq.put(item)
+    return item
