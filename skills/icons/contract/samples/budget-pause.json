@@ -1,0 +1,9 @@
+{
+ "answer": {
+  "op": "pause",
+  "paused": true,
+  "text": "Drawing is paused. Reason: too many tests.",
+  "until": null
+ },
+ "exit": 0
+}

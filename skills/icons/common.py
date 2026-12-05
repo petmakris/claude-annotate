@@ -10,7 +10,6 @@ home and holds no key command.
 from __future__ import annotations
 
 import datetime
-import fnmatch
 import json
 import os
 import re
@@ -24,6 +23,9 @@ NO_LIBRARY = 4       # no library, or a schema or proto newer than this program
 HOME_FAIL = 5        # home not reachable, worker down, no key, cap reached, draw running, refused account
 PENDING = 6          # a request is filed and its answer is pending
 BUDGET = 7           # embed would pass --budget
+BUDGET_REFUSED = 8   # the budget refuses the draw: paused, blocked, unreadable, unpriced or the same draw running
+NEEDS_YES = 9        # the draw needs a yes: nothing was filed, nothing was spent
+NEEDS_PERSON = 10    # a raise, a resume or an extension needs a person at a terminal or on the page
 
 SCHEMA = 1           # library.json schema this program reads
 PROTO = 2            # request item protocol (design 8)
@@ -34,9 +36,6 @@ LANGS = ("en", "el", "es", "fr", "it")
 ID_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 REF_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$")
 REQUEST_RE = re.compile(r"^r-[0-9a-f]{4,8}$")
-# Gemini dollars are a vendor bill (design 1 item 7): an estimate until a real draw is measured.
-EST_USD_PER_IMAGE = 0.069
-
 DEFAULTS = {
     "home": "local",
     "library": "~/projects/icons",
@@ -44,9 +43,13 @@ DEFAULTS = {
     "remote_library": "~/projects/icons",
     "remote_state": "~/.local/state/icons",
     "key_command": "",
-    "daily_cap": 40,
-    "from_cap": 12,
-    "auto_approve_from": ["*-admin", "page"],
+    # The budget's own numbers live in budget.json (budget.py). These keys change only by a hand edit of this file.
+    "budget_ceiling": {"burst_images": 30, "day_images": 80, "day_usd": 6.0, "month_images": 600, "month_usd": 40.0},
+    "source_ceiling": {"default": 80},
+    "confirm_from": ["page", "mealy-admin", "billpod-admin"],
+    "auto_approve_from": ["page", "mealy-admin", "billpod-admin"],
+    "notify": {},
+    "google": {},
     "unpushed_alert_hours": 24,
     "refuse_accounts": [],
     "accounts_file": "~/.config/env/claude-accounts",
@@ -82,7 +85,11 @@ def config():
     if os.path.isfile(path):
         try:
             with open(path, encoding="utf-8") as f:
-                cfg.update(json.load(f))
+                given = json.load(f)
+            for key in ("budget_ceiling", "source_ceiling"):
+                if isinstance(given.get(key), dict):
+                    given[key] = dict(DEFAULTS[key], **given[key])
+            cfg.update(given)
         except (OSError, ValueError) as e:
             raise IconsError(USAGE, "cannot read %s: %s" % (path, e))
     return cfg
@@ -155,8 +162,9 @@ def dumps(obj):
     return json.dumps(obj, ensure_ascii=False, sort_keys=False)
 
 
-def estimate(images):
-    return "about $%.2f (estimate)" % (images * EST_USD_PER_IMAGE)
+def config_dir():
+    """The folder of config.json: the switch file `PAUSED` lives beside it."""
+    return os.path.dirname(config_path())
 
 
 def personal_accounts(cfg):
@@ -201,9 +209,9 @@ def refused_account(cfg=None, env=None):
 
 
 def auto_approved(source, cfg=None):
-    """True when requests from `source` start without a person pressing Draw (design 16.5)."""
-    patterns = (cfg or config()).get("auto_approve_from") or []
-    return bool(source) and any(fnmatch.fnmatchcase(source, p) for p in patterns)
+    """True when requests from `source` start without a person pressing Draw: an exact name, never a pattern."""
+    names = (cfg or config()).get("auto_approve_from") or []
+    return bool(source) and source in names
 
 
 def has_tty():

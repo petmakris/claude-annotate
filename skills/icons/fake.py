@@ -112,9 +112,9 @@ def picture(lib, entry, n, background=BACKGROUND, size=512):
 
 
 def cells(lib, style_name, style, subject, n):
-    """n test candidates, shaped like `drawing.draw_cells`: ("ok", bytes, usage, retries) each."""
+    """n test candidates, shaped like `drawing.draw_cells`: ("ok", bytes, tries) each, one free try."""
     background = style.get("background") or BACKGROUND
-    return [("ok", picture(lib, e, i + 1, background), {"fake": True, "ref": e["ref"]}, 0)
+    return [("ok", picture(lib, e, i + 1, background), [{"class": "ok", "usage": {"fake": True, "ref": e["ref"]}}])
             for i, e in enumerate(nearest(lib, subject, style_name, n))]
 
 

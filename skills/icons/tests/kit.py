@@ -93,6 +93,9 @@ def env(tmp_path, monkeypatch):
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.delenv("CLAUDE_LAUNCH_PROFILE", raising=False)
     monkeypatch.delenv("ICONS_FAIL_AT", raising=False)
+    # A machine whose worker has started once: the budget file exists with the defaults (no audit log yet).
+    from skills.icons import budget as budget_mod
+    (state / "budget.json").write_text(json.dumps(budget_mod.DEFAULT_BUDGET, indent=1))
     fake = FakeBackend()
     monkeypatch.setattr(daemon, "BACKEND", fake)
     monkeypatch.setattr(daemon.time, "sleep", lambda s: None)
@@ -154,8 +157,9 @@ def mint_picture(size=256, colour=(250, 250, 250), tile=False, hole=False):
     return buf.getvalue()
 
 
-def fake_image(calls=None, fail=None):
-    """A stand-in for `drawing.image_call`: an object on mint; `fail` maps a call number to a CellFailed."""
+def fake_image(calls=None, fail=None, usage=None):
+    """A stand-in for `drawing.image_call`: an object on mint, returned as (PNG bytes, tries); `fail` maps a call
+    number to a CellFailed (a string makes a billed block)."""
     from skills.icons.drawing import CellFailed
 
     counter = {"n": 0}
@@ -166,8 +170,11 @@ def fake_image(calls=None, fail=None):
         if calls is not None:
             calls.append({"key": key, "model": model, "prompt": prompt, "refs": len(refs)})
         if fail and n in fail:
-            raise fail[n] if isinstance(fail[n], CellFailed) else CellFailed(fail[n], billed=True)
-        return mint_picture(tile=(n == 4)), {"candidatesTokenCount": 1290}, 0
+            err = fail[n] if isinstance(fail[n], CellFailed) else CellFailed(
+                fail[n], billed=True, usage={"candidatesTokenCount": 1290},
+                tries=[{"class": "blocked", "usage": {"candidatesTokenCount": 1290}}])
+            raise err
+        return mint_picture(tile=(n == 4)), [{"class": "ok", "usage": usage or {"candidatesTokenCount": 1290}}]
 
     return image
 
@@ -175,9 +182,10 @@ def fake_image(calls=None, fail=None):
 def fake_text(result="ok"):
     def text(key, subject):
         if result is None:
-            return None
-        return {"name": subject, "group": "accessories",
-                "keywords": {"en": [subject], "el": ["ρολόι"], "es": ["reloj"], "fr": ["montre"], "it": ["orologio"]}}
+            return None, [{"class": "ok", "usage": None}]
+        return ({"name": subject, "group": "accessories",
+                 "keywords": {"en": [subject], "el": ["ρολόι"], "es": ["reloj"], "fr": ["montre"], "it": ["orologio"]}},
+                [{"class": "ok", "usage": {"promptTokenCount": 60, "candidatesTokenCount": 80}}])
     return text
 
 
@@ -191,3 +199,21 @@ def add_styles(lib):
         if ref:
             with open(os.path.join(d, ref), "wb") as f:
                 f.write(b"\xff\xd8fakejpeg")
+
+
+def write_budget(env, **over):
+    """Change budget.json in this test's state folder: nested keys are merged (`limits={"day": {"images": 8}}`)."""
+    from skills.icons import budget as budget_mod
+
+    path = os.path.join(env["state"], "budget.json")
+    cur = json.loads(open(path).read())
+    open(path, "w").write(json.dumps(budget_mod.deep_merge(cur, over), indent=1))
+
+
+def used_today(source=None):
+    """Counted images drawn today (the fake backend counts nothing), by the budget's own totals."""
+    from skills.icons import budget as budget_mod, common, drawing
+
+    rows, _ = drawing.ledger()
+    t = budget_mod.totals_of(rows, common.now(), budget_mod.tz_name())
+    return t["day_images"] if source is None else t["source_day"].get(source, 0)

@@ -9,10 +9,11 @@ import pytest
 pytest.importorskip("numpy")
 pytest.importorskip("PIL.Image")
 
-from skills.icons import daemon, drawing, requests as rq, worker  # noqa: E402
+from skills.icons import common, daemon, drawing, requests as rq, worker  # noqa: E402
 from skills.icons.common import IconsError  # noqa: E402
 from skills.icons.library import Library  # noqa: E402
-from skills.icons.tests.kit import add_styles, fake_image, fake_text, git_init, git_out, set_config  # noqa: E402
+from skills.icons.tests.kit import (add_styles, fake_image, fake_text, git_init, git_out, set_config, used_today,  # noqa: E402
+                                    write_budget)
 
 
 def make(env, calls=None, fail=None, text="ok"):
@@ -78,25 +79,33 @@ def test_an_admin_source_is_auto_approved_by_the_config(env):
     assert drawing.approval("page") == "page"
 
 
-def test_the_daily_cap_and_the_per_source_cap(env):
-    set_config(env, daily_cap=8, from_cap=4)
+def test_the_day_cap_the_per_source_cap_and_a_yes_at_the_edge(env):
+    write_budget(env, limits={"day": {"images": 8}}, per_source_day={"default": 4})
     w = make(env)
-    a = queue(env, approved="auto:mealy-admin", source="mealy-admin", created="2026-12-05T10:00:00Z")
-    b = queue(env, approved="auto:mealy-admin", source="mealy-admin", created="2026-12-05T10:01:00Z")
+    a = queue(env, approved="tty", source="session", created="2026-12-05T10:00:00Z")
+    b = queue(env, approved="tty", source="session", created="2026-12-05T10:01:00Z")
     w.handle_all()
     assert rq.get(a["id"])["state"] == "ready"
-    assert rq.get(b["id"])["state"] == "failed"
-    assert rq.get(b["id"])["error"] == "mealy-admin used 4 of 4 images today (per-source limit)."
+    got = rq.get(b["id"])
+    assert got["state"] == "failed" and got["code"] == "budget_blocked"
+    assert got["error"] == "Not drawn. session used 4 of 4 images today. Raise it on the page (Budget, By source). Nothing was spent."
+    # 4 + 4 is exactly 100% of the day: a confirm, so the page's request waits for a yes.
     c = queue(env, created="2026-12-05T10:02:00Z")
+    w.handle_all()
+    got = rq.get(c["id"])
+    assert got["state"] == "awaiting-approval" and got["needs"] == "confirm"
+    assert got["budget"]["text"] == "Day images would reach 100% (8 of 8). Say yes to draw."
+    env["daemon"].put("ans-" + c["id"], {"action": "approve"})
     w.handle_all()
     assert rq.get(c["id"])["state"] == "ready"
     d = queue(env, created="2026-12-05T10:03:00Z")
     w.handle_all()
-    assert rq.get(d["id"])["error"] == "8 of 8 images used today. The cap changes only in config.json."
+    got = rq.get(d["id"])
+    assert got["state"] == "failed" and got["error"].startswith("Not drawn. Day images: 8 of 8 used. Nothing fits until")
 
 
 def test_two_concurrent_reservations_cannot_overshoot_the_cap(env):
-    set_config(env, daily_cap=4, from_cap=4)
+    write_budget(env, limits={"day": {"images": 6}})
     results = []
 
     def reserve(i):
@@ -104,15 +113,15 @@ def test_two_concurrent_reservations_cannot_overshoot_the_cap(env):
             drawing.reserve("r-000%d" % i, 4, "page", "clay")
             results.append("ok")
         except IconsError as e:
-            results.append(e.message)
+            results.append(e.data["code"])
 
     threads = [threading.Thread(target=reserve, args=(i,)) for i in range(2)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    assert sorted(results) == ["4 of 4 images used today. The cap changes only in config.json.", "ok"]
-    assert drawing.used_today() == 4
+    assert sorted(results) == ["budget_blocked", "ok"]
+    assert used_today() == 4
 
 
 def test_a_blocked_cell_is_a_failed_cell_that_still_counts(env):
@@ -123,8 +132,8 @@ def test_a_blocked_cell_is_a_failed_cell_that_still_counts(env):
     got = rq.get(item["id"])
     assert got["state"] == "ready"
     assert got["candidates"][1] == {"n": 2, "error": "blocked by Gemini: SAFETY", "billed": True}
-    settle = [r for r in drawing.ledger() if r["kind"] == "settle"][0]
-    assert settle["blocked"] == 1 and drawing.used_today() == 4
+    settle = [r for r in drawing.ledger()[0] if r["kind"] == "settle"][0]
+    assert settle["blocked"] == 1 and used_today() == 4
 
 
 def test_no_key_fails_the_request_and_spends_nothing(env):
@@ -136,7 +145,7 @@ def test_no_key_fails_the_request_and_spends_nothing(env):
     w.handle_all()
     got = rq.get(item["id"])
     assert got["state"] == "failed" and "no Gemini key" in got["error"]
-    assert drawing.used_today() == 0
+    assert used_today() == 0
 
 
 def test_a_failed_text_call_leaves_keep_off_until_every_language_is_filled(env):
@@ -154,7 +163,7 @@ def test_recovery_on_start(env):
     c = queue(env, state="awaiting-approval", approved=None, source="session", created="2026-12-04T10:00:00Z")
     d = queue(env, state="ready", created="2026-11-20T10:00:00Z")
     e = queue(env, state="kept", created="2026-10-01T10:00:00Z")
-    changed = dict(w.recover(t=drawing.now().replace(year=2026, month=12, day=5)))
+    changed = dict(w.recover(t=common.now().replace(year=2026, month=12, day=5)))
     assert changed[a["id"]] == "queued" and rq.get(a["id"])["error"] == "worker restarted: asked again"
     assert changed[b["id"]] == "failed" and rq.get(b["id"])["error"] == "worker restarted: kept the 1 pictures drawn"
     assert c["id"] not in changed and rq.get(c["id"])["state"] == "awaiting-approval"
@@ -259,12 +268,12 @@ def test_a_picture_the_page_uploaded_becomes_a_draft_without_gemini(env):
     got = rq.get("r-0c0d")
     assert calls == [] and got["state"] == "ready" and got["candidates"][0]["file"] == "drafts/r-0c0d/1.webp"
     assert got["suggest"]["name"] == "drone"
-    assert drawing.used_today() == 0
+    assert used_today() == 0
 
 
 def test_a_browser_time_expires_like_ours(env):
     w = make(env)
     env["daemon"].put("req-r-0e0f", {"id": "r-0e0f", "proto": 2, "kind": "draw", "state": "awaiting-approval",
                                      "from": "session", "text": "x", "created": "2026-11-20T10:14:03.123Z"})
-    changed = dict(w.recover(t=drawing.now().replace(year=2026, month=12, day=5)))
+    changed = dict(w.recover(t=common.now().replace(year=2026, month=12, day=5)))
     assert changed["r-0e0f"] == "expired"

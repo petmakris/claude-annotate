@@ -1,0 +1,95 @@
+{
+ "answer": {
+  "budget": {
+   "backend": "gemini",
+   "can_confirm": true,
+   "caps": {
+    "burst_images": 16,
+    "day_images": 4,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "ceiling": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "code": "budget_confirm_required",
+   "confirm_every_draw": false,
+   "fits": 4,
+   "google": {
+    "isolated": false,
+    "last_trueup": null,
+    "quota_verified_at": null
+   },
+   "left": {
+    "burst_images": 16,
+    "day_images": 4,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "needs": "confirm",
+   "price": {
+    "image_usd": 0.069,
+    "label": "list price",
+    "measured_over": 0,
+    "measured_usd": null
+   },
+   "problems": [],
+   "reasons": [
+    {
+     "after": 4,
+     "after_text": "4",
+     "cap": 4,
+     "level": "confirm",
+     "limit": "day.images",
+     "pct": 100,
+     "used": 0,
+     "used_text": "0"
+    }
+   ],
+   "request": {
+    "est_usd": 0.276,
+    "model": "gemini-3.1-flash-image",
+    "n": 4,
+    "size": "1K",
+    "worst_usd": 0.828
+   },
+   "resets": {
+    "day": "<time>",
+    "month": "<time>"
+   },
+   "state": "confirm",
+   "switch": {
+    "by": null,
+    "on": true,
+    "reason": "",
+    "requested": false,
+    "until": null
+   },
+   "text": "Day images would reach 100% (4 of 4). Say yes to draw.",
+   "ui": {
+    "banner": "confirm",
+    "draw_enabled": true,
+    "draw_label": "Draw anyway",
+    "tone": "orange"
+   },
+   "used": {
+    "burst_images": 0,
+    "day_images": 0,
+    "day_usd": 0.0,
+    "month_images": 0,
+    "month_usd": 0.0
+   },
+   "valid_until": "<time>"
+  },
+  "code": "budget_confirm_required",
+  "error": "Not drawn. Day images would reach 100% (4 of 4). This needs a yes: add --yes (a terminal or an app that may say yes), or press Draw anyway on the page. Nothing was filed. Nothing was spent.",
+  "exit": 9
+ },
+ "exit": 9
+}

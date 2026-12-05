@@ -21,7 +21,7 @@ import json
 import os
 import shutil
 
-from . import drawing, fake
+from . import budget, common, drawing, fake
 from .common import HOME_FAIL, OK, USAGE, IconsError, slug_of, state_dir, stamp, write_atomic
 from .library import Library, git, sha256_file
 
@@ -129,7 +129,8 @@ def keep(lib, item, n, id_=None, name=None, group=None, keywords=None, force=Fal
         backups_dir = os.path.join(state_dir(), "keep-backup")
         shutil.rmtree(backups_dir, ignore_errors=True)
         os.makedirs(backups_dir)
-        month = drawing.month_of()
+        tz = budget.tz_name()
+        month = budget.periods(common.now(), tz)[1]
         ledger_rel = "spend/%s.jsonl" % month
         restore = ["catalog.json", ledger_rel]
         backups = {}
@@ -176,7 +177,8 @@ def keep(lib, item, n, id_=None, name=None, group=None, keywords=None, force=Fal
             lib.write_catalog(lib.catalog() + [entry])
             _fail_at("ledger")
             os.makedirs(lib.path("spend"), exist_ok=True)
-            rows = drawing.ledger(month=month)
+            # The tolerant ledger, split by the local month each row carries: a damaged ledger never makes Keep fail.
+            rows = [r for r in drawing.ledger()[0] if budget.row_periods(r, tz)[1] == month]
             write_atomic(lib.path(ledger_rel), "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
             _fail_at("check")
             bad = lib.check(refs={ref})
@@ -198,6 +200,10 @@ def keep(lib, item, n, id_=None, name=None, group=None, keywords=None, force=Fal
             raise
         os.unlink(journal_path())
         pushed = push(lib)
+        if (item.get("backend") or "gemini") != "fake":
+            reserved = drawing.reserve_row(item["id"]) or {}
+            budget.event("keep", request=item["id"], **{"from": item.get("from", "")}, icon=ref,
+                         cohort=reserved.get("month") or month)
         note = None
         if clash:
             note = "%s is taken by %s: kept as %s" % (want, clash, ref)

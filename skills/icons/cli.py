@@ -7,8 +7,10 @@ RUN: up, open, doctor, ping, sync, worker, gallery. UPKEEP: build, release, lice
 import-lomem, import-env. `apply` swaps in the answers a headless run recorded.
 
 Exit codes (design 5.2): 0 ok, 2 usage, 3 nothing found or no confident hit, 4 no library or a newer
-schema or proto, 5 home not reachable, worker down, no key, cap reached, draw running or refused account,
-6 a request is filed and its answer is pending, 7 page over --budget.
+schema or proto, 5 home not reachable, worker down, no key, draw running or refused account, 6 a request is
+filed and its answer is pending, 7 page over --budget, 8 the budget refuses the draw (paused, blocked,
+unreadable, unpriced, the same drawing running), 9 the draw needs a yes (nothing filed, nothing spent), 10 a raise,
+resume or extension needs a person.
 """
 from __future__ import annotations
 
@@ -23,8 +25,8 @@ import tarfile
 import time
 
 from . import common
-from .common import (HOME_FAIL, NO_LIBRARY, NOTHING, OK, PENDING, PROTO, SCHEMA, USAGE, IconsError, config, estimate,
-                     expand, headless, is_home, library_root, refused_account)
+from .common import (BUDGET_REFUSED, HOME_FAIL, NEEDS_PERSON, NEEDS_YES, NO_LIBRARY, NOTHING, OK, PENDING, PROTO, SCHEMA,
+                     USAGE, IconsError, config, expand, headless, is_home, library_root, refused_account)
 from .copyout import NeedImaging
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,8 +34,9 @@ ICONS_PY = os.path.join(HERE, "icons.py")
 IMAGING = ["pillow==11.3.0", "numpy==2.0.2"]
 IMAGING_PYTHON = "3.12"
 
-HOME_VERBS = {"pick", "latest", "draw", "approve", "keep", "add", "retire", "restore", "status", "spend", "up",
-              "open", "import-lomem", "import-env", "release"}
+HOME_VERBS = {"pick", "latest", "draw", "approve", "keep", "add", "retire", "restore", "status", "spend", "budget",
+              "up", "open", "import-lomem", "import-env", "release"}
+RESERVED_FROM = ("page", "tty")      # names only the page and a person at a terminal may act as
 HOME_ONLY = {"worker"}
 
 
@@ -248,6 +251,9 @@ def do_check(a, cfg, out):
 
 def source_of(a):
     if getattr(a, "from_", None):
+        if a.from_ in RESERVED_FROM:
+            raise IconsError(USAGE, "--from %s is reserved: it names the page or a person at a terminal, not a caller. "
+                             "Use the name of your own tool." % a.from_)
         return a.from_
     if os.environ.get("CLAUDE_CODE_SESSION_ID"):
         return "session"
@@ -416,51 +422,147 @@ def latest_anywhere(cfg, rid):
 
 # --- DRAW -----------------------------------------------------------------------------------------------
 
-def do_draw(a, cfg, out):
-    from . import daemon, drawing, fake, requests as rq, worker
+def _draw_request(a, cfg, source, n, backend):
+    """The budget's view of a draw asked for here: how many, from whom, which model at which size."""
+    model, size = "gemini-3.1-flash-image", "1K"
+    try:
+        from . import drawing
+        style = drawing.style_of(lib_here(cfg), a.style)
+        model, size = style.get("model", model), style.get("size", size)
+    except IconsError:
+        pass
+    return {"n": n, "source": source, "model": model, "size": size, "backend": backend}
 
-    subject = a.subject.strip()
+
+def _in_flight_twin(subject, style, source):
+    """The id of a request for the same drawing (text, style, source) still queued, working or waiting."""
+    from . import requests as rq
+
+    for rid, v in sorted(rq.all_requests().items()):
+        if v.get("kind") == "draw" and v.get("state") in ("queued", "working", "awaiting-approval") and \
+                (v.get("text"), v.get("style"), v.get("from")) == (subject, style, source):
+            return rid
+    return None
+
+
+def _strip_yes(text):
+    import re
+    return re.sub(r" Say yes to .*$", "", text).strip()
+
+
+def _ask(text):
+    """One question at the terminal; the answer is a yes only for y or yes. Holds no lock."""
+    sys.stdout.write(text)
+    sys.stdout.flush()
+    return sys.stdin.readline().strip().lower() in ("y", "yes")
+
+
+def _yes_for_draw(a, cfg, source, block, n, out):
+    """Who said yes to this draw: "tty" (a person at a terminal), "yes:<source>" (a tool the config lets say it) or
+    None when nothing needs a yes. Returns False when the person said no. Raises exit 9 or 10 when a yes is needed
+    and cannot be given: nothing is filed then."""
+    est = block["request"]["est_usd"]
+    backend = block["backend"]
+    where = "fake (test drawings, no cost)" if backend == "fake" else "gemini for about $%.2f" % est
+    tty_ok = common.has_tty() and not out.json
+    if block["state"] == "confirm":
+        base = _strip_yes(block["text"])
+        if tty_ok:
+            if a.yes or _ask("icons: %s Draw %d on %s? [y/N] " % (base, n, where)):
+                return "tty"
+            return False
+        if a.yes:
+            if source in (cfg.get("confirm_from") or []):
+                return "yes:%s" % source
+            raise IconsError(NEEDS_PERSON, "a yes from %s is not accepted: only a terminal, the page or an app the "
+                             "config lists may say yes. Nothing was filed. Nothing was spent." % source,
+                             {"code": "budget_needs_person", "budget": block})
+        raise IconsError(NEEDS_YES, "Not drawn. %s This needs a yes: add --yes (a terminal or an app that may say yes), "
+                         "or press Draw anyway on the page. Nothing was filed. Nothing was spent." % base,
+                         {"code": "budget_confirm_required", "budget": block})
+    if tty_ok:
+        if a.yes or _ask("Draw %d on %s? [y/N] " % (n, where)):
+            return "tty"
+        return False
+    return None
+
+
+def do_draw(a, cfg, out):
+    from . import budget, daemon, drawing, fake, requests as rq, worker
+
+    subject = (a.subject or "").strip()
+    if a.request:
+        parked = rq.get(a.request)
+        if parked.get("state") != "awaiting-approval":
+            raise IconsError(USAGE, "%s is %s, not waiting for a yes" % (a.request, parked.get("state")))
+        subject, a.style = parked.get("text") or "", parked.get("style") or a.style
+        a.n = int(parked.get("n") or a.n)
     if not subject:
         raise IconsError(USAGE, "draw what? icons draw \"pocket watch\" --style glossy")
-    n = max(1, min(4, a.n))
     source = source_of(a)
-    today = drawing.used_today()
-    cap = int(cfg["daily_cap"])
-    backend = fake.backend(cfg)
-    est = "$0.00 (test drawings, no cost)" if backend == fake.FAKE else estimate(n)
+    asked = "fake" if (a.backend == "fake" or os.environ.get("ICONS_DRAW", "").strip().lower() == "fake") else None
+    backend = asked or fake.backend(cfg)
+    bud, _ = budget.try_load()
+    n = max(1, min(a.n, 4, bud["per_request_images"] if bud else 4))
+    request = _draw_request(a, cfg, source, n, backend)
+    twin = None if (a.request or a.key and any(v.get("key") == a.key for v in rq.all_requests().values())) else \
+        _in_flight_twin(subject, a.style, source)
+    block = budget.preview(request, cfg, duplicate_id=twin)
+    est = "$0.00 (test drawings, no cost)" if backend == fake.FAKE else "about $%.2f (estimate)" % block["request"]["est_usd"]
     if backend == fake.FAKE:
         out.line("backend  fake: test drawings from the library, stamped TEST, no cost, no network")
+    basics = {"images": n, "estimate": est, "today": block["used"]["day_images"], "cap": block["caps"]["day_images"],
+              "backend": backend}
+    if block["state"] in ("off", "blocked", "unreadable", "unpriced") or (a.estimate and block["state"] == "confirm"):
+        code = BUDGET_REFUSED if block["state"] != "confirm" else NEEDS_YES
+        raise IconsError(code, block["text"], dict(basics, code=block["code"], budget=block))
     if a.estimate:
-        out.data({"images": n, "estimate": est, "today": today, "cap": cap, "backend": backend})
-        out.line("estimate %d images   %s   today %d of %d" % (n, est, today, cap))
+        out.data(dict(basics, budget=block))
+        out.line("estimate %d images   %s   today %d of %d" % (n, est, block["used"]["day_images"], block["caps"]["day_images"]))
+        if block["state"] == "warn":
+            print("icons: warning: %s" % block["text"], file=sys.stderr)
         return OK
-    tty_yes = bool(a.tty_approved)
-    if not tty_yes and common.has_tty() and not out.json:
-        if a.yes:
-            tty_yes = True
-        else:
-            sys.stdout.write("estimate %d images   %s   today %d of %d   Draw %d? [y/N] " % (n, est, today + n, cap, n))
-            sys.stdout.flush()
-            tty_yes = sys.stdin.readline().strip().lower() in ("y", "yes")
-            if not tty_yes:
-                out.line("nothing drawn")
-                return OK
-    approved = drawing.approval(source, tty_yes, cfg)
+    if block["state"] == "warn":
+        print("icons: warning: %s" % block["text"], file=sys.stderr)
+    yes_by = _yes_for_draw(a, cfg, source, block, n, out)
+    if yes_by is False:
+        out.line("nothing drawn")
+        return OK
+    approved = drawing.approval(source, yes_by == "tty", cfg)
     if approved and not worker.alive():
         waiting = [r for r, v in rq.all_requests().items() if v.get("state") == "queued"]
         raise IconsError(HOME_FAIL, "worker is down%s. Nothing was spent." % (", %d requests wait" % len(waiting) if waiting else ""))
+    confirm = {}
+    if block["state"] == "confirm" and yes_by:
+        confirm = {"confirmed_at": common.stamp(), "confirmed_by": yes_by, "seen": budget.seen_of(block)}
     fields = {"text": subject, "style": a.style, "n": n, "refs": a.ref or [], "ref_files": a.ref_file or [],
-              "from": source, "for": a.for_ or "", "estimate": est, "backend": backend}
-    if not approved:
-        item = rq.create("draw", state="awaiting-approval", approved=None, **fields)
+              "from": source, "for": a.for_ or "", "estimate": est, "backend": backend, "key": a.key}
+    fields.update(confirm)
+    attached = next((r for r, v in rq.all_requests().items() if a.key and v.get("key") == a.key), None)
+    if a.request:
+        rid = a.request
+        rq.update(rid, approved=approved, state="queued" if approved else "awaiting-approval", needs=None if approved else "approval",
+                  **confirm)
+        item = rq.get(rid)
+    elif attached:
+        rid, item = attached, rq.get(attached)
+    elif not approved:
+        item = rq.create("draw", state="awaiting-approval", approved=None, needs="approval", **fields)
         link = rq.link(item["id"])
         out.data({"request": item["id"], "state": "awaiting-approval", "images": n, "estimate": est, "link": link})
         out.line("request  %s   awaiting-approval   %d images   %s" % (item["id"], n, est))
         out.line("approve  %s   (press Draw there)" % link)
         print("icons: nothing was spent. The request waits for approval on the page.", file=sys.stderr)
+        budget.push("waits:%s" % item["id"], "Icons: a session waits for your yes (%d images, about $%.2f)." % (
+            n, block["request"]["est_usd"]), tab="requests", cfg=cfg)
         return PENDING
-    item = rq.create("draw", state="queued", approved=approved, waiting=True, **fields)
+    else:
+        item = rq.create("draw", state="queued", approved=approved, waiting=True, **fields)
     rid = item["id"]
+    if not approved and not attached:
+        out.line("request  %s   awaiting-approval" % rid)
+        return PENDING
+    rq.update(rid, waiting=True)
     out.line("request  %s   queued   (%s)" % (rid, "approved at the terminal" if approved == "tty" else "approved: %s" % approved))
     sys.stdout.flush()
     t0 = time.time()
@@ -481,15 +583,28 @@ def do_draw(a, cfg, out):
     if done is None:
         out.data({"request": rid, "state": rq.get(rid).get("state"), "link": rq.link(rid, draft=True)})
         out.line("still drawing: icons status %s   (exit 6)" % rid)
+        print("icons: a draw may be running (%s). Check: icons status %s. A repeated command will not draw twice."
+              % (rid, rid), file=sys.stderr)
         return PENDING
+    if done["state"] == "awaiting-approval" and done.get("needs") == "confirm":
+        # The numbers moved between the preview and the worker. This caller cannot answer the new question: take
+        # its own request back so nothing waits on the page for a draw nobody is watching.
+        rq.update(rid, state="withdrawn", error="withdrawn: the budget moved and a yes is needed again")
+        raise IconsError(NEEDS_YES, "Not drawn. %s This needs a yes: run the draw again. Nothing was spent."
+                         % _strip_yes((done.get("budget") or {}).get("text") or "The numbers changed."),
+                         {"code": "budget_confirm_required", "budget": done.get("budget")})
     secs = int(time.time() - t0)
     cands = done.get("candidates") or []
+    after = budget.preview(request, cfg)
     res = {"request": rid, "state": done["state"], "candidates": cands, "suggest": done.get("suggest"),
            "error": done.get("error"), "link": rq.link(rid, draft=True), "seconds": secs, "estimate": est,
-           "today": drawing.used_today(), "cap": cap, "backend": done.get("backend") or backend}
+           "today": after["used"]["day_images"], "cap": after["caps"]["day_images"],
+           "backend": done.get("backend") or backend, "budget": after}
     out.data(res)
     if done["state"] == "failed":
-        raise IconsError(HOME_FAIL, done.get("error") or "the draw failed", res)
+        code = done.get("code")
+        exit_ = BUDGET_REFUSED if (code or "").startswith("budget_") or code == "duplicate_in_flight" else HOME_FAIL
+        raise IconsError(exit_, done.get("error") or "the draw failed", dict(res, code=code))
     out.line("drawing  %s   %d s   %s" % ("  ".join("%d/%d" % (i + 1, n) for i in range(n)), secs, done.get("model", drawing.IMAGE_MODEL)))
     clears = []
     for c in cands:
@@ -503,13 +618,13 @@ def do_draw(a, cfg, out):
                                                      "suggestion failed: retry" if s.get("failed") else "en/el/es/fr/it suggested"))
     if res["backend"] == fake.FAKE:
         est = "$0.00 (test drawings, no cost)"
-    out.line("cost     %d images   %s   today %d of %d" % (n, est, res["today"], cap))
+    out.line("cost     %d images   %s   today %d of %d" % (n, est, res["today"], res["cap"]))
     out.line("review   %s" % res["link"])
     return OK
 
 
 def do_approve(a, cfg, out):
-    from . import requests as rq
+    from . import budget, requests as rq
 
     item = rq.get(a.request)
     if item.get("state") != "awaiting-approval":
@@ -517,12 +632,20 @@ def do_approve(a, cfg, out):
     if not common.has_tty():
         raise IconsError(USAGE, "approve needs a person at a terminal; or press Draw on the page")
     n = int(item.get("n") or 4)
-    sys.stdout.write("%s: %s (%s), %d images, %s. Draw %d? [y/N] " % (a.request, item.get("text"), item.get("style"), n, estimate(n), n))
-    sys.stdout.flush()
-    if sys.stdin.readline().strip().lower() not in ("y", "yes"):
+    req = {"n": n, "source": item.get("from") or "cli", "model": item.get("model") or "gemini-3.1-flash-image",
+           "size": "1K", "backend": "fake" if item.get("backend") == "fake" else None or "gemini"}
+    block = budget.preview(req, cfg)
+    if block["state"] in ("off", "blocked", "unreadable", "unpriced"):
+        raise IconsError(BUDGET_REFUSED, block["text"], {"code": block["code"], "budget": block})
+    est = "$0.00 (test drawings, no cost)" if block["backend"] == "fake" else "about $%.2f" % block["request"]["est_usd"]
+    base = (_strip_yes(block["text"]) + " ") if block["state"] in ("confirm", "warn") else ""
+    if not _ask("%s: %s (%s), %d images, %s. %sDraw %d? [y/N] " % (a.request, item.get("text"), item.get("style"), n, est, base, n)):
         out.line("nothing drawn")
         return OK
-    rq.update(a.request, approved="tty", state="queued")
+    fields = {"approved": "tty", "state": "queued", "needs": None}
+    if block["state"] == "confirm":
+        fields.update(confirmed_at=common.stamp(), confirmed_by="tty", seen=budget.seen_of(block))
+    rq.update(a.request, **fields)
     out.line("request  %s   queued   (approved at the terminal)" % a.request)
     return OK
 
@@ -595,23 +718,23 @@ def do_status(a, cfg, out):
 
 
 def do_spend(a, cfg, out):
-    from . import drawing
+    from . import budget_report
 
-    month, rows = drawing.spend_rows(by="from" if a.by == "from" else "request")
-    total = {"images": 0, "retries": 0, "text_calls": 0, "est_usd": 0.0}
-    for t in rows.values():
-        for k in total:
-            total[k] += t[k]
-    out.data({"month": month, "by": a.by, "rows": rows, "total": total,
-              "note": "estimates; the Google console is the truth"})
-    body = [[k, v["images"], v["retries"], v["text_calls"], "$%.2f" % v["est_usd"]] for k, v in sorted(rows.items())]
-    body.append(["total", total["images"], total["retries"], total["text_calls"], "$%.2f" % total["est_usd"]])
-    for l in table(body, [month, "images", "retries", "text calls", "about (estimate)"]):
+    by = {"from": "source"}.get(a.by, a.by)
+    tbl = budget_report.spend_table(by=by, day=a.day, month=a.month or None)
+    rows = {k: {"images": t["images"], "retries": t["retries"], "text_calls": t["text_calls"],
+                "est_usd": round(t["usd_u"] / 1e6, 6), "usd": round(t["usd_u"] / 1e6, 6), "kept": t["kept"],
+                "refused": t["refused"]} for k, t in tbl["rows"].items()}
+    total = {"images": tbl["total"]["images"], "usd": round(tbl["total"]["usd_u"] / 1e6, 6),
+             "est_usd": round(tbl["total"]["usd_u"] / 1e6, 6), "kept": tbl["total"]["kept"],
+             "refused": tbl["total"]["refused"], "retries_naming_usd": round(tbl["extras_u"] / 1e6, 6)}
+    out.data({"month": tbl["month"], "day": tbl["day"], "by": by, "rows": rows, "total": total,
+              "note": "list price in US dollars; the Google console is the truth"})
+    for l in budget_report.spend_lines(tbl):
         out.line(l)
-    fakes = sum(int(r.get("images", 0)) for r in drawing.ledger(month=month) if r.get("backend") == "fake")
-    if fakes:
-        out.line("test     %d of these images were test drawings (fake backend), at no cost" % fakes)
-    out.line("compare with the Google console; the console is the truth")
+    if tbl["fakes"]:
+        out.line("test     %d of these images were test drawings (fake backend), at no cost and not counted" % tbl["fakes"])
+    out.line("list price, before Google's conversion and tax; compare with the Google console")
     return OK
 
 
@@ -667,13 +790,23 @@ def do_up(a, cfg, out):
         worker.Worker(lib, cfg).write_status(alive=False)
     rows.append(["key", "gemini", "set (name only)" if cfg.get("key_command") or os.environ.get("GEMINI_API_KEY") else "none"])
     rows.append(["draw", draw_backend_text(cfg), ""])
-    rows.append(["cap", "today", "%d of %d images" % (drawing.used_today(), int(cfg["daily_cap"]))])
+    rows.append(["budget", "today", _budget_word(cfg)])
     link = b.link()
     rows.append(["link", link, ""])
     out.data({"session": sid, "library": lib.version(), "icons": len(lib.catalog()), "worker": bool(pid), "link": link})
     for l in table(rows, ["", "", ""])[1:]:
         out.line(l)
     return OK
+
+
+def _budget_word(cfg):
+    """One line of where the budget stands, for `up` and `doctor`: the decision for four images from the page."""
+    from . import budget, fake
+
+    block = budget.preview({"n": 4, "source": "page", "backend": fake.backend(cfg)}, cfg)
+    return "%s   day %d of %d images, month %s of %s" % (block["state"], block["used"]["day_images"],
+                                                         block["caps"]["day_images"],
+                                                         "$%.2f" % block["used"]["month_usd"], "$%.2f" % block["caps"]["month_usd"])
 
 
 def draw_backend_text(cfg):
@@ -717,8 +850,8 @@ def do_doctor(a, cfg, out):
 
     checks = []
 
-    def add(name, ok, text):
-        checks.append({"check": name, "ok": ok, "text": text})
+    def add(name, ok, text, level=None):
+        checks.append({"check": name, "ok": ok, "text": text, "level": level or ("ok" if ok else "fail")})
 
     res = {"python": platform.python_version(), "proto": PROTO, "schema": SCHEMA}
     if is_home(cfg):
@@ -760,7 +893,7 @@ def do_doctor(a, cfg, out):
         else:
             add("key", has_key, "set (name only)" if has_key else "no Gemini key command. Drawing is off. Browsing works.")
         add("draw", True, draw_backend_text(cfg))
-        add("cap", True, "%d of %d images today" % (drawing.used_today(), int(cfg["daily_cap"])))
+        budget_checks(cfg, add)
         served = os.path.join(common.state_dir(), "page")
         here, there = page_hash(page_dir()), page_hash(served)
         res["page_hash"] = "match" if here == there else ("not served" if there is None else "differs")
@@ -773,8 +906,38 @@ def do_doctor(a, cfg, out):
     res["checks"] = checks
     out.data(res)
     for c in checks:
-        out.line("%-4s %-9s %s" % ("ok" if c["ok"] else "FAIL", c["check"], c["text"]))
+        out.line("%-4s %-9s %s" % ({"ok": "ok", "warn": "WARN", "fail": "FAIL"}[c["level"]], c["check"], c["text"]))
     return OK if res["ok"] else HOME_FAIL
+
+
+def budget_checks(cfg, add):
+    """Doctor's budget lines: red when drawing is off, blocked, unreadable or unpriced; amber at warn, without a
+    Google backstop, with a quota older than the last tier change, and for a month nobody reconciled."""
+    from . import budget, budget_ops, fake
+
+    block = budget.preview({"n": 4, "source": "page", "backend": "gemini" if fake.backend(cfg) == fake.GEMINI else "fake"}, cfg)
+    state = block["state"]
+    if not block["switch"]["on"] or state in ("off", "blocked", "unreadable", "unpriced"):
+        add("budget", False, ("paused: %s" % budget.read_switch()["text"]) if state == "off" else
+            block["text"].replace("Not drawn. ", ""))
+    elif state == "warn":
+        add("budget", True, block["text"], "warn")
+    else:
+        add("budget", True, "%s   day %d of %d images, month $%.2f of $%.2f" % (
+            state, block["used"]["day_images"], block["caps"]["day_images"], block["used"]["month_usd"],
+            block["caps"]["month_usd"]))
+    g = cfg.get("google") or {}
+    if not g.get("isolated"):
+        add("google", True, "no Google backstop yet: ceilings held at the defaults", "warn")
+    elif g.get("last_tier_change") and (g.get("quota_verified_at") or "") < g["last_tier_change"]:
+        add("google", True, "quota verified %s, older than the last tier change (%s)" % (g.get("quota_verified_at"),
+                                                                                       g["last_tier_change"]), "warn")
+    last = budget_ops.unreconciled_last_month()
+    if last:
+        add("trueup", True, "%s is not reconciled with Google yet: icons budget trueup %s <amount>" % (last, last), "warn")
+    moved = budget_ops.moved_keys(cfg)
+    if moved:
+        add("budget-keys", True, "%s moved into budget.json; the config.json keys are ignored" % " and ".join(moved), "warn")
 
 
 def do_ping(a, cfg, out):
@@ -855,8 +1018,11 @@ def do_export_golden(a, cfg, out):
     from . import upkeep
 
     res = upkeep.export_golden(os.path.join(HERE, "contract", "golden-search.json"), a.dir)
+    budget_res = upkeep.export_golden(os.path.join(HERE, "contract", "budget-golden.json"), a.dir, "budget-golden")
+    res.update(budget_file=budget_res["file"], budget_sha256=budget_res["sha256"])
     out.data(res)
     out.line("%s   sha256 %s" % (res["file"], res["sha256"]))
+    out.line("%s   sha256 %s" % (budget_res["file"], budget_res["sha256"]))
     return OK
 
 
@@ -905,6 +1071,95 @@ def do_import_env(a, cfg, out):
              % (rep["arrived"], rep["drawings"], "home" if not sent else "home", "dry run" if rep["dry_run"] else "applied",
                 rep["refs"], rep["alternates"], rep["sha256_match"], rep["collisions"]))
     return OK
+
+
+# --- BUDGET ---------------------------------------------------------------------------------------------
+
+BUDGET_ACTIONS = ("show", "set", "ask-every-time", "pause", "resume", "extend", "log", "repair", "trueup")
+
+
+def budget_who(a):
+    """Who is asking: a person at a real terminal (`tty`), or a caller by its name. Whether a person is there is
+    main's own `has_tty()`, never a flag."""
+    person = common.has_tty()
+    return {"source": "tty" if person else source_of(a), "person": person}
+
+
+def do_budget(a, cfg, out):
+    from . import budget, budget_ops, budget_report, fake
+
+    act = a.action or "show"
+    rest = list(a.args or [])
+    who = budget_who(a)
+    if act == "show":
+        backend = fake.backend(cfg)
+        block = budget.preview({"n": 4, "source": "page", "backend": backend}, cfg)
+        roll = budget_report.rollup()
+        out.data({"budget": block, "stats": roll})
+        for l in budget_report.show_lines(block, roll, cfg, budget._now()):
+            out.line(l)
+        return OK
+    if act == "log":
+        lines = budget_report.log_lines(a.days or 1)
+        out.data({"log": [e for e in budget.read_events()][-200:]})
+        for l in lines:
+            out.line(l)
+        return OK
+    if act == "trueup":
+        if len(rest) < 2:
+            raise IconsError(USAGE, "icons budget trueup <month> <amount> [--currency CHF] [--rate R]")
+        row = budget_ops.trueup(rest[0], rest[1], a.currency, a.rate, cfg)
+        out.data(row)
+        out.line("%s: Google %s %.2f = $%.2f at %s; ledger $%.2f; drift %d%% (limit %d%%). Stored." % (
+            row["name"], row["currency"], row["amount"], row["actual_usd"], row["rate"], row["ledger_usd"],
+            row["drift_pct"], budget_ops.RECONCILE_LIMIT_PCT))
+        return OK
+    if act == "repair":
+        if not who["person"]:
+            raise needs_person_error("repairing the budget")
+        if not _ask("Repair the budget file and the spend ledger? Damaged lines move to spend.jsonl.bad. [y/N] "):
+            out.line("nothing changed")
+            return OK
+        did = budget_ops.repair(cfg, from_backup=a.from_backup)
+        out.data({"repaired": did})
+        for line in did or ["nothing needed repair"]:
+            out.line(line)
+        return OK
+    if act == "set":
+        if len(rest) < 2:
+            raise IconsError(USAGE, "icons budget set <key> <value>   (%s)" % ", ".join(budget_ops.KEYS))
+        key, value = rest[0], rest[1]
+        if key == "price":
+            if len(rest) < 4:
+                raise IconsError(USAGE, "icons budget set price <model> <size> <usd>")
+            key, value = "price|%s|%s" % (rest[1], rest[2]), rest[3]
+        args = {"key": key, "value": value}
+    elif act == "ask-every-time":
+        if not rest or rest[0] not in ("on", "off"):
+            raise IconsError(USAGE, "icons budget ask-every-time on|off [--until tomorrow|+2h|<time>]")
+        args = {"on": rest[0] == "on", "until": a.until}
+    elif act == "pause":
+        args = {"reason": " ".join(rest), "until": a.until}
+    elif act == "extend":
+        if not a.today:
+            raise IconsError(USAGE, "icons budget extend --today +20 [--usd +1.50]")
+        args = {"images": str(a.today).lstrip("+"), "usd": str(a.usd or "0").lstrip("+")}
+    else:
+        args = {}
+    plan = budget_ops.plan(act, args, who, cfg)
+    if plan.get("looser") and plan.get("prompt") and who["person"]:
+        if not _ask("%s [y/N] " % plan["prompt"]):
+            out.line("nothing changed")
+            return OK
+    res = budget_ops.perform(act, args, who, cfg)
+    out.data(res)
+    out.line(res["text"])
+    return OK
+
+
+def needs_person_error(what):
+    from . import budget_ops
+    return budget_ops.needs_person(what)
 
 
 # --- the parser -----------------------------------------------------------------------------------------
@@ -971,7 +1226,7 @@ def parser():
     s = verb("latest", do_latest, "a request's state, or the last selection made with no request open")
     s.add_argument("--request")
     s = verb("draw", do_draw, "file a draw request for the worker")
-    s.add_argument("subject")
+    s.add_argument("subject", nargs="?")
     s.add_argument("--style", default="clay", choices=list(common.STYLES))
     s.add_argument("-n", type=int, default=4)
     s.add_argument("--ref", action="append")
@@ -982,7 +1237,9 @@ def parser():
     s.add_argument("--yes", action="store_true")
     s.add_argument("--queue-wait", type=int)
     s.add_argument("--wait", type=int, default=180)
-    s.add_argument("--tty-approved", action="store_true", help=argparse.SUPPRESS)
+    s.add_argument("--request", help="a parked request: say yes to it")
+    s.add_argument("--key", help="a token that makes a repeated command the same request")
+    s.add_argument("--backend", choices=["fake"], help="draw the free test drawings")
     s = verb("approve", do_approve, "spend an awaiting-approval draw (a person at a terminal)")
     s.add_argument("request")
     s = verb("keep", do_keep, "keep one drawing as a library entry")
@@ -1006,9 +1263,21 @@ def parser():
     s.add_argument("ref")
     s = verb("status", do_status, "a request's state")
     s.add_argument("request_id")
-    s = verb("spend", do_spend, "Gemini images and estimates this month")
-    s.add_argument("--month", action="store_true")
-    s.add_argument("--by", default="from", choices=["from", "request"])
+    s = verb("spend", do_spend, "images and dollars (list price) by source, day, style or request")
+    s.add_argument("--month", nargs="?", const="", help="a month YYYY-MM (the current month when given alone)")
+    s.add_argument("--day", help="a day YYYY-MM-DD")
+    s.add_argument("--by", default="source", choices=["source", "from", "day", "style", "request"])
+    s = verb("budget", do_budget, "the budget: numbers, the switch, the log (show, set, pause, resume, extend, log, ...)")
+    s.add_argument("action", nargs="?", default="show", choices=list(BUDGET_ACTIONS))
+    s.add_argument("args", nargs="*")
+    s.add_argument("--until")
+    s.add_argument("--today")
+    s.add_argument("--usd")
+    s.add_argument("--days", type=int, default=1)
+    s.add_argument("--from", dest="from_")
+    s.add_argument("--from-backup", action="store_true")
+    s.add_argument("--currency", default="USD")
+    s.add_argument("--rate")
     verb("up", do_up, "start the page session, mount the library, build sheets")
     verb("open", do_open, "print the page's link")
     s = verb("doctor", do_doctor, "check this machine")
@@ -1056,21 +1325,28 @@ def rerun_with_imaging(argv):
 
 
 def forward_argv(verb, argv, cfg):
-    """A home verb on a machine that is not home: the TTY approval is asked here, where the person is."""
+    """A home verb on a machine that is not home. Nothing is asked here: home asks, with its own backend and its
+    own numbers, on a terminal of its own (`ssh -t`) when this machine has one. A draw gets a random `--key`, so
+    a command repeated after a dropped ssh is the same request, and `ICONS_DRAW=fake` travels as `--backend fake`."""
     args = list(argv[1:])
-    if verb == "draw" and common.has_tty() and "--json" not in args and "--estimate" not in args:
-        sys.stdout.write("Draw on %s (Gemini, %s)? [y/N] " % (cfg["home"], estimate(4)))
-        sys.stdout.flush()
-        if sys.stdin.readline().strip().lower() not in ("y", "yes"):
-            print("nothing drawn")
-            return None
-        args.append("--tty-approved")
+    if verb == "draw":
+        if "--key" not in args:
+            import secrets
+            args += ["--key", secrets.token_hex(4)]
+        if os.environ.get("ICONS_DRAW", "").strip().lower() == "fake" and "--backend" not in args:
+            args += ["--backend", "fake"]
     if verb == "import-env" and args and os.path.isdir(args[0]):
         from .importers import manifest
         man = os.path.join(args[0], ".icons-manifest.json")
         common.write_atomic(man, json.dumps(manifest(args[0])))
         args += ["--manifest", None]  # filled after the folder is sent
     return args
+
+
+def wants_terminal(verb, args):
+    """A verb whose answer home may ask for at a keyboard: forwarded with `ssh -t` when this machine has one and
+    the answer is not JSON."""
+    return verb in ("draw", "approve", "budget") and common.has_tty() and "--json" not in args and "--estimate" not in args
 
 
 def main(argv=None, stdout=None):
@@ -1142,6 +1418,7 @@ def run_forward(verb, argv, cfg, stdout):
     args = forward_argv(verb, argv, cfg)
     if args is None:
         return OK
+    tty = wants_terminal(verb, args)
     if verb == "import-env" and None in args:
         # The manifest travels inside the folder; its path on home follows the folder's.
         i = args.index(None)
@@ -1155,7 +1432,7 @@ def run_forward(verb, argv, cfg, stdout):
         os.unlink(os.path.join(folder, ".icons-manifest.json"))
         return code
     tee = Tee(stdout) if verb in DRAFT_VERBS else stdout
-    code = forward.run(cfg, verb, args, out=tee)
+    code = forward.run(cfg, verb, args, out=tee, tty=tty)
     if code == OK and verb in DRAFT_VERBS:
         rids = forward.draft_requests(verb, tee.text())
         try:

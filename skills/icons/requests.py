@@ -1,7 +1,10 @@
 """Requests: the `req-<id>` items a CLI or the worker writes and the `ans-<id>` items the page writes (design 8).
 
-States: awaiting-approval, queued, working, ready, picked, kept, failed, withdrawn, expired. The page and
-the worker never write the same item, so no update is lost. `waiting` is true while a CLI holds the
+States: awaiting-approval, queued, working, ready, picked, kept, failed, withdrawn, expired. An
+`awaiting-approval` item says what it waits for in `needs`: `approval` (a person presses Draw) or `confirm` (the
+budget wants a yes at the 70% line). A failed item may carry a `code` (`budget_off`, `budget_blocked`, ...) and the
+`budget` decision, so the page never parses text. The page and the worker never write the same item, so no update
+is lost. `waiting` is true while a CLI holds the
 stream for the request.
 """
 from __future__ import annotations

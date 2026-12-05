@@ -1,0 +1,326 @@
+{
+ "answer": {
+  "budget": {
+   "backend": "gemini",
+   "can_confirm": false,
+   "caps": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "ceiling": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "code": null,
+   "confirm_every_draw": false,
+   "fits": 4,
+   "google": {
+    "isolated": false,
+    "last_trueup": null,
+    "quota_verified_at": null
+   },
+   "left": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "needs": null,
+   "price": {
+    "image_usd": 0.069,
+    "label": "list price",
+    "measured_over": 0,
+    "measured_usd": null
+   },
+   "problems": [],
+   "reasons": [],
+   "request": {
+    "est_usd": 0.276,
+    "model": "gemini-3.1-flash-image",
+    "n": 4,
+    "size": "1K",
+    "worst_usd": 0.828
+   },
+   "resets": {
+    "day": "<time>",
+    "month": "<time>"
+   },
+   "state": "ok",
+   "switch": {
+    "by": null,
+    "on": true,
+    "reason": "",
+    "requested": false,
+    "until": null
+   },
+   "text": "",
+   "ui": {
+    "banner": null,
+    "draw_enabled": true,
+    "draw_label": "Draw",
+    "tone": "plain"
+   },
+   "used": {
+    "burst_images": 0,
+    "day_images": 0,
+    "day_usd": 0.0,
+    "month_images": 0,
+    "month_usd": 0.0
+   },
+   "valid_until": "<time>"
+  },
+  "stats": {
+   "by_app": {},
+   "by_model": {},
+   "by_source": {},
+   "by_style": {},
+   "cohorts": {},
+   "last_draw": null,
+   "month": {
+    "images": 0,
+    "kept": 0,
+    "kept_usd": 0.0,
+    "month": "2026-12",
+    "not_kept_usd": 0.0,
+    "per_kept": null,
+    "retries_naming_usd": 0.0,
+    "usd": 0.0
+   },
+   "pace": {
+    "guess": true,
+    "usd": 0.0
+   },
+   "price": null,
+   "problems": [],
+   "series": [
+    {
+     "day": "2026-11-06",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-07",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-08",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-09",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-10",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-11",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-12",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-13",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-14",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-15",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-16",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-17",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-18",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-19",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-20",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-21",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-22",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-23",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-24",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-25",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-26",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-27",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-28",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-29",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-11-30",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-12-01",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-12-02",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-12-03",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-12-04",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    },
+    {
+     "day": "2026-12-05",
+     "failed": 0,
+     "images": 0,
+     "kept": 0,
+     "usd": 0.0
+    }
+   ],
+   "today": {
+    "by_source": {},
+    "images": 0,
+    "usd": 0.0
+   },
+   "yesterday": {
+    "images": 0,
+    "usd": 0.0
+   }
+  }
+ },
+ "exit": 0
+}

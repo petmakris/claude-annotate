@@ -321,12 +321,13 @@ def pull_on_miss(root, cfg, is_home):
 
 # --- the golden search file ------------------------------------------------------------------------------
 
-def export_golden(src, out_dir):
-    """Copy `golden-search.json` into a consumer's fixtures with its sha256 beside it (design 16.10)."""
+def export_golden(src, out_dir, name="golden-search"):
+    """Copy a golden file into a consumer's fixtures with its sha256 beside it (design 16.10): `golden-search.json`,
+    or with `name` another (`budget-golden`)."""
     with open(src, "rb") as f:
         data = f.read()
     os.makedirs(out_dir, exist_ok=True)
-    write_atomic(os.path.join(out_dir, "golden-search.json"), data)
+    write_atomic(os.path.join(out_dir, name + ".json"), data)
     sha = sha256_bytes(data)
-    write_atomic(os.path.join(out_dir, "golden-search.sha256"), sha + "  golden-search.json\n")
-    return {"file": os.path.join(out_dir, "golden-search.json"), "sha256": sha}
+    write_atomic(os.path.join(out_dir, name + ".sha256"), sha + "  %s.json\n" % name)
+    return {"file": os.path.join(out_dir, name + ".json"), "sha256": sha}

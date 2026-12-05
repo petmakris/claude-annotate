@@ -218,7 +218,7 @@ def test_a_draw_from_a_session_waits_for_approval_and_spends_nothing(env, monkey
 
 
 def test_an_approved_draw_with_the_worker_down_exits_5(env):
-    code, _, err = run(["draw", "air fryer", "--from", "tunatutor-admin"])
+    code, _, err = run(["draw", "air fryer", "--from", "mealy-admin"])
     assert code == 5 and "worker is down" in err
 
 
@@ -226,7 +226,7 @@ def test_an_admin_draw_behind_another_withdraws_after_the_queue_wait(env, monkey
     from skills.icons import worker
     monkeypatch.setattr(worker, "alive", lambda: 4242)
     busy = rq.create("draw", state="working", approved="page", text="x", **{"from": "page"})
-    code, _, err = run(["draw", "air fryer", "--from", "tunatutor-admin", "--queue-wait", "0"])
+    code, _, err = run(["draw", "air fryer", "--from", "mealy-admin", "--queue-wait", "0"])
     assert code == 5 and "another draw is running (%s). Withdrawn; try again in a minute." % busy["id"] in err
     mine = [v for v in env["daemon"].store.values() if isinstance(v, dict) and v.get("text") == "air fryer"][0]
     assert mine["state"] == "withdrawn" and mine["waiting"] is False

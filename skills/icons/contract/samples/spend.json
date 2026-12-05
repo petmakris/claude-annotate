@@ -1,14 +1,17 @@
 {
  "answer": {
-  "by": "from",
+  "by": "source",
+  "day": null,
   "month": "2026-12",
-  "note": "estimates; the Google console is the truth",
+  "note": "list price in US dollars; the Google console is the truth",
   "rows": {},
   "total": {
    "est_usd": 0.0,
    "images": 0,
-   "retries": 0,
-   "text_calls": 0
+   "kept": 0,
+   "refused": 0,
+   "retries_naming_usd": 0.0,
+   "usd": 0.0
   }
  },
  "exit": 0

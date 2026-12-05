@@ -40,9 +40,20 @@ keeps new pictures and serves the picker page. `icons` is on your PATH (this plu
 ## Drawing costs money, so a person approves it
 
 `icons draw` from a session spends nothing: the request waits as `awaiting-approval` (exit 6) until the user
-presses Draw on the page. Only that press, a `y` at a real terminal, or an admin tool the config lists may
-spend. A daily cap and a per-source cap stop the rest. Keep a drawing with `icons keep <request> <n>`; its id
-comes from its English name.
+presses Draw on the page. Only that press, a `y` at a real terminal, or an app the config lists by exact name
+(`auto_approve_from`) may spend. Keep a drawing with `icons keep <request> <n>`; its id comes from its English name.
+
+One budget stands in front of every real Gemini call, whoever asks: a burst limit, day and month limits in images
+and dollars (list price), a per-source limit for names outside `confirm_from`, and a switch. `icons budget` shows
+where it stands. A draw at 50% of a limit warns on stderr and goes on; at 70% it needs a yes (exit 9, nothing
+filed, nothing spent: ask the user, never add `--yes` for them); past 100%, or while the switch is off, the budget
+is unreadable or the model has no price, it is refused (exit 8) and the text names its one remedy. A pause is open
+to every session (`icons budget pause "why" --until +2h`) and so is lowering a limit. Resuming, raising a limit,
+`extend` and `ask-every-time off` need a person at a terminal or on the page (exit 10 otherwise): never look for a
+way round that. The ceiling and the app names live only in config.json on home.
+
+**Every draw you run to check your own work is `ICONS_DRAW=fake icons draw ...` (or `--backend fake`).** It costs
+nothing, counts against nothing and still stops at the switch. Never spend to verify.
 
 On a machine that is not home, a draw (and a `latest` or `pick` whose answer names drafts) copies the
 candidate files back into this machine's library `drafts/<request>/` over the same ssh, so a page that reads
@@ -52,16 +63,21 @@ the local library shows them; a keep pulls the local library to home's new commi
 nearest library picture, tinted and stamped TEST, made locally with no network and no key. `icons draw` says
 `backend  fake` and `cost ... $0.00 (test drawings, no cost)`; the page shows "Test drawings, no cost". The
 choice is home's: `ICONS_DRAW=fake|gemini`, else `draw.backend` in config.json (`fake`, `gemini` or `auto`;
-`auto` is gemini only when `GEMINI_API_KEY` is set). The caps still count test images. Keep refuses a test
+`auto` is gemini only when `GEMINI_API_KEY` is set). The budget never counts test images. Keep refuses a test
 drawing in the real library; `icons test-library [dir]` makes a copy with no remote, then
 `ICON_LIBRARY=<copy>`. Never present a test drawing as a real one.
 
 ## Exit codes
 
 `0` ok. `2` usage. `3` nothing found, no confident hit, or a placeholder left after embed. `4` no library, or a
-library or request newer than this program. `5` home not reachable, worker down, no key, cap reached, another
-draw running, or refused on this account. `6` a request is filed and waits for its answer. `7` page over
-`--budget`.
+library or request newer than this program. `5` home not reachable, worker down, no key, or refused on this
+account. `6` a request is filed and waits for its answer. `7` page over `--budget`. `8` the budget refuses the draw:
+paused, over a limit, unreadable, no price for the model, or the same drawing is already running (the JSON answer's
+`code` says which, and its `budget` block holds the numbers). `9` the draw needs a yes: nothing was filed and nothing
+was spent. `10` a raise, a resume or an extension needs a person at a terminal or on the page: nothing changed.
+
+`icons doctor` has a `budget` line: red when drawing is paused, blocked, unreadable or unpriced; amber at a warning,
+without a Google-side backstop, and for a month not reconciled with Google's bill.
 
 ## Names
 

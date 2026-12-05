@@ -17,7 +17,8 @@ import math
 import re
 import unicodedata
 
-from .common import EST_USD_PER_IMAGE, LANGS
+from . import budget
+from .common import LANGS
 
 FAMILIES = ["Gemini glossy", "Gemini clay", "Fluent 3D", "Noto 3D", "Noto flat"]
 SCORE = {"name": 10, "namePrefix": 8, "keyword": 6, "keywordPrefix": 4, "typo": 2}
@@ -245,7 +246,7 @@ def find_one(catalog, ask, style=None, set_=None, group=None, on=None, size=None
         out["near"] = [{"ref": m["picture"]["ref"], "score": m["score"]} for m in part[:n]]
         draw_style = style if style in ("clay", "glossy") else "clay"
         out["hint"] = 'icons draw "%s" --style %s   (costs about $%.2f; ask first)' % (
-            ask, draw_style, 4 * EST_USD_PER_IMAGE)
+            ask, draw_style, 4 * budget.default_price_u() / budget.MICRO)
     return out
 
 

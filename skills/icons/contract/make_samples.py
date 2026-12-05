@@ -28,7 +28,7 @@ def normalise(obj, tmp):
     text = re.sub(r"r-[0-9a-f]{4}", "r-0000", text)
     text = re.sub(r"\b1\.0\+[0-9a-f]{6}\b", "1.0+<commit>", text)
     text = re.sub(r'"(commit|library_commit)": "[0-9a-f]{6,}"', r'"\1": "<commit>"', text)
-    text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", "<time>", text)
+    text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(Z|[+-]\d\d:\d\d)", "<time>", text)
     text = re.sub(r'"(python)": "[0-9.]+"', r'"\1": "<python>"', text)
     return json.loads(text)
 
@@ -44,6 +44,8 @@ def collect(tmp):
     os.makedirs(state)
     cfg = os.path.join(tmp, "config.json")
     json.dump({"home": "local", "library": lib, "accounts_file": ""}, open(cfg, "w"))
+    from skills.icons import budget
+    json.dump(budget.DEFAULT_BUDGET, open(os.path.join(state, "budget.json"), "w"), indent=1)
     saved = {k: os.environ.get(k) for k in ("ICONS_CONFIG", "ICONS_STATE", "ICONS_NO_PULL", "ICON_LIBRARY",
                                              "CLAUDE_LAUNCH_PROFILE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR",
                                              "ICONS_DRAW")}
@@ -99,6 +101,21 @@ def collect(tmp):
         call("draw-awaiting", ["draw", "pocket watch", "--style", "glossy"], env={"CLAUDE_CODE_SESSION_ID": "s"})
         call("draw-worker-down", ["draw", "pocket watch", "--from", "mealy-admin"])
         call("spend", ["spend", "--month"])
+        call("budget-show", ["budget"])
+        # The budget's three refusals, each from a real invocation: a yes needed (9), refused (8), a person needed (10).
+        def day_cap(images):
+            data = json.load(open(os.path.join(state, "budget.json")))
+            data["limits"]["day"]["images"] = images
+            json.dump(data, open(os.path.join(state, "budget.json"), "w"), indent=1)
+        day_cap(4)
+        call("draw-confirm", ["draw", "pocket watch", "--from", "mealy-admin"])
+        day_cap(3)
+        call("draw-blocked", ["draw", "pocket watch", "--from", "mealy-admin"])
+        day_cap(40)
+        call("budget-pause", ["budget", "pause", "too many tests", "--until", "none", "--from", "session"])
+        call("budget-resume-refused", ["budget", "resume", "--from", "session"])
+        call("draw-paused", ["draw", "pocket watch", "--from", "mealy-admin"])
+        os.unlink(os.path.join(tmp, "PAUSED"))
         call("retire-refused", ["retire", "no/such"])
         try:
             from PIL import Image  # noqa: F401

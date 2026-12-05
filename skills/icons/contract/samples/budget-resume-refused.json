@@ -1,0 +1,8 @@
+{
+ "answer": {
+  "code": "budget_needs_person",
+  "error": "resuming needs a person. Use a terminal or the Budget page. Nothing changed.",
+  "exit": 10
+ },
+ "exit": 10
+}

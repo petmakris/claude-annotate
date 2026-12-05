@@ -1,6 +1,82 @@
 {
  "answer": {
   "backend": "gemini",
+  "budget": {
+   "backend": "gemini",
+   "can_confirm": false,
+   "caps": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "ceiling": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "code": null,
+   "confirm_every_draw": false,
+   "fits": 4,
+   "google": {
+    "isolated": false,
+    "last_trueup": null,
+    "quota_verified_at": null
+   },
+   "left": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "needs": null,
+   "price": {
+    "image_usd": 0.069,
+    "label": "list price",
+    "measured_over": 0,
+    "measured_usd": null
+   },
+   "problems": [],
+   "reasons": [],
+   "request": {
+    "est_usd": 0.276,
+    "model": "gemini-3.1-flash-image",
+    "n": 4,
+    "size": "1K",
+    "worst_usd": 0.828
+   },
+   "resets": {
+    "day": "<time>",
+    "month": "<time>"
+   },
+   "state": "ok",
+   "switch": {
+    "by": null,
+    "on": true,
+    "reason": "",
+    "requested": false,
+    "until": null
+   },
+   "text": "",
+   "ui": {
+    "banner": null,
+    "draw_enabled": true,
+    "draw_label": "Draw",
+    "tone": "plain"
+   },
+   "used": {
+    "burst_images": 0,
+    "day_images": 0,
+    "day_usd": 0.0,
+    "month_images": 0,
+    "month_usd": 0.0
+   },
+   "valid_until": "<time>"
+  },
   "cap": 40,
   "estimate": "about $0.28 (estimate)",
   "images": 4,

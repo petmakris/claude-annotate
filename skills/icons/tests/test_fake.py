@@ -9,10 +9,11 @@ import pytest
 pytest.importorskip("numpy")
 PIL = pytest.importorskip("PIL.Image")
 
-from skills.icons import drawing, fake, keep as keeping, requests as rq, worker  # noqa: E402
+from skills.icons import budget_report, drawing, fake, keep as keeping, requests as rq, worker  # noqa: E402
 from skills.icons.common import IconsError  # noqa: E402
 from skills.icons.library import Library  # noqa: E402
-from skills.icons.tests.kit import add_styles, git_init, git_out, run, run_json, set_config  # noqa: E402
+from skills.icons.tests.kit import (add_styles, git_init, git_out, run, run_json, set_config, used_today,  # noqa: E402
+                                    write_budget)
 
 KW = {"en": ["camera"], "el": ["κάμερα"], "es": ["cámara"], "fr": ["appareil"], "it": ["fotocamera"]}
 
@@ -90,21 +91,21 @@ def test_the_nearest_picture_is_taken_in_the_chosen_style_first(offline):
     assert fake.nearest(lib, "bread", "glossy", 2)[0]["ref"] == "fluent/bread"
 
 
-def test_a_fake_draw_costs_nothing_in_the_ledger_and_the_caps_still_count(offline):
-    set_config(offline, daily_cap=5)
+def test_a_fake_draw_costs_nothing_in_the_ledger_and_is_never_counted(offline):
+    write_budget(offline, limits={"day": {"images": 5}})
     w = worker.Worker(Library(offline["lib"]))
     first = queue(n=4)
     w.handle_all()
-    rows = [r for r in drawing.ledger() if r["request"] == first["id"]]
+    rows = [r for r in drawing.ledger()[0] if r["request"] == first["id"]]
     assert {r["kind"] for r in rows} == {"reserve", "settle", "text"}
     assert all(r["backend"] == "fake" and r["est_usd"] == 0 for r in rows)
-    assert drawing.used_today() == 4
+    # Test drawings are free and never counted: the next four draw past a cap of 5.
+    assert used_today() == 0
     second = queue(n=4)
     w.handle_all()
-    got = rq.get(second["id"])
-    assert got["state"] == "failed" and got["error"] == "4 of 5 images used today. The cap changes only in config.json."
-    _, totals = drawing.spend_rows()
-    assert totals["page"]["est_usd"] == 0 and totals["page"]["images"] == 4
+    assert rq.get(second["id"])["state"] == "ready"
+    tbl = budget_report.spend_table()
+    assert tbl["rows"] == {} and tbl["fakes"] == 8
 
 
 def test_a_redo_of_a_test_drawing_draws_again_on_the_fake_backend(offline):
@@ -183,11 +184,11 @@ def test_icons_draw_from_the_terminal_says_test_drawings_and_cost_0(offline, mon
         w.handle_all()
         return item
     monkeypatch.setattr(rq, "create", create)
-    code, out, err = run(["draw", "camera", "--style", "glossy", "-n", "2", "--from", "page"])
+    code, out, err = run(["draw", "camera", "--style", "glossy", "-n", "2", "--from", "mealy-admin"])
     assert code == 0, err
     lines = out.splitlines()
     assert lines[0] == "backend  fake: test drawings from the library, stamped TEST, no cost, no network"
     assert any(l.startswith("drawing  1/2  2/2") and l.endswith("fake (test drawing)") for l in lines)
-    assert any(l == "cost     2 images   $0.00 (test drawings, no cost)   today 2 of 40" for l in lines)
+    assert any(l == "cost     2 images   $0.00 (test drawings, no cost)   today 0 of 40" for l in lines)
     code, out, err = run(["spend"])
-    assert "test     2 of these images were test drawings (fake backend), at no cost" in out.splitlines()
+    assert "test     2 of these images were test drawings (fake backend), at no cost and not counted" in out.splitlines()

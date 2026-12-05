@@ -31,14 +31,15 @@ def remote_word(path):
     return shlex.quote(path)
 
 
-def line(cfg, verb, args):
-    """The argv that runs `verb args` on home."""
+def line(cfg, verb, args, tty=False):
+    """The argv that runs `verb args` on home. With `tty` ssh gets a terminal of its own (`-t`), so home's own
+    question (a yes, a raise, a resume) is asked of the person at this keyboard with home's real numbers."""
     cli = cfg.get("remote_cli") or ""
     if not cli:
         raise IconsError(HOME_FAIL, "home is %s but config.json names no remote_cli (the program's path there)" % cfg["home"])
     # A path streamed to home starts with `~/`: the remote shell must expand it, so it stays unquoted there.
     remote = " ".join(["python3", remote_word(cli), shlex.quote(verb)] + [remote_word(a) for a in args])
-    return ["ssh"] + SSH_OPTS + [cfg["home"], remote]
+    return ["ssh"] + (["-t"] if tty else []) + SSH_OPTS + [cfg["home"], remote]
 
 
 def stream_files(cfg, paths, run=None):
@@ -77,7 +78,20 @@ def file_args(verb, args):
     return out
 
 
-def run(cfg, verb, args, out=None, err=None, popen=None, run_=None, quiet=False):
+def _chunks(stream, tty):
+    """What home printed, as it comes. Over a terminal a prompt has no newline, so read whatever has arrived
+    instead of waiting for a whole line."""
+    if tty and hasattr(stream, "read1"):
+        while True:
+            chunk = stream.read1(4096)
+            if not chunk:
+                return
+            yield chunk
+    else:
+        yield from iter(stream.readline, b"")
+
+
+def run(cfg, verb, args, out=None, err=None, popen=None, run_=None, quiet=False, tty=False):
     """Forward and stream; the remote exit code, or 5 with the real ssh error when ssh itself failed."""
     out, err = out or sys.stdout, err or sys.stderr
     popen, run_ = popen or subprocess.Popen, run_ or subprocess.run
@@ -91,10 +105,13 @@ def run(cfg, verb, args, out=None, err=None, popen=None, run_=None, quiet=False)
                   % (", ".join(os.path.basename(f) for f in files), len(files), "" if len(files) == 1 else "s",
                      max(1, size // 1024), cfg["home"], base), file=err)
         args = [mapping.get(a, a) for a in args]
-    argv = line(cfg, verb, args)
+    argv = line(cfg, verb, args, tty)
     proc = popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    for chunk in iter(lambda: proc.stdout.readline(), b""):
-        out.write(chunk.decode("utf-8", "replace"))
+    shown = []
+    for chunk in _chunks(proc.stdout, tty):
+        text = chunk.decode("utf-8", "replace")
+        shown.append(text)
+        out.write(text)
         out.flush()
     stderr = proc.stderr.read().decode("utf-8", "replace")
     code = proc.wait()
@@ -103,6 +120,11 @@ def run(cfg, verb, args, out=None, err=None, popen=None, run_=None, quiet=False)
         print("icons: %s is not reachable over ssh. Reads still work (icons find)." % cfg["home"], file=err)
         if last:
             print("       %s" % last[-1], file=err)
+        if verb == "draw":
+            # The request may already be filed and drawing on home: say which, so a repeat is not a second draw.
+            rids = ANSWER_RID.findall("".join(shown))
+            if rids:
+                print("       A draw may be running (%s). Check: icons status %s" % (rids[0], rids[0]), file=err)
         return HOME_FAIL
     if stderr:
         err.write(stderr)

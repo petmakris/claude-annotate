@@ -1,0 +1,89 @@
+{
+ "answer": {
+  "backend": "gemini",
+  "budget": {
+   "backend": "gemini",
+   "can_confirm": false,
+   "caps": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "ceiling": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "code": "budget_off",
+   "confirm_every_draw": false,
+   "fits": 0,
+   "google": {
+    "isolated": false,
+    "last_trueup": null,
+    "quota_verified_at": null
+   },
+   "left": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "needs": null,
+   "price": {
+    "image_usd": 0.069,
+    "label": "list price",
+    "measured_over": 0,
+    "measured_usd": null
+   },
+   "problems": [],
+   "reasons": [],
+   "request": {
+    "est_usd": 0.276,
+    "model": "gemini-3.1-flash-image",
+    "n": 4,
+    "size": "1K",
+    "worst_usd": 0.828
+   },
+   "resets": {
+    "day": "<time>",
+    "month": "<time>"
+   },
+   "state": "off",
+   "switch": {
+    "by": "session",
+    "on": false,
+    "reason": "too many tests",
+    "requested": false,
+    "until": null
+   },
+   "text": "Not drawn. Drawing is paused: too many tests. Resume on the page or at a terminal. Nothing was spent.",
+   "ui": {
+    "banner": "paused",
+    "draw_enabled": false,
+    "draw_label": "Draw",
+    "tone": "red"
+   },
+   "used": {
+    "burst_images": 0,
+    "day_images": 0,
+    "day_usd": 0.0,
+    "month_images": 0,
+    "month_usd": 0.0
+   },
+   "valid_until": "<time>"
+  },
+  "cap": 40,
+  "code": "budget_off",
+  "error": "Not drawn. Drawing is paused: too many tests. Resume on the page or at a terminal. Nothing was spent.",
+  "estimate": "about $0.28 (estimate)",
+  "exit": 8,
+  "images": 4,
+  "today": 0
+ },
+ "exit": 8
+}

@@ -1,0 +1,100 @@
+{
+ "answer": {
+  "backend": "gemini",
+  "budget": {
+   "backend": "gemini",
+   "can_confirm": false,
+   "caps": {
+    "burst_images": 16,
+    "day_images": 3,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "ceiling": {
+    "burst_images": 16,
+    "day_images": 40,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "code": "budget_blocked",
+   "confirm_every_draw": false,
+   "fits": 3,
+   "google": {
+    "isolated": false,
+    "last_trueup": null,
+    "quota_verified_at": null
+   },
+   "left": {
+    "burst_images": 16,
+    "day_images": 3,
+    "day_usd": 3.0,
+    "month_images": 400,
+    "month_usd": 25.0
+   },
+   "needs": null,
+   "price": {
+    "image_usd": 0.069,
+    "label": "list price",
+    "measured_over": 0,
+    "measured_usd": null
+   },
+   "problems": [],
+   "reasons": [
+    {
+     "after": 4,
+     "after_text": "4",
+     "cap": 3,
+     "level": "blocked",
+     "limit": "day.images",
+     "pct": 133,
+     "used": 0,
+     "used_text": "0"
+    }
+   ],
+   "request": {
+    "est_usd": 0.276,
+    "model": "gemini-3.1-flash-image",
+    "n": 4,
+    "size": "1K",
+    "worst_usd": 0.828
+   },
+   "resets": {
+    "day": "<time>",
+    "month": "<time>"
+   },
+   "state": "blocked",
+   "switch": {
+    "by": null,
+    "on": true,
+    "reason": "",
+    "requested": false,
+    "until": null
+   },
+   "text": "Not drawn. Day images: 0 of 3 used. Draw at most 3 instead, or raise the day cap on the page. Nothing was spent.",
+   "ui": {
+    "banner": "blocked",
+    "draw_enabled": false,
+    "draw_label": "Draw",
+    "tone": "red"
+   },
+   "used": {
+    "burst_images": 0,
+    "day_images": 0,
+    "day_usd": 0.0,
+    "month_images": 0,
+    "month_usd": 0.0
+   },
+   "valid_until": "<time>"
+  },
+  "cap": 3,
+  "code": "budget_blocked",
+  "error": "Not drawn. Day images: 0 of 3 used. Draw at most 3 instead, or raise the day cap on the page. Nothing was spent.",
+  "estimate": "about $0.28 (estimate)",
+  "exit": 8,
+  "images": 4,
+  "today": 0
+ },
+ "exit": 8
+}

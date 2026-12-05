@@ -44,3 +44,16 @@ def test_export_golden_writes_the_file_and_its_sha(env):
     sha = hashlib.sha256(body).hexdigest()
     assert data["sha256"] == sha
     assert (out / "golden-search.sha256").read_text() == sha + "  golden-search.json\n"
+
+
+def test_export_golden_also_writes_the_budget_contract_and_its_sha_and_the_page_copy_is_a_byte_copy(env):
+    out = env["tmp"] / "fixtures"
+    code, data, _ = run_json(["export-golden", str(out)])
+    contract = os.path.join(os.path.dirname(GOLDEN), "budget-golden.json")
+    body = open(contract, "rb").read()
+    assert (out / "budget-golden.json").read_bytes() == body
+    sha = hashlib.sha256(body).hexdigest()
+    assert data["budget_sha256"] == sha
+    assert (out / "budget-golden.sha256").read_text() == sha + "  budget-golden.json\n"
+    page_copy = os.path.join(os.path.dirname(os.path.dirname(GOLDEN)), "static", "tests", "budget-golden.json")
+    assert open(page_copy, "rb").read() == body
