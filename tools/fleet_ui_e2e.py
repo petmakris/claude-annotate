@@ -510,6 +510,34 @@ try:
             expect(every).to_have_count(8)
         check("Sessions: the filter box narrows the list as you type", sfilter)
 
+        def sdays():
+            expect(page.locator("#s-rows .s-day").first).to_contain_text("Today")
+            times = page.evaluate("() => [...document.querySelectorAll('#s-rows .s-row:not(.s-head) [data-col=seen]')].map(c => c.textContent)")
+            assert times and all(re.fullmatch(r"\d\d:\d\d", t) for t in times), times
+            sw = page.locator("#s-menus .fx-hid .tgl")
+            expect(sw).to_have_attribute("aria-checked", "false")
+            sw.click()
+            expect(page.locator("#s-menus .fx-hid .tgl")).to_have_attribute("aria-checked", "true")
+            page.locator("#s-menus .fx-hid .tgl").click()
+            expect(page.locator("#s-menus .fx-hid .tgl")).to_have_attribute("aria-checked", "false")
+            expect(every).to_have_count(8)
+        check("Sessions: rows under day headings with their time, and the hidden switch turns on and off", sdays)
+
+        def sfind():
+            page.fill("#s-q", "billing")
+            expect(page.locator("#s-found")).to_contain_text("said", timeout=20000)
+            expect(page.locator("#s-rows .s-hit mark").first).to_have_text(re.compile("billing", re.I))
+            srow("Export plan").locator('[data-col="name"]').click()
+            card = page.locator("#s-card")
+            expect(card.locator(".s-left")).to_contain_text("ended")
+            expect(card).to_contain_text("First ask")
+            expect(card.locator(".s-hit mark").first).to_have_text(re.compile("billing", re.I))
+            page.screenshot(path=os.path.join(SHOTS, "sessions-find-card-1440.png"))
+            card.get_by_role("button", name="Close").click()
+            page.fill("#s-q", "")
+            expect(every).to_have_count(8)
+        check("Sessions: the box searches what was said, each hit shows its line, the card shows it with the first ask", sfind)
+
         def srename():
             expect(srow("Fix the flaky test").get_by_role("button", name="Rename")).to_have_count(0)  # a row keeps only Open
             srow("Fix the flaky test").locator('[data-col="name"]').click()

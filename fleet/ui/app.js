@@ -776,9 +776,18 @@ function initProfiles() {
 // it only joins each row to the fleet member that holds its conversation, for Held, Asks and Wrap up.
 // The list refreshes when the tab opens, when the browser tab regains focus and after an action. It adds no interval.
 // Open posts {key, target} and the server runs only its own opener on that machine; Copy never asks the server.
-const S = { data: null, machines: {}, self: "", q: "", renaming: null, card: null, busy: false, found: null, shown: 200, asked: new Map() };
+// S.hidden: the switch that shows sessions with no prompt and sessions a tool or agent started (the hub's `real`).
+// S.find: the search of what was said, {q, rows, search} once the hub answered, for the words typed. S.unfolded: the
+// fold keys opened by hand. S.found is the search by meaning, which goes over both.
+const S = { data: null, machines: {}, self: "", q: "", renaming: null, card: null, busy: false, found: null, shown: 200, asked: new Map(),
+  hidden: false, find: null, finding: "", unfolded: new Set() };
 const SHOW_STEP = 200;
-const LIST = "/api/sessions?limit=2000";
+const HIDDEN_KEY = "fleet-session-hidden";
+const FIND_MIN = 2;  // characters before the words are searched in every conversation
+const FIND_WAIT = 350;  // ms after the last key
+const listPath = () => "/api/sessions?limit=2000&hidden=" + (S.hidden ? "1" : "0");
+const findPath = (q) => listPath() + "&find=" + encodeURIComponent(q);
+const today = () => SF.todayOf(S.data && S.data.as_of ? new Date(S.data.as_of * 1000) : new Date());
 const currentView = () => { const id = location.hash.slice(1); return VIEWS.some((v) => v.id === id) ? id : VIEWS[0].id; };
 const smsg = (text, bad) => flash("s-msg", text, bad);
 Object.assign(ICONS, {
@@ -792,6 +801,8 @@ Object.assign(ICONS, {
   "user": [["path", { d: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" }], ["circle", { cx: "12", cy: "7", r: "4" }]],
   "funnel": [["polygon", { points: "22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" }]],
   "smartphone": [["rect", { width: "14", height: "20", x: "5", y: "2", rx: "2", ry: "2" }], ["path", { d: "M12 18h.01" }]],
+  "file-text": [["path", { d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" }], ["path", { d: "M14 2v4a2 2 0 0 0 2 2h4" }], ["path", { d: "M10 9H8" }], ["path", { d: "M16 13H8" }], ["path", { d: "M16 17H8" }]],
+  "eye-off": [["path", { d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" }], ["path", { d: "M14.084 14.158a3 3 0 0 1-4.242-4.242" }], ["path", { d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" }], ["path", { d: "m2 2 20 20" }]],
   "sparkles": [["path", { d: "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" }]],
 });
 const obs = (r) => r.observed || {};
@@ -805,7 +816,8 @@ const hhmm = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit",
 const pickLine = (r) => "@claude pick --open " + r.key;
 const mInfo = (r) => ((S.data && S.data.machines) || {})[r.machine] || {};
 const isStale = (r) => mInfo(r).reachable === false;
-const label = (r) => (r.name ? r.name : hiddenRow(r) ? "work session" : (r.first_prompt || "(no prompt yet)").slice(0, 30) + ((r.first_prompt || "").length > 30 ? "…" : ""));
+// A row's words: the hub's title (its name, or a short title made once when the name was a sentence), else a stand-in.
+const label = (r) => (r.title ? r.title : r.name ? r.name : hiddenRow(r) ? "work session" : (r.first_prompt || "(no prompt yet)").slice(0, 30) + ((r.first_prompt || "").length > 30 ? "…" : ""));
 const seenText = (r) => (r.updated ? ago(r.updated, S.data.as_of * 1000) : "");
 const onPhone = (r) => String(r.owner).startsWith("phone:");
 const ownerText = (r) => (onPhone(r) ? "phone" : r.owner);
@@ -913,40 +925,65 @@ function rowActions(r) {
 
 const slot = (col, text, tip, kids) => el("div", { class: "s-c" + (text || (kids && kids.length) ? "" : " none"), "data-col": col, title: tip || (text ? "" : "Nothing here") }, kids || (text || "–"));
 
-function sessionRow(r) {
+// One row. `item` is its fold ({key, rows}) in the day list; `sub` marks a row shown under an opened fold.
+function sessionRow(r, item, sub) {
   const stale = isStale(r), state = stateOf(r), why = S.found ? (S.found.hits.find((h) => h.key === r.key) || {}).why : "";
   const dot = el("span", { class: "s-dot " + (STATE_CLS[state] || "dimc"), role: "img", "aria-label": stateTip(r) });
-  const nameTip = why || (r.name ? r.name : hiddenRow(r) ? "A work session: its details stay on its own machine" : "Not named yet. It started: " + (r.first_prompt || "(no prompt yet)").slice(0, 120));
+  const named = !!(r.title || r.name);
+  const nameTip = why || (hiddenRow(r) ? "A work session: its details stay on its own machine"
+    : named ? label(r) + (r.title_was ? "\nIt started: " + r.title_was : "") : "Not named yet. It started: " + (r.first_prompt || "(no prompt yet)").slice(0, 120));
   const nameCell = S.renaming === r.key && !S.card ? el("div", { class: "s-c s-name", "data-col": "name" }, renameBox(r, renderSessions))
-    : el("div", { class: "s-c s-name" + (r.name ? "" : " standin"), "data-col": "name", title: nameTip }, label(r));
+    : el("div", { class: "s-c s-name" + (named ? "" : " standin"), "data-col": "name", title: nameTip + (r.hidden_why ? "\nHidden: " + r.hidden_why : "") }, label(r));
   const held = heldOf(r), asks = asksOf(r);
   const askLink = asks.length ? el("a", { href: "#foryou", title: asks.length + " unanswered, in For you" }, String(asks.length)) : null;
   const where = obs(r).live === true && obs(r).where && obs(r).where !== "none" ? obs(r).where : "";
-  const row = el("div", { class: "s-row" + (stale ? " stale" : ""), tabindex: "0", "data-key": r.key, "aria-label": label(r) },
+  const n = item && !sub ? item.rows.length : 1;
+  let foldCell;
+  if (n > 1) {
+    const open = S.unfolded.has(item.key);
+    const fb = el("button", { type: "button", class: "s-fold", "aria-expanded": String(open), title: (open ? "Fold the " : "Show the ") + n + " sessions named " + label(r) + " on this day", "aria-label": n + " sessions named " + label(r) }, "×" + n);
+    fb.addEventListener("click", () => { toggle(S.unfolded, item.key); renderSessions(); });
+    foldCell = el("div", { class: "s-c", "data-col": "fold" }, fb);
+  } else foldCell = el("div", { class: "s-c none", "data-col": "fold", title: "One session" }, "");
+  const whenText = S.find || S.found ? SF.when(r, today()) : r.time || "";
+  const whenTip = r.ended ? "Ended " + when(r.ended) : r.updated ? "Changed " + when(r.updated) : "";
+  const row = el("div", { class: "s-row" + (stale ? " stale" : "") + (r.real === false ? " hid" : "") + (sub ? " sub" : ""), tabindex: "0", "data-key": r.key, "aria-label": label(r) },
     el("div", { class: "s-c", "data-col": "state", title: stateTip(r) }, dot),
     nameCell,
+    foldCell,
     el("div", { class: "s-c", "data-col": "machine", title: stale ? r.machine + " not answering" + (mInfo(r).as_of ? ", read " + hhmm(mInfo(r).as_of) : "") : "The transcript is on " + r.machine }, machineMark(r.machine)),
+    slot("account", r.account || "", r.account ? "Claude account " + r.account : "No account recorded"),
     r.owner === r.machine ? el("div", { class: "s-c none", "data-col": "owner", title: "Owned by " + r.machine + ", where its transcript is" }, "–")
       : el("div", { class: "s-c", "data-col": "owner", title: "Owned by " + r.owner }, chip(ownerText(r), onPhone(r) ? "" : "ghost")),
     slot("where", where, where ? "Runs in " + where : "Not running anywhere"),
     slot("folder", hiddenRow(r) ? "" : homeless(r.cwd), hiddenRow(r) ? "A work session: its folder stays on its own machine" : r.cwd),
-    slot("seen", seenText(r), r.updated ? when(r.updated) : ""),
+    slot("seen", whenText, whenTip),
     slot("held", held.length ? String(held.length) : "", held.length ? "To-dos it holds" : "Holds no to-dos"),
     slot("asks", askLink ? "x" : "", askLink ? "" : "No unanswered asks", askLink ? [askLink] : null),
     rowActions(r));
+  if (S.find && !S.found && r.hit && r.hit.line) row.append(hitLine(r.hit, S.find.search));
   const go = (e) => { if (!e.target.closest("button, a, input, .s-menu")) openCard(r.key); };
   row.addEventListener("click", go);
   row.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === row) { e.preventDefault(); openCard(r.key); } });
   return row;
 }
 
-const rowByKey = (key) => (S.data ? S.data.rows.find((x) => x.key === key) : null);
+// The line a search found, its matching words lit, with who said it: you or Claude.
+function hitLine(hit, search, cls) {
+  const who = hit.role === "assistant" ? ["bot", "Claude said"] : hit.role === "user" ? ["user", "You said"] : ["file-text", "In its " + (hit.field || "text")];
+  return el("div", { class: cls || "s-hit", title: who[1] + (hit.at ? ", " + when(hit.at) : "") },
+    el("span", { class: "s-hit-who", role: "img", "aria-label": who[1] }, sicon(who[0])),
+    el("span", { class: "s-hit-text" }, ...SF.hitParts(hit.line, (search && search.words) || []).map((p) => (p.hit ? el("mark", {}, p.text) : p.text))));
+}
+
+// A search's own row first: it carries the hit, the line the card shows.
+const rowByKey = (key) => (S.find ? S.find.rows.find((x) => x.key === key) : null) || (S.data ? S.data.rows.find((x) => x.key === key) : null) || null;
 
 // ---- Filters: one row of facets over the list. Each facet is a set of values (empty: every value); a row shows
 // when it matches every facet and the words typed. Each option counts the rows it would show with the other facets
 // as they are, so a click never leads to an empty list unawares. The choice is kept in this browser.
 const FILTER_KEY = "fleet-session-filters";
-const F = { machine: new Set(), kind: new Set(["chat", "voice"]), state: new Set(), named: false, since: "", account: new Set(), folder: "" };
+const F = { machine: new Set(), kind: new Set(), state: new Set(), named: false, since: "", account: new Set(), folder: "" };
 const DAY = 86400;
 const SINCE = [["1", "Today", 1], ["7", "7 days", 7], ["30", "30 days", 30]];
 const KINDS = [["chat", "Chats", "message-square", "Sessions a person typed in"], ["voice", "Voice", "mic", "Claude Voice sessions, from the phone"],
@@ -958,6 +995,8 @@ function loadFilters() {
     const v = JSON.parse(localStorage.getItem(FILTER_KEY) || "null");
     if (!v) return;
     for (const k of ["machine", "kind", "state", "account"]) if (Array.isArray(v[k])) F[k] = new Set(v[k]);
+    // chats and voice was the default before the hub said which sessions are real chats; the hidden switch does that now
+    if (F.kind.size === 2 && F.kind.has("chat") && F.kind.has("voice")) F.kind.clear();
     F.since = typeof v.since === "string" ? v.since : ""; F.folder = typeof v.folder === "string" ? v.folder : ""; F.named = v.named === true;
   } catch (e) {}
 }
@@ -983,18 +1022,20 @@ const FACETS = {
   folder: (r) => !F.folder || projectOf(r) === F.folder,
 };
 function wordsMatch(r, q) {
-  return !q || [r.name, hiddenRow(r) ? "" : r.first_prompt, hiddenRow(r) ? "" : r.last_prompt, hiddenRow(r) ? "" : r.cwd, r.description, r.machine, ownerText(r), obs(r).tmux, r.account].join(" ").toLowerCase().includes(q);
+  return !q || !!S.find || [r.name, hiddenRow(r) ? "" : r.first_prompt, hiddenRow(r) ? "" : r.last_prompt, hiddenRow(r) ? "" : r.cwd, r.description, r.machine, ownerText(r), obs(r).tmux, r.account].join(" ").toLowerCase().includes(q);
 }
 // The rows that pass every facet but `skip`, and the words: what a facet's options are counted against.
+// What the facets work on: the hits of the search of what was said while one is shown, else the list.
+const sourceRows = () => (S.find && S.find.q === S.q.trim() ? S.find.rows : S.data.rows);
 function passing(skip) {
   const q = S.q.trim().toLowerCase();
-  return S.data.rows.filter((r) => wordsMatch(r, q) && Object.entries(FACETS).every(([k, f]) => k === skip || f(r)));
+  return sourceRows().filter((r) => wordsMatch(r, q) && Object.entries(FACETS).every(([k, f]) => k === skip || f(r)));
 }
-const filtersOn = () => F.machine.size + F.state.size + F.account.size + (F.named ? 1 : 0) + (F.since ? 1 : 0) + (F.folder ? 1 : 0) + (F.kind.size && !(F.kind.size === 2 && F.kind.has("chat") && F.kind.has("voice")) ? 1 : 0);
+const filtersOn = () => F.machine.size + F.state.size + F.account.size + (F.named ? 1 : 0) + (F.since ? 1 : 0) + (F.folder ? 1 : 0) + (F.kind.size ? 1 : 0);
 
 function visibleSessions() {
   if (S.found) return S.found.hits.map((h) => rowByKey(h.key)).filter(Boolean);
-  return passing(null).sort((a, b) => (isLive(b) - isLive(a)) || b.updated - a.updated);
+  return passing(null).sort(SF.byWhen);
 }
 
 function filterPic(key, fallback) {
@@ -1030,6 +1071,7 @@ function facetGroups() {
   const nRows = passing("named");
   groups.push(["named", "Name", [fbtn({ pic: filterPic("named", "pencil"), word: "Named", n: nRows.filter((r) => r.name && !hiddenRow(r)).length, on: F.named,
     title: "Only sessions with a name: hides “work session” and “(no prompt yet)”", click: () => { F.named = !F.named; } })]]);
+  groups.push(["hidden", "Hidden", [hiddenSwitch()]]);
   const tRows = passing("since");
   groups.push(["since", "Changed", SINCE.map(([k, w, days]) => fbtn({ pic: filterPic("since", "clock"), word: w, n: tRows.filter((r) => isLive(r) || d.as_of - r.updated <= days * DAY).length, on: F.since === k,
     title: "Changed in the last " + (days === 1 ? "24 hours" : days + " days") + ", or open now", click: () => { F.since = F.since === k ? "" : k; } }))]);
@@ -1043,6 +1085,24 @@ function facetGroups() {
   groups.push(["folder", "Folder", [fxMenu("Folder", F.folder, fOpts, (v) => { F.folder = v; }, filterPic("folder", "folder"))]]);
   return groups;
 }
+// The switch that shows the sessions the hub does not count as real chats: no prompt, or started by a tool or an
+// agent (jobs, workers, Claude Voice, Lungo and dashboard workers). Off, the list and the search hold only real chats.
+function hiddenSwitch() {
+  const n = S.hidden ? sourceRows().filter((r) => r.real === false).length : S.find ? null : (S.data.counts || {}).hidden;
+  const tip = "Sessions with no prompt, and sessions a tool or an agent started: jobs, workers, Claude Voice";
+  const sw = toggleSwitch("Show hidden sessions", S.hidden, (v) => setHidden(v), false, { tip });
+  return el("label", { class: "fx-hid" + (S.hidden ? " on" : ""), title: tip }, sicon("eye-off"), el("span", { class: "w" }, "Hidden"),
+    n === null || n === undefined ? null : el("span", { class: "fx-n" }, String(n)), sw);
+}
+function setHidden(v) {
+  S.hidden = !!v;
+  try { localStorage.setItem(HIDDEN_KEY, S.hidden ? "1" : "0"); } catch (e) {}
+  if (!S.hidden) F.kind.clear();
+  S.shown = SHOW_STEP; S.find = null;
+  saveFilters();
+  loadSessions();
+  if (S.q.trim().length >= FIND_MIN) runFind(S.q.trim());
+}
 // The picture alone, for a filter button; a machine without one gets nothing here (its name is the word).
 function picOnly(m) {
   if (!/^[a-z0-9-]+$/.test(m) || NO_PICTURE.has(m)) return null;
@@ -1051,11 +1111,12 @@ function picOnly(m) {
   return img;
 }
 function clearFilters() {
-  F.machine.clear(); F.state.clear(); F.account.clear(); F.since = ""; F.folder = ""; F.named = false; F.kind = new Set(["chat", "voice"]);
+  F.machine.clear(); F.state.clear(); F.account.clear(); F.kind.clear(); F.since = ""; F.folder = ""; F.named = false;
   saveFilters(); S.shown = SHOW_STEP; renderSessions();
 }
 const MENU_FACETS = ["since", "account", "folder"];
-const ROW_FACETS = ["machine", "kind", "state"];  // the button groups on the filter line; Named and the menus sit by the search box
+const ROW_FACETS = ["machine", "kind", "state"];  // Kind only while hidden sessions show: else every row is a real chat
+const shownFacet = (id) => id !== "kind" || S.hidden;  // the button groups on the filter line; Named and the menus sit by the search box
 // A facet as one of the page's own menus (never the browser's): a choice sets the filter and redraws.
 function fxMenu(label, value, options, set, lead) {
   const box = dropdown(label, value, options, (v) => { set(v); saveFilters(); S.shown = SHOW_STEP; renderSessions(); }, false, lead);
@@ -1076,12 +1137,12 @@ function menuOf(id, kids) {  // a facet's buttons as one menu: "Any …" first, 
 }
 function facetRow() {
   const all = facetGroups();
-  const groups = all.filter(([id]) => ROW_FACETS.includes(id)).map(([id, name, kids]) => el("div", { class: "fx-g", role: "group", "aria-label": name, "data-facet": id }, kids));
+  const groups = all.filter(([id]) => ROW_FACETS.includes(id) && shownFacet(id)).map(([id, name, kids]) => el("div", { class: "fx-g", role: "group", "aria-label": name, "data-facet": id }, kids));
   const on = filtersOn();
-  const clear = el("button", { type: "button", class: "fx-clear", title: "Back to every machine, chats and voice, any time", disabled: !on }, sicon("x"), el("span", { class: "w" }, "Clear filters"));
+  const clear = el("button", { type: "button", class: "fx-clear", title: "Back to every machine, account, folder and time", disabled: !on }, sicon("x"), el("span", { class: "w" }, "Clear filters"));
   clear.addEventListener("click", clearFilters);
-  const named = all.find(([id]) => id === "named");
-  document.getElementById("s-menus").replaceChildren(el("div", { class: "fx-g", role: "group", "aria-label": "Name", "data-facet": "named" }, named[2]),
+  const named = all.find(([id]) => id === "named"), hid = all.find(([id]) => id === "hidden");
+  document.getElementById("s-menus").replaceChildren(hid[2][0], el("div", { class: "fx-g", role: "group", "aria-label": "Name", "data-facet": "named" }, named[2]),
     ...all.filter(([id]) => MENU_FACETS.includes(id)).map(([id, , kids]) => menuOf(id, kids)), clear);
   const out = [...groups];
   if (S.data.index === "down") out.unshift(el("span", { class: "tag gone", title: S.data.reason || "The hub did not answer: this is the last list it gave" }, "index down"));
@@ -1098,7 +1159,7 @@ function openFilters() {
     const clear = el("button", { type: "button", class: "s-btn big", disabled: !filtersOn() }, sicon("x"), el("span", { class: "w" }, "Clear"));
     clear.addEventListener("click", clearFilters);
     dlg.replaceChildren(el("div", { class: "s-card-head" }, el("h2", {}, "Filters"), close),
-      ...facetGroups().map(([id, name, kids]) => el("section", { class: "fx-sec", "data-facet": id }, el("h4", {}, name), el("div", { class: "fx-g" }, kids))),
+      ...facetGroups().filter(([id]) => shownFacet(id)).map(([id, name, kids]) => el("section", { class: "fx-sec", "data-facet": id }, el("h4", {}, name), el("div", { class: "fx-g" }, kids))),
       el("div", { class: "s-card-acts" }, done, clear));
   };
   dlg.redraw = draw;
@@ -1111,18 +1172,49 @@ function renderSessions() {
   const rows = visibleSessions();
   headCount("n-sessions", rows.length);
   document.getElementById("s-strip").replaceChildren(...facetRow());
-  const fb = document.getElementById("s-fbtn"), n = filtersOn();
+  const fb = document.getElementById("s-fbtn"), n = filtersOn() + (S.hidden ? 1 : 0);
   fb.replaceChildren(sicon("funnel"), el("span", { class: "w" }, "Filters"), n ? el("span", { class: "badge" }, String(n)) : "");
   const fd = document.getElementById("s-filters");
   if (fd.open && fd.redraw) fd.redraw();
   document.getElementById("s-clear").hidden = !S.found;
   const note = document.getElementById("s-found");
-  note.hidden = !S.found;
+  const words = S.q.trim();
+  note.hidden = !S.found && !words;
   if (S.found) note.textContent = (S.found.hits.length ? "Matches by meaning, best first: " + S.found.hits.length : "No description matches that") + " (" + S.found.described + " of " + S.found.total + " described)";
-  const head = el("div", { class: "s-row s-head", "aria-hidden": "true" }, ...[["state", ""], ["name", "Name"], ["machine", "Machine"], ["owner", "Owner"], ["where", "Where"], ["folder", "Folder"], ["seen", "Changed"], ["held", "Held"], ["asks", "Asks"], ["acts", ""]].map(([c, t]) => el("div", { class: "s-c", "data-col": c }, t)));
+  else if (words) note.textContent = findNote(words, rows.length);
+  const head = el("div", { class: "s-row s-head", "aria-hidden": "true" }, ...[["state", ""], ["name", "Name"], ["fold", ""], ["machine", "Machine"], ["account", "Account"], ["owner", "Owner"], ["where", "Where"], ["folder", "Folder"], ["seen", S.find || S.found ? "When" : "Time"], ["held", "Held"], ["asks", "Asks"], ["acts", ""]].map(([c, t]) => el("div", { class: "s-c", "data-col": c }, t)));
+  const shown = rows.slice(0, S.shown);
   const more = rows.length > S.shown ? el("button", { type: "button", class: "act more" }, "Show " + Math.min(SHOW_STEP, rows.length - S.shown) + " more of " + (rows.length - S.shown)) : null;
   if (more) more.addEventListener("click", () => { S.shown += SHOW_STEP; renderSessions(); });
-  document.getElementById("s-rows").replaceChildren(...[rows.length ? el("div", { class: "s-list" }, head, rows.slice(0, S.shown).map(sessionRow)) : empty("terminal", "No sessions match."), more].filter(Boolean));
+  let body;
+  if (S.found || S.find) body = shown.map((r) => sessionRow(r));
+  else body = SF.dayGroups(shown, today()).flatMap((g) => [
+    el("div", { class: "s-day", role: "heading", "aria-level": "4" }, el("span", {}, g.heading), el("span", { class: "fx-n", title: g.count + (g.count === 1 ? " session" : " sessions") + (g.items.length < g.count ? ", " + g.items.length + " rows after folding repeats" : "") }, String(g.count))),
+    ...g.items.flatMap((it) => [sessionRow(it.row, it), ...(it.rows.length > 1 && S.unfolded.has(it.key) ? it.rows.slice(1).map((r) => sessionRow(r, it, true)) : [])])]);
+  const none = S.find || S.found ? "Nothing said in any session matches that." : "No sessions match.";
+  document.getElementById("s-rows").replaceChildren(...[rows.length ? el("div", { class: "s-list" }, head, body) : empty("terminal", none), more].filter(Boolean));
+}
+
+// The line over the list while words are typed: searching, or what the search of every conversation found.
+function findNote(words, n) {
+  if (words.length < FIND_MIN) return "Type " + FIND_MIN + " letters to search what was said.";
+  if (!S.find) return "Searching what was said in every session…";
+  const m = (S.find.search && S.find.search.machines) || {};
+  const gaps = Object.entries(m).filter(([, v]) => v && v.complete === false).map(([k, v]) => k + (v.reason ? " (" + v.reason + ")" : ""));
+  return n + (n === 1 ? " session said " : " sessions said ") + "“" + words + "”" + (gaps.length ? ". Not searched in full: " + gaps.join(", ") : "");
+}
+
+// The search of what was said: GET /api/sessions?find=, on the hub. Only the answer for the words in the box is kept.
+async function runFind(q) {
+  S.finding = q;
+  try {
+    const d = await getJSON(findPath(q));
+    if (S.finding !== q || S.q.trim() !== q) return;
+    S.find = { q, rows: d.rows || [], search: d.search || { words: q.split(/\s+/) } };
+    S.shown = SHOW_STEP;
+    renderSessions();
+    if (S.card) { const dlg = document.getElementById("s-card"); if (dlg.open) renderCard(); }
+  } catch (e) { if (S.finding === q) smsg("Search: " + e.message, true); }
 }
 
 function planOf(r) {
@@ -1133,6 +1225,15 @@ function planOf(r) {
   if (isLive(r) && where === "window") return memberOf(r) ? "Ask it to wrap up, wait until it has left, then resume it in tmux on " + r.machine + "." : "It runs in a plain window on " + r.machine + " (pid " + obs(r).pid + ") and cannot be taken over until that window closes.";
   if (onPhone(r) && !r.work && r.kind !== "job" && r.kind !== "worker") return "The phone has it: it is taken to " + r.machine + " first, then resumed there in tmux.";
   return "Resume it in a new tmux session on " + r.machine + (hiddenRow(r) ? "." : ", in " + r.cwd + ".");
+}
+
+// When a session stopped, in words: running now, or the day and time it ended (else last changed).
+function leftText(r) {
+  if (isLive(r)) return (stateOf(r) || "running") + " now";
+  if (!r.day) return "";
+  const back = Math.round((SF.parseDay(today()) - SF.parseDay(r.day)) / 86400000);
+  const words = back <= 0 ? "today" : back === 1 ? "yesterday" : back < 7 ? SF.heading(r.day, today()) : SF.when(r, today());
+  return (r.ended ? "ended " : "last changed ") + (r.time ? r.time + " " : "") + words;
 }
 
 function openCard(key, asking) {
@@ -1184,12 +1285,19 @@ function renderCard() {
   close.addEventListener("click", closeCard);
   const member = memberOf(r), held = heldOf(r), asks = asksOf(r);
   const typing = document.activeElement && document.activeElement.id === "s-ask";
+  const hit = S.find && !S.found && r.hit && r.hit.line ? r.hit : null;
   dlg.replaceChildren(...[
     el("div", { class: "s-card-head" }, title, close),
-    el("div", { class: "s-card-chips" }, machineMark(r.machine), el("span", { class: "tag" }, "owner: " + ownerText(r)), pill(!state ? "left" : STATE_CLS[state] || "dimc", state || "not running"), o.live && o.where && o.where !== "none" ? el("span", { class: "tag" }, o.where) : null, r.kind !== "chat" ? el("span", { class: "tag" }, r.kind) : null, r.work ? el("span", { class: "tag" }, "work") : null, member ? el("span", { class: "tag" }, "fleet member") : null, stale ? el("span", { class: "tag gone" }, "not answering") : o.stale && o.observed_at ? el("span", { class: "tag ghost" }, "as of " + hhmm(o.observed_at)) : null),
+    // Where it left off: the first ask, the last answer and when it ended, then Open.
+    el("p", { class: "s-left" }, ...[machineMark(r.machine), r.account ? el("span", { class: "tag" }, sicon("user"), r.account) : null, el("span", { class: "s-ended" }, leftText(r))].filter(Boolean)),
+    hit ? el("div", { class: "s-about" }, el("h4", {}, "Found"), hitLine(hit, S.find.search, "s-hit big")) : null,
+    quote("First ask", r.first_prompt),
+    quote("Last answer", r.last_answer),
+    el("div", { class: "s-card-acts s-open" }, sel, sbtn("terminal", "Open", (b) => openSession(r, b), { cls: "primary big", disabled: stale, title: stale ? r.machine + " is not answering, so it is not resumed anywhere else" : "Open: " + planOf(r) })),
     el("p", { class: "s-plan" }, el("strong", {}, "Open: "), planOf(r)),
-    el("div", { class: "s-card-acts" }, sel,
-      sbtn("terminal", "Open", (b) => openSession(r, b), { cls: "primary big", disabled: stale }),
+    el("hr", { class: "s-rule" }),
+    el("div", { class: "s-card-chips" }, el("span", { class: "tag" }, "owner: " + ownerText(r)), pill(!state ? "left" : STATE_CLS[state] || "dimc", state || "not running"), o.live && o.where && o.where !== "none" ? el("span", { class: "tag" }, o.where) : null, r.kind !== "chat" ? el("span", { class: "tag" }, r.kind) : null, r.real === false ? el("span", { class: "tag ghost", title: r.hidden_why || "" }, "hidden: " + (r.hidden_by || "")) : null, r.work ? el("span", { class: "tag" }, "work") : null, member ? el("span", { class: "tag" }, "fleet member") : null, stale ? el("span", { class: "tag gone" }, "not answering") : o.stale && o.observed_at ? el("span", { class: "tag ghost" }, "as of " + hhmm(o.observed_at)) : null),
+    el("div", { class: "s-card-acts" },
       sbtn("log-out", "Wrap up", () => sAct("/api/sessions/stop", { key: r.key }, "Asked " + label(r) + " to wrap up."), { cls: "big", confirm: true, disabled: !canWrap(r), title: wrapWhy(r) }),
       sbtn("pencil", "Rename", () => { S.renaming = r.key; renderCard(); }, { cls: "big" }),
       sbtn("sparkles", "Describe", (b) => describe(r, b), { cls: "big", disabled: !canDescribe(r), title: describeWhy(r) }),
@@ -1208,7 +1316,8 @@ function renderCard() {
       fact("Held to-dos", held.length ? held.map((t) => "#" + t.id + " " + t.title).join(", ") : ""), fact("Unanswered", asks.length ? asks.length + " in For you" : ""),
       fact("Continues", (r.chain || []).length > 1 ? (r.chain.length - 1) + " earlier session" + (r.chain.length > 2 ? "s" : "") : ""),
       fact("Id", r.sid)),
-    quote("First prompt", r.first_prompt), quote("Last prompt", r.last_prompt), quote("Last answer", r.last_answer),
+    quote("Last ask", r.last_prompt !== r.first_prompt ? r.last_prompt : ""),
+    r.title_was ? quote("Named from", r.title_was) : null,
   ].filter(Boolean));
   if (typing) { const q = document.getElementById("s-ask"); if (q) q.focus(); }
 }
@@ -1229,7 +1338,10 @@ async function loadSessions(fresh) {
   S.busy = true;
   if (S.data && !fresh) renderSessions();  // the last rows first, each with the time it was read
   try {
-    S.data = await getJSON(LIST + (fresh ? "&fresh=1" : ""));
+    const asked = listPath();
+    const d = await getJSON(asked + (fresh ? "&fresh=1" : ""));
+    if (asked !== listPath()) return;  // the hidden switch moved while it was read: its own load follows
+    S.data = d;
     renderSessions();
     const dlg = document.getElementById("s-card");
     if (dlg.open && S.card && !S.renaming && !(document.activeElement && document.activeElement.id === "s-ask")) renderCard();
@@ -1238,12 +1350,20 @@ async function loadSessions(fresh) {
 }
 function initSessions() {
   const q = document.getElementById("s-q");
-  q.addEventListener("input", () => { S.q = q.value; S.found = null; S.shown = SHOW_STEP; renderSessions(); });
+  try { S.hidden = localStorage.getItem(HIDDEN_KEY) === "1"; } catch (e) {}
+  let wait = null;
+  const findSoon = (now) => {
+    clearTimeout(wait);
+    const words = S.q.trim();
+    if (words.length < FIND_MIN) { S.finding = ""; return; }
+    if (now) runFind(words); else wait = setTimeout(() => runFind(words), FIND_WAIT);
+  };
+  q.addEventListener("input", () => { S.q = q.value; S.found = null; S.find = null; S.shown = SHOW_STEP; renderSessions(); findSoon(false); });
   loadFilters();
   document.getElementById("s-fbtn").addEventListener("click", openFilters);
-  document.getElementById("s-clear").addEventListener("click", () => { S.found = null; S.q = ""; q.value = ""; smsg(""); renderSessions(); });
-  document.getElementById("s-filter").addEventListener("submit", (e) => {
-    e.preventDefault();
+  document.getElementById("s-clear").addEventListener("click", () => { clearTimeout(wait); S.found = null; S.find = null; S.finding = ""; S.q = ""; q.value = ""; smsg(""); renderSessions(); q.focus(); });
+  document.getElementById("s-filter").addEventListener("submit", (e) => { e.preventDefault(); findSoon(true); });
+  document.getElementById("s-meaning").addEventListener("click", () => {
     const text = q.value.trim();
     if (!text) return;
     const b = document.getElementById("s-meaning");

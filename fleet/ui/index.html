@@ -26,9 +26,9 @@
     <section class="card">
       <div class="card-head"><span class="head-ic" data-icon="terminal"></span><h3>Sessions</h3><span class="count" id="n-sessions"></span></div>
       <form id="s-filter" class="add-bar" role="search">
-        <input id="s-q" type="search" placeholder="Filter by name, folder or machine, or describe what you remember" aria-label="Filter sessions, or describe one to search by meaning" autocomplete="off">
+        <input id="s-q" type="search" placeholder="Search what was said in every session" aria-label="Search what was said in every session, on every machine and account" autocomplete="off">
         <span id="s-menus" class="fx-menus"></span>
-        <button class="act" type="submit" id="s-meaning">Search by meaning</button>
+        <button class="act" type="button" id="s-meaning" title="Search the sessions' descriptions by meaning">Search by meaning</button>
         <button class="act" type="button" id="s-clear" hidden>Clear</button>
         <button class="act" type="button" id="s-fbtn" aria-haspopup="dialog"></button>
       </form>
@@ -124,6 +124,7 @@
     <dialog id="sk-review" class="sk-review" aria-label="Review the changes before saving"></dialog>
   </section>
 </main>
+<script src="/sessions-find.js"></script>
 <script src="/app.js"></script>
 <script src="/tools.js"></script>
 <script src="/skills.js"></script>

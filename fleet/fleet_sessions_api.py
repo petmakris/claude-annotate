@@ -615,17 +615,21 @@ class IndexFeed:
 # ---------------------------------------------------------------- the page's writes
 
 PAGE_QUERY = {"limit": 2000}
+# The page's two lists: every row (its hidden switch on), and only the real chats (off), whose 2000 rows reach further
+# back than the 2000 newest of every row.
+PAGE_QUERIES = (PAGE_QUERY, dict(PAGE_QUERY, hidden="0"))
 
 
 def find_row(feed, key):
-    """The row of `key` in the page's list (a fresh list when it is not in the last one), or a FleetError. The page
-    can only act on a session the list holds."""
+    """The row of `key` in one of the page's lists (a fresh list when it is not in the last one), or a FleetError.
+    The page can only act on a session a list holds."""
     f = _fleet()
     f.check_key(key)
     for fresh in (False, True):
-        hit = next((r for r in feed.get(PAGE_QUERY, fresh)["rows"] if r["key"] == key), None)
-        if hit:
-            return hit
+        for query in PAGE_QUERIES:
+            hit = next((r for r in feed.get(query, fresh)["rows"] if r["key"] == key), None)
+            if hit:
+                return hit
     raise f.FleetError("fleet: no session %s in the list." % key)
 
 
@@ -734,7 +738,7 @@ def post(path, body, feed):
         return 404, {"error": "not found"}
     try:
         if path == "/api/sessions/search":
-            rows = feed.get(PAGE_QUERY)["rows"]
+            rows = list({r["key"]: r for q in PAGE_QUERIES for r in feed.get(q)["rows"]}.values())
             return 200, search(f.text_field(body, "query", limit=500), rows)
         row = find_row(feed, f.text_field(body, "key", limit=200))
         if path == "/api/sessions/open":
