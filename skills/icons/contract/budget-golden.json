@@ -1,0 +1,1596 @@
+{
+ "v": 1,
+ "about": "Golden cases for the icons budget contract (design.md sections 4, 8, 11). decide() in Python, the page's JS and lomem's Zod must all agree. Money is micro-dollars (u). Nobody edits this file to make a test pass; the design changes it.",
+ "defaults": {
+  "limits": {
+   "burst": {
+    "images": 16,
+    "minutes": 15
+   },
+   "day": {
+    "images": 40,
+    "usd_u": 3000000
+   },
+   "month": {
+    "images": 400,
+    "usd_u": 25000000
+   }
+  },
+  "per_source_day": {
+   "default": 12
+  },
+  "per_request_images": 4,
+  "warn_pct": 50,
+  "confirm_pct": 70,
+  "confirm_every_draw": {
+   "on": false,
+   "until_text": ""
+  },
+  "extension": {
+   "day": null,
+   "images": 0,
+   "usd_u": 0
+  },
+  "ceiling": {
+   "burst_images": 30,
+   "day_images": 80,
+   "day_usd_u": 6000000,
+   "month_images": 600,
+   "month_usd_u": 40000000
+  },
+  "source_ceiling": {
+   "default": 80
+  },
+  "confirm_from": [
+   "page",
+   "mealy-admin",
+   "billpod-admin"
+  ],
+  "google_isolated": true
+ },
+ "cases": [
+  {
+   "id": "edge-day-images-18",
+   "why": "day.images used 18, n=1",
+   "in": {
+    "totals": {
+     "day_images": 18
+    },
+    "request": {
+     "n": 1
+    }
+   },
+   "out": {
+    "state": "ok",
+    "code": null,
+    "exit": 0,
+    "text": "",
+    "fits": 1,
+    "needs": null,
+    "reasons": [],
+    "ui": {
+     "tone": "plain",
+     "banner": null,
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "edge-day-images-19",
+   "why": "day.images used 19, n=1",
+   "in": {
+    "totals": {
+     "day_images": 19
+    },
+    "request": {
+     "n": 1
+    }
+   },
+   "out": {
+    "state": "warn",
+    "code": null,
+    "exit": 0,
+    "text": "Day images at 50% after this draw (20 of 40). Drawing goes on.",
+    "fits": 1,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 19,
+      "cap": 40,
+      "after": 20,
+      "pct": 50,
+      "level": "warn",
+      "used_text": "19",
+      "after_text": "20"
+     }
+    ],
+    "ui": {
+     "tone": "amber",
+     "banner": "warn",
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "edge-day-images-26",
+   "why": "day.images used 26, n=1",
+   "in": {
+    "totals": {
+     "day_images": 26
+    },
+    "request": {
+     "n": 1
+    }
+   },
+   "out": {
+    "state": "warn",
+    "code": null,
+    "exit": 0,
+    "text": "Day images at 67% after this draw (27 of 40). Drawing goes on.",
+    "fits": 1,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 26,
+      "cap": 40,
+      "after": 27,
+      "pct": 67,
+      "level": "warn",
+      "used_text": "26",
+      "after_text": "27"
+     }
+    ],
+    "ui": {
+     "tone": "amber",
+     "banner": "warn",
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "edge-day-images-27",
+   "why": "day.images used 27, n=1",
+   "in": {
+    "totals": {
+     "day_images": 27
+    },
+    "request": {
+     "n": 1
+    }
+   },
+   "out": {
+    "state": "confirm",
+    "code": "budget_confirm_required",
+    "exit": 9,
+    "text": "Day images would reach 70% (28 of 40). Say yes to draw.",
+    "fits": 1,
+    "needs": "confirm",
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 27,
+      "cap": 40,
+      "after": 28,
+      "pct": 70,
+      "level": "confirm",
+      "used_text": "27",
+      "after_text": "28"
+     }
+    ],
+    "ui": {
+     "tone": "orange",
+     "banner": "confirm",
+     "draw_enabled": true,
+     "draw_label": "Draw anyway"
+    }
+   }
+  },
+  {
+   "id": "edge-day-images-39",
+   "why": "day.images used 39, n=1",
+   "in": {
+    "totals": {
+     "day_images": 39
+    },
+    "request": {
+     "n": 1
+    }
+   },
+   "out": {
+    "state": "confirm",
+    "code": "budget_confirm_required",
+    "exit": 9,
+    "text": "Day images would reach 100% (40 of 40). Say yes to draw.",
+    "fits": 1,
+    "needs": "confirm",
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 39,
+      "cap": 40,
+      "after": 40,
+      "pct": 100,
+      "level": "confirm",
+      "used_text": "39",
+      "after_text": "40"
+     }
+    ],
+    "ui": {
+     "tone": "orange",
+     "banner": "confirm",
+     "draw_enabled": true,
+     "draw_label": "Draw anyway"
+    }
+   }
+  },
+  {
+   "id": "edge-day-images-40",
+   "why": "day.images used 40, n=1",
+   "in": {
+    "totals": {
+     "day_images": 40
+    },
+    "request": {
+     "n": 1
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Day images: 40 of 40 used. Nothing fits until Fri 18 Dec 00:00 (Zurich). Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 40,
+      "cap": 40,
+      "after": 41,
+      "pct": 102,
+      "level": "blocked",
+      "used_text": "40",
+      "after_text": "41"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "edge-burst-106",
+   "why": "burst over 100% is confirm, never blocked",
+   "in": {
+    "totals": {
+     "burst_images": 16,
+     "burst_oldest_age_min": 4
+    },
+    "request": {
+     "n": 1
+    }
+   },
+   "out": {
+    "state": "confirm",
+    "code": "budget_confirm_required",
+    "exit": 9,
+    "text": "17 images in the last 15 minutes. Say yes to go on, or try again in 11 minutes.",
+    "fits": 1,
+    "needs": "confirm",
+    "reasons": [
+     {
+      "limit": "burst",
+      "used": 16,
+      "cap": 16,
+      "after": 17,
+      "pct": 106,
+      "level": "confirm",
+      "used_text": "16",
+      "after_text": "17"
+     }
+    ],
+    "ui": {
+     "tone": "orange",
+     "banner": "confirm",
+     "draw_enabled": true,
+     "draw_label": "Draw anyway"
+    }
+   }
+  },
+  {
+   "id": "burst-warn",
+   "why": "burst 8 of 16 after this draw is 50%",
+   "in": {
+    "totals": {
+     "burst_images": 7
+    },
+    "request": {
+     "n": 1
+    }
+   },
+   "out": {
+    "state": "warn",
+    "code": null,
+    "exit": 0,
+    "text": "Burst at 50% after this draw (8 of 16). Drawing goes on.",
+    "fits": 1,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "burst",
+      "used": 7,
+      "cap": 16,
+      "after": 8,
+      "pct": 50,
+      "level": "warn",
+      "used_text": "7",
+      "after_text": "8"
+     }
+    ],
+    "ui": {
+     "tone": "amber",
+     "banner": "warn",
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "burst-confirm-text",
+   "why": "burst confirm names minutes and the wait",
+   "in": {
+    "totals": {
+     "burst_images": 12,
+     "burst_oldest_age_min": 4
+    },
+    "request": {
+     "n": 4
+    }
+   },
+   "out": {
+    "state": "confirm",
+    "code": "budget_confirm_required",
+    "exit": 9,
+    "text": "16 images in the last 15 minutes. Say yes to go on, or try again in 11 minutes.",
+    "fits": 4,
+    "needs": "confirm",
+    "reasons": [
+     {
+      "limit": "burst",
+      "used": 12,
+      "cap": 16,
+      "after": 16,
+      "pct": 100,
+      "level": "confirm",
+      "used_text": "12",
+      "after_text": "16"
+     }
+    ],
+    "ui": {
+     "tone": "orange",
+     "banner": "confirm",
+     "draw_enabled": true,
+     "draw_label": "Draw anyway"
+    }
+   }
+  },
+  {
+   "id": "sample-warn",
+   "why": "section 10 sample: month dollars warn, text pinned",
+   "in": {
+    "totals": {
+     "burst_images": 2,
+     "day_images": 14,
+     "day_usd_u": 966000,
+     "month_images": 208,
+     "month_usd_u": 14640000,
+     "source_day": {
+      "page": 8,
+      "mealy-admin": 4,
+      "billpod-admin": 2
+     }
+    }
+   },
+   "out": {
+    "state": "warn",
+    "code": null,
+    "exit": 0,
+    "text": "Month dollars at 59% after this draw ($14.92 of $25.00). Drawing goes on.",
+    "fits": 4,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "month.usd",
+      "used": 14640000,
+      "cap": 25000000,
+      "after": 14916000,
+      "pct": 59,
+      "level": "warn",
+      "used_text": "$14.64",
+      "after_text": "$14.92"
+     },
+     {
+      "limit": "month.images",
+      "used": 208,
+      "cap": 400,
+      "after": 212,
+      "pct": 53,
+      "level": "warn",
+      "used_text": "208",
+      "after_text": "212"
+     }
+    ],
+    "ui": {
+     "tone": "amber",
+     "banner": "warn",
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "sample-confirm",
+   "why": "month dollars 17.34 used: 70% confirm, text pinned",
+   "in": {
+    "totals": {
+     "month_usd_u": 17344000,
+     "month_images": 250
+    },
+    "request": {
+     "n": 4
+    }
+   },
+   "out": {
+    "state": "confirm",
+    "code": "budget_confirm_required",
+    "exit": 9,
+    "text": "Month dollars would reach 70% ($17.62 of $25.00). Say yes to draw.",
+    "fits": 4,
+    "needs": "confirm",
+    "reasons": [
+     {
+      "limit": "month.usd",
+      "used": 17344000,
+      "cap": 25000000,
+      "after": 17620000,
+      "pct": 70,
+      "level": "confirm",
+      "used_text": "$17.34",
+      "after_text": "$17.62"
+     }
+    ],
+    "ui": {
+     "tone": "orange",
+     "banner": "confirm",
+     "draw_enabled": true,
+     "draw_label": "Draw anyway"
+    }
+   }
+  },
+  {
+   "id": "fake-never-counts",
+   "why": "fake backend: free and uncounted, even over every cap",
+   "in": {
+    "env": {
+     "backend": "fake"
+    },
+    "totals": {
+     "day_images": 40,
+     "month_usd_u": 25000000
+    }
+   },
+   "out": {
+    "state": "ok",
+    "code": null,
+    "exit": 0,
+    "text": "",
+    "fits": 4,
+    "needs": null,
+    "reasons": [],
+    "ui": {
+     "tone": "plain",
+     "banner": null,
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "hard-24.50-n4",
+   "why": "used $24.50, n=4: worst $0.83 passes the cap, blocked, fits 2",
+   "in": {
+    "totals": {
+     "month_usd_u": 24500000
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Month dollars: $24.50 of $25.00 used; this draw needs up to $0.83 with retries. Draw at most 2 instead, or raise the month cap on the page. Nothing was spent.",
+    "fits": 2,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "month.usd",
+      "used": 24500000,
+      "cap": 25000000,
+      "after": 24776000,
+      "pct": 99,
+      "level": "blocked",
+      "used_text": "$24.50",
+      "after_text": "$24.78"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "hard-24.78-n1",
+   "why": "used $24.78, n=1: not blocked (confirm), worst case 24.987 fits",
+   "in": {
+    "totals": {
+     "month_usd_u": 24780000
+    },
+    "request": {
+     "n": 1
+    }
+   },
+   "out": {
+    "state": "confirm",
+    "code": "budget_confirm_required",
+    "exit": 9,
+    "text": "Month dollars would reach 99% ($24.85 of $25.00). Say yes to draw.",
+    "fits": 1,
+    "needs": "confirm",
+    "reasons": [
+     {
+      "limit": "month.usd",
+      "used": 24780000,
+      "cap": 25000000,
+      "after": 24849000,
+      "pct": 99,
+      "level": "confirm",
+      "used_text": "$24.78",
+      "after_text": "$24.85"
+     }
+    ],
+    "ui": {
+     "tone": "orange",
+     "banner": "confirm",
+     "draw_enabled": true,
+     "draw_label": "Draw anyway"
+    }
+   }
+  },
+  {
+   "id": "hard-24.80-n1",
+   "why": "used $24.80, n=1: worst case 25.007 passes the cap, blocked, nothing fits",
+   "in": {
+    "totals": {
+     "month_usd_u": 24800000
+    },
+    "request": {
+     "n": 1
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Month dollars: $24.80 of $25.00 used; this draw needs up to $0.21 with retries. Nothing fits until Fri 1 Jan 00:00 (Zurich). Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "month.usd",
+      "used": 24800000,
+      "cap": 25000000,
+      "after": 24869000,
+      "pct": 99,
+      "level": "blocked",
+      "used_text": "$24.80",
+      "after_text": "$24.87"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "pro-model-price",
+   "why": "a pro-image model reserves $0.136 per image",
+   "in": {
+    "request": {
+     "n": 4,
+     "price_u": 136000
+    },
+    "totals": {
+     "month_usd_u": 24200000
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Month dollars: $24.20 of $25.00 used; this draw needs up to $1.63 with retries. Draw at most 1 instead, or raise the month cap on the page. Nothing was spent.",
+    "fits": 1,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "month.usd",
+      "used": 24200000,
+      "cap": 25000000,
+      "after": 24744000,
+      "pct": 98,
+      "level": "blocked",
+      "used_text": "$24.20",
+      "after_text": "$24.74"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "day-images-38-n4",
+   "why": "day images 38 of 40, n=4: blocked, fits 2",
+   "in": {
+    "totals": {
+     "day_images": 38
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Day images: 38 of 40 used. Draw at most 2 instead, or raise the day cap on the page. Nothing was spent.",
+    "fits": 2,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 38,
+      "cap": 40,
+      "after": 42,
+      "pct": 105,
+      "level": "blocked",
+      "used_text": "38",
+      "after_text": "42"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "day-full",
+   "why": "day images 40 of 40: nothing fits until tomorrow",
+   "in": {
+    "totals": {
+     "day_images": 40
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Day images: 40 of 40 used. Nothing fits until Fri 18 Dec 00:00 (Zurich). Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 40,
+      "cap": 40,
+      "after": 44,
+      "pct": 110,
+      "level": "blocked",
+      "used_text": "40",
+      "after_text": "44"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "month-images-full",
+   "why": "month images 399 of 400, n=4: blocked, fits 1",
+   "in": {
+    "totals": {
+     "month_images": 399
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Month images: 399 of 400 used. Draw at most 1 instead, or raise the month cap on the page. Nothing was spent.",
+    "fits": 1,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "month.images",
+      "used": 399,
+      "cap": 400,
+      "after": 403,
+      "pct": 100,
+      "level": "blocked",
+      "used_text": "399",
+      "after_text": "403"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "day-and-month-blocked",
+   "why": "two blocked limits: the wait is the later reset (month)",
+   "in": {
+    "totals": {
+     "day_images": 40,
+     "month_images": 400
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Day images: 40 of 40 used. Nothing fits until Fri 1 Jan 00:00 (Zurich). Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 40,
+      "cap": 40,
+      "after": 44,
+      "pct": 110,
+      "level": "blocked",
+      "used_text": "40",
+      "after_text": "44"
+     },
+     {
+      "limit": "month.images",
+      "used": 400,
+      "cap": 400,
+      "after": 404,
+      "pct": 101,
+      "level": "blocked",
+      "used_text": "400",
+      "after_text": "404"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "cap-zero",
+   "why": "a cap of 0 blocks that axis",
+   "in": {
+    "budget": {
+     "limits": {
+      "day": {
+       "images": 0
+      }
+     }
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Day images: 0 of 0 used. Nothing fits until Fri 18 Dec 00:00 (Zurich). Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 0,
+      "cap": 0,
+      "after": 4,
+      "pct": 10000,
+      "level": "blocked",
+      "used_text": "0",
+      "after_text": "4"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "source-session-blocked",
+   "why": "session used 10 of 12, n=4: blocked, names the remedy",
+   "in": {
+    "request": {
+     "source": "session"
+    },
+    "totals": {
+     "source_day": {
+      "session": 10
+     }
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. session used 10 of 12 images today. Raise it on the page (Budget, By source). Nothing was spent.",
+    "fits": 2,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "source:session",
+      "used": 10,
+      "cap": 12,
+      "after": 14,
+      "pct": 116,
+      "level": "blocked",
+      "used_text": "10",
+      "after_text": "14"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "source-session-ok",
+   "why": "session used 8 of 12, n=4: allowed (reaches the cap exactly)",
+   "in": {
+    "request": {
+     "source": "session"
+    },
+    "totals": {
+     "source_day": {
+      "session": 8
+     }
+    }
+   },
+   "out": {
+    "state": "ok",
+    "code": null,
+    "exit": 0,
+    "text": "",
+    "fits": 4,
+    "needs": null,
+    "reasons": [],
+    "ui": {
+     "tone": "plain",
+     "banner": null,
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "source-page-no-cap",
+   "why": "page has no per-source cap: 30 used, still only day caps apply",
+   "in": {
+    "request": {
+     "source": "page"
+    },
+    "totals": {
+     "source_day": {
+      "page": 30
+     }
+    }
+   },
+   "out": {
+    "state": "ok",
+    "code": null,
+    "exit": 0,
+    "text": "",
+    "fits": 4,
+    "needs": null,
+    "reasons": [],
+    "ui": {
+     "tone": "plain",
+     "banner": null,
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "ask-every-time",
+   "why": "ask-every-time makes an ok draw a confirm",
+   "in": {
+    "budget": {
+     "confirm_every_draw": {
+      "on": true,
+      "until_text": " until Fri 18 Dec 00:00"
+     }
+    }
+   },
+   "out": {
+    "state": "confirm",
+    "code": "budget_confirm_required",
+    "exit": 9,
+    "text": "Ask-every-time is on until Fri 18 Dec 00:00. Say yes to draw.",
+    "fits": 4,
+    "needs": "confirm",
+    "reasons": [
+     {
+      "limit": "burst",
+      "used": 0,
+      "cap": 16,
+      "after": 4,
+      "pct": 25,
+      "level": "confirm",
+      "used_text": "0",
+      "after_text": "4"
+     },
+     {
+      "limit": "day.images",
+      "used": 0,
+      "cap": 40,
+      "after": 4,
+      "pct": 10,
+      "level": "confirm",
+      "used_text": "0",
+      "after_text": "4"
+     },
+     {
+      "limit": "day.usd",
+      "used": 0,
+      "cap": 3000000,
+      "after": 276000,
+      "pct": 9,
+      "level": "confirm",
+      "used_text": "$0.00",
+      "after_text": "$0.28"
+     },
+     {
+      "limit": "month.images",
+      "used": 0,
+      "cap": 400,
+      "after": 4,
+      "pct": 1,
+      "level": "confirm",
+      "used_text": "0",
+      "after_text": "4"
+     },
+     {
+      "limit": "month.usd",
+      "used": 0,
+      "cap": 25000000,
+      "after": 276000,
+      "pct": 1,
+      "level": "confirm",
+      "used_text": "$0.00",
+      "after_text": "$0.28"
+     }
+    ],
+    "ui": {
+     "tone": "orange",
+     "banner": "confirm",
+     "draw_enabled": true,
+     "draw_label": "Draw anyway"
+    }
+   }
+  },
+  {
+   "id": "ask-every-time-block",
+   "why": "ask-every-time never lowers a block",
+   "in": {
+    "budget": {
+     "confirm_every_draw": {
+      "on": true
+     }
+    },
+    "totals": {
+     "day_images": 40
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Day images: 40 of 40 used. Nothing fits until Fri 18 Dec 00:00 (Zurich). Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 40,
+      "cap": 40,
+      "after": 44,
+      "pct": 110,
+      "level": "blocked",
+      "used_text": "40",
+      "after_text": "44"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "extension-today",
+   "why": "extension +20 images and +$1.50 for 2026-12-17 raises the day caps: 40 used of 60 is a confirm, not a block",
+   "in": {
+    "budget": {
+     "extension": {
+      "day": "2026-12-17",
+      "images": 20,
+      "usd_u": 1500000
+     }
+    },
+    "totals": {
+     "day_images": 40,
+     "day_usd_u": 2760000
+    }
+   },
+   "out": {
+    "state": "confirm",
+    "code": "budget_confirm_required",
+    "exit": 9,
+    "text": "Day images would reach 73% (44 of 60). Say yes to draw.",
+    "fits": 4,
+    "needs": "confirm",
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 40,
+      "cap": 60,
+      "after": 44,
+      "pct": 73,
+      "level": "confirm",
+      "used_text": "40",
+      "after_text": "44"
+     }
+    ],
+    "ui": {
+     "tone": "orange",
+     "banner": "confirm",
+     "draw_enabled": true,
+     "draw_label": "Draw anyway"
+    }
+   }
+  },
+  {
+   "id": "extension-today-room",
+   "why": "same, day images 50 of 60: allowed",
+   "in": {
+    "budget": {
+     "extension": {
+      "day": "2026-12-17",
+      "images": 20,
+      "usd_u": 1500000
+     }
+    },
+    "totals": {
+     "day_images": 50,
+     "day_usd_u": 3000000
+    },
+    "request": {
+     "n": 4
+    }
+   },
+   "out": {
+    "state": "confirm",
+    "code": "budget_confirm_required",
+    "exit": 9,
+    "text": "Day images would reach 90% (54 of 60). Say yes to draw.",
+    "fits": 4,
+    "needs": "confirm",
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 50,
+      "cap": 60,
+      "after": 54,
+      "pct": 90,
+      "level": "confirm",
+      "used_text": "50",
+      "after_text": "54"
+     },
+     {
+      "limit": "day.usd",
+      "used": 3000000,
+      "cap": 4500000,
+      "after": 3276000,
+      "pct": 72,
+      "level": "confirm",
+      "used_text": "$3.00",
+      "after_text": "$3.28"
+     }
+    ],
+    "ui": {
+     "tone": "orange",
+     "banner": "confirm",
+     "draw_enabled": true,
+     "draw_label": "Draw anyway"
+    }
+   }
+  },
+  {
+   "id": "extension-expired",
+   "why": "an extension of yesterday is ignored",
+   "in": {
+    "budget": {
+     "extension": {
+      "day": "2026-12-16",
+      "images": 20,
+      "usd_u": 1500000
+     }
+    },
+    "totals": {
+     "day_images": 40
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Day images: 40 of 40 used. Nothing fits until Fri 18 Dec 00:00 (Zurich). Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 40,
+      "cap": 40,
+      "after": 44,
+      "pct": 110,
+      "level": "blocked",
+      "used_text": "40",
+      "after_text": "44"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "extension-clipped",
+   "why": "extension +100 images is clipped to the ceiling of 80",
+   "in": {
+    "budget": {
+     "extension": {
+      "day": "2026-12-17",
+      "images": 100,
+      "usd_u": 0
+     }
+    },
+    "totals": {
+     "day_images": 79
+    },
+    "request": {
+     "n": 4
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Day images: 79 of 80 used. Draw at most 1 instead, or raise the day cap on the page. Nothing was spent.",
+    "fits": 1,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 79,
+      "cap": 80,
+      "after": 83,
+      "pct": 103,
+      "level": "blocked",
+      "used_text": "79",
+      "after_text": "83"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "ceiling-held",
+   "why": "google_isolated false: the ceiling is held at the defaults, a raised cap of 60 acts as 40",
+   "in": {
+    "budget": {
+     "google_isolated": false,
+     "limits": {
+      "day": {
+       "images": 60
+      }
+     }
+    },
+    "totals": {
+     "day_images": 40
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Day images: 40 of 40 used. Nothing fits until Fri 18 Dec 00:00 (Zurich). Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 40,
+      "cap": 40,
+      "after": 44,
+      "pct": 110,
+      "level": "blocked",
+      "used_text": "40",
+      "after_text": "44"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "raised-cap",
+   "why": "google isolated: day cap raised to 60 within the ceiling of 80; 30 used + 4 is 56%",
+   "in": {
+    "budget": {
+     "limits": {
+      "day": {
+       "images": 60
+      }
+     }
+    },
+    "totals": {
+     "day_images": 30
+    }
+   },
+   "out": {
+    "state": "warn",
+    "code": null,
+    "exit": 0,
+    "text": "Day images at 56% after this draw (34 of 60). Drawing goes on.",
+    "fits": 4,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 30,
+      "cap": 60,
+      "after": 34,
+      "pct": 56,
+      "level": "warn",
+      "used_text": "30",
+      "after_text": "34"
+     }
+    ],
+    "ui": {
+     "tone": "amber",
+     "banner": "warn",
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "custom-percents",
+   "why": "warn 30, confirm 60: used 11 of 40 + 4 = 37% is warn",
+   "in": {
+    "budget": {
+     "warn_pct": 30,
+     "confirm_pct": 60
+    },
+    "totals": {
+     "day_images": 11
+    }
+   },
+   "out": {
+    "state": "warn",
+    "code": null,
+    "exit": 0,
+    "text": "Day images at 37% after this draw (15 of 40). Drawing goes on.",
+    "fits": 4,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 11,
+      "cap": 40,
+      "after": 15,
+      "pct": 37,
+      "level": "warn",
+      "used_text": "11",
+      "after_text": "15"
+     }
+    ],
+    "ui": {
+     "tone": "amber",
+     "banner": "warn",
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "paused",
+   "why": "the switch is off: every draw refused, text pinned",
+   "in": {
+    "env": {
+     "switch": "paused",
+     "pause_text": "too many tests (until Fri 18 Dec 00:00)"
+    }
+   },
+   "out": {
+    "state": "off",
+    "code": "budget_off",
+    "exit": 8,
+    "text": "Not drawn. Drawing is paused: too many tests (until Fri 18 Dec 00:00). Resume on the page or at a terminal. Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [],
+    "ui": {
+     "tone": "red",
+     "banner": "paused",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "paused-fake",
+   "why": "off is off: the switch also stops fake",
+   "in": {
+    "env": {
+     "switch": "paused",
+     "backend": "fake",
+     "pause_text": "testing the switch"
+    }
+   },
+   "out": {
+    "state": "off",
+    "code": "budget_off",
+    "exit": 8,
+    "text": "Not drawn. Drawing is paused: testing the switch. Resume on the page or at a terminal. Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [],
+    "ui": {
+     "tone": "red",
+     "banner": "paused",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "unreadable",
+   "why": "budget.json cannot be read: paid refused",
+   "in": {
+    "env": {
+     "budget_file": "budget.json: zero length"
+    }
+   },
+   "out": {
+    "state": "unreadable",
+    "code": "budget_unreadable",
+    "exit": 8,
+    "text": "Not drawn. The budget file cannot be read (budget.json: zero length). Run icons budget repair at a terminal. Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [],
+    "ui": {
+     "tone": "red",
+     "banner": "unreadable",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "unreadable-fake",
+   "why": "fake passes when the budget file is unreadable",
+   "in": {
+    "env": {
+     "budget_file": "budget.json: zero length",
+     "backend": "fake"
+    }
+   },
+   "out": {
+    "state": "ok",
+    "code": null,
+    "exit": 0,
+    "text": "",
+    "fits": 4,
+    "needs": null,
+    "reasons": [],
+    "ui": {
+     "tone": "plain",
+     "banner": null,
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "unpriced",
+   "why": "a model with no price entry is refused",
+   "in": {
+    "env": {
+     "priced": false,
+     "model": "gemini-9-image",
+     "size": "1K"
+    }
+   },
+   "out": {
+    "state": "unpriced",
+    "code": "budget_unpriced_model",
+    "exit": 8,
+    "text": "Not drawn. No price for gemini-9-image at 1K. Add it on the Rules card. Nothing was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "duplicate",
+   "why": "the same drawing is already running",
+   "in": {
+    "env": {
+     "duplicate_id": "r-3f2a"
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "duplicate_in_flight",
+    "exit": 8,
+    "text": "Not drawn. The same drawing is already running (r-3f2a). Nothing more was spent.",
+    "fits": 0,
+    "needs": null,
+    "reasons": [],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "blocked-wins-over-confirm",
+   "why": "one limit blocked and another at confirm: blocked",
+   "in": {
+    "totals": {
+     "day_images": 38,
+     "month_usd_u": 17400000
+    }
+   },
+   "out": {
+    "state": "blocked",
+    "code": "budget_blocked",
+    "exit": 8,
+    "text": "Not drawn. Day images: 38 of 40 used. Draw at most 2 instead, or raise the day cap on the page. Nothing was spent.",
+    "fits": 2,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "day.images",
+      "used": 38,
+      "cap": 40,
+      "after": 42,
+      "pct": 105,
+      "level": "blocked",
+      "used_text": "38",
+      "after_text": "42"
+     }
+    ],
+    "ui": {
+     "tone": "red",
+     "banner": "blocked",
+     "draw_enabled": false,
+     "draw_label": "Draw"
+    }
+   }
+  },
+  {
+   "id": "worst-names-highest-pct",
+   "why": "warn on two limits: the text names the higher percent",
+   "in": {
+    "totals": {
+     "month_usd_u": 12300000,
+     "month_images": 150,
+     "day_images": 0
+    }
+   },
+   "out": {
+    "state": "warn",
+    "code": null,
+    "exit": 0,
+    "text": "Month dollars at 50% after this draw ($12.58 of $25.00). Drawing goes on.",
+    "fits": 4,
+    "needs": null,
+    "reasons": [
+     {
+      "limit": "month.usd",
+      "used": 12300000,
+      "cap": 25000000,
+      "after": 12576000,
+      "pct": 50,
+      "level": "warn",
+      "used_text": "$12.30",
+      "after_text": "$12.58"
+     }
+    ],
+    "ui": {
+     "tone": "amber",
+     "banner": "warn",
+     "draw_enabled": true,
+     "draw_label": "Draw"
+    }
+   }
+  }
+ ]
+}
