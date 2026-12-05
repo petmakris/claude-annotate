@@ -35,6 +35,7 @@ import fleet_index_hook as idxhook
 import fleet_index_parse as idxparse
 import fleet_sessions as fs
 import fleet_sessions_api as sapi
+import fleet_skills as skills
 import fleet_tools as tools
 import fleet_work
 
@@ -3821,6 +3822,90 @@ def tools_cmd(as_json=False, local=False):
     emit(json.dumps(env) if as_json else "\n".join(tools.text_lines(env)))
 
 
+# ---------------------------------------------------------------- skills tree (fleet_skills.py)
+
+SKILLS_TTL = 120        # seconds another machine's tree is reused before the page asks it again
+SKILLS_LOCAL_TTL = 15   # this machine's scan is kept this long (about a second of reading, 45 skills)
+SKILLS_TIMEOUT = 60
+SKILLS_ASK_TIMEOUT = 180
+
+
+def skills_ctx():
+    return skills.Ctx(fleet_home=fleet_home(), claude_bin=claude_bin(), machine=self_machine())
+
+
+def skills_ask(machine):
+    env = run_remote_json(machine, ["_skills"], timeout=SKILLS_TIMEOUT, kind=dict, keys=("sources",))
+    env["as_of"] = env.get("as_of") or time.time()
+    return env
+
+
+class SkillsFeed:
+    """The Skills view's answer: this machine's tree and every other machine's, merged under a machine level. Each
+    answer is kept for a while (nothing polls); `fresh` reads every machine again. A machine that does not answer
+    is a notice, and its last answer, when there is one, is still shown."""
+
+    def __init__(self, ttl=SKILLS_TTL, local_ttl=SKILLS_LOCAL_TTL):
+        self.ttl, self.local_ttl, self.lock, self.got = ttl, local_ttl, threading.Lock(), {}
+
+    def get(self, fresh=False):
+        me, now = self_machine(), time.time()
+        with self.lock:
+            mine = self.got.get(me)
+        if fresh or not mine or now - mine[0] > self.local_ttl:
+            mine = (now, skills.scan(skills_ctx()))
+            with self.lock:
+                self.got[me] = mine
+        answers, bad = {me: mine[1]}, {}
+        sats = set(satellites())
+        others = [m for m in sorted(other_machines()) if m not in sats]
+        with self.lock:
+            old = {m: self.got.get(m) for m in others}
+        ask_now = [m for m in others if fresh or not old[m] or now - old[m][0] > self.ttl]
+        got = fan_out(ask_now, skills_ask)
+        for m in others:
+            res = got.get(m)
+            if isinstance(res, dict):
+                with self.lock:
+                    self.got[m] = old[m] = (now, res)
+            elif isinstance(res, RemoteError):
+                bad[m] = str(res)
+            if old[m]:
+                answers[m] = old[m][1]
+        return skills.merge(answers, notices(bad))
+
+
+SKILLS_FEED = SkillsFeed()
+
+
+def cmd_skills():
+    """Internal: `fleet _skills`: this machine's skills tree as JSON, as another machine asks it."""
+    print(json.dumps(skills.scan(skills_ctx())))
+
+
+def ui_skills_write(path, body):
+    """The Skills view's one write: a question about a row, answered by one headless call with no tools. The row's
+    place, text and the skill's description come from the page; nothing reads a file named by the request."""
+    if path != "/api/skills/ask":
+        return 404, {"error": "not found"}
+    try:
+        question = text_field(body, "question", limit=2000)
+        where = body.get("path")
+        if not isinstance(where, list) or not where or len(where) > 12 or not all(isinstance(x, str) and len(x) <= 300 for x in where):
+            raise FleetError("fleet: path must be a short list of names.")
+        text = text_field(body, "text", False, skills.ASK_ROW_LIMIT + 200) or ""
+        desc = text_field(body, "description", False, 4000) or ""
+        model = os.environ.get("FLEET_ASK_MODEL") or "sonnet"
+        out = hist.headless(skills.ask_prompt(where, text, desc, question), model, SKILLS_ASK_TIMEOUT).strip()
+        if not out:
+            raise FleetError("fleet: the model gave no answer.")
+        return 200, {"answer": out}
+    except hist.HistoryError as e:
+        return 400, {"error": str(e)}
+    except FleetError as e:
+        return 400, {"error": str(e).splitlines()[0] if str(e) else "failed"}
+
+
 # ---------------------------------------------------------------- launch profiles (fleet_profiles.py)
 
 PROFILE_TOOLS = prof.ToolCache(claude_bin)
@@ -3982,6 +4067,7 @@ def on_machine(machine, verb, key, quiet_fn):
 
 
 PROFILE_WRITES = ("/api/profiles/folder", "/api/profiles/save")
+SKILLS_WRITES = ("/api/skills/ask",)
 PAGE_WRITES = ("/api/todos/add", "/api/tell", "/api/inbox/answer", "/api/inbox/dismiss", "/api/members/stop",
                "/api/members/respawn", "/api/members/attach")
 
@@ -3996,8 +4082,8 @@ def ui_machines():
 def make_ui_handler(cache, token):
     api = {"/api/members": ui_members, "/api/todos": ui_todos, "/api/threads": ui_threads,
            "/api/machines": ui_machines}
-    writes = PAGE_WRITES + PROFILE_WRITES + sapi.PAGE_POSTS
-    guarded = ("/api/inbox", "/api/profiles", "/api/sessions", "/api/tools")  # served only on loopback, like the writes
+    writes = PAGE_WRITES + PROFILE_WRITES + SKILLS_WRITES + sapi.PAGE_POSTS
+    guarded = ("/api/inbox", "/api/profiles", "/api/sessions", "/api/tools", "/api/skills")  # served only on loopback, like the writes
     feed = sapi.IndexFeed(cache.ttl)
 
     class Handler(BaseHTTPRequestHandler):
@@ -4110,6 +4196,8 @@ def make_ui_handler(cache, token):
                     cache.clear()
                 elif path in PROFILE_WRITES:
                     code, data = ui_profiles_write(path, body)
+                elif path in SKILLS_WRITES:
+                    code, data = ui_skills_write(path, body)
                 else:
                     code, data = sapi.post(path, body, feed)
             except Exception as e:
@@ -4135,6 +4223,9 @@ def make_ui_handler(cache, token):
                     if path == "/api/tools":
                         fresh = (parse_qs(urlparse(self.path).query).get("fresh") or [""])[0] == "1"
                         return self.send_json(200, TOOLS_FEED.get(fresh=fresh))
+                    if path == "/api/skills":
+                        fresh = (parse_qs(urlparse(self.path).query).get("fresh") or [""])[0] == "1"
+                        return self.send_json(200, SKILLS_FEED.get(fresh=fresh))
                     if path == "/api/sessions":
                         query = parse_qs(urlparse(self.path).query)
                         try:
@@ -4305,6 +4396,7 @@ def main(argv=None):
     s.add_argument("--host")
     s.add_argument("what", nargs="?", choices=["url", "token"],
                    help="`url`: print the sign-in link; `token`: the address and token as JSON, for a local server")
+    sub.add_parser("_skills")
     sub.add_parser("_threads").add_argument("limit", type=int, nargs="?", default=30)
     sub.add_parser("_deliver"); sub.add_parser("_deliver-session"); sub.add_parser("_answer");
     sub.add_parser("_session-state").add_argument("session_id")
@@ -4380,6 +4472,7 @@ def main(argv=None):
                 print(json.dumps({"url": "http://127.0.0.1:%d" % port, "token": ui_token()}))
             else: ui(a.port, a.host)
         elif a.cmd == "_threads": cmd_threads(a.limit)
+        elif a.cmd == "_skills": cmd_skills()
         elif a.cmd == "_deliver": cmd_deliver()
         elif a.cmd == "_deliver-session": cmd_deliver_session()
         elif a.cmd == "_session-state": cmd_session_state(a.session_id)

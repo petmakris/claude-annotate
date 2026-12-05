@@ -53,9 +53,14 @@ if a[:2] == ["agents", "--json"]:
     pid = int(open(os.path.join(%(base)r, "alive.pid")).read())  # a real sleeping process stands in for the session
     print(json.dumps([{"sessionId": "s-builder", "pid": pid, "name": "builder", "kind": "background", "state": "working", "status": "busy"}]))
     sys.exit(0)
+if a[:3] == ["plugin", "list", "--json"]:
+    sys.stdout.write(open(os.path.join(%(base)r, "plugins.json")).read())
+    sys.exit(0)
 if "-p" in a:
     prompt = sys.stdin.read()
-    if "They are looking for" in prompt:
+    if "Row text:" in prompt:
+        print("STUB SKILL ANSWER: it asks for the quartz check first.")
+    elif "They are looking for" in prompt:
         print('[{"n": 1, "why": "it planned the export job"}]')
     elif "Question:" in prompt:
         print("STUB ANSWER: the session wrote an export plan.")
@@ -127,6 +132,26 @@ for d in (APP, LIB, CUSTOM, os.path.join(HOME, "projects", "skills"), os.path.jo
 write(os.path.join(HOME, "projects", "group", ".claude-launch"),
       "# Tools this tree gets: see ~/projects/env-repo/claude/profiles/bare.args\nprofile bare\n")
 write(os.path.join(CUSTOM, ".claude-launch"), "--plugin-dir ~/projects/kit\n")
+def make_skill(root, name, desc, body, typed=False):
+    write(os.path.join(root, "skills", name, "SKILL.md"), "---\nname: %s\ndescription: %s\n%s---\n# %s\n%s" % (
+        name, desc, "disable-model-invocation: true\n" if typed else "", name, body))
+
+
+PLUG = os.path.join(HOME, ".claude", "plugins", "cache", "mk", "alpha", "1.0")
+make_skill(PLUG, "export-guide", "Use when exporting billing data.",
+           "## Steps\n- **Run the quartz check.** Always do it before exporting.\n- Write the file.\n\n"
+           "| Flag | Meaning |\n|---|---|\n| `-n` | dry run |\n\n```sh\nexport --dry\n```\n")
+write(os.path.join(PLUG, "skills", "export-guide", "reference.md"), "## Formats\n- csv is the default\n")
+write(os.path.join(PLUG, "skills", "export-guide", "scripts", "run.sh"), "echo hi\n")
+make_skill(PLUG, "typed-helper", "Only when typed.", "- A step.\n", typed=True)
+make_skill(os.path.join(HOME, "projects", "skills"), "profile-skill", "From a profile folder.", "- **Profile rule.** Read me.\n")
+make_skill(os.path.join(HOME, ".claude"), "own-skill", "The user's own.", "- **Own rule.** Mine.\n")
+write(os.path.join(BASE, "plugins.json"), json.dumps([
+    {"id": "alpha@mk", "version": "1.0", "scope": "user", "enabled": True, "installPath": PLUG},
+    {"id": "dormant@mk", "version": "1.0", "scope": "user", "enabled": False,
+     "installPath": os.path.join(HOME, ".claude", "plugins", "cache", "mk", "dormant", "1.0")}]))
+make_skill(os.path.join(HOME, ".claude", "plugins", "cache", "mk", "dormant", "1.0"), "sleeper", "Off for now.", "- A step.\n")
+
 write(os.path.join(HOME, ".claude", "settings.json"), json.dumps({"enabledPlugins": {"alpha@mk": True, "beta@mk": True}}))
 write(os.path.join(FH, "profiles.json"), json.dumps({
     "roots": ["~/projects/env-repo"], "default_dirs": ["~/projects/skills", "~/projects/kit"],
@@ -284,11 +309,11 @@ try:
 
         # ---- shell
         def shell():
-            expect(page.locator("#tabs button")).to_have_count(5)
+            expect(page.locator("#tabs button")).to_have_count(6)
             expect(page.locator("#stamp")).to_contain_text("Live")
             expect(page.locator('#tabs button[data-view="foryou"] .badge')).to_have_text("3")
             assert page.title() == "(3) Fleet", page.title()
-        check("App bar: five tabs, live status, the For you badge counts the open ask, the notice and Lungo's item", shell)
+        check("App bar: six tabs, live status, the For you badge counts the open ask, the notice and Lungo's item", shell)
 
         # ---- Fleet view
         view("fleet")
@@ -699,6 +724,94 @@ try:
             expect(page.locator("#p-msg")).to_be_hidden()
         check("Profiles: with the MCP list down the page says so and a save is refused", pmcp_down)
 
+        # ---- Skills view
+        SKROW = "#sk-tree .sk-row[data-id]"
+
+        def skrow(text, kind=None):
+            sel = SKROW + (".k-" + kind if kind else "")
+            return page.locator(sel).filter(has=page.locator(".sk-t", has_text=text)).first
+
+        def skopen():
+            view("skills")
+            expect(page.locator(SKROW).first).to_be_visible()
+            expect(page.locator(SKROW + ".k-machine")).to_have_count(1)
+            srcs = page.locator(SKROW + ".k-source .sk-t").all_inner_texts()
+            assert set(srcs) == {"alpha", "dormant", "skills", "Your skills"}, srcs
+            kinds = page.locator(SKROW + ".k-source .sk-kind").all_inner_texts()
+            assert sorted(kinds) == ["Plugin", "Plugin", "Profile dir", "User skills"], kinds
+            read = page.locator(SKROW + ".k-source .sk-read").all_inner_texts()
+            assert "Disabled" in read and "Enabled" in read and any(r.startswith("Profile: ") and "work" in r and "bare" in r for r in read), read
+            expect(page.locator("#n-skills .n")).to_have_text("6")
+        check("Skills: opens with the machine, its four sources (plugin on and off, profile dir, user skills) and the count", skopen)
+
+        def skexpand():
+            expect(skrow("export-guide", "skill")).to_be_visible()
+            assert page.locator(SKROW + ".k-file").count() == 0  # a skill's files stay folded until it is opened
+            skrow("export-guide", "skill").locator("[data-t]").click()
+            expect(skrow("SKILL.md", "file")).to_be_visible()
+            expect(skrow("reference.md", "file")).to_be_visible()
+            expect(skrow("scripts/run.sh", "file")).to_be_visible()
+            assert skrow("SKILL.md", "file").locator(".sk-read").inner_text() == "When called"
+            assert skrow("reference.md", "file").locator(".sk-read").inner_text() == "When pointed to"
+            assert skrow("scripts/run.sh", "file").locator(".sk-read").inner_text() == "Script or asset"
+            assert skrow("typed-helper", "skill").locator(".sk-read").inner_text() == "Typed only"
+            assert skrow("export-guide", "skill").locator(".sk-read").inner_text() == "Every session"
+            skrow("SKILL.md", "file").locator("[data-t]").click()
+            skrow("Steps", "sec").locator("[data-t]").click()
+            expect(skrow("Run the quartz check.", "rule")).to_be_visible()
+            expect(skrow("Table: Flag, Meaning", "table")).to_be_visible()
+            expect(skrow("Code block, 1 lines", "code")).to_be_visible()
+        check("Skills: a skill opens to its files, a file to its sections, a section to its rules, tables and code; the Read column says when each is read", skexpand)
+
+        def skcolumns():
+            lefts = page.evaluate("""() => { const rows = [...document.querySelectorAll('#sk-tree .sk-row')];
+              return [1, 2, 3, 4, 5].map(i => [...new Set(rows.map(r => Math.round(r.children[i - 1].getBoundingClientRect().left) + '|' + Math.round(r.children[i - 1].getBoundingClientRect().width)))]); }""")
+            # the name column follows the same grid, so columns 2 to 5 start at one place and share one width in every row
+            assert all(len(c) == 1 for c in lefts[1:]), lefts
+            assert len(lefts[0]) == 1 or len({x.split("|")[0] for x in lefts[0]}) == 1, lefts  # names start at one place
+        check("Skills: the rows line up in columns (Kind, Read, Size, Inside start at one place in every row)", skcolumns)
+
+        def sksearch():
+            page.fill("#sk-q", "quartz")
+            expect(page.locator("#sk-stat")).to_have_text("1 match")
+            expect(page.locator(SKROW + " mark")).to_have_text("quartz")
+            rows = page.locator(SKROW + " .sk-t").all_inner_texts()
+            assert "export-guide" in rows and "Run the quartz check." in rows and "Own rule." not in rows, rows  # the parents are open
+            page.fill("#sk-q", "no-such-words-anywhere")
+            expect(page.locator("#sk-tree")).to_contain_text("Nothing matches.")
+            page.fill("#sk-q", "")
+            expect(page.locator("#sk-stat")).to_contain_text("skills,")
+        check("Skills: the search finds a word inside a rule and shows it with its parents open and highlighted", sksearch)
+
+        def skread():
+            skrow("Run the quartz check.", "rule").click()
+            pane = page.locator("#sk-pane")
+            expect(pane.locator("h2")).to_contain_text("Run the quartz check.")
+            expect(pane.locator(".sk-body")).to_have_text("**Run the quartz check.** Always do it before exporting.")
+            crumb = pane.locator(".sk-crumb").inner_text().replace("\n", " ")
+            assert "alpha" in crumb and "export-guide" in crumb and "SKILL.md" in crumb and "Steps" in crumb, crumb
+            skrow("export-guide", "skill").click()
+            expect(pane.locator(".sk-body").first).to_have_text("Use when exporting billing data.")
+            expect(pane.locator(".sk-kid")).to_have_count(3)
+            pane.locator(".sk-kid", has_text="reference.md").click()  # a listed child opens
+            expect(pane.locator("h2")).to_contain_text("reference.md")
+        check("Skills: the reading pane shows the row's full text, its breadcrumb and what is inside, and a child opens from it", skread)
+
+        def skask():
+            skrow("Run the quartz check.", "rule").click()
+            page.fill(".sk-ask-q", "What should I run first?")
+            page.click("#sk-pane .sk-ask button[type=submit]")
+            expect(page.locator("#sk-pane .sk-answer")).to_contain_text("STUB SKILL ANSWER")
+            log = open(os.path.join(BASE, "claude-calls.log")).read()
+            last = [ln for ln in log.splitlines() if ln.startswith("-p ")][-1]
+            assert "--tools " in last and "--no-session-persistence" in last, last
+        check("Skills: Ask Claude sends the question through the protected POST and shows the answer under the box", skask)
+
+        def skrefresh():
+            page.click("#sk-refresh")
+            expect(page.locator("#sk-msg")).to_contain_text("Read again")
+        check("Skills: Refresh reads every machine again", skrefresh)
+
         def keyboard():
             page.locator('#tabs button[data-view="fleet"]').focus()
             page.keyboard.press("Tab")
@@ -747,7 +860,7 @@ try:
         def phone():
             page.set_viewport_size({"width": 390, "height": 844})
             wide = []
-            for v in ("sessions", "fleet", "foryou", "profiles"):
+            for v in ("sessions", "fleet", "foryou", "profiles", "skills"):
                 view(v)
                 page.wait_for_timeout(300)
                 page.screenshot(path=os.path.join(SHOTS, "phone-%s.png" % v), full_page=True)
@@ -758,7 +871,71 @@ try:
             assert not wide, "horizontal scroll at 390 px: " + ", ".join(wide)
         check("Phone width (390 px): no view scrolls sideways", phone)
 
-        for v in ("sessions", "fleet", "foryou", "profiles"):
+        def skphone():
+            page.set_viewport_size({"width": 390, "height": 844})
+            view("skills")
+            page.wait_for_timeout(300)
+            over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            assert over <= 0, "sideways scroll +%dpx" % over
+            row = skrow("export-guide", "skill")
+            expect(row.locator(".sk-nm")).to_be_visible()
+            for hidden in (".sk-kind", ".sk-read"):
+                assert not row.locator(hidden).is_visible(), hidden + " shows on a phone"
+            row.locator(".sk-t").click()  # a tap opens the row as a full card
+            card = page.locator("#sk-card")
+            expect(card).to_be_visible()
+            expect(card.locator("h2")).to_contain_text("export-guide")
+            box = card.bounding_box()
+            assert box["width"] >= 389 and box["height"] >= 843, box
+            over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            assert over <= 0, "sideways scroll with the card open +%dpx" % over
+            assert card.evaluate("c => c.scrollWidth - c.clientWidth") <= 0
+            page.get_by_role("button", name="Back").click()
+            expect(card).to_be_hidden()
+            page.set_viewport_size({"width": 1440, "height": 1000})
+        check("Skills at 390 px: icon and name only, a tapped row opens the full card with a Back button, no sideways scroll", skphone)
+
+        def skcontrast():
+            def parse(c):
+                import re as _re
+                v = [float(x) for x in _re.findall(r"-?[\d.]+(?:e-?\d+)?", c)]
+                if c.startswith("color("):
+                    v = [x * 255 for x in v[:3]] + v[3:]
+                return v
+            def lum(c):
+                f = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4  # noqa: E731
+                r, g, b = [f(x / 255) for x in parse(c)[:3]]
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b
+            def ratio(a, b):
+                la, lb = sorted((lum(a), lum(b)), reverse=True)
+                return (la + 0.05) / (lb + 0.05)
+            view("skills")
+            skrow("Run the quartz check.", "rule").click()
+            page.fill("#sk-q", "quartz")
+            bad = []
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                page.wait_for_timeout(200)
+                found = page.evaluate("""() => { const out = [];
+                  const bg = el => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor;
+                    if (!/rgba?\\(.*, 0\\)$/.test(c) && c !== 'transparent' && !c.endsWith('/ 0)')) return c; } return 'rgb(255, 255, 255)'; };
+                  for (const el of document.querySelectorAll('#view-skills .sk-row *, #sk-pane *, #sk-bar *, #sk-stat')) {
+                    const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+                    if (!own || !el.offsetParent) continue;
+                    out.push([el.className.toString() || el.tagName, getComputedStyle(el).color, bg(el)]); }
+                  return out; }""")
+                assert len(found) > 20, len(found)
+                for name, fg, back in found:
+                    r = ratio(fg, back)
+                    if r < 4.5:
+                        bad.append("%s %s: %s on %s = %.2f" % (scheme, name, fg, back, r))
+            page.emulate_media(color_scheme="light")
+            page.fill("#sk-q", "")
+            assert not bad, sorted(set(bad))[:6]
+        check("Skills: every text on the tree, the pane and the bar is at least 4.5:1 against its background, with a light and a dark system setting", skcontrast)
+
+
+        for v in ("sessions", "fleet", "foryou", "profiles", "skills"):
             view(v)
             page.wait_for_timeout(300)
             page.screenshot(path=os.path.join(SHOTS, "desktop-%s.png" % v), full_page=True)
