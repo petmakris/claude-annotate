@@ -15,6 +15,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import time
 
@@ -206,7 +207,7 @@ class Library:
         seen = set()
         for e in self.catalog():
             ref = e.get("ref", "")
-            if not REF_RE.match(ref):
+            if not REF_RE.match(ref) and not (LOMEM_REF_RE.match(ref) and imported_from_lomem(e)):
                 problems.append("%s: not a ref (set/id, lower-case words joined by '-')" % ref)
                 continue
             if ref in seen:
@@ -283,6 +284,15 @@ class Library:
         """Commits on this branch not on its upstream; 0 when there is no upstream."""
         out = git(self.root, "rev-list", "--count", "@{u}..HEAD", check=False)
         return int(out) if out.isdigit() else 0
+
+
+# lomem wrote a few ids in camelCase (mealy-units/fluidOunce); an imported ref keeps lomem's spelling (design 4.3).
+LOMEM_REF_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$")
+
+
+def imported_from_lomem(entry):
+    origin = entry.get("origin") or {}
+    return origin.get("how") == "imported" and str(origin.get("from", "")).startswith("lomem")
 
 
 def family_rank(family):

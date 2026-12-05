@@ -99,6 +99,21 @@ def test_check_passes_on_the_fixture_and_fails_on_a_changed_file(env):
     assert code == 2 and any("sha256" in p for p in data["problems"])
 
 
+def test_check_keeps_a_lomem_ref_as_lomem_wrote_it_and_refuses_one_drawn_here(env):
+    # lomem's mealy-units/fluidOunce is imported as it is (design 4.3: nothing is renamed).
+    path = os.path.join(env["lib"], "catalog.json")
+    entries = json.load(open(path))
+    ref = entries[0]["ref"].split("/")[0] + "/fluidOunce"
+    copy = dict(entries[0], ref=ref, origin={"how": "imported", "from": "lomem 2026-12-05"})
+    json.dump(entries + [copy], open(path, "w"))
+    code, data, _ = run_json(["check"])
+    assert (code, data["problems"]) == (0, [])
+    copy["origin"] = {"how": "drawn"}
+    json.dump(entries + [copy], open(path, "w"))
+    code, data, _ = run_json(["check"])
+    assert code == 2 and data["problems"] == [ref + ": not a ref (set/id, lower-case words joined by '-')"]
+
+
 def test_ping_answers_with_proto_and_schema(env):
     code, data, _ = run_json(["ping"])
     assert code == 0 and data["proto"] == 2 and data["schema"] == 1 and data["home"] is True
