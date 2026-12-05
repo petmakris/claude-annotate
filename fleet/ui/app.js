@@ -1223,24 +1223,9 @@ function showView(id) {
   document.querySelectorAll("#tabs button").forEach((b) => (b.dataset.view === id ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
 }
 
-function setTheme(t) {
-  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
-  try { t ? localStorage.setItem("fleet-theme", t) : localStorage.removeItem("fleet-theme"); } catch (e) {}
-}
-function initTheme() {
-  let saved = null;
-  try { saved = localStorage.getItem("fleet-theme"); } catch (e) {}
-  if (saved) setTheme(saved);
-  document.getElementById("theme").addEventListener("click", () => {
-    const dark = (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
-    setTheme(dark ? "light" : "dark");
-  });
-}
-
 function start() {
   document.querySelectorAll(".head-ic[data-icon]").forEach((s) => s.replaceWith(sicon(s.dataset.icon, "head-svg")));
   document.querySelector(".logo").append(sicon("users"));
-  initTheme();
   initSessions();
   initProfiles();
   initTodoForm();

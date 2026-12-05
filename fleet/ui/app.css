@@ -6,16 +6,6 @@
   --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0b0d12; --card: #1a1f29; --line: #2e3542; --text: #e6e9ef; --dim: #9aa3b2;
-    --accent: #6aa6ff; --ok: #5fcf8b; --warn: #e3b341; --bad: #ff7b72; --chip: #252c38; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0b0d12; --card: #1a1f29; --line: #2e3542; --text: #e6e9ef; --dim: #9aa3b2;
-  --accent: #6aa6ff; --ok: #5fcf8b; --warn: #e3b341; --bad: #ff7b72; --chip: #252c38; color-scheme: dark;
-}
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); overflow-wrap: anywhere; }
@@ -25,7 +15,8 @@ button { font: inherit; }
 .dim { color: var(--dim); }
 .grow { flex: 1 1 auto; }
 
-/* app bar */
+/* app bar: the one dark band of the page, over the light cards. The page has one theme and no switch. */
+:root { --bar: #171b22; --bar-line: #2b313c; --bar-text: #eef1f5; --bar-dim: #a9b1bf; --bar-hover: #262c36; --bar-accent: #8db8ff; }
 .top { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 16px; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); box-shadow: 0 1px 8px rgb(0 0 0 / .05); }
 .brand { display: flex; align-items: center; gap: 10px; }
 .logo { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: #00d7d7; color: #fff; }
@@ -40,8 +31,8 @@ button { font: inherit; }
 .status { color: var(--dim); font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 #stamp.live::before, #stamp.down::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); vertical-align: 1px; }
 #stamp.down::before { background: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent); }
-#theme, .act { color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 13.5px; box-shadow: 0 1px 1px rgb(0 0 0 / .04); }
-#theme:hover, .act:hover:not(:disabled) { border-color: var(--accent); }
+.act { color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 13.5px; box-shadow: 0 1px 1px rgb(0 0 0 / .04); }
+.act:hover:not(:disabled) { border-color: var(--accent); }
 .act:disabled { opacity: .55; cursor: default; }
 .act.primary { background: var(--accent); border-color: var(--accent); color: var(--card); font-weight: 600; }
 .act.danger { color: var(--bad); border-color: var(--bad); }
@@ -221,10 +212,6 @@ div.actions { display: flex; flex-wrap: nowrap; gap: 4px; justify-content: flex-
 .chip { display: inline-flex; align-items: center; flex: none; padding: 1px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 600; line-height: 20px;
   color: oklch(0.38 0.13 var(--h)); background: oklch(0.93 0.05 var(--h)); border: 1px solid oklch(0.82 0.08 var(--h)); }
 .chip.ghost { font-weight: 500; background: none; border-style: dashed; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chip { color: oklch(0.9 0.07 var(--h)); background: oklch(0.34 0.07 var(--h)); border-color: oklch(0.48 0.09 var(--h)); }
-  :root:not([data-theme="light"]) .chip.ghost { background: none; } }
-:root[data-theme="dark"] .chip { color: oklch(0.9 0.07 var(--h)); background: oklch(0.34 0.07 var(--h)); border-color: oklch(0.48 0.09 var(--h)); }
-:root[data-theme="dark"] .chip.ghost { background: none; }
 
 /* top bar of the right side */
 .p-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; }
@@ -436,3 +423,12 @@ code { font-family: var(--mono); font-size: 13px; }
 .fx-card .fx-b { border-right: 0; background: var(--card); }
 .fx-card .fx-b[aria-pressed="true"] { background: var(--sel); }
 .fx-card .fx-folder { box-sizing: border-box; width: 100%; }
+
+/* The dark app bar: its own colours, so the cards below keep the light tokens. */
+.top { background: var(--bar); backdrop-filter: none; border-bottom-color: var(--bar-line); color: var(--bar-text); }
+.top h1 { color: var(--bar-text); }
+#tabs button { color: var(--bar-dim); }
+#tabs button:hover { color: var(--bar-text); background: var(--bar-hover); }
+#tabs button[aria-current="page"] { color: var(--bar-accent); background: color-mix(in srgb, var(--bar-accent) 16%, var(--bar)); border-color: color-mix(in srgb, var(--bar-accent) 40%, var(--bar)); }
+.top .status { color: var(--bar-dim); }
+.top .badge { box-shadow: 0 0 0 2px var(--bar); }

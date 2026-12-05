@@ -720,29 +720,22 @@ try:
             def ratio(a, b):
                 la, lb = sorted((lum(a), lum(b)), reverse=True)
                 return (la + 0.05) / (lb + 0.05)
-            bad = []
-            for theme in ("light", "dark"):
-                page.evaluate("t => document.documentElement.dataset.theme = t", theme)
-                cols = page.evaluate("""() => { const p = document.createElement('p'); document.querySelector('.card').append(p);
-                  const get = v => { p.style.color = 'var(' + v + ')'; return getComputedStyle(p).color; };
-                  const out = { text: get('--text'), dim: get('--dim'), accent: get('--accent'), card: getComputedStyle(document.querySelector('.card')).backgroundColor };
-                  p.remove(); return out; }""")
-                for name, need in (("text", 7), ("dim", 4.5), ("accent", 3)):
-                    r = ratio(cols[name], cols["card"])
-                    if r < need:
-                        bad.append("%s %s %.2f < %s" % (theme, name, r, need))
-            page.evaluate("document.documentElement.dataset.theme = 'light'")
+            cols = page.evaluate("""() => { const p = document.createElement('p'); document.querySelector('.card').append(p);
+              const get = v => { p.style.color = 'var(' + v + ')'; return getComputedStyle(p).color; };
+              const out = { text: get('--text'), dim: get('--dim'), accent: get('--accent'), card: getComputedStyle(document.querySelector('.card')).backgroundColor,
+                bar: getComputedStyle(document.querySelector('.top')).backgroundColor, barText: get('--bar-text'), barDim: get('--bar-dim'), barAccent: get('--bar-accent') };
+              p.remove(); return out; }""")
+            bad = ["card %s %.2f < %s" % (n, ratio(cols[n], cols["card"]), need) for n, need in (("text", 7), ("dim", 4.5), ("accent", 3)) if ratio(cols[n], cols["card"]) < need]
+            bad += ["bar %s %.2f < %s" % (n, ratio(cols[n], cols["bar"]), need) for n, need in (("barText", 7), ("barDim", 4.5), ("barAccent", 3)) if ratio(cols[n], cols["bar"]) < need]
             assert not bad, bad
-        check("Contrast on cards, both themes: text 7:1, dim 4.5:1, accent 3:1", contrast)
+        check("Contrast, one theme: cards text 7:1, dim 4.5:1, accent 3:1; the dark bar the same", contrast)
 
-        def theme():
-            page.click("#theme")
-            assert page.evaluate("document.documentElement.dataset.theme") in ("dark", "light")
-            bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
-            page.screenshot(path=os.path.join(SHOTS, "profiles-theme.png"))
-            page.click("#theme")
-            assert page.evaluate("getComputedStyle(document.body).backgroundColor") != bg
-        check("Theme: the button switches theme and the page repaints", theme)
+        def one_theme():
+            assert page.locator("#theme").count() == 0
+            page.emulate_media(color_scheme="dark")
+            assert page.evaluate("getComputedStyle(document.querySelector('.card')).backgroundColor") == "rgb(255, 255, 255)"
+            page.emulate_media(color_scheme="light")
+        check("One theme: no switch, and a dark system setting leaves the cards light", one_theme)
 
         def phone():
             page.set_viewport_size({"width": 390, "height": 844})
