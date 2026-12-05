@@ -2,7 +2,9 @@
 
 Run the tests with:
 
-    uv run -q --with-requirements requirements-test.txt python -m pytest skills fleet/tests -q
+    uv run -q --python 3.12 --with-requirements requirements-test.txt python -m pytest skills fleet/tests -q
+
+`--python 3.12` is the version the pre-push hook and the icons program use: `numpy==2.0.2` (pinned for Python 3.9) has no ready-made build for 3.13 or later, and building it fails.
 
 `requirements-test.txt` pins the test tooling for the pre-push hook and this command alike: pytest, pytest-xdist and aiohttp. The suite runs about 2,700 tests (the fleet plugin's 200 included) in about 50 seconds, on 4 workers (`pytest.ini`). For one file, name it instead of `skills fleet/tests`. Add `-n 0` to run serially.
 
