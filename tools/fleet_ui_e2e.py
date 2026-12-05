@@ -1067,7 +1067,14 @@ try:
         AFTER_FAIL.append(tidy)
 
         def modesel(text, kind="skill"):
-            return skrow(text, kind).locator("select.sk-mode")
+            return skrow(text, kind).locator(".sk-mode-cell .dd-btn")
+
+        def pickmode(btn, word):
+            btn.click()
+            menu = page.locator(".dd-menu:visible")
+            expect(menu).to_have_count(1)
+            menu.get_by_role("option", name=word, exact=True).click()
+            expect(page.locator(".dd-menu:visible")).to_have_count(0)
 
         def skmodecol():
             view("skills")
@@ -1084,7 +1091,7 @@ try:
         def skstage():
             view("skills")
             before = open(SETTINGS).read()
-            modesel("own-skill").select_option("off")
+            pickmode(modesel("own-skill"), "Off")
             bar = page.locator("#sk-pend")
             expect(bar).to_contain_text("1 change staged")
             expect(bar).to_contain_text("every session of ~/.claude: ~")   # the cost change, worked out by the machine
@@ -1111,13 +1118,13 @@ try:
 
         def skplugin():
             view("skills")
-            modesel("skills", "source").select_option("off")
+            pickmode(modesel("skills", "source"), "Off")
             expect(page.locator("#sk-pend")).to_contain_text("1 change staged")
             expect(page.locator("#sk-pend")).to_contain_text("→ ~")
             page.get_by_role("button", name="Discard").click()
             expect(page.locator("#sk-pend")).to_be_hidden()
-            assert modesel("skills", "source").input_value() == "on"
-            modesel("dormant", "source").select_option("on")
+            assert modesel("skills", "source").locator(".dd-title").inner_text() == "On"
+            pickmode(modesel("dormant", "source"), "On")
             page.get_by_role("button", name="Review and save").click()
             page.locator("#sk-review").get_by_role("button", name="Save").click()
             expect(page.locator("#sk-done")).to_contain_text("dormant on for ~/.claude")
@@ -1169,9 +1176,14 @@ try:
             skrow("own-skill", "skill").locator(".sk-t").click()
             card = page.locator("#sk-card")
             expect(card).to_be_visible()
-            sel = card.locator("select.sk-acct-sel").first
+            sel = card.locator(".sk-acct-sel .dd-btn").first
             assert sel.bounding_box()["height"] >= 44, sel.bounding_box()
-            sel.select_option("off")
+            sel.click()
+            menu = page.locator(".dd-menu:visible")
+            for o in menu.get_by_role("option").all():
+                assert o.bounding_box()["height"] >= 44, o.bounding_box()
+            page.screenshot(path=os.path.join(SHOTS, "phone-menu-open.png"))
+            menu.get_by_role("option", name="Off", exact=True).click()
             expect(page.locator("#sk-pend")).to_contain_text("1 change staged")
             over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             assert over <= 0, over
@@ -1180,6 +1192,59 @@ try:
             page.get_by_role("button", name="Discard").click()
             page.set_viewport_size({"width": 1440, "height": 1000})
         check("Skills at 390 px: the card holds the mode controls (44 px tall) and a staged change shows above the list", skcontrolphone)
+
+        def ddmenu():
+            view("skills")
+            btn = modesel("own-skill")
+            assert btn.get_attribute("aria-haspopup") == "listbox" and btn.get_attribute("aria-expanded") == "false"
+            btn.click()
+            menu = page.locator(".dd-menu:visible")
+            expect(menu).to_have_count(1)
+            assert menu.get_attribute("role") == "listbox" and btn.get_attribute("aria-expanded") == "true"
+            opts = menu.get_by_role("option")
+            assert opts.count() == 4 and opts.first.get_attribute("aria-selected") in ("true", "false")
+            assert menu.locator("[aria-selected=true] .dd-check svg").count() == 1  # the current one carries the check
+            vw, vh = page.evaluate("[innerWidth, innerHeight]")
+            b = menu.bounding_box()
+            assert b["x"] >= 0 and b["y"] >= 0 and b["x"] + b["width"] <= vw and b["y"] + b["height"] <= vh, (b, vw, vh)
+            page.screenshot(path=os.path.join(SHOTS, "wide-menu-open.png"))
+            page.keyboard.press("ArrowDown")
+            page.keyboard.press("Escape")
+            expect(menu).to_have_count(0)
+            assert page.evaluate("document.activeElement.className").find("dd-btn") >= 0   # focus is back on the button
+            btn.click()
+            page.keyboard.press("ArrowDown")
+            page.keyboard.press("Enter")                                                  # a key picks and stages
+            expect(page.locator("#sk-pend")).to_contain_text("1 change staged")
+            page.get_by_role("button", name="Discard").click()
+            btn.click()
+            page.mouse.click(5, 5)
+            expect(page.locator(".dd-menu:visible")).to_have_count(0)                    # an outside click closes it
+        check("Skills: the page's own dropdown (button with aria-haspopup, listbox, options with aria-selected) opens, marks the current one, picks by key, closes on Escape and outside click, and stays inside the window", ddmenu)
+
+        def ddflip():
+            view("skills")
+            page.set_viewport_size({"width": 1440, "height": 500})
+            page.wait_for_timeout(200)
+            rows = page.locator(SKROW + ".k-skill .sk-mode-cell .dd-btn")
+            btn = rows.last
+            btn.scroll_into_view_if_needed()
+            btn.click()
+            menu = page.locator(".dd-menu:visible")
+            expect(menu).to_have_count(1)
+            b, r = menu.bounding_box(), btn.bounding_box()
+            assert b["y"] >= 0 and b["y"] + b["height"] <= 500, (b, r)
+            page.keyboard.press("Escape")
+            page.set_viewport_size({"width": 1440, "height": 1000})
+        check("Skills: a menu near the bottom of the window stays inside it", ddflip)
+
+        def nonative():
+            for v in ("sessions", "fleet", "foryou", "profiles", "tools", "skills"):
+                view(v)
+                page.wait_for_timeout(300)
+                n = page.evaluate("document.querySelectorAll('select').length")
+                assert n == 0, "%d native <select> in the %s view" % (n, v)
+        check("No native <select> is left in any view of the rendered page", nonative)
 
 
         for v in ("sessions", "fleet", "foryou", "profiles", "skills"):

@@ -208,12 +208,10 @@ function modeSelect(n, cls, cfgIn) {
     opts = (mo.opts || [val]).map((o) => [o, MODE_WORD[o]]);
     if (!opts.some((o) => o[0] === val)) opts.unshift([val, MODE_WORD[val]]);
   }
-  const sel = el("select", { class: cls + (val !== orig ? " changed" : ""), "aria-label": (n.k === "source" ? "Plugin " : "Skill ") + n.t + " for " + cfg.name, disabled: !!locked, title: locked || (val !== orig ? "Staged: " + (MODE_WORD[val] || val) : "") },
-    ...opts.map((o) => el("option", { value: o[0], selected: o[0] === val }, o[1])));
-  sel.addEventListener("click", (e) => e.stopPropagation());
-  sel.addEventListener("keydown", (e) => e.stopPropagation());
-  sel.addEventListener("change", () => (n.k === "source" ? stagePlugin(n, cfg, sel.value === "on") : stageMode(n, cfg, sel.value)));
-  return sel;
+  const word = (n.k === "source" ? "Plugin " : "Skill ") + n.t + " for " + cfg.name;
+  const box = dropdown(word, val, opts.map((o) => ({ value: o[0], title: o[1] })), (v) => (n.k === "source" ? stagePlugin(n, cfg, v === "on") : stageMode(n, cfg, v)),
+    !!locked, null, { cls: cls, changed: val !== orig, stop: true, tip: locked || (val !== orig ? "Staged: " + (MODE_WORD[val] || val) : word) });
+  return box;
 }
 function stagePlugin(src, cfg, on) {
   const m = rootOf(src), key = pkey(m, "plugin", cfg.name, src.pid);
@@ -707,9 +705,15 @@ function fillPickers() {
   }
   if (!accts.includes(SK.acct)) SK.acct = accts[0] || "";
   if (!launches.includes(SK.launch)) SK.launch = launches[0] || "default";
-  const a = document.getElementById("sk-acct"), l = document.getElementById("sk-launch");
-  a.replaceChildren(...accts.map((x) => el("option", { value: x, selected: x === SK.acct }, x)));
-  l.replaceChildren(...launches.map((x) => el("option", { value: x, selected: x === SK.launch }, x)));
+  const mk = (id, label, values, cur, field, key) => document.getElementById(id).replaceChildren(
+    dropdown(label, cur, values.map((x) => ({ value: x, title: x })), (v) => {
+      SK[field] = v;
+      try { localStorage.setItem(key, v); } catch (err) { /* private mode */ }
+      fillPickers(); renderTree(); refreshPane(); renderPend();
+      if (SK.pending.size) runPreview();
+    }, false, null, { cls: "sk-picker" }));
+  mk("sk-acct", "Account whose settings the rows show and change", accts, SK.acct, "acct", "fleet-skills-acct");
+  mk("sk-launch", "Launch profile whose plugin folders the totals count", launches, SK.launch, "launch", "fleet-skills-launch");
 }
 
 function renderNotices() {
@@ -775,14 +779,6 @@ function initSkills() {
   let timer;
   q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { SK.q = q.value.trim(); renderTree(); }, 150); });
   document.getElementById("sk-bar").addEventListener("submit", (e) => e.preventDefault());
-  for (const [id, key, field] of [["sk-acct", "fleet-skills-acct", "acct"], ["sk-launch", "fleet-skills-launch", "launch"]]) {
-    document.getElementById(id).addEventListener("change", (e) => {
-      SK[field] = e.target.value;
-      try { localStorage.setItem(key, e.target.value); } catch (err) { /* private mode */ }
-      renderTree(); refreshPane(); renderPend();
-      if (SK.pending.size) runPreview();
-    });
-  }
   const openAll = document.getElementById("sk-open"), closeAll = document.getElementById("sk-close"), refresh = document.getElementById("sk-refresh");
   openAll.replaceChildren(sicon("chevrons-up-down"), el("span", { class: "w" }, "Open skills")); openAll.title = "Open every machine, source and skill";
   closeAll.replaceChildren(sicon("chevrons-down-up"), el("span", { class: "w" }, "Close all")); closeAll.title = "Close every row";

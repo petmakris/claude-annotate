@@ -482,12 +482,16 @@ function machineMark(m) {
 
 // A select that is not the browser's: a button showing the choice, and a list that opens under it.
 // options: [{ value, title, sub, chip, n }]; n is a count shown at the option's right. `lead` is a picture or icon
-// at the start of the button. Arrow keys move, Enter or Space picks, Escape closes.
-function dropdown(label, value, options, onPick, disabled, lead) {
-  const box = el("div", { class: "dd" });
+// at the start of the button. Arrow keys move, Enter or Space picks, Escape closes. The list is fixed to the window,
+// under the button or above it when there is no room, and scrolls when long. `more`: { cls, tip, changed, stop } adds
+// classes, a tooltip for the button, the staged mark, and keeps clicks and keys from reaching a row that holds it.
+function dropdown(label, value, options, onPick, disabled, lead, more) {
+  more = more || {};
+  const box = el("div", { class: "dd" + (more.cls ? " " + more.cls : "") + (more.changed ? " changed" : "") });
+  if (more.stop) for (const t of ["click", "keydown", "dblclick"]) box.addEventListener(t, (e) => e.stopPropagation());
   const cur = options.find((o) => o.value === value) || options[0];
   const face = (o) => [o.chip ? chip(o.chip) : el("span", { class: "dd-title" }, o.title), o.sub ? el("span", { class: "dd-sub" }, o.sub) : null];
-  const btn = el("button", { type: "button", class: "dd-btn", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": label + ": " + cur.title, title: label, disabled }, lead || null, ...face(cur), sicon("chevron-down", "dd-chev"));
+  const btn = el("button", { type: "button", class: "dd-btn", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": label + ": " + cur.title, title: more.tip || label, disabled }, lead || null, ...face(cur), sicon("chevron-down", "dd-chev"));
   const menu = el("ul", { class: "dd-menu", role: "listbox", "aria-label": label, hidden: true });
   const items = options.map((o) => {
     const li = el("li", { role: "option", tabindex: "-1", "aria-selected": o.value === value ? "true" : "false", "aria-disabled": o.disabled ? "true" : null, title: o.tip || null,
@@ -499,14 +503,35 @@ function dropdown(label, value, options, onPick, disabled, lead) {
     return li;
   });
   const outside = (e) => { if (!box.contains(e.target)) close(); };
+  const scrolled = (e) => {  // the list follows its button while the page moves under it, and goes when the button leaves the window
+    if (menu.contains(e.target)) return;
+    const r = btn.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) close(); else place();
+  };
+  function place() {
+    const r = btn.getBoundingClientRect(), gap = 4, edge = 8;
+    menu.style.maxHeight = ""; menu.style.minWidth = r.width + "px";
+    const need = menu.offsetHeight, below = innerHeight - r.bottom - edge - gap, above = r.top - edge - gap;
+    const down = need <= below || below >= above, room = Math.max(96, down ? below : above);
+    menu.style.maxHeight = room + "px";
+    const h = Math.min(need, room);
+    menu.style.top = Math.max(edge, down ? r.bottom + gap : r.top - gap - h) + "px";
+    menu.style.left = Math.max(edge, Math.min(r.left, innerWidth - menu.offsetWidth - edge)) + "px";
+  }
   function open() {
     menu.hidden = false; btn.setAttribute("aria-expanded", "true"); box.classList.add("open");
-    (items.find((li) => li.classList.contains("sel")) || items[0]).focus();
+    place();
+    (items.find((li) => li.classList.contains("sel")) || items[0]).focus({ preventScroll: true });
+    (items.find((li) => li.classList.contains("sel")) || items[0]).scrollIntoView({ block: "nearest" });
     document.addEventListener("mousedown", outside);
+    document.addEventListener("scroll", scrolled, true);
+    addEventListener("resize", close);
   }
   function close(focus) {
     menu.hidden = true; btn.setAttribute("aria-expanded", "false"); box.classList.remove("open");
     document.removeEventListener("mousedown", outside);
+    document.removeEventListener("scroll", scrolled, true);
+    removeEventListener("resize", close);
     if (focus) btn.focus();
   }
   btn.addEventListener("click", () => (menu.hidden ? open() : close()));

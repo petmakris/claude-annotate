@@ -252,10 +252,16 @@ code { font-family: var(--mono); font-size: 13px; }
 .dd-btn .dd-sub { display: none; }
 .dd-chev { color: var(--dim); width: 16px; height: 16px; }
 .dd.open .dd-chev { transform: rotate(180deg); }
-.dd-menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content; max-width: min(420px, 90vw); list-style: none; margin: 0; padding: 4px; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / .18); }
+.dd-menu { position: fixed; z-index: 60; top: 0; left: 0; min-width: 100%; width: max-content; max-width: min(420px, 90vw); overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 4px; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / .18); }
 .dd-menu li { display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px 7px 6px; border-radius: 7px; cursor: pointer; outline: none; }
 .dd-menu li:hover, .dd-menu li:focus { background: var(--chip); }
 .dd-menu li:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.dd-menu[hidden] { display: none; }
+.dd-menu li.sel .dd-title { font-weight: 600; }
+.dd.changed .dd-btn { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
+.dd-btn .dd-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dd-btn .dd-chev { margin-left: auto; flex: none; }
+@media (max-width: 860px) { .dd-btn { min-height: 44px; } .dd-menu li { min-height: 44px; align-items: center; } }
 .dd-check { width: 16px; flex: none; color: var(--accent); padding-top: 2px; }
 .dd-check .ic, .dd-check svg { width: 16px; height: 16px; }
 .dd-col { display: grid; gap: 2px; justify-items: start; }

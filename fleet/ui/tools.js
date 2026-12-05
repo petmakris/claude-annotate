@@ -111,11 +111,10 @@ function renderRows() {
   document.getElementById("tt-dup").setAttribute("aria-pressed", String(T.dup));
 }
 
-function select(id, label, options, value, onPick) {
-  const s = el("select", { id, "aria-label": label }, ...options.map(([v, t]) => el("option", { value: v }, t)));
-  s.value = value;
-  s.addEventListener("change", () => onPick(s.value));
-  return s;
+function select(id, label, options, value, onPick) {  // the page's own dropdown (app.js), never the browser's
+  const d = dropdown(label, value, options.map(([v, t]) => ({ value: v, title: t })), onPick, false, null, { cls: "tt-dd" });
+  d.id = id;
+  return d;
 }
 
 function renderBar() {

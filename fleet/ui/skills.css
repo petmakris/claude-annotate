@@ -99,11 +99,15 @@
 
 /* control: account and launch pickers, the mode column, staged changes, the review */
 .sk-sel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.sk-sel select, .sk-mode, .sk-acctrow select, .sk-review textarea, .sk-edit textarea, .sk-msgline { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; font: inherit; min-width: 0; }
-.sk-sel select { height: 40px; padding: 0 8px; max-width: 190px; }
-.sk-mode { height: 28px; width: 100%; padding: 0 6px; font-size: 13px; }
-.sk-mode:disabled { background: none; border-color: transparent; color: var(--dim); opacity: 1; appearance: none; }
-.sk-mode.changed, .sk-acctrow select.changed { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
+.sk-review textarea, .sk-edit textarea, .sk-msgline { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; font: inherit; min-width: 0; }
+.sk-picker .dd-btn { min-height: 40px; max-width: 220px; }
+.sk-mode.dd { display: block; width: 100%; }
+.sk-mode .dd-btn, .sk-acct-sel .dd-btn { width: 100%; min-height: 28px; padding: 2px 6px 2px 8px; font-size: 13px; }
+.sk-mode.dd.changed .dd-btn { border-color: var(--accent); }
+.sk-acct-sel.dd { display: block; width: 100%; }
+.sk-acct-sel .dd-btn { min-height: 32px; font-weight: 400; }
+.sk-mode .dd-btn:disabled { background: none; border-color: transparent; color: var(--dim); opacity: 1; box-shadow: none; }
+.sk-mode .dd-btn:disabled .dd-chev { visibility: hidden; }
 .sk-tok { white-space: nowrap; }
 .sk-row.pending { box-shadow: inset 3px 0 0 var(--accent); }
 .sk-head .sk-tok-h, .sk-head .sk-mode-h { white-space: nowrap; }
@@ -120,7 +124,6 @@
 .sk-line { display: block; font-variant-numeric: tabular-nums; }
 
 .sk-acctrow { display: grid; grid-template-columns: minmax(0, 1fr) 150px 70px; gap: 8px; align-items: center; min-height: 40px; border-bottom: 1px solid var(--line); }
-.sk-acctrow select { height: 32px; padding: 0 6px; width: 100%; font-size: 13px; }
 .sk-acctrow .sk-num { color: var(--text); }
 .sk-acctrow.cur { font-weight: 600; }
 .sk-ctl { margin-top: 6px; border-top: 1px solid var(--line); }
@@ -149,9 +152,10 @@
 .sk-warn { margin: 6px 0; padding: 8px 10px; border-left: 4px solid var(--warn); background: var(--chip); border-radius: 6px; font-size: 13px; }
 @media (max-width: 860px) {
   .sk-sel { flex: 1 1 140px; }
-  .sk-sel select { flex: 1 1 auto; height: 44px; max-width: none; }
+  .sk-picker, .sk-sel > span:last-child { flex: 1 1 auto; display: block; }
+  .sk-picker .dd-btn { width: 100%; min-height: 44px; max-width: none; justify-content: space-between; }
+  .sk-acct-sel .dd-btn { min-height: 44px; }
   .sk-sel .w { display: none; }
-  .sk-acctrow select { height: 44px; }
   .sk-acctrow { grid-template-columns: minmax(0, 1fr) 140px 56px; min-height: 52px; }
   .sk-pend, .sk-done { margin: 8px; }
   .sk-pend { top: 48px; }
