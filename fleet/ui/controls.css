@@ -60,8 +60,9 @@
 
 /* the Sessions filters: segmented groups, the folder box and Clear are the same control height */
 :root :is(.fx-g, .s-seg) { height: var(--ctl-h); border: 1px solid var(--ctl-bd); border-radius: var(--ctl-r); flex-wrap: nowrap; align-items: stretch; }
-:root :is(.fx-folder, .fx-clear) { height: var(--ctl-h); min-height: var(--ctl-h); border-radius: var(--ctl-r); font-size: var(--ctl-fs); font-weight: var(--ctl-fw); letter-spacing: var(--ctl-ls); box-sizing: border-box; }
-:root .fx-clear { border-color: var(--ctl-bd); }
+:root :is(.fx-folder, .fx-clear, .fx-hid) { height: var(--ctl-h); min-height: var(--ctl-h); border-radius: var(--ctl-r); font-size: var(--ctl-fs); font-weight: var(--ctl-fw); letter-spacing: var(--ctl-ls); box-sizing: border-box; }
+:root :is(.fx-clear, .fx-hid) { border-color: var(--ctl-bd); }
+:root .fx-hid.on { border-color: var(--accent); }
 :root :is(.fx-g .fx-b, .s-seg button) { min-height: 0; height: 100%; font-size: var(--ctl-fs); letter-spacing: var(--ctl-ls); padding-block: 0; }
 :root .fx-g .fx-b[aria-pressed="true"] { box-shadow: none; }
 :root .fx-card .fx-g { height: auto; }
