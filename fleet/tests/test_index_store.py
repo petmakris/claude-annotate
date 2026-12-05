@@ -67,3 +67,25 @@ def test_a_take_runs_in_one_transaction_against_a_second_connection(hub, index_e
         hub.take(sid(9), "mac", 1)
     assert e.value.code == "stale-epoch"
     other.close()
+
+
+def test_a_later_event_turns_a_chat_into_a_worker_but_never_back(hub):
+    hub.start("mac", sid(7), {})
+    assert hub.row(sid(7))["kind"] == "chat"
+    hub.apply("mac", hub.entry("mac", sid(7), "prompt", {"name": "dashboard-worker dashboard", "kind": "worker"}))
+    assert hub.row(sid(7))["kind"] == "worker"
+    hub.apply("mac", hub.entry("mac", sid(7), "stop", {"kind": "chat"}))
+    assert hub.row(sid(7))["kind"] == "worker"
+
+
+def test_reclassify_refiles_old_chats_by_the_rules_and_only_with_apply(hub):
+    import fleet_index_cli as cli
+    hub.start("main", sid(8), {"first_prompt": "You decide which model each job uses. The jobs:"})
+    hub.start("mac", sid(9), {"name": "dashboard-worker dashboard"})
+    hub.start("mac", sid(10), {"name": "fix the build", "first_prompt": "fix the build"})
+    rules = {"worker_prompts": ["You decide which model"]}
+    seen = cli.reclassify(hub.con, rules)
+    assert sorted((m["sid"], m["kind"]) for m in seen) == [(sid(8), "worker"), (sid(9), "worker")]
+    assert hub.row(sid(8))["kind"] == "chat"  # a dry run writes nothing
+    cli.reclassify(hub.con, rules, apply=True)
+    assert [hub.row(s)["kind"] for s in (sid(8), sid(9), sid(10))] == ["worker", "worker", "chat"]

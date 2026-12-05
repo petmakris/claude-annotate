@@ -499,6 +499,10 @@ def _merge_fields(row, fields, event, writer, now):
     _merge_name(row, fields)
     if "kind" in fields and fields["kind"] == "voice" and writer.startswith("phone:"):
         row["kind"] = "voice"
+    elif fields.get("kind") in ("job", "worker") and row.get("kind") == "chat":
+        # A later event may know more than the first (a name a worker rule matches arrives after the start):
+        # a chat becomes a job or a worker, never the other way.
+        row["kind"] = fields["kind"]
     for k in ("cwd", "account", "last_prompt", "last_answer", "rc_name", "description"):
         if k in fields:
             row[k] = cut(fields[k], LIMITS[k]) if fields[k] is not None else None

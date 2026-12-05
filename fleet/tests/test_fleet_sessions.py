@@ -549,6 +549,8 @@ def test_the_pane_walk_and_the_kind_rules():
         "worker", "worker", "chat", "job", "job", "job", "job", "job", "job", "chat"]
     assert fs.kind_of("bot-1", "/srv/x", {"worker_prefixes": ["bot-"]}) == "worker"
     assert fs.kind_of("", "/srv/x/y", {"job_folders": ["/srv/x/*"]}) == "job"
+    assert fs.kind_of("", "/home/u", {"worker_prompts": ["You decide which"]}, "You decide which model to use") == "worker"
+    assert fs.kind_of("", "/home/u", {"worker_prompts": ["You decide which"]}, "Can you decide which one") == "chat"
     assert fs.slug("Claude voice session handover.v2", V) == "Claude-voice-session-handover-v2"
     assert fs.slug("", V) == V[:8] and len(fs.slug("x" * 80, V)) == 40
 

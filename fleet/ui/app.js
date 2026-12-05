@@ -858,11 +858,8 @@ function rowActions(r) {
   const open = sbtn("terminal", "Open", (b) => openSession(r, b), { cls: "primary", disabled: stale, title: stale ? r.machine + " is not answering, so it is not resumed anywhere else" : "Open: " + (targetsOf().find((x) => x.id === t) || {}).label });
   const more = el("button", { type: "button", class: "s-btn s-more primary", "aria-label": "Where to open", title: "Where to open", "aria-haspopup": "menu" }, icon("chevron-down"));
   more.addEventListener("click", () => targetMenu(more));
-  return el("div", { class: "s-acts", "data-col": "acts" },
-    el("div", { class: "s-split" }, open, more),
-    sbtn("message-circle-question", "Ask", () => openCard(r.key, true), { disabled: !canAsk(r), title: askWhy(r) }),
-    sbtn("pencil", "Rename", () => { S.renaming = r.key; renderSessions(); }),
-    sbtn("trash-2", "Delete", () => remove(r), { confirm: true, disabled: !canDelete(r), title: deleteWhy(r) }));
+  // A row keeps only Open: Ask, Rename, Delete and the rest are in the card a tap on the row opens.
+  return el("div", { class: "s-acts", "data-col": "acts" }, el("div", { class: "s-split" }, open, more));
 }
 
 const slot = (col, text, tip, kids) => el("div", { class: "s-c" + (text || (kids && kids.length) ? "" : " none"), "data-col": col, title: tip || (text ? "" : "Nothing here") }, kids || (text || "–"));
@@ -900,23 +897,23 @@ const rowByKey = (key) => (S.data ? S.data.rows.find((x) => x.key === key) : nul
 // when it matches every facet and the words typed. Each option counts the rows it would show with the other facets
 // as they are, so a click never leads to an empty list unawares. The choice is kept in this browser.
 const FILTER_KEY = "fleet-session-filters";
-const F = { machine: new Set(), kind: new Set(["chat", "voice"]), state: new Set(), since: "", account: new Set(), folder: "" };
+const F = { machine: new Set(), kind: new Set(["chat", "voice"]), state: new Set(), named: false, since: "", account: new Set(), folder: "" };
 const DAY = 86400;
 const SINCE = [["1", "Today", 1], ["7", "7 days", 7], ["30", "30 days", 30]];
 const KINDS = [["chat", "Chats", "message-square", "Sessions a person typed in"], ["voice", "Voice", "mic", "Claude Voice sessions, from the phone"],
   ["job", "Jobs", "briefcase", "Lungo's detached jobs"], ["worker", "Workers", "bot", "One-off claude -p calls a script made"]];
-const STATES = [["open", "Open", "circle-dot", "Running now"], ["waiting", "Waiting on you", "bell", "A prompt or a permission waits for an answer"],
+const STATES = [["open", "Open", "circle-dot", "Running now"], ["waiting", "Waiting", "bell", "Waiting on you: a prompt or a permission waits for an answer"],
   ["ended", "Ended", "circle-check", "Not running"]];
 function loadFilters() {
   try {
     const v = JSON.parse(localStorage.getItem(FILTER_KEY) || "null");
     if (!v) return;
     for (const k of ["machine", "kind", "state", "account"]) if (Array.isArray(v[k])) F[k] = new Set(v[k]);
-    F.since = typeof v.since === "string" ? v.since : ""; F.folder = typeof v.folder === "string" ? v.folder : "";
+    F.since = typeof v.since === "string" ? v.since : ""; F.folder = typeof v.folder === "string" ? v.folder : ""; F.named = v.named === true;
   } catch (e) {}
 }
 function saveFilters() {
-  try { localStorage.setItem(FILTER_KEY, JSON.stringify({ machine: [...F.machine], kind: [...F.kind], state: [...F.state], since: F.since, account: [...F.account], folder: F.folder })); } catch (e) {}
+  try { localStorage.setItem(FILTER_KEY, JSON.stringify({ machine: [...F.machine], kind: [...F.kind], state: [...F.state], since: F.since, account: [...F.account], folder: F.folder, named: F.named })); } catch (e) {}
 }
 const stateKey = (r) => (!isLive(r) ? "ended" : ["waiting", "blocked"].includes(stateOf(r)) ? "waiting" : "open");
 // A row's project: ~/projects/<name> for a folder under it, else the folder itself; "" when it has none.
@@ -931,6 +928,7 @@ const FACETS = {
   machine: (r) => F.machine.size === 0 || F.machine.has(r.machine),
   kind: (r) => F.kind.size === 0 || F.kind.has(r.kind),
   state: (r) => F.state.size === 0 || F.state.has(stateKey(r)),
+  named: (r) => !F.named || !!(r.name && !hiddenRow(r)),
   since: (r) => !F.since || isLive(r) || S.data.as_of - r.updated <= Number(F.since) * DAY,
   account: (r) => F.account.size === 0 || F.account.has(r.account || ""),
   folder: (r) => !F.folder || projectOf(r) === F.folder,
@@ -943,13 +941,18 @@ function passing(skip) {
   const q = S.q.trim().toLowerCase();
   return S.data.rows.filter((r) => wordsMatch(r, q) && Object.entries(FACETS).every(([k, f]) => k === skip || f(r)));
 }
-const filtersOn = () => F.machine.size + F.state.size + F.account.size + (F.since ? 1 : 0) + (F.folder ? 1 : 0) + (F.kind.size && !(F.kind.size === 2 && F.kind.has("chat") && F.kind.has("voice")) ? 1 : 0);
+const filtersOn = () => F.machine.size + F.state.size + F.account.size + (F.named ? 1 : 0) + (F.since ? 1 : 0) + (F.folder ? 1 : 0) + (F.kind.size && !(F.kind.size === 2 && F.kind.has("chat") && F.kind.has("voice")) ? 1 : 0);
 
 function visibleSessions() {
   if (S.found) return S.found.hits.map((h) => rowByKey(h.key)).filter(Boolean);
   return passing(null).sort((a, b) => (isLive(b) - isLive(a)) || b.updated - a.updated);
 }
 
+function filterPic(key, fallback) {
+  const img = el("img", { class: "fx-img", src: "/filter-" + key + ".webp", width: "22", height: "22", alt: "" });
+  img.addEventListener("error", () => img.replaceWith(sicon(fallback)));
+  return img;
+}
 function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); }
 function fbtn(opts) {  // one filter option: picture or icon, word, count; pressed when chosen
   const b = el("button", { type: "button", class: "fx-b" + (opts.n === 0 && !opts.on ? " zero" : ""), "aria-pressed": opts.on ? "true" : "false", title: opts.title || opts.word },
@@ -972,11 +975,14 @@ function facetGroups() {
     return fbtn({ pic, word: m, n: mRows.get(m) || 0, on: F.machine.has(m), title: tip, click: () => toggle(F.machine, m) });
   })]);
   const kRows = countBy(passing("kind"), (r) => r.kind);
-  groups.push(["kind", "Kind", KINDS.map(([k, w, ic, tip]) => fbtn({ icon: ic, word: w, n: kRows.get(k) || 0, on: F.kind.has(k), title: tip, click: () => toggle(F.kind, k) }))]);
+  groups.push(["kind", "Kind", KINDS.map(([k, w, ic, tip]) => fbtn({ pic: filterPic(k, ic), word: w, n: kRows.get(k) || 0, on: F.kind.has(k), title: tip, click: () => toggle(F.kind, k) }))]);
   const sRows = countBy(passing("state"), stateKey);
-  groups.push(["state", "State", STATES.map(([k, w, ic, tip]) => fbtn({ icon: ic, word: w, n: sRows.get(k) || 0, on: F.state.has(k), title: tip, click: () => toggle(F.state, k) }))]);
+  groups.push(["state", "State", STATES.map(([k, w, ic, tip]) => fbtn({ pic: filterPic(k, ic), word: w, n: sRows.get(k) || 0, on: F.state.has(k), title: tip, click: () => toggle(F.state, k) }))]);
+  const nRows = passing("named");
+  groups.push(["named", "Name", [fbtn({ pic: filterPic("named", "pencil"), word: "Named", n: nRows.filter((r) => r.name && !hiddenRow(r)).length, on: F.named,
+    title: "Only sessions with a name: hides “work session” and “(no prompt yet)”", click: () => { F.named = !F.named; } })]]);
   const tRows = passing("since");
-  groups.push(["since", "Changed", SINCE.map(([k, w, days]) => fbtn({ icon: "clock", word: w, n: tRows.filter((r) => isLive(r) || d.as_of - r.updated <= days * DAY).length, on: F.since === k,
+  groups.push(["since", "Changed", SINCE.map(([k, w, days]) => fbtn({ pic: filterPic("since", "clock"), word: w, n: tRows.filter((r) => isLive(r) || d.as_of - r.updated <= days * DAY).length, on: F.since === k,
     title: "Changed in the last " + (days === 1 ? "24 hours" : days + " days") + ", or open now", click: () => { F.since = F.since === k ? "" : k; } }))]);
   const aRows = countBy(passing("account"), (r) => r.account || "");
   const accts = [...aRows.keys()].sort((a, b) => (a === "") - (b === "") || a.localeCompare(b));
@@ -988,7 +994,7 @@ function facetGroups() {
   if (F.folder && !fRows.has(F.folder)) sel.append(el("option", { value: F.folder }, F.folder + "  0"));
   sel.value = F.folder;
   sel.addEventListener("change", () => { F.folder = sel.value; saveFilters(); S.shown = SHOW_STEP; renderSessions(); });
-  groups.push(["folder", "Folder", [el("label", { class: "fx-folder" + (F.folder ? " on" : "") }, sicon("folder"), sel)]]);
+  groups.push(["folder", "Folder", [el("label", { class: "fx-folder" + (F.folder ? " on" : "") }, filterPic("folder", "folder"), sel)]]);
   return groups;
 }
 // The picture alone, for a filter button; a machine without one gets nothing here (its name is the word).
@@ -999,15 +1005,36 @@ function picOnly(m) {
   return img;
 }
 function clearFilters() {
-  F.machine.clear(); F.state.clear(); F.account.clear(); F.since = ""; F.folder = ""; F.kind = new Set(["chat", "voice"]);
+  F.machine.clear(); F.state.clear(); F.account.clear(); F.since = ""; F.folder = ""; F.named = false; F.kind = new Set(["chat", "voice"]);
   saveFilters(); S.shown = SHOW_STEP; renderSessions();
 }
+const MENU_FACETS = ["since", "account", "folder"];
+const ROW_FACETS = ["machine", "kind", "state"];  // the button groups on the filter line; Named and the menus sit by the search box
+function menuOf(id, kids) {  // a facet's buttons as one menu: "Any …" first, then each option with its count
+  if (id === "folder") return kids[0];
+  const first = { since: "Any time", account: "Every account" }[id];
+  const opts = kids.map((b) => ({ word: b.querySelector(".w").textContent, n: b.querySelector(".fx-n").textContent, on: b.getAttribute("aria-pressed") === "true", b }));
+  const sel = el("select", { class: "fx-sel", "aria-label": id === "since" ? "Changed" : "Account", title: id === "since" ? "Changed" : "Account" },
+    el("option", { value: "" }, first), opts.map((o, i) => el("option", { value: String(i) }, o.word + "  " + o.n)));
+  const picked = opts.findIndex((o) => o.on);
+  sel.value = picked >= 0 ? String(picked) : "";
+  sel.addEventListener("change", () => {
+    if (id === "since") F.since = sel.value === "" ? "" : SINCE[Number(sel.value)][0];
+    else { F.account.clear(); if (sel.value !== "") F.account.add(opts[Number(sel.value)].word === "none" ? "" : opts[Number(sel.value)].word); }
+    saveFilters(); S.shown = SHOW_STEP; renderSessions();
+  });
+  return el("label", { class: "fx-folder" + (picked >= 0 ? " on" : "") }, id === "since" ? filterPic("since", "clock") : sicon("user"), sel);
+}
 function facetRow() {
-  const groups = facetGroups().map(([id, name, kids]) => el("div", { class: "fx-g", role: "group", "aria-label": name, "data-facet": id }, kids));
+  const all = facetGroups();
+  const groups = all.filter(([id]) => ROW_FACETS.includes(id)).map(([id, name, kids]) => el("div", { class: "fx-g", role: "group", "aria-label": name, "data-facet": id }, kids));
   const on = filtersOn();
   const clear = el("button", { type: "button", class: "fx-clear", title: "Back to every machine, chats and voice, any time", disabled: !on }, sicon("x"), el("span", { class: "w" }, "Clear"));
   clear.addEventListener("click", clearFilters);
-  const out = [...groups, clear];
+  const named = all.find(([id]) => id === "named");
+  document.getElementById("s-menus").replaceChildren(el("div", { class: "fx-g", role: "group", "aria-label": "Name", "data-facet": "named" }, named[2]),
+    ...all.filter(([id]) => MENU_FACETS.includes(id)).map(([id, , kids]) => menuOf(id, kids)), clear);
+  const out = [...groups];
   if (S.data.index === "down") out.unshift(el("span", { class: "tag gone", title: S.data.reason || "The hub did not answer: this is the last list it gave" }, "index down"));
   return out;
 }

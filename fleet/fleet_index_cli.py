@@ -669,6 +669,39 @@ def cmd_rebuild(a):
     return 0
 
 
+def reclassify(con, rules, apply=False):
+    """The chat rows the kind rules now call a job or a worker (fleet_sessions.kind_of, with sessions.json), and,
+    with apply, those rows refiled. Only chat rows move, and only away from chat, as the journal does."""
+    import fleet_sessions
+    moved = []
+    for r in con.execute("SELECT sid FROM sessions WHERE kind = 'chat'").fetchall():
+        row = store.get_row(con, r[0])
+        k = fleet_sessions.kind_of(row.get("name"), row.get("cwd"), rules, row.get("first_prompt"))
+        if k != "chat":
+            moved.append(dict(row, kind=k))
+    if apply and moved:
+        with store._Tx(con):
+            for row in moved:
+                store._write_row(con, row)
+    return [{"sid": m["sid"], "machine": m["machine"], "kind": m["kind"], "name": (m.get("name") or m.get("first_prompt") or "")[:60]} for m in moved]
+
+
+def cmd_reclassify(a):
+    if not is_hub():
+        sys.stderr.write("reclassify runs on the hub (%s)\n" % hub_name())
+        return 2
+    import fleet_index_hook
+    moved = reclassify(open_hub(), fleet_index_hook._sessions_rules(_home()), apply=a.apply)
+    if a.json:
+        _out({"moved": moved, "applied": bool(a.apply)})
+    else:
+        by = {}
+        for m in moved:
+            by[m["kind"]] = by.get(m["kind"], 0) + 1
+        print(("Refiled" if a.apply else "Would refile") + " %d chat rows: %s" % (len(moved), ", ".join("%d as %s" % (n, k) for k, n in sorted(by.items())) or "none"))
+    return 0
+
+
 def cmd_backup(a):
     if not is_hub():
         sys.stderr.write("backup runs on the hub (%s)\n" % hub_name())
@@ -747,6 +780,8 @@ def parser():
     s = sub.add_parser("end-host"); s.add_argument("owner")
     s = sub.add_parser("rebuild"); s.add_argument("--dry-run", action="store_true")
     sub.add_parser("backup")
+    s = sub.add_parser("reclassify", help="refile chat rows the kind rules now call a job or a worker")
+    s.add_argument("--apply", action="store_true"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("_hub"); s.add_argument("op")
     sub.add_parser("_cache-put")
     sub.add_parser("_cache-dump")
@@ -756,7 +791,7 @@ def parser():
 VERBS = {"take": cmd_take, "chain": cmd_chain, "list": cmd_list, "show": cmd_show, "owner": cmd_owner,
          "tail": cmd_tail, "note": cmd_note, "flush": cmd_flush, "rename": cmd_rename, "delete": cmd_delete,
          "describe": cmd_describe, "ask": cmd_ask, "end-host": cmd_end_host, "rebuild": cmd_rebuild,
-         "backup": cmd_backup, "_hub": cmd_hub, "_cache-put": cmd_cache_put,
+         "backup": cmd_backup, "reclassify": cmd_reclassify, "_hub": cmd_hub, "_cache-put": cmd_cache_put,
          "_cache-dump": cmd_cache_dump}
 
 

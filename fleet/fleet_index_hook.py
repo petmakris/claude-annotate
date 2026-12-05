@@ -119,7 +119,7 @@ def entry_for(hook, *, environ, fleet_home, machine, rules, now=None):
         # `claude -p`: a script's one-shot call (Lungo's model picker, card writer), never a chat a person typed
         fields["kind"] = "worker"
     else:
-        fields["kind"] = fleet_sessions.kind_of(fields.get("name"), cwd, _sessions_rules(fleet_home))
+        fields["kind"] = fleet_sessions.kind_of(fields.get("name"), cwd, _sessions_rules(fleet_home), fields.get("first_prompt"))
     if cwd and len(cwd) <= store.LIMITS["cwd"]:
         fields["cwd"] = cwd
     cfg = fleet_work.config_dir_of(transcript) or environ.get("CLAUDE_CONFIG_DIR") or os.path.join(rules.home, ".claude")

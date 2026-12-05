@@ -476,20 +476,24 @@ try:
         check("Sessions: the filter box narrows the list as you type", sfilter)
 
         def srename():
-            srow("Fix the flaky test").get_by_role("button", name="Rename").click()
-            inp = page.locator(".s-rename")
+            expect(srow("Fix the flaky test").get_by_role("button", name="Rename")).to_have_count(0)  # a row keeps only Open
+            srow("Fix the flaky test").locator('[data-col="name"]').click()
+            page.locator("#s-card").get_by_role("button", name="Rename").click()
+            inp = page.locator("#s-card .s-rename")
             expect(inp).to_be_focused()
             inp.fill("Flaky test hunt")
             inp.press("Enter")
             expect(srow("Flaky test hunt")).to_have_count(1, timeout=20000)
+            page.locator("#s-card").get_by_role("button", name="Close").click()
             r = indexed(S % 2)
             assert (r["name"], r["name_source"]) == ("Flaky test hunt", "manual"), r
-        check("Sessions: Rename edits in place, Enter saves it to the index", srename)
+        check("Sessions: a row keeps only Open; Rename in the card, Enter saves it to the index", srename)
 
         def sask():
-            srow("Export plan").get_by_role("button", name="Ask").click()
+            srow("Export plan").locator('[data-col="name"]').click()
             card = page.locator("#s-card")
             expect(card).to_be_visible()
+            card.locator("#s-ask").focus()
             expect(card).to_contain_text("Planned the billing export job.")
             expect(card.locator("#s-ask")).to_be_focused()
             card.locator("#s-ask").fill("What did it plan?")
@@ -497,7 +501,7 @@ try:
             expect(card.locator(".h-answer")).to_contain_text("STUB ANSWER", timeout=30000)
             page.screenshot(path=os.path.join(SHOTS, "sessions-card-1440.png"))
             card.get_by_role("button", name="Close").click()
-        check("Sessions: Ask opens the card and answers from the transcript of the index row", sask)
+        check("Sessions: Ask in the card answers from the transcript of the index row", sask)
 
         def sdescribe():
             srow("Lib refactor").locator('[data-col="name"]').click()
@@ -520,11 +524,14 @@ try:
 
         def sdelete():
             shut()
-            expect(srow("builder").get_by_role("button", name="Delete")).to_be_disabled()
-            row = srow("Throwaway")
-            row.get_by_role("button", name="Delete").click()
-            expect(row.locator(".s-btn.confirming")).to_have_text("Confirm")
-            row.locator(".s-btn.confirming").click()
+            card = page.locator("#s-card")
+            srow("builder").locator('[data-col="name"]').click()
+            expect(card.get_by_role("button", name="Delete")).to_be_disabled()
+            card.get_by_role("button", name="Close").click()
+            srow("Throwaway").locator('[data-col="name"]').click()
+            card.get_by_role("button", name="Delete").click()
+            expect(card.locator(".s-btn.confirming")).to_have_text("Confirm")
+            card.locator(".s-btn.confirming").click()
             expect(every).to_have_count(7, timeout=20000)
             assert indexed(S % 5) is None
             assert os.path.exists(os.path.join(HOME, ".claude", "projects", APP.replace("/", "-"), S % 5 + ".jsonl")), "the transcript must stay"

@@ -126,6 +126,11 @@ Every row in a list carries `observed`:
 - `worker`: `CLAUDE_CODE_ENTRYPOINT` is `sdk-cli`, a `claude -p` call a script made, such as Lungo's model picker.
 - Otherwise `fleet_sessions.kind_of(name, cwd, rules)` decides `worker`, `job` or `chat`, with the rules of
   `$FLEET_HOME/sessions.json`.
+- `kind_of` also reads `worker_prompts` in `sessions.json`: how a script's one-shot call starts its prompt. A row whose
+  first prompt starts so is a `worker`.
+- A later journal entry may move a `chat` row to `job` or `worker` (a name a worker rule matches often arrives after
+  the start), never the other way. `fleet index reclassify [--apply]`, on the hub, refiles the chat rows the rules
+  now call a job or a worker.
 - A take refuses `job` and `worker` rows: they can be read, never taken.
 
 ## 3. Owners, machines and env

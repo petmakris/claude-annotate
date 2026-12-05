@@ -42,11 +42,16 @@ NEVER_TAKEN = ("job", "worker")  # the index refuses to move them: they are read
 
 # ---------------------------------------------------------------- kinds and names
 
-def kind_of(name, folder, rules=None):
-    """worker, job or chat. `rules` (sessions.json) adds `worker_prefixes` and `job_folders` to the defaults."""
+def kind_of(name, folder, rules=None, first_prompt=None):
+    """worker, job or chat. `rules` (sessions.json) adds `worker_prefixes` and `job_folders` to the defaults, and
+    `worker_prompts`: how a script's one-shot call starts its prompt (a session it started before such calls were
+    filed as workers is known by that first prompt)."""
     rules = rules or {}
     prefixes = WORKER_PREFIXES + tuple(p for p in rules.get("worker_prefixes") or () if isinstance(p, str))
     if any((name or "").startswith(p) for p in prefixes):
+        return "worker"
+    prompts = tuple(p for p in rules.get("worker_prompts") or () if isinstance(p, str) and p)
+    if first_prompt and any(first_prompt.startswith(p) for p in prompts):
         return "worker"
     globs = JOB_FOLDERS + tuple(g for g in rules.get("job_folders") or () if isinstance(g, str))
     f = (folder or "").rstrip("/") + "/"
