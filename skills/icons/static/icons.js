@@ -8,7 +8,12 @@
 // The logic with no DOM is icons-core.js, tested under node.
 (function () {
   "use strict";
-  const here = document.currentScript ? new URL(".", document.currentScript.src).href : "";
+  // webcompanion injects this file as <script type="module" src="assets/icons.js">, and a module
+  // has no document.currentScript: find the tag by its src, or icons-core.js is asked for one
+  // folder too high and the page never starts.
+  const self = document.currentScript ||
+    Array.from(document.scripts || []).find((s) => /(^|\/)icons\.js([?#]|$)/.test(s.getAttribute("src") || ""));
+  const here = self && self.src ? new URL(".", self.src).href : "";
   const wc = window.WebCompanion;
   const api = wc.api;
 
