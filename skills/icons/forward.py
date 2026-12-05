@@ -137,7 +137,8 @@ def fetch_drafts(cfg, rids, root, run_=None):
         if res.returncode != 0 or not res.stdout:
             continue
         with tarfile.open(fileobj=io.BytesIO(res.stdout), mode="r:gz") as tar:
-            members = tar.getmembers()
+            # macOS tar adds a "._name" entry beside any file that has extended attributes: not a drawing, left out
+            members = [m for m in tar.getmembers() if not os.path.basename(m.name).startswith("._")]
             for m in members:
                 parts = m.name.split("/")
                 if not (m.isfile() or m.isdir()) or parts[:2] != ["drafts", rid] or ".." in parts:
