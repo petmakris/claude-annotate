@@ -3390,7 +3390,8 @@ UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
 UI_TTL = 3.0
 THREADS_SHOWN = 30
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
-         ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
+         ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml",
+         ".webp": "image/webp"}
 
 
 def recent_threads(limit):

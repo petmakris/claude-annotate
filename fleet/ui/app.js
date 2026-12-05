@@ -112,7 +112,7 @@ const empty = (ic, text) => el("div", { class: "empty-box" }, sicon(ic, "empty-i
 const pill = (state, text) => el("span", { class: "pill " + state }, el("span", { class: "dot" }), text || state);
 // A member may run on another machine with another home folder, so its own home is collapsed, whatever it is.
 const homeless = (p) => (p || "").replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
-const machineTag = (m) => (m ? el("span", { class: "tag" }, m) : null);
+const machineTag = (m) => (m ? machineMark(m) : null);
 function headCount(id, n, extra) {
   const c = document.getElementById(id);
   if (c) c.replaceChildren(...(n ? [el("span", { class: "n" }, String(n))] : []), ...(extra || []));
@@ -468,6 +468,16 @@ function leaveDraft() {
 // A profile's colour: a hue from its name, so "work" is the same colour everywhere and forever.
 function hue(name) { let h = 0; for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return (h % 24) * 15; }
 const chip = (name, cls) => el("span", { class: "chip" + (cls ? " " + cls : ""), style: "--h:" + hue(name) }, name);
+// A machine as its picture and name: ui/machine-<name>.webp when that file exists, else its coloured chip.
+// A name whose picture failed to load is remembered, so later renders go straight to the chip.
+const NO_PICTURE = new Set();
+function machineMark(m) {
+  if (!m || !/^[a-z0-9-]+$/.test(m) || NO_PICTURE.has(m)) return chip(m);
+  const img = el("img", { src: "/machine-" + m + ".webp", width: "28", height: "28", alt: "" });
+  const mark = el("span", { class: "mach" }, img, el("span", { class: "w" }, m));
+  img.addEventListener("error", () => { NO_PICTURE.add(m); mark.replaceWith(chip(m)); });
+  return mark;
+}
 
 // A select that is not the browser's: a button showing the choice, and a list that opens under it.
 // options: [{ value, title, sub, chip }]. Arrow keys move, Enter or Space picks, Escape closes.
@@ -860,7 +870,7 @@ function sessionRow(r) {
   const row = el("div", { class: "s-row" + (stale ? " stale" : ""), tabindex: "0", "data-key": r.key, "aria-label": label(r) },
     el("div", { class: "s-c", "data-col": "state", title: stateTip(r) }, dot),
     nameCell,
-    el("div", { class: "s-c", "data-col": "machine", title: stale ? r.machine + " not answering" + (mInfo(r).as_of ? ", read " + hhmm(mInfo(r).as_of) : "") : "The transcript is on " + r.machine }, chip(r.machine)),
+    el("div", { class: "s-c", "data-col": "machine", title: stale ? r.machine + " not answering" + (mInfo(r).as_of ? ", read " + hhmm(mInfo(r).as_of) : "") : "The transcript is on " + r.machine }, machineMark(r.machine)),
     r.owner === r.machine ? el("div", { class: "s-c none", "data-col": "owner", title: "Owned by " + r.machine + ", where its transcript is" }, "–")
       : el("div", { class: "s-c", "data-col": "owner", title: "Owned by " + r.owner }, chip(ownerText(r), onPhone(r) ? "" : "ghost")),
     slot("where", where, where ? "Runs in " + where : "Not running anywhere"),
@@ -986,7 +996,7 @@ function renderCard() {
   const typing = document.activeElement && document.activeElement.id === "s-ask";
   dlg.replaceChildren(...[
     el("div", { class: "s-card-head" }, title, close),
-    el("div", { class: "s-card-chips" }, chip(r.machine), el("span", { class: "tag" }, "owner: " + ownerText(r)), pill(!state ? "left" : STATE_CLS[state] || "dimc", state || "not running"), o.live && o.where && o.where !== "none" ? el("span", { class: "tag" }, o.where) : null, r.kind !== "chat" ? el("span", { class: "tag" }, r.kind) : null, r.work ? el("span", { class: "tag" }, "work") : null, member ? el("span", { class: "tag" }, "fleet member") : null, stale ? el("span", { class: "tag gone" }, "not answering") : o.stale && o.observed_at ? el("span", { class: "tag ghost" }, "as of " + hhmm(o.observed_at)) : null),
+    el("div", { class: "s-card-chips" }, machineMark(r.machine), el("span", { class: "tag" }, "owner: " + ownerText(r)), pill(!state ? "left" : STATE_CLS[state] || "dimc", state || "not running"), o.live && o.where && o.where !== "none" ? el("span", { class: "tag" }, o.where) : null, r.kind !== "chat" ? el("span", { class: "tag" }, r.kind) : null, r.work ? el("span", { class: "tag" }, "work") : null, member ? el("span", { class: "tag" }, "fleet member") : null, stale ? el("span", { class: "tag gone" }, "not answering") : o.stale && o.observed_at ? el("span", { class: "tag ghost" }, "as of " + hhmm(o.observed_at)) : null),
     el("p", { class: "s-plan" }, el("strong", {}, "Open: "), planOf(r)),
     el("div", { class: "s-card-acts" }, sel,
       sbtn("terminal", "Open", (b) => openSession(r, b), { cls: "primary big", disabled: stale }),

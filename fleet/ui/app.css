@@ -216,6 +216,8 @@ div.actions { display: flex; flex-wrap: nowrap; gap: 4px; justify-content: flex-
 .t-tree li.on-path > .t-line + ul > li.on-path::before, .t-tree ul > li.on-path::after { border-color: var(--accent); }
 
 /* profile chips: one hue per profile name */
+.mach { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 13px; font-weight: 600; line-height: 28px; }
+.mach img { display: block; width: 28px; height: 28px; object-fit: contain; }
 .chip { display: inline-flex; align-items: center; flex: none; padding: 1px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 600; line-height: 20px;
   color: oklch(0.38 0.13 var(--h)); background: oklch(0.93 0.05 var(--h)); border: 1px solid oklch(0.82 0.08 var(--h)); }
 .chip.ghost { font-weight: 500; background: none; border-style: dashed; }
@@ -377,6 +379,7 @@ code { font-family: var(--mono); font-size: 13px; }
 @media (max-width: 720px) {
   .s-list { --cols: 24px minmax(0, 1fr) 72px 44px; }
   .s-row { gap: 0 10px; padding: 6px 12px; min-height: 52px; }
+  .s-c[data-col="machine"] .mach .w { display: none; }
   .s-c[data-col="where"], .s-c[data-col="owner"], .s-c[data-col="folder"], .s-c[data-col="seen"], .s-c[data-col="held"], .s-c[data-col="asks"], .s-acts > :not(.s-split) { display: none; }
   .s-head { display: none; }
   .s-split .s-more { display: none; }

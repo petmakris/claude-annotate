@@ -143,10 +143,16 @@ def test_the_page_never_uses_innerhtml_or_an_external_script():
     import os
     d = os.path.join(os.path.dirname(fleet.__file__), "ui")
     for name in os.listdir(d):
-        if not os.path.isfile(os.path.join(d, name)):
-            continue  # fixtures/ holds test data, never served (static files come from ui/ itself)
+        if not os.path.isfile(os.path.join(d, name)) or name.endswith(".webp"):
+            continue  # fixtures/ holds test data, never served (static files come from ui/ itself); pictures are not code
         text = open(os.path.join(d, name)).read()
         assert "innerHTML" not in text and "http://" not in text and "https://" not in text, name
+
+
+def test_a_machine_picture_is_served_as_webp_and_a_missing_one_is_a_404(server):
+    code, body = server("/machine-main.webp", raw=True)
+    assert code == 200 and body[:4] == b"RIFF" and body[8:12] == b"WEBP"
+    assert server("/machine-nosuch.webp", raw=True)[0] == 404
 
 
 def test_a_burst_of_requests_costs_one_fan_out_within_the_cache_window(world):
