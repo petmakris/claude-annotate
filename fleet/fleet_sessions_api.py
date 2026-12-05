@@ -173,9 +173,19 @@ def matches(row, query):
     return True
 
 
-def chain_of(rows, row):
-    """The sids of `row`'s conversation among `rows`, oldest first, following `continues`."""
-    same = {r["sid"]: r for r in rows if r.get("conversation") == row.get("conversation")}
+def conversations(rows):
+    """{conversation: [rows]}: what chain_of reads, made once for a whole list."""
+    out = {}
+    for r in rows:
+        out.setdefault(r.get("conversation"), []).append(r)
+    return out
+
+
+def chain_of(rows, row, groups=None):
+    """The sids of `row`'s conversation among `rows`, oldest first, following `continues`. `groups` (from
+    conversations(rows)) saves a pass over every row for each row."""
+    pool = groups.get(row.get("conversation"), []) if groups is not None else rows
+    same = {r["sid"]: r for r in pool if r.get("conversation") == row.get("conversation")}
     same.setdefault(row["sid"], row)
     after = {r.get("continues"): s for s, r in same.items() if r.get("continues")}
     start = next((s for s, r in sorted(same.items()) if r.get("continues") not in same), row["sid"])
@@ -328,11 +338,11 @@ def _order(rows, limit):
     return kept
 
 
-def _listed(row, every, observed):
+def _listed(row, every, observed, groups=None):
     out = dict(row)
     out.pop("observed", None)
     out.update(observed=observed, key="%s:%s" % (row["machine"], row["sid"]), head=not row.get("superseded_by"),
-               chain=chain_of(every, row))
+               chain=chain_of(every, row, groups))
     return out
 
 
@@ -366,17 +376,18 @@ def _text():
     return fleet_index_text
 
 
-def _searched(query, every):
+def _searched(query):
     """{sid: hit} for the query's `find`: the hub's own index (the kept text and every row), merged with each
     machine's search of the sessions whose words stay on it. A machine's hit counts only for a row the index says
     is on that machine. -> (hits, the reply's `search` entry)."""
     f, cli = _fleet(), _cli()
     with HUB_LOCK:
-        hits = cli.store.search(cli.open_hub(), query["find"], limit=None)
+        con = cli.open_hub()
+        hits = cli.store.search(con, query["find"], limit=None)
+        on = {}
+        for sid, machine in con.execute("SELECT sid, machine FROM sessions"):
+            on.setdefault(machine, set()).add(sid)
     machines = [f.self_machine()] + sorted(set(f.other_machines()) - set(f.satellites()))
-    on = {}
-    for r in every:
-        on.setdefault(r["machine"], set()).add(r["sid"])
     report = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(machines))) as ex:
         def one(m):
@@ -392,17 +403,40 @@ def _searched(query, every):
     return hits, {"q": query["find"], "words": cli.store.words_of(query["find"]), "machines": report}
 
 
+def _conversations_of(sids):
+    """The sids of every row that shares a conversation with one of `sids` (a hit's chain), `sids` included."""
+    cli = _cli()
+    sids = list(sids)
+    out = set(sids)
+    with HUB_LOCK:
+        con = cli.open_hub()
+        for i in range(0, len(sids), 500):
+            part = sids[i:i + 500]
+            out |= {r[0] for r in con.execute(
+                "SELECT sid FROM sessions WHERE conversation IN (SELECT conversation FROM sessions WHERE sid IN (%s))"
+                % ",".join("?" * len(part)), part)}
+    return out
+
+
 def _hub_envelope(query, fresh):
     f = _fleet()
-    every = _hub_rows(dict(query, env="all", chains="all", kind=None, machine=None, owner=None, q=None, limit=EVERY,
-                           find=None, account=None, folder=None, hidden=True))
     hits, search = (None, None)
-    if query.get("find"):
-        hits, search = _searched(query, every)
-    wanted = {r["sid"] for r in _hub_rows(dict(query, limit=EVERY, find=None))}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
+        def observe():
+            with f.db_scope():
+                return observe_all(fresh)
+        seeing = ex.submit(observe)  # what runs now is read while the machines search
+        if query.get("find"):
+            hits, search = _searched(query)
+        seen = seeing.result()
+    # with `find`, only the rows that hit and their chains are listed: listing all of them costs more than a search
+    only = None if hits is None else _conversations_of(hits)
+    every = _hub_rows(dict(query, env="all", chains="all", kind=None, machine=None, owner=None, q=None, limit=EVERY,
+                           find=None, account=None, folder=None, hidden=True, sids=only))
+    wanted = {r["sid"] for r in _hub_rows(dict(query, limit=EVERY, find=None,
+                                               sids=None if hits is None else list(hits)))}
     if hits is not None:
         wanted &= set(hits)
-    seen = observe_all(fresh)
     now = time.time()
     machines = {}
     for m, (reply, reachable, why) in seen.items():
@@ -410,10 +444,11 @@ def _hub_envelope(query, fresh):
         machines[m] = {"reachable": reachable, "as_of": at, "stale": at is None or now - at > STALE_AFTER,
                        "reason": why}
     rows = []
+    groups = conversations(every)
     for r in every:
         if r["sid"] in wanted:
             reply = (seen.get(r["machine"]) or (None,))[0]
-            row = _listed(r, every, observed_for(r, reply, r.get("observed"), now))
+            row = _listed(r, every, observed_for(r, reply, r.get("observed"), now), groups)
             if hits is not None:
                 row["hit"] = hits[r["sid"]]
             rows.append(row)
@@ -428,7 +463,7 @@ def _hub_envelope(query, fresh):
     if search is not None:
         search["hits"] = len(rows)
         out["search"] = search
-    if not query.get("hidden", True):
+    if not query.get("hidden", True) and hits is None:
         counts["hidden"] = sum(1 for r in every if r["sid"] not in wanted and not r.get("superseded_by")
                                and (r.get("env") or "prod") == "prod" and _view().hidden_by(r) is not None)
     return out
