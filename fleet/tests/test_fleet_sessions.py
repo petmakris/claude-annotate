@@ -352,7 +352,12 @@ def test_the_picker_reads_the_index_in_its_own_row_shape(three):
                      "folder": "/home/u/projects/a", "about": "Plan the voice work", "kind": "chat", "where": "tmux",
                      "tmux": "voice", "state": "idle", "pid": v.pid, "member": True, "held": [], "unanswered": [],
                      "free": True, "started": t.T - 60, "last_seen": t.T - 60, "ended": None, "end_reason": "",
-                     "live_on": ["here"], "copies": [], "stale": False, "masked": False, "registry": "here"}
+                     "live_on": ["here"], "copies": [], "stale": False, "masked": False, "registry": "here",
+                     "account": None, "first_ask": "Plan the voice work", "last_ask": "", "last_answer": "",
+                     "title": "voice", "title_was": "", "day": time.strftime("%Y-%m-%d", time.localtime(t.T - 60)),
+                     "time": time.strftime("%H:%M", time.localtime(t.T - 60)), "real": True, "hidden_by": None,
+                     "hidden_why": None, "fold": time.strftime("%Y-%m-%d", time.localtime(t.T - 60)) + "|voice",
+                     "hit": None}
     notes = rows[W]
     assert (notes["machine"], notes["where"], notes["tmux"], notes["state"], notes["member"], notes["live_on"]) == \
         ("bee", "window", None, "idle", False, ["bee"])
@@ -917,3 +922,39 @@ def test_one_sid_reads_the_same_through_the_endpoint_the_cli_list_and_the_pick_p
         W: ("notes", "bee", "idle", "blocked-window", "bee", None),
         U: ("", "phone:prod", None, "take-then-resume", "here", {"sid": U, "to": "here", "expect_epoch": 2}),
     }
+
+
+def test_a_search_merges_the_hubs_index_with_each_machines_own_and_says_who_searched(three, monkeypatch):
+    """Section 19.4: the hub searches what it keeps; each machine searches the sessions whose words stay on it,
+    and its hit counts only for a row the index says is on that machine."""
+    t = three
+    listing(t)
+    con = t.hub_db()
+    store.apply_text(con, "bee", [{"sid": S, "facts": {"turns": 3}}])  # a work row is real once its turns are known
+    con.close()
+    asked = []
+
+    def machine(m, text):
+        asked.append(m)
+        if m == "bee" and text == "zebra":  # S is bee's work row; V is here's, so bee cannot speak for it
+            return {"hits": [{"sid": S, "line": "a zebra in the plan", "role": "user", "at": t.T, "n": 2},
+                             {"sid": V, "line": "zebra elsewhere", "role": "user", "at": t.T, "n": 1}],
+                    "searched": 1, "complete": True}, ""
+        return {"hits": [], "searched": 0, "complete": True}, ""
+    monkeypatch.setattr(sapi, "_search_machine", machine)
+    reply = api(t, {"find": "zebra"})
+    with open(SCHEMA_PATH) as f:
+        assert schema_check.errors(json.load(f), reply, "sessions_reply") == []
+    assert sorted(asked) == ["bee", "cee", "here"]
+    assert [(r["sid"], r["hit"]) for r in reply["rows"]] == [
+        (S, {"line": "a zebra in the plan", "role": "user", "at": t.T, "field": "said", "n": 2, "local": True})]
+    assert reply["search"] == {"q": "zebra", "words": ["zebra"], "hits": 1, "machines": {
+        "here": {"searched": 0, "complete": True, "reason": ""}, "bee": {"searched": 1, "complete": True,
+                                                                        "reason": ""},
+        "cee": {"searched": 0, "complete": True, "reason": ""}}}
+    named = api(t, {"find": "voice work"})
+    assert [(r["sid"], r["hit"]["field"], r["hit"]["line"]) for r in named["rows"]] == \
+        [(V, "first_prompt", "Plan the voice work")]
+    picked = t.env_json("--find", "zebra")
+    assert [(r["id"], r["hit"]["line"], r["real"]) for r in picked["rows"]] == [(S, "a zebra in the plan", True)]
+    assert picked["search"]["hits"] == 1

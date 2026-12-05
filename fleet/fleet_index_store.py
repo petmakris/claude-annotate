@@ -13,7 +13,9 @@ import os
 import re
 import sqlite3
 import time
+import unicodedata
 
+import fleet_index_view
 import fleet_work
 
 SCHEMA_VERSION = 1
@@ -30,12 +32,18 @@ WHERE = ("tmux", "window", "bg", "phone", "none")
 
 # text fields of a row and their limits (section 2.1)
 LIMITS = {"name": 200, "first_prompt": 300, "last_prompt": 200, "last_answer": 200, "description": 2000,
-          "rc_name": 200, "end_reason": 64, "account": 64, "cwd": 4096}
+          "rc_name": 200, "end_reason": 64, "account": 64, "cwd": 4096, "entrypoint": 32, "short_title": 80}
 FIELDS = ("sid", "conversation", "name", "name_source", "kind", "env", "machine", "cwd", "account", "owner",
           "owner_since", "epoch", "continues", "superseded_by", "first_prompt", "last_prompt", "last_answer", "topic",
-          "rc_name", "started", "updated", "ended", "end_reason", "description", "work")
+          "rc_name", "started", "updated", "ended", "end_reason", "description", "work", "short_title", "entrypoint",
+          "turns")
 JOURNAL_FIELDS = ("name", "name_source", "kind", "cwd", "account", "first_prompt", "last_prompt", "last_answer",
-                  "topic", "rc_name", "description", "end_reason", "work", "observed")
+                  "topic", "rc_name", "description", "end_reason", "work", "observed", "entrypoint")
+# columns added after the first schema: (name, SQL type), added to an older store when it is opened
+ADDED_COLUMNS = (("short_title", "TEXT"), ("entrypoint", "TEXT"), ("turns", "INTEGER"))
+TEXT_KINDS = ("chat", "voice")    # the kinds whose conversation text the hub keeps for search
+TEXT_MESSAGE_MAX = 8000           # characters of one message kept for search
+TEXT_SESSION_MAX = 4_000_000      # characters of one session kept for search
 OBSERVED_KEYS = ("live", "state", "where", "tmux", "pid", "observed_at")
 
 SCHEMA = """
@@ -50,7 +58,15 @@ CREATE INDEX IF NOT EXISTS sessions_conversation ON sessions(conversation);
 CREATE INDEX IF NOT EXISTS sessions_owner ON sessions(owner);
 CREATE TABLE IF NOT EXISTS journal_high (machine TEXT PRIMARY KEY, seq INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS journal_observed (sid TEXT PRIMARY KEY, writer TEXT NOT NULL, observed TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS text_state (sid TEXT PRIMARY KEY, machine TEXT NOT NULL, upto INTEGER NOT NULL,
+  chars INTEGER NOT NULL DEFAULT 0, updated REAL NOT NULL);
 """
+# `text` is the message folded (fold(): lower case, no accents in any script), which is what is matched; `said` is
+# the message as it was written, which a hit shows. SQLite's own remove_diacritics knows only Latin letters.
+FTS_SCHEMA = ("CREATE VIRTUAL TABLE IF NOT EXISTS session_text USING fts5(text, sid UNINDEXED, role UNINDEXED, "
+              "at UNINDEXED, said UNINDEXED, tokenize='unicode61 remove_diacritics 2')")
+PLAIN_TEXT_SCHEMA = ("CREATE TABLE IF NOT EXISTS session_text (text TEXT NOT NULL, sid TEXT NOT NULL, role TEXT, "
+                     "at REAL, said TEXT)")
 
 
 class Refused(Exception):
@@ -102,6 +118,18 @@ def connect(path):
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
+    have = {r[1] for r in con.execute("PRAGMA table_info(sessions)")}
+    for col, kind in ADDED_COLUMNS:
+        if col not in have:
+            try:
+                con.execute("ALTER TABLE sessions ADD COLUMN %s %s" % (col, kind))
+            except sqlite3.OperationalError:  # another process added it meanwhile
+                pass
+    try:
+        con.execute(FTS_SCHEMA)
+    except sqlite3.OperationalError:  # an SQLite without FTS5: a plain table, searched with LIKE
+        con.execute(PLAIN_TEXT_SCHEMA)
+    con.execute("CREATE INDEX IF NOT EXISTS session_text_state ON text_state(machine)")
     for suffix in ("", "-wal", "-shm"):
         _private_file(path + suffix)
     return con
@@ -244,13 +272,15 @@ def listed(con, row, now=None):
     out["key"] = "%s:%s" % (row["machine"], row["sid"])
     out["head"] = not row["superseded_by"]
     out["chain"] = chain_of(con, row["sid"]) if out["head"] else []
+    out.update(fleet_index_view.view(row))
     return out
 
 
 def list_rows(con, *, env="prod", chains="heads", kinds=None, machine=None, owner=None, q=None, limit=300,
-              now=None):
+              now=None, account=None, folder=None, hidden=True, sids=None):
     """Rows newest `updated` first. Dev rows only with env `all` or `dev:<sandbox>`; heads only unless chains is
-    `all`. Live rows always come, whatever the limit."""
+    `all`. Live rows always come, whatever the limit. `account` and `folder` (the folder or under it) narrow the
+    rows; `hidden=False` leaves out every row that is not a real chat (section 19); `sids` keeps only those."""
     where, args = [], []
     if env == "prod" or not env:
         where.append("env='prod'")
@@ -269,6 +299,19 @@ def list_rows(con, *, env="prod", chains="heads", kinds=None, machine=None, owne
     if owner:
         where.append("owner=?")
         args.append(owner)
+    if account:
+        where.append("account=?")
+        args.append(account)
+    if folder:
+        f = str(folder).rstrip("/") or "/"
+        where.append("(cwd=? OR substr(cwd, 1, ?)=?)")
+        args += [f, len(f.rstrip("/")) + 1, f.rstrip("/") + "/"]
+    if sids is not None:
+        sids = list(sids)
+        if not sids:
+            return []
+        where.append("sid IN (%s)" % ",".join("?" * len(sids)))
+        args += sids
     sql = "SELECT * FROM sessions" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY updated DESC, sid"
     rows = [_row_dict(r) for r in con.execute(sql, args)]
     if q:
@@ -278,6 +321,8 @@ def list_rows(con, *, env="prod", chains="heads", kinds=None, machine=None, owne
             text = " ".join(str(r.get(k) or "") for k in ("name", "last_prompt", "last_answer", "cwd")).lower()
             return all(w in text for w in words)
         rows = [r for r in rows if hit(r)]
+    if not hidden:
+        rows = [r for r in rows if fleet_index_view.hidden_by(r) is None]
     out = [listed(con, r, now) for r in rows]
     if limit is not None and len(out) > limit:
         out = out[:limit] + [r for r in out[limit:] if r["observed"].get("live")]
@@ -506,6 +551,8 @@ def _merge_fields(row, fields, event, writer, now):
     for k in ("cwd", "account", "last_prompt", "last_answer", "rc_name", "description"):
         if k in fields:
             row[k] = cut(fields[k], LIMITS[k]) if fields[k] is not None else None
+    if fields.get("entrypoint") and not row.get("entrypoint"):
+        row["entrypoint"] = cut(fields["entrypoint"], LIMITS["entrypoint"])
     if fields.get("first_prompt") and not row.get("first_prompt"):
         row["first_prompt"] = cut(fields["first_prompt"], LIMITS["first_prompt"])
     if "topic" in fields:
@@ -528,7 +575,7 @@ def _new_row(entry, now):
             "owner": entry["as"], "owner_since": now, "epoch": 1, "continues": None, "superseded_by": None,
             "first_prompt": None, "last_prompt": None, "last_answer": None, "topic": None, "rc_name": None,
             "started": now, "updated": now, "ended": None, "end_reason": None, "description": None,
-            "work": bool(f.get("work"))}
+            "work": bool(f.get("work")), "short_title": None, "entrypoint": None, "turns": None}
 
 
 def _keep_observed(con, sid, writer, obs):
@@ -560,8 +607,11 @@ def _apply_one(con, entry, now):
         return "stale-epoch", "epoch %d, the entry saw %d" % (row["epoch"], entry["epoch_seen"]), False
     if row["work"] and "name" in f and f.get("name_source") in fleet_work.PROMPT_NAME_SOURCES:
         return "work-refused", "a work row never holds a name taken from a prompt", False
+    was = row["kind"]
     _merge_fields(row, f, entry["event"], entry["as"], now)
     _write_row(con, row)
+    if was in TEXT_KINDS and row["kind"] not in TEXT_KINDS:
+        _drop_text(con, [sid])
     if f.get("observed"):
         _keep_observed(con, sid, entry["as"], f["observed"])
     return "applied", "", True
@@ -703,6 +753,7 @@ def delete_conversation(con, sid):
         sids = [r["sid"] for r in rows]
         con.executemany("DELETE FROM sessions WHERE sid=?", [(s,) for s in sids])
         con.executemany("DELETE FROM journal_observed WHERE sid=?", [(s,) for s in sids])
+        _drop_text(con, sids)
     return sids
 
 
@@ -736,9 +787,15 @@ def _normal_row(row, now):
     for k, n in LIMITS.items():
         if k != "name" and out.get(k) is not None:
             out[k] = cut(out[k], n)
+    if out["turns"] is not None:
+        try:
+            out["turns"] = max(0, int(out["turns"]))
+        except (TypeError, ValueError):
+            out["turns"] = None
     if out["work"]:
         for k in fleet_work.FORBIDDEN:
             out[k] = None
+        out["short_title"] = None
         if out["name_source"] in fleet_work.PROMPT_NAME_SOURCES:
             out["name"], out["name_source"] = "", ""
     return out
@@ -756,7 +813,7 @@ def merge_same_epoch(cur, row, *, origin):
     for k in FIELDS:
         if k in ("owner", "epoch", "work") or filled.get(k) not in (None, "") or new.get(k) in (None, ""):
             continue
-        if filled["work"] and (k in fleet_work.FORBIDDEN or (k in ("name", "name_source")
+        if filled["work"] and (k in fleet_work.FORBIDDEN or k == "short_title" or (k in ("name", "name_source")
                                                              and new["name_source"] in fleet_work.PROMPT_NAME_SOURCES)):
             continue
         filled[k] = new[k]
@@ -836,3 +893,275 @@ def rebuild(con, dumps, *, now=None, dry_run=False):
                 _set_high(con, m, acked)
     report["written"] = len(written)
     return report
+
+
+# ---------------------------------------------------------------- search and titles (section 19)
+
+def _fts(con):
+    r = con.execute("SELECT sql FROM sqlite_master WHERE name='session_text'").fetchone()
+    return bool(r and "fts5" in (r[0] or "").lower())
+
+
+def _drop_text(con, sids):
+    sids = [s for s in sids if s]
+    if not sids:
+        return
+    con.executemany("DELETE FROM session_text WHERE sid=?", [(s,) for s in sids])
+    con.executemany("DELETE FROM text_state WHERE sid=?", [(s,) for s in sids])
+
+
+def text_upto(con, sid):
+    """The transcript offset up to which the hub holds the session's text (0 when it holds none)."""
+    r = con.execute("SELECT upto FROM text_state WHERE sid=?", (sid,)).fetchone()
+    return int(r[0]) if r else 0
+
+
+def _masked(row):
+    out = dict(row)
+    for k in fleet_work.FORBIDDEN:
+        out[k] = None
+    out["short_title"] = None
+    if out.get("name_source") not in fleet_work.NAME_SOURCES_NOT_FROM_PROMPT:
+        out["name"], out["name_source"] = "", ""
+    out["work"] = True
+    return out
+
+
+def mask_rows(con, sids):
+    """Make rows work rows: every word section 7.2 removes, the made title and the kept text go. The writing
+    machine says a session is work (its rule changed, or it learnt a fact it lacked); a row never stops being work
+    this way. -> the sids that changed."""
+    changed = []
+    with _Tx(con):
+        for sid in sids:
+            row = get_row(con, sid)
+            if row is None:
+                continue
+            new = _masked(row)
+            if new != row or text_upto(con, sid):
+                _write_row(con, new)
+                _drop_text(con, [sid])
+                changed.append(sid)
+    if changed:
+        _log(con, "masked as work: %s" % ", ".join(changed))
+    return changed
+
+
+def _clean_message(m):
+    if not isinstance(m, dict) or m.get("role") not in ("user", "assistant"):
+        return None
+    text = m.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return None
+    at = m.get("at")
+    at = float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else None
+    return {"role": m["role"], "text": text[:TEXT_MESSAGE_MAX], "at": at}
+
+
+def apply_text(con, machine, items, *, now=None):
+    """Facts and conversation text a machine read from its own transcripts (`text_batch`, section 19.3).
+
+    Facts (`entrypoint`, `turns`, `work`) are taken from the machine that holds the transcript (`row.machine`),
+    whoever owns the row: they describe the file, not the right to work in it. `work: true` masks the row
+    (mask_rows); nothing turns a row back from work. Text is kept only for a row that is not work and of a kind in
+    TEXT_KINDS, appended when its `offset` is where the hub's copy ends (`need` answers where that is), or put in
+    whole with `replace`. -> {"results": [{"sid", "outcome", "need"?}]}"""
+    now = time.time() if now is None else now
+    results, to_mask = [], []
+    for item in items if isinstance(items, list) else []:
+        sid = item.get("sid") if isinstance(item, dict) else None
+        if not isinstance(sid, str) or not SID_RE.match(sid):
+            results.append({"sid": sid, "outcome": "invalid"})
+            continue
+        res = {"sid": sid, "outcome": "applied"}
+        with _Tx(con):
+            row = get_row(con, sid)
+            if row is None:
+                results.append({"sid": sid, "outcome": "no-session"})
+                continue
+            if row["machine"] != machine:
+                results.append({"sid": sid, "outcome": "not-machine"})
+                continue
+            facts = item.get("facts") if isinstance(item.get("facts"), dict) else {}
+            if facts.get("work") is True and not row["work"]:
+                to_mask.append(sid)
+            changed = dict(row)
+            ep = facts.get("entrypoint")
+            if isinstance(ep, str) and ep and len(ep) <= LIMITS["entrypoint"]:
+                changed["entrypoint"] = ep
+            turns = facts.get("turns")
+            if isinstance(turns, int) and not isinstance(turns, bool) and turns >= 0:
+                changed["turns"] = turns
+            if changed != row:
+                _write_row(con, changed)
+            text = item.get("text") if isinstance(item.get("text"), dict) else None
+            if text is not None:
+                if row["work"] or facts.get("work") is True:
+                    _drop_text(con, [sid])
+                    res["outcome"] = "work-refused"
+                elif row["kind"] not in TEXT_KINDS:
+                    _drop_text(con, [sid])
+                    res["outcome"] = "kind"
+                else:
+                    have = text_upto(con, sid)
+                    start, end = text.get("offset"), text.get("end")
+                    ok = all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in (start, end))
+                    if not ok or end < start:
+                        res["outcome"] = "invalid"
+                    elif text.get("replace") is True or start == have:
+                        if text.get("replace") is True:
+                            _drop_text(con, [sid])
+                            have = 0
+                        r = con.execute("SELECT chars FROM text_state WHERE sid=?", (sid,)).fetchone()
+                        chars = int(r[0]) if r else 0
+                        rows = []
+                        for m in text.get("messages") or []:
+                            m = _clean_message(m)
+                            if m and chars + len(m["text"]) <= TEXT_SESSION_MAX:
+                                chars += len(m["text"])
+                                rows.append((fold(m["text"]), sid, m["role"], m["at"], m["text"]))
+                        con.executemany("INSERT INTO session_text(text, sid, role, at, said) VALUES (?,?,?,?,?)",
+                                        rows)
+                        con.execute("INSERT INTO text_state(sid, machine, upto, chars, updated) VALUES (?,?,?,?,?) "
+                                    "ON CONFLICT(sid) DO UPDATE SET machine=excluded.machine, upto=excluded.upto, "
+                                    "chars=excluded.chars, updated=excluded.updated", (sid, machine, end, chars, now))
+                    else:
+                        res = {"sid": sid, "outcome": "need", "need": have}
+        results.append(res)
+    if to_mask:
+        mask_rows(con, to_mask)
+    return {"results": results}
+
+
+def machine_rows(con, machine):
+    """{sid: {kind, work}} of the rows whose transcript is on `machine`: what a full text sync needs to know."""
+    return {r[0]: {"kind": r[1], "work": bool(r[2])}
+            for r in con.execute("SELECT sid, kind, work FROM sessions WHERE machine=?", (machine,))}
+
+
+def fold(text):
+    """Text as search compares it: lower case, every accent gone (any script: ό is ο, é is e), final ς as σ."""
+    t = unicodedata.normalize("NFD", str(text or "").lower())
+    return "".join(c for c in t if not unicodedata.combining(c)).replace("ς", "σ")
+
+
+def words_of(q):
+    """The words of a search, folded, each with at least one letter or digit."""
+    return [w for w in fold(q).split() if any(c.isalnum() for c in w)][:12]
+
+
+def _fts_term(word):
+    return '"%s"*' % word.replace('"', '""')
+
+
+def _text_sids(con, word):
+    if _fts(con):
+        sql = "SELECT DISTINCT sid FROM session_text WHERE session_text MATCH ?"
+        try:
+            return {r[0] for r in con.execute(sql, (_fts_term(word),))}
+        except sqlite3.OperationalError:
+            return set()
+    return {r[0] for r in con.execute("SELECT DISTINCT sid FROM session_text WHERE text LIKE ?",
+                                      ("%" + word + "%",))}
+
+
+META = ("name", "short_title", "first_prompt", "last_prompt", "last_answer", "description", "cwd")
+
+
+def hit_line(text, words, width=160):
+    """The line of `text` that holds the most of `words` (case-blind), cut to about `width` characters round the
+    first of them."""
+    best, score = "", -1
+    for line in str(text or "").splitlines() or [""]:
+        low = fold(line)
+        n = sum(1 for w in words if w in low)
+        if n > score:
+            best, score = line, n
+            if n == len(words):
+                break
+    line = " ".join(best.split())
+    if len(line) <= width:
+        return line
+    low = fold(line)
+    at = min([low.find(w) for w in words if w in low] or [0])
+    start = max(0, at - width // 3)
+    out = line[start:start + width]
+    return ("…" if start else "") + out.strip() + ("…" if start + width < len(line) else "")
+
+
+def search(con, q, *, sids=None, limit=200):
+    """The sessions whose every word of `q` is in what was said (the kept text) or in their row (name, made title,
+    prompts, last answer, description, folder); a word matches a word that starts with it. -> {sid: hit}, a hit
+    `{line, role, at, field, n}`: the line that shows it (from the first user message that holds the most words,
+    else an assistant one, else the row's field), and how many messages hold a word."""
+    words = words_of(q)
+    if not words:
+        return {}
+    meta = {}
+    sql = "SELECT sid, %s FROM sessions" % ", ".join(META)
+    for r in con.execute(sql):
+        meta[r["sid"]] = fold(" ".join(str(r[k] or "") for k in META))
+    found = None
+    for w in words:
+        said = _text_sids(con, w)
+        hit = said | {s for s, t in meta.items() if w in t}
+        found = hit if found is None else found & hit
+        if not found:
+            return {}
+    if sids is not None:
+        found &= set(sids)
+    out = {}
+    for sid in found:
+        msgs = []
+        if _fts(con):
+            try:
+                msgs = con.execute("SELECT role, at, text, said FROM session_text WHERE session_text MATCH ? "
+                                   "AND sid=?", (" OR ".join(_fts_term(w) for w in words), sid)).fetchall()
+            except sqlite3.OperationalError:
+                msgs = []
+        else:
+            msgs = [m for m in con.execute("SELECT role, at, text, said FROM session_text WHERE sid=?", (sid,))
+                    if any(w in m[2] for w in words)]
+        if msgs:
+            def rank(m):
+                return (-sum(1 for w in words if w in m[2]), 0 if m[0] == "user" else 1, m[1] or 0)
+            best = min(msgs, key=rank)
+            out[sid] = {"line": hit_line(best[3] or best[2], words), "role": best[0], "at": best[1],
+                        "field": "said", "n": len(msgs)}
+            continue
+        row = get_row(con, sid)
+        field = max(META, key=lambda k: sum(1 for w in words if w in fold(row.get(k))))
+        out[sid] = {"line": hit_line(row.get(field) or "", words), "role": None, "at": None, "field": field, "n": 0}
+    if limit and len(out) > limit:
+        keep = sorted(out, key=lambda s: -(get_row(con, s) or {}).get("updated", 0))[:limit]
+        out = {s: out[s] for s in keep}
+    return out
+
+
+def titles_due(con, limit=20):
+    """Rows whose name is a sentence and that have no made title yet, newest first: real chats, not work, with a
+    first prompt to make it from."""
+    out = []
+    for r in con.execute("SELECT * FROM sessions WHERE short_title IS NULL AND work=0 AND first_prompt IS NOT NULL "
+                         "AND kind='chat' ORDER BY updated DESC"):
+        row = _row_dict(r)
+        if fleet_index_view.hidden_by(row) is None and (fleet_index_view.is_sentence(row) or not row["name"]):
+            out.append(row)
+            if len(out) >= limit:
+                break
+    return out
+
+
+def set_titles(con, titles):
+    """Store made titles ({sid: title}) once: a row that has one keeps it. -> the sids written."""
+    done = []
+    with _Tx(con):
+        for sid, title in (titles or {}).items():
+            title = cut(title or "", LIMITS["short_title"])
+            if not title:
+                continue
+            cur = con.execute("UPDATE sessions SET short_title=? WHERE sid=? AND short_title IS NULL AND work=0",
+                              (title, sid))
+            if cur.rowcount:
+                done.append(sid)
+    return done

@@ -30,7 +30,7 @@ import time
 KEY_RE = re.compile(r"^[a-z0-9-]+:[0-9a-f-]{8,36}$")
 ID_RE = re.compile(r"^[0-9a-f-]{8,36}$")
 WORKER_PREFIXES = ("job:", "dashboard-worker")
-JOB_FOLDERS = ("*/tmp/*", "/tmp/*", "*/.local/state/lungo/*", "*/lomem-checkouts/*", "*/.scratch/*")
+JOB_FOLDERS = ("*/tmp/*", "/tmp/*", "*/.local/state/lungo/*", "*/lomem-checkouts/*", "*/.scratch/*", "*/.fleet-canary/*")
 KINDS = ("chat", "job", "worker")
 RECENT = 14 * 86400   # an unnamed chat older than this is left out of the default view
 LIMIT = 300           # rows per machine, newest first; live rows always come
@@ -283,7 +283,13 @@ def from_index(r, machines, me, member=None):
             "free": bool(member and member.get("free")), "started": r.get("started"),
             "last_seen": r.get("updated"), "ended": r.get("ended"), "end_reason": r.get("end_reason") or "",
             "live_on": [r["machine"]] if live else [], "copies": [], "stale": m.get("reachable", True) is False,
-            "as_of": o.get("observed_at") or m.get("as_of"), "masked": masked, "registry": r.get("owner")}
+            "as_of": o.get("observed_at") or m.get("as_of"), "masked": masked, "registry": r.get("owner"),
+            "account": r.get("account"), "first_ask": r.get("first_prompt") or "",
+            "last_ask": r.get("last_prompt") or "", "last_answer": r.get("last_answer") or "",
+            "title": r.get("title") or r.get("name") or "", "title_was": r.get("title_was") or "",
+            "day": r.get("day") or "", "time": r.get("time") or "", "real": r.get("real", True),
+            "hidden_by": r.get("hidden_by"), "hidden_why": r.get("hidden_why"), "fold": r.get("fold") or "",
+            "hit": r.get("hit")}
 
 
 # ---------------------------------------------------------------- the plan

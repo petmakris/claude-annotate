@@ -23,6 +23,7 @@ class Rules:
         self.own_profiles = os.path.expanduser(own_profiles) if own_profiles else None
         self.home = os.path.normpath(home or os.path.expanduser("~"))
         self.fail_closed = fail_closed
+        self._owners = None  # {accountUuid: config folder}, read once when a transcript names its account
 
     def __repr__(self):
         return "Rules(accounts=%r, profile_paths=%r, own_profiles=%r, fail_closed=%r)" % (
@@ -115,9 +116,84 @@ def _work_folder(folder, rules):
     return any(os.path.isfile(os.path.join(p, "claude", "profiles", name + ".args")) for p in rules.profile_paths)
 
 
+SCAN_LINES = 40  # the `session-owner` record is among a transcript's first records
+
+
+def transcript_account_uuid(transcript):
+    """The `accountUuid` of the transcript's `session-owner` record (the Claude account the session ran on), or
+    None when the transcript has none in its first records."""
+    if not transcript:
+        return None
+    try:
+        with open(transcript, "rb") as f:
+            for i, line in enumerate(f):
+                if i >= SCAN_LINES:
+                    break
+                if b'"session-owner"' not in line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(rec, dict) and rec.get("type") == "session-owner":
+                    uuid = rec.get("accountUuid")
+                    return uuid if isinstance(uuid, str) and uuid else None
+    except OSError:
+        return None
+    return None
+
+
+def config_dirs_by_account(home):
+    """{accountUuid: config folder} of this machine's Claude config folders, read from each folder's `.claude.json`
+    (`~/.claude.json` for `~/.claude`). Two config folders can share one transcript folder through a link, so a
+    transcript's own path does not say which account wrote it; its `session-owner` record does."""
+    out = {}
+    cands = [(os.path.join(home, ".claude"), os.path.join(home, ".claude.json"))]
+    try:
+        names = sorted(os.listdir(home))
+    except OSError:
+        names = []
+    for n in names:
+        if n.startswith(".claude-") and os.path.isdir(os.path.join(home, n)):
+            cands.append((os.path.join(home, n), os.path.join(home, n, ".claude.json")))
+    for cfg, path in cands:
+        try:
+            with open(path) as f:
+                acct = (json.load(f) or {}).get("oauthAccount") or {}
+        except (OSError, ValueError, AttributeError):
+            continue
+        uuid = acct.get("accountUuid") if isinstance(acct, dict) else None
+        if isinstance(uuid, str) and uuid and uuid not in out:
+            out[uuid] = os.path.normpath(cfg)
+    return out
+
+
+def owner_config_dir(transcript, rules):
+    """The config folder of the account that wrote the transcript, by its `session-owner` record, or None when the
+    record is missing or names an account no config folder here holds."""
+    uuid = transcript_account_uuid(transcript)
+    if not uuid:
+        return None
+    if rules._owners is None:
+        rules._owners = config_dirs_by_account(rules.home)
+    return rules._owners.get(uuid)
+
+
+def parent_job_id(folder):
+    """The id prefix of the session whose background job runs in `folder` (`<config>/jobs/<id8>/...`), or None."""
+    parts = os.path.normpath(folder or "").split(os.sep)
+    for i in range(len(parts) - 2):
+        if parts[i].startswith(".claude") and parts[i + 1] == "jobs" and len(parts[i + 2]) == 8 \
+                and all(c in "0123456789abcdef" for c in parts[i + 2]):
+            return parts[i + 2]
+    return None
+
+
 def is_work(folder, transcript, rules):
-    """True for a work session: a transcript under a config folder no listed account has, a folder under a path
-    profile, or a folder whose launch profile only a path profile holds. A rule that raises says work."""
+    """True for a work session: a transcript under a config folder no listed account has, a transcript whose
+    `session-owner` account is one no listed account folder holds (a config folder that links its transcripts to
+    another's), a folder under a path profile, or a folder whose launch profile only a path profile holds. A rule
+    that raises says work."""
     try:
         if rules.fail_closed:
             return True
@@ -125,6 +201,9 @@ def is_work(folder, transcript, rules):
             return False  # no work.json and no env repo: nothing is work
         cfg = config_dir_of(transcript)
         if cfg is not None and account_of(cfg, rules) is None:
+            return True
+        owner = owner_config_dir(transcript, rules)
+        if owner is not None and account_of(owner, rules) is None:
             return True
         return bool(folder) and _work_folder(folder, rules)
     except Exception:  # noqa: B902 - a session that cannot be judged never leaves its machine whole

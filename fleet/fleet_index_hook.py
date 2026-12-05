@@ -87,6 +87,23 @@ def note_readable(fleet_home, sid, transcript):
     return reason
 
 
+def parent_is_work(fleet_home, folder):
+    """Whether `folder` is a background job's folder (`<config>/jobs/<id8>/...`) of a session this machine's cache
+    holds as work: such a job does the work session's work, so its words stay here too."""
+    pid = fleet_work.parent_job_id(folder)
+    if not pid:
+        return False
+    import glob
+    for path in glob.glob(os.path.join(cache.cache_dir(fleet_home), pid + "*.json")):
+        try:
+            with open(path) as f:
+                if json.load(f).get("work"):
+                    return True
+        except (OSError, ValueError, AttributeError):
+            continue
+    return False
+
+
 def entry_for(hook, *, environ, fleet_home, machine, rules, now=None):
     """{sid, event, fields, epoch_seen} for one hook input, masked when the session is work; None for an event the
     index does not record."""
@@ -132,7 +149,12 @@ def entry_for(hook, *, environ, fleet_home, machine, rules, now=None):
         fields["end_reason"] = parse.cut(hook.get("reason") or "other", 64)
     live, state = OBSERVED[event]
     fields["observed"] = {"live": live, "state": state, "observed_at": now}
-    work = fleet_work.is_work(cwd, transcript, rules)
+    entry = environ.get("CLAUDE_CODE_ENTRYPOINT")
+    if entry and len(entry) <= store.LIMITS["entrypoint"]:
+        fields["entrypoint"] = entry
+    # With no transcript yet, the config folder in use stands for it: a folder no listed account has is work.
+    judged = transcript or os.path.join(cfg, "projects", "-", sid + ".jsonl")
+    work = fleet_work.is_work(cwd, judged, rules) or parent_is_work(fleet_home, cwd)
     fields["work"] = bool(work)
     if work:
         fields = fleet_work.mask_fields(fields)

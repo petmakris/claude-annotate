@@ -55,6 +55,11 @@ def _parse():
     return fleet_index_parse
 
 
+def _view():
+    import fleet_index_view
+    return fleet_index_view
+
+
 def index_dir():
     d = os.path.join(_fleet().private_home(), "index")
     os.makedirs(d, mode=0o700, exist_ok=True)
@@ -109,17 +114,29 @@ def parse_query(raw=None):
         limit = int(one("limit", LIMIT))
     except (TypeError, ValueError):
         raise ValueError("limit takes a number")
+    find = one("find")
+    find = " ".join(str(find).split())[:500] if find else None
+    hidden = raw.get("hidden")
+    hidden = hidden[0] if isinstance(hidden, (list, tuple)) and hidden else hidden
+    if hidden is None or hidden == "":
+        hidden = "0" if find else "1"
+    if isinstance(hidden, bool):
+        hidden = "1" if hidden else "0"
+    if str(hidden) not in ("0", "1"):
+        raise ValueError("hidden takes 0 (real chats only) or 1 (every row)")
     return {"env": env, "chains": chains, "kind": kinds, "machine": one("machine"), "owner": one("owner"),
-            "q": one("q"), "limit": max(0, limit)}
+            "q": one("q"), "limit": max(0, limit), "find": find, "account": one("account"),
+            "folder": one("folder"), "hidden": str(hidden) == "1"}
 
 
 def query_args(query):
     out = ["--env", query["env"], "--chains", query["chains"], "--limit", str(query["limit"])]
     if query["kind"]:
         out += ["--kind", ",".join(query["kind"])]
-    for key in ("machine", "owner", "q"):
-        if query[key]:
+    for key in ("machine", "owner", "q", "find", "account", "folder"):
+        if query.get(key):
             out += ["--" + key, str(query[key])]
+    out += ["--hidden", "1" if query.get("hidden", True) else "0"]
     return out
 
 
@@ -136,9 +153,23 @@ def matches(row, query):
         return False
     if query["owner"] and row.get("owner") != query["owner"]:
         return False
-    if query["q"]:
-        text = " ".join(str(row.get(k) or "") for k in ("name", "last_prompt", "last_answer", "cwd")).lower()
-        return all(w in text for w in query["q"].lower().split())
+    if query.get("account") and row.get("account") != query["account"]:
+        return False
+    if query.get("folder"):
+        f = str(query["folder"]).rstrip("/")
+        cwd = str(row.get("cwd") or "")
+        if not (cwd == f or cwd.startswith(f + "/")):
+            return False
+    if not query.get("hidden", True) and _view().hidden_by(row) is not None:
+        return False
+    for words, keys in ((query["q"], ("name", "last_prompt", "last_answer", "cwd")),
+                        (query.get("find"), ("name", "short_title", "first_prompt", "last_prompt", "last_answer",
+                                             "description", "cwd"))):
+        if words:
+            fold = _cli().store.fold
+            text = fold(" ".join(str(row.get(k) or "") for k in keys))
+            if not all(w in text for w in fold(words).split()):
+                return False
     return True
 
 
@@ -310,10 +341,67 @@ def _hub_rows(query):
         return _cli().hub_rows(query)
 
 
+SEARCH_TIMEOUT = 15   # a machine's search of the sessions whose words stay on it
+
+
+def _search_machine(machine, text):
+    """One machine's search of its own sessions whose words stay there (section 19.4): in process for this
+    machine, else `fleet session _search-local` over ssh. -> (reply or None, reason it failed or "")."""
+    f, cli = _fleet(), _cli()
+    try:
+        if machine == f.self_machine():
+            return _text().search_local(f.fleet_home(), text), ""
+        code, out, err = cli.run_on(machine, ["_search-local"], stdin=json.dumps({"q": text}),
+                                    timeout=SEARCH_TIMEOUT)
+        if code != 0:
+            return None, ((err or "").strip().splitlines() or ["exit %d" % code])[-1]
+        reply = cli._json_end(out)
+        return (reply, "") if isinstance(reply, dict) and isinstance(reply.get("hits"), list) else (None, "no answer")
+    except cli.Unreachable as e:
+        return None, str(e) or "no answer"
+
+
+def _text():
+    import fleet_index_text
+    return fleet_index_text
+
+
+def _searched(query, every):
+    """{sid: hit} for the query's `find`: the hub's own index (the kept text and every row), merged with each
+    machine's search of the sessions whose words stay on it. A machine's hit counts only for a row the index says
+    is on that machine. -> (hits, the reply's `search` entry)."""
+    f, cli = _fleet(), _cli()
+    with HUB_LOCK:
+        hits = cli.store.search(cli.open_hub(), query["find"], limit=None)
+    machines = [f.self_machine()] + sorted(set(f.other_machines()) - set(f.satellites()))
+    on = {}
+    for r in every:
+        on.setdefault(r["machine"], set()).add(r["sid"])
+    report = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(machines))) as ex:
+        def one(m):
+            with f.db_scope():
+                return _search_machine(m, query["find"])
+        for m, (reply, why) in zip(machines, ex.map(one, machines)):
+            report[m] = {"searched": reply.get("searched", 0) if reply else 0,
+                         "complete": bool(reply and reply.get("complete")), "reason": why}
+            for h in (reply or {}).get("hits") or []:
+                if isinstance(h, dict) and h.get("sid") in on.get(m, ()):
+                    hits[h["sid"]] = {"line": str(h.get("line") or "")[:400], "role": h.get("role"),
+                                      "at": h.get("at"), "field": "said", "n": h.get("n") or 1, "local": True}
+    return hits, {"q": query["find"], "words": cli.store.words_of(query["find"]), "machines": report}
+
+
 def _hub_envelope(query, fresh):
     f = _fleet()
-    every = _hub_rows(dict(query, env="all", chains="all", kind=None, machine=None, owner=None, q=None, limit=EVERY))
-    wanted = {r["sid"] for r in _hub_rows(dict(query, limit=EVERY))}
+    every = _hub_rows(dict(query, env="all", chains="all", kind=None, machine=None, owner=None, q=None, limit=EVERY,
+                           find=None, account=None, folder=None, hidden=True))
+    hits, search = (None, None)
+    if query.get("find"):
+        hits, search = _searched(query, every)
+    wanted = {r["sid"] for r in _hub_rows(dict(query, limit=EVERY, find=None))}
+    if hits is not None:
+        wanted &= set(hits)
     seen = observe_all(fresh)
     now = time.time()
     machines = {}
@@ -325,15 +413,25 @@ def _hub_envelope(query, fresh):
     for r in every:
         if r["sid"] in wanted:
             reply = (seen.get(r["machine"]) or (None,))[0]
-            rows.append(_listed(r, every, observed_for(r, reply, r.get("observed"), now)))
+            row = _listed(r, every, observed_for(r, reply, r.get("observed"), now))
+            if hits is not None:
+                row["hit"] = hits[r["sid"]]
+            rows.append(row)
     rows = _order(rows, query["limit"])
     in_env = [r for r in every if query["env"] == "all" or (r.get("env") or "prod") == query["env"]]
     counts = {"rows": len(rows),
               "hidden_dev": 0 if query["env"] != "prod" else sum(
                   1 for r in every if str(r.get("env")).startswith("dev:") and not r.get("superseded_by")),
               "superseded": sum(1 for r in in_env if r.get("superseded_by")) if query["chains"] == "heads" else 0}
-    return {"v": 1, "index": "up", "hub": f.hub_name(), "as_of": now, "machines": machines, "counts": counts,
-            "rows": rows}
+    out = {"v": 1, "index": "up", "hub": f.hub_name(), "as_of": now, "machines": machines, "counts": counts,
+           "rows": rows}
+    if search is not None:
+        search["hits"] = len(rows)
+        out["search"] = search
+    if not query.get("hidden", True):
+        counts["hidden"] = sum(1 for r in every if r["sid"] not in wanted and not r.get("superseded_by")
+                               and (r.get("env") or "prod") == "prod" and _view().hidden_by(r) is not None)
+    return out
 
 
 def _own_rows():

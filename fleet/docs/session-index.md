@@ -66,7 +66,10 @@ ISO 8601 text.
 | `ended` | time or null | journal, chain | When the session ended. Null while it may still run. |
 | `end_reason` | text or null | journal, chain | Claude's SessionEnd reason, or `handover`, `sandbox-down`, `host-stopped`. |
 | `description` | text or null, at most 2,000 | journal (`describe`) | The short description search reads. Null on a work row. |
-| `work` | boolean | first entry | True for a work session. Never changes once set. |
+| `work` | boolean | first entry, text facts | True for a work session. Never turns back to false (section 19.3). |
+| `short_title` | text or null, at most 80 | the hub's titler | The short title the hub made once for a row whose name is a sentence (section 19.2). Null on a work row. |
+| `entrypoint` | text or null, at most 32 | journal, text facts | How Claude Code says the session was started: `cli`, `claude-desktop`, `sdk-cli`, `sdk-ts`, `sdk-py`. |
+| `turns` | integer or null | text facts | The prompts in the transcript, counted by the transcript's machine. Null until counted. |
 
 Text is cut like the registry cuts it: runs of white space become one space, and a text longer than its limit is
 cut to the limit less one character, plus `…`.
@@ -238,8 +241,8 @@ it as let go and calls the hub with `--release gone`. The take then runs as any 
   (Stop), `end` (SessionEnd), `observe` (observed facts only) or `describe` (a new description).
 - `at`: the writer's clock, for display only. Never used for order.
 - `fields`: only the keys of `journal_fields` in the schema: `name`, `name_source`, `kind`, `cwd`, `account`,
-  `first_prompt`, `last_prompt`, `last_answer`, `topic`, `rc_name`, `description`, `end_reason`, `work` and
-  `observed`. `owner`, `epoch`, `owner_since`, `env`, `machine`, `continues`, `superseded_by` and `conversation`
+  `first_prompt`, `last_prompt`, `last_answer`, `topic`, `rc_name`, `description`, `end_reason`, `work`,
+  `observed` and `entrypoint` (set once: the first value the hub gets stays). `owner`, `epoch`, `owner_since`, `env`, `machine`, `continues`, `superseded_by` and `conversation`
   can never be in an entry.
 
 ### 5.2 How the hub applies entries
@@ -421,7 +424,9 @@ surface merges rows itself.
 
 Query: `env` (`prod` by default, `all`, or `dev:<sandbox>`), `chains` (`heads` by default, or `all`), `kind` (a
 comma list, `all` by default), `machine`, `owner`, `q` (case-blind words in `name`, `last_prompt`, `last_answer`
-and `cwd`), `limit` (300 by default), `fresh=1` (wait for a new observation).
+and `cwd`), `limit` (300 by default), `fresh=1` (wait for a new observation), and since section 19: `find`
+(words said anywhere in the conversation), `account`, `folder` (that folder or under it) and `hidden` (`1`: every
+row, the default without `find`; `0`: real chats only, the default with `find`).
 
 Reply (`sessions_reply`):
 
@@ -433,6 +438,9 @@ Reply (`sessions_reply`):
 ```
 
 - One row per sid. `key` is `<machine>:<sid>`, the form `fleet sessions open` and `@claude pick` take.
+- Every row carries the fields section 19.1 works out (`real`, `hidden_by`, `hidden_why`, `day`, `time`, `title`,
+  `title_was`, `fold`), and with `find` its `hit`. A reply with `find` carries `search`; one with `hidden=0`
+  counts the rows it left out in `counts.hidden`.
 - Rows are newest `updated` first. Live rows always come, whatever the limit.
 - `index` is `up` from the hub. Off the hub, `fleet session list --json` gives `down` when it served its last copy
   (section 10.4). The Claude Voice server's proxy gives `down` with the rows it has when the hub does not answer,
@@ -519,7 +527,12 @@ exit 3.
 |---|---|---|
 | `take SID --to O --expect-epoch N [--by W] [--release R] [--cwd D] --json` | Section 4. | env `take` |
 | `chain OLD NEW --by O --expect-epoch N --json` (fields on stdin) | Section 8. | Claude Voice (phase 2) |
-| `list --json [--env E] [--chains all] [--kind K] [--machine M] [--q Q] [--limit N] [--registry]` | The `GET /api/sessions` reply. `--registry` prints registry-shaped records instead, newest first. | env `list`, `@claude pick` |
+| `list --json [--env E] [--chains all] [--kind K] [--machine M] [--q Q] [--limit N] [--registry] [--find W] [--account A] [--folder F] [--hidden 0\|1]` | The `GET /api/sessions` reply. `--registry` prints registry-shaped records instead, newest first. | env `list`, `@claude pick` |
+| `search WORDS... --json [--account A] [--machine M] [--folder F] [--all] [--limit N]` | Section 19.4: the list of the sessions that said every word, each with its `hit`. `--all` also gives the rows that are not real chats. | by hand, tests |
+| `sync-text [--all] [--sid S]...` | Section 19.3: sends the hub the facts and new text of this machine's transcripts. | the hook's flush child, by hand |
+| `titles [--limit N] [--dry-run] [--quiet]` | On the hub: makes the titles that are due (section 19.2). | the hub after it takes new rows, by hand |
+| `mask SID... [--backups]` | On the hub: makes rows work rows (section 19.3); `--backups` masks, in every backup, the rows the store holds as work. | by hand |
+| `_search-local` (`{"q"}` on stdin) | Internal: this machine's search of the sessions whose words stay on it (section 19.4). | the hub's search |
 | `show SID --json` | One row with `observed`, `head` and `chain`. | env, tests |
 | `owner SID --json [--timeout S]` | `{"sid", "owner", "epoch", "head", "source": "hub" or "cache", "stale"}`. Asks the hub within `S` seconds (2 by default), writes the answer into the cache, else reads the cache. | env owner guard |
 | `tail SID --json [--turns N]` | env `tail`'s shape (section 12.1), read on the row's machine. A work row is read only on its own machine. | env `tail`, Claude Voice |
@@ -533,7 +546,7 @@ exit 3.
 | `rebuild [--dry-run]` | Section 11. | by hand |
 | `backup` | Section 11, by hand. | by hand |
 | `import [--dry-run] [--machine M]... [--backup-dir D]` | The importer (osidx-4-importer). | osenv-3-acceptance |
-| `_hub OP` (JSON on stdin) | Internal: runs a hub operation (`apply`, `take`, `chain`, `owner`, `list`, `show`, `rename`, `delete`, `end-host`, `high-seq`). | other machines over ssh |
+| `_hub OP` (JSON on stdin) | Internal: runs a hub operation (`apply`, `take`, `chain`, `owner`, `list`, `show`, `rename`, `delete`, `end-host`, `high-seq`, `text`, `machine-rows`). | other machines over ssh |
 | `_cache-put` (rows on stdin) | Internal: writes rows into this machine's cache. | take, env `_local put` |
 | `_cache-dump` | Internal: this machine's cache rows, work rows masked, and `acked_seq`. | rebuild |
 | `_import-dump` | Internal: this machine's registry files and `conversations`, work rows masked. | import |
@@ -547,7 +560,8 @@ All under `$FLEET_HOME/index/` (default `~/.claude/fleet/index/`), the folder 07
 
 | File | Machine | Holds |
 |---|---|---|
-| `hub.db` | hub | The index: tables `sessions` and `journal_high (machine PRIMARY KEY, seq)`. SQLite, WAL. |
+| `hub.db` | hub | The index: tables `sessions` and `journal_high (machine PRIMARY KEY, seq)`, and for search `session_text` (FTS5) and `text_state` (section 19.3). SQLite, WAL. |
+| `text.json` | every | `{sid: {offset, turns, entrypoint, size, cwd, skip}}`: how far each transcript was sent (section 19.3). |
 | `journal.jsonl`, `journal.state.json`, `journal.lock` | every | Section 5.3. |
 | `cache/<sid>.json` | every | One `cache_row` per session (below). |
 | `observed/<machine>.json` | hub | Section 10.3. |
@@ -890,3 +904,110 @@ Phase 3 (plan os3fleet, 26 November 2026) ended fleet's per-machine history as a
 - The old `seen/<machine>.json` session fan-out had already gone before phase 3 started; the observed cache
   (section 10.3) is the one stale-while-refresh store of sessions. `seen/tools-<machine>.json` is the Tools tab's
   own cache and is no session store.
+
+## 19. Finding old sessions (plan fleetfind, 5 December 2026)
+
+The picker (`@claude pick`) and the page's Sessions tab show the sessions by day, only real chats unless asked,
+with repeats folded and short titles; they search what was said; their preview says where a session left off.
+The hub gives them what they need. Nothing here is a second store: the facts are columns of `sessions`, the text is
+a table of `hub.db`, and what is worked out is worked out on every read.
+
+### 19.1 What each row says
+
+`fleet_index_view.view(row)` gives every listed row these fields. None is stored.
+
+| Field | Meaning |
+|---|---|
+| `real` | True when `hidden_by` is null. |
+| `hidden_by` | Null, or why the row is not a real chat, by the first rule that holds: `voice`, `job` or `worker` (its `kind`, section 2.4); `tool` (its `entrypoint` starts with `sdk`: `claude -p` or the Agent SDK started it); `empty` (`turns` is 0, or, while the turns are not counted, the row has no first prompt and no name). |
+| `hidden_why` | The same in words: "a Claude Voice topic", "a detached job", "a script's one-shot call", "started by a program, not typed in a terminal or the app", "no prompt". |
+| `day`, `time` | `YYYY-MM-DD` and `HH:MM` of `ended`, else `updated`, in the hub's local time. |
+| `title` | The name when it is one of its own (not a sentence); else the made title (`short_title`); else the sentence cut to 60. |
+| `title_was` | The sentence a made title stands for, else empty. |
+| `fold` | `<day>|<title, lower case, one space>`: rows with the same fold fold into one row with a count. |
+
+A name is a sentence when its source is `prompt` or `registry` (section 2.3), when it has more than 7 words, or
+when it ends with `…`. Whether a session is a real chat is decided from the facts the hub holds: its kind, how
+Claude Code says it was started (`entrypoint`), and whether anybody asked anything (`turns`). No list of prompt
+texts decides it. A dashboard or Lungo worker is a `job` (a detached job, section 2.4) or a `worker` (a
+`dashboard-worker` name, a `claude -p` call): never real. `fleet canary` runs in `.fleet-canary/` and is a `job`
+(`JOB_FOLDERS`).
+
+The picker's shape (`fleet sessions --json`, `fleet_sessions.from_index`) carries the same: `account`,
+`first_ask`, `last_ask`, `last_answer`, `title`, `title_was`, `day`, `time`, `real`, `hidden_by`, `hidden_why`,
+`fold` and `hit`, beside every field it had. `--find`, `--account`, `--folder` and `--hidden 0|1` go to the hub's
+list as the query keys of section 10.1; with `--find` every kind and age is looked at, and `hidden` says which
+rows count.
+
+### 19.2 Made titles
+
+- The hub makes a title once for a real chat whose name is a sentence or that has no name, from its first prompt
+  (`store.titles_due`), and stores it in `short_title` (`store.set_titles`: a row that has one keeps it). A work
+  row gets none: the hub does not hold its prompt.
+- `fleet session titles` makes them, 20 to one headless `claude -p --tools ""` call (`fleet_history.headless`,
+  model `FLEET_TITLE_MODEL`, haiku by default), no tools since the prompt holds text that may carry instructions.
+- After the hub takes a journal batch or a text batch that changed a row, it starts `titles --quiet` in a detached
+  child when a title is due (`titles_soon`), one at a time (`titles.lock`). There is no timer. Off inside pytest
+  and with `FLEET_TITLES=0`.
+
+### 19.3 The text the hub keeps
+
+- What is kept: each prompt a person typed and each text Claude answered (no tool output, no side threads), at most
+  8,000 characters a message and 4,000,000 a session, only for a row of kind `chat` or `voice` that is not work.
+- `session_text` is an FTS5 table (`text` is the message folded: lower case, no accents in any script, final ς as σ;
+  `said` is the message as written; `sid`, `role`, `at`). `text_state` holds per sid the transcript offset the copy
+  reaches (`upto`) and its size in characters. An SQLite without FTS5 gets a plain table searched with `LIKE`.
+- Who sends it: the machine that holds the transcript, from its own transcripts (`fleet_index_text.sync`), as a
+  `text_batch` through the hub operation `text`. The hook's flush child sends the sessions of the Stop and
+  SessionEnd entries it just flushed. `fleet session sync-text --all` sends every transcript, after asking the hub
+  which rows are on this machine (`machine-rows`), so a transcript of no row, a job's or a worker's, is not read.
+- How it grows: `text.json` says how far each transcript was sent. An item carries the messages from that offset to
+  the end of the last whole line. The hub appends them when the offset is where its copy ends, else answers `need`;
+  the next sync then sends the whole conversation again with `replace`.
+- Facts ride along: `entrypoint`, `turns` and `work: true`. The hub takes them only from the row's `machine`, whoever
+  owns the row, since they describe the file. `work: true` masks the row (`store.mask_rows`: the fields of section
+  7.2, the made title and the kept text go). Nothing turns a row back from work.
+- Whose words stay on their machine (`fleet_index_text.stays_here`): a session the cache holds as work, one the work
+  rule calls work, and a background job of a work session (its folder is `<config>/jobs/<id8>/...` and the session
+  `id8...` is work in the cache, `fleet_index_hook.parent_is_work`). Such a session sends only facts, `work: true`
+  among them. The hub refuses its text whole (`work-refused`).
+- The work rule (section 7.1) knows one more fact: a transcript's `session-owner` record names the Claude account
+  that wrote it (`accountUuid`), and each config folder's `.claude.json` names its account (`oauthAccount`). A
+  transcript whose account belongs to a config folder no listed account has is work, even when it sits in a listed
+  folder: a config folder can link its `projects/` to another's, and then the path says nothing
+  (`fleet_work.owner_config_dir`). The recorder also judges a session with no transcript yet by the config folder
+  in use (`CLAUDE_CONFIG_DIR`).
+
+### 19.4 Search
+
+`GET /api/sessions?find=<words>` (and `fleet session list --json --find`, `fleet session search`, `fleet sessions
+--json --find`) gives the sessions in which every word was said, newest first, each with `hit`:
+
+```json
+{"line": "Fortunately, my Garmin Watch app is not synchronizing with Garmin Connect", "role": "user",
+ "at": 1796378400.0, "field": "said", "n": 3}
+```
+
+- A word matches a word that starts with it, folded (section 19.3). The words may be in different messages.
+- The hub searches its kept text and every row's `name`, `short_title`, `first_prompt`, `last_prompt`,
+  `last_answer`, `description` and `cwd` (`store.search`). `line` is the line that holds the most words of the
+  first user message that holds the most, else an assistant one, else the row's field (`field`), cut to about 160
+  characters round the first word. `n` is how many kept messages hold a word.
+- Every machine of `machines.json` but a satellite also searches the sessions whose words stay on it
+  (`fleet session _search-local` over ssh, 15 s; on the hub in process): the transcripts `text.json` marks
+  `skip: "work"`, read now and kept nowhere. Its hits carry `local: true` and count only for a row the index says is
+  on that machine. The line of such a hit passes through the hub's answer to show it; the hub never writes it to a
+  file.
+- The reply's `search` says what was searched: `{"q", "words", "hits", "machines": {name: {"searched", "complete",
+  "reason"}}}`. A machine that did not answer has `complete: false` and its reason.
+- The filters of section 10.1 apply (`account`, `machine`, `folder`, `kind`, `hidden`), and `hidden` is `0` unless
+  asked: a tool-started session or a worker never shows in a search by default.
+
+### 19.5 Checks
+
+`fleet/tests/test_index_find.py` holds the rules of this section: what a row says, the kept text (appending,
+`need`, `replace`, the machine and kind rules), a work session's words never reaching any file of the hub's folder,
+search (words across messages, prefixes, Greek without accents, the line), the work rule's `session-owner` fact,
+the recorder's `entrypoint` and job-of-work rule, sync and the local search over ssh, made titles and masked
+backups. `test_a_search_merges_the_hubs_index_with_each_machines_own_and_says_who_searched`
+(`test_fleet_sessions.py`) holds the merge.

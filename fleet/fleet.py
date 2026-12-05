@@ -2901,10 +2901,14 @@ def own_index_rows():
 class Filters:
     """The view's filters, parsed once; `args` is how they go to another machine."""
 
-    def __init__(self, kind=None, named=False, since=None, limit=fs.LIMIT, only_id=None):
+    def __init__(self, kind=None, named=False, since=None, limit=fs.LIMIT, only_id=None, find=None, account=None,
+                 folder=None, hidden=None):
         self.kinds = fs.parse_kinds(kind)
         self.kind, self.named, self.since_text, self.limit, self.only_id = kind, named, since, limit, only_id
         self.since = fs.parse_since(since)
+        self.find, self.account, self.folder, self.hidden = find, account, folder, hidden
+        if find and not kind:  # a search looks at every kind and age; `hidden` says which rows count
+            self.kinds = set(fs.KINDS)
 
     def args(self):
         out = ["--limit", str(self.limit)]
@@ -2997,7 +3001,8 @@ def sessions_envelope(flt, machine=None):
             with db_scope():
                 return all_members(False, always_machine=True)[0]
         asked = ex.submit(members)
-        listed = sapi.envelope({"limit": sapi.EVERY, "machine": machine})
+        listed = sapi.envelope({"limit": sapi.EVERY, "machine": machine, "find": flt.find, "account": flt.account,
+                                "folder": flt.folder, "hidden": flt.hidden})
         members = asked.result()
     holds = {(m["machine"], m.get("conversation") or m["session_id"]): m for m in members if m["status"] == "alive"}
     here = {}
@@ -3011,16 +3016,18 @@ def sessions_envelope(flt, machine=None):
         own = here.get(row["id"]) if r.get("work") and row["machine"] == me else None
         if own:  # a work row is masked in the index; its own machine shows it in full
             row.update(name=own["name"], named=own["named"], folder=own["folder"], about=own["about"],
-                       tmux=own["tmux"], masked=False)
+                       tmux=own["tmux"], masked=False, title=own["name"] or row["title"], first_ask=own["about"])
         per.setdefault(row["machine"], []).append(row)
     rows = []
     for mine in per.values():
         rows += mine if flt.only_id else fs.select(mine, flt.kinds, flt.named, flt.since, flt.limit, time.time(),
-                                                   default_recent=not flt.kind)
+                                                   default_recent=not flt.kind and not flt.find)
     rows.sort(key=lambda r: r["last_seen"] or r["started"] or 0, reverse=True)
     machines = {m: dict(e, fleet=True if e["reachable"] else None, screen=screen_of(m), unreadable=None,
                         tmux_server=None) for m, e in listed["machines"].items()}
     out = {"machines": machines, "hub": listed["hub"], "as_of": listed["as_of"], "rows": rows}
+    if listed.get("search") is not None:
+        out["search"] = listed["search"]
     if listed["index"] == "down":
         out["note"] = listed.get("reason") or "the hub did not answer"
     return out
@@ -3109,7 +3116,7 @@ def sessions_cmd(a):
             print("%s %s on %s%s" % (p["kind"], p["key"], p["machine"], ": " + p["message"] if p["message"] else ""))
         return 0
     try:
-        flt = Filters(a.kind, a.named, a.since, a.limit, a.id)
+        flt = Filters(a.kind, a.named, a.since, a.limit, a.id, a.find, a.account, a.folder, a.hidden)
     except ValueError as e:
         raise FleetError("fleet: %s" % e)
     if a.local:
@@ -4470,6 +4477,11 @@ def main(argv=None):
     s.add_argument("--kind", help="chat (default), job, worker, a comma list, or all")
     s.add_argument("--named", action="store_true", help="named sessions only (live ones always show)")
     s.add_argument("--machine", help="one machine only")
+    s.add_argument("--find", help="words said anywhere in the conversation; each row gets `hit`, its matching line")
+    s.add_argument("--account", help="one account only"); s.add_argument("--folder", help="this folder or under it")
+    s.add_argument("--hidden", choices=["0", "1"],
+                   help="1: also rows that are not real chats (tool-started, jobs, empty); 0: real chats only "
+                        "(the default with --find)")
     s.add_argument("--id", help=argparse.SUPPRESS); s.add_argument("--mask-work", action="store_true", help=argparse.SUPPRESS)
     s.add_argument("--internal", action="store_true", help=argparse.SUPPRESS)
     sub.add_parser("_open-window").add_argument("key"); sub.add_parser("_force-stop").add_argument("key")

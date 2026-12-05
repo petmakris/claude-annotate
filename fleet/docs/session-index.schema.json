@@ -304,6 +304,30 @@
     },
     "work": {
      "type": "boolean"
+    },
+    "short_title": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 80,
+     "description": "The short title the hub made once for a row whose name is a sentence (section 19.2). Never in a journal entry."
+    },
+    "entrypoint": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 32,
+     "description": "How Claude Code says the session was started: cli, claude-desktop, sdk-cli, sdk-ts, ..."
+    },
+    "turns": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0,
+     "description": "Prompts in the transcript, counted by its machine. Null until counted."
     }
    },
    "allOf": [
@@ -537,6 +561,73 @@
      "items": {
       "$ref": "#/$defs/sid"
      }
+    },
+    "short_title": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 80,
+     "description": "The short title the hub made once for a row whose name is a sentence (section 19.2). Never in a journal entry."
+    },
+    "entrypoint": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 32,
+     "description": "How Claude Code says the session was started: cli, claude-desktop, sdk-cli, sdk-ts, ..."
+    },
+    "turns": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0,
+     "description": "Prompts in the transcript, counted by its machine. Null until counted."
+    },
+    "real": {
+     "type": "boolean",
+     "description": "A real chat: not hidden_by anything (section 19.1)."
+    },
+    "hidden_by": {
+     "enum": [
+      null,
+      "voice",
+      "job",
+      "worker",
+      "tool",
+      "empty"
+     ]
+    },
+    "hidden_why": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "day": {
+     "type": "string",
+     "description": "YYYY-MM-DD of the session's last time (ended, else updated), hub's local time; empty when unknown."
+    },
+    "time": {
+     "type": "string",
+     "description": "HH:MM of that time."
+    },
+    "title": {
+     "type": "string",
+     "description": "The short title every surface shows (section 19.2)."
+    },
+    "title_was": {
+     "type": "string",
+     "description": "The sentence the title stands for, or empty."
+    },
+    "fold": {
+     "type": "string",
+     "description": "Rows with the same fold fold into one (same day, same title)."
+    },
+    "hit": {
+     "$ref": "#/$defs/search_hit"
     }
    },
    "allOf": [
@@ -896,6 +987,13 @@
      "required": [
       "observed_at"
      ]
+    },
+    "entrypoint": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 32
     }
    },
    "allOf": [
@@ -1510,6 +1608,11 @@
       "superseded": {
        "type": "integer",
        "minimum": 0
+      },
+      "hidden": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "Rows left out because they are not real chats (hidden=0)."
       }
      }
     },
@@ -1517,6 +1620,55 @@
      "type": "array",
      "items": {
       "$ref": "#/$defs/list_row"
+     }
+    },
+    "search": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "q",
+      "words",
+      "machines",
+      "hits"
+     ],
+     "properties": {
+      "q": {
+       "type": "string"
+      },
+      "words": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "hits": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "machines": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "searched",
+         "complete",
+         "reason"
+        ],
+        "properties": {
+         "searched": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "complete": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       }
+      }
      }
     }
    }
@@ -1804,6 +1956,164 @@
       "string",
       "null"
      ]
+    }
+   }
+  },
+  "search_hit": {
+   "description": "Why a row is in a search reply: the line that shows a word of it (section 19.4).",
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "line",
+    "role",
+    "at",
+    "field",
+    "n"
+   ],
+   "properties": {
+    "line": {
+     "type": "string",
+     "maxLength": 400
+    },
+    "role": {
+     "enum": [
+      null,
+      "user",
+      "assistant"
+     ]
+    },
+    "at": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/time"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "field": {
+     "enum": [
+      "said",
+      "name",
+      "short_title",
+      "first_prompt",
+      "last_prompt",
+      "last_answer",
+      "description",
+      "cwd"
+     ]
+    },
+    "n": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "local": {
+     "const": true,
+     "description": "Found by the session's own machine: its words stay there (section 19.4)."
+    }
+   }
+  },
+  "text_batch": {
+   "description": "A machine's facts and new conversation text for the hub (`_hub text`, section 19.3).",
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "machine",
+    "items"
+   ],
+   "properties": {
+    "machine": {
+     "$ref": "#/$defs/machine"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "sid",
+       "facts"
+      ],
+      "properties": {
+       "sid": {
+        "$ref": "#/$defs/sid"
+       },
+       "facts": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "entrypoint": {
+          "type": "string",
+          "maxLength": 32
+         },
+         "turns": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "work": {
+          "const": true
+         }
+        }
+       },
+       "text": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "offset",
+         "end",
+         "replace",
+         "messages"
+        ],
+        "properties": {
+         "offset": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "end": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "replace": {
+          "type": "boolean"
+         },
+         "messages": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "role",
+            "text",
+            "at"
+           ],
+           "properties": {
+            "role": {
+             "enum": [
+              "user",
+              "assistant"
+             ]
+            },
+            "text": {
+             "type": "string"
+            },
+            "at": {
+             "anyOf": [
+              {
+               "$ref": "#/$defs/time"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
     }
    }
   }
