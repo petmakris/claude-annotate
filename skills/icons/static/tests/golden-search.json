@@ -1,0 +1,431 @@
+{
+ "schema": 1,
+ "note": "Golden queries for the picker's scorer: the page's JS and the CLI's Python both assert `cases` against `catalog`. `refs` is every match in order; `scores` pins a few scores by ref. Until the CLI's own copy lands (contract/golden-search.json) this fixture stands in for it.",
+ "catalog": [
+  {
+   "ref": "shared-glossy/watch",
+   "family": "Gemini glossy",
+   "name": "Black watch",
+   "keywords": {
+    "en": [
+     "wrist",
+     "steps"
+    ],
+    "el": [
+     "ρολόι χειρός"
+    ],
+    "fr": [
+     "montre"
+    ]
+   }
+  },
+  {
+   "ref": "fluent/watch",
+   "family": "Fluent 3D",
+   "name": "Watch",
+   "keywords": {
+    "en": [
+     "clock"
+    ],
+    "el": [
+     "ρολόι"
+    ],
+    "fr": [
+     "montre"
+    ]
+   }
+  },
+  {
+   "ref": "noto/watch",
+   "family": "Noto 3D",
+   "name": "Watch",
+   "keywords": {
+    "en": [
+     "clock"
+    ],
+    "el": [
+     "ρολόι"
+    ],
+    "fr": [
+     "montre"
+    ]
+   }
+  },
+  {
+   "ref": "noto-flat/watch",
+   "family": "Noto flat",
+   "name": "Watch",
+   "keywords": {
+    "en": [
+     "clock"
+    ],
+    "el": [
+     "ρολόι"
+    ],
+    "fr": [
+     "montre"
+    ]
+   }
+  },
+  {
+   "ref": "fluent/onion",
+   "family": "Fluent 3D",
+   "name": "Onion",
+   "keywords": {
+    "en": [
+     "cooking"
+    ]
+   }
+  },
+  {
+   "ref": "fluent/thermometer",
+   "family": "Fluent 3D",
+   "name": "Thermometer",
+   "keywords": {
+    "en": [
+     "weather"
+    ]
+   }
+  },
+  {
+   "ref": "fluent/witch",
+   "family": "Fluent 3D",
+   "name": "Wizard hat",
+   "keywords": {
+    "en": [
+     "magic"
+    ]
+   }
+  },
+  {
+   "ref": "shared-glossy/camera",
+   "family": "Gemini glossy",
+   "name": "Camera",
+   "keywords": {
+    "en": [
+     "photo",
+     "lens",
+     "photography"
+    ],
+    "el": [
+     "κάμερα",
+     "φωτογραφία"
+    ],
+    "es": [
+     "cámara",
+     "foto"
+    ]
+   }
+  },
+  {
+   "ref": "fluent/camera",
+   "family": "Fluent 3D",
+   "name": "Camera",
+   "keywords": {
+    "en": [
+     "photo",
+     "photography"
+    ],
+    "el": [
+     "κάμερα"
+    ]
+   }
+  },
+  {
+   "ref": "app-categories/dentist",
+   "family": "Gemini clay",
+   "name": "Tooth",
+   "keywords": {
+    "en": [
+     "tooth",
+     "dentist",
+     "health"
+    ],
+    "el": [
+     "δόντι",
+     "οδοντίατρος"
+    ]
+   }
+  },
+  {
+   "ref": "fluent/toothbrush",
+   "family": "Fluent 3D",
+   "name": "Toothbrush",
+   "keywords": {
+    "en": [
+     "teeth",
+     "brush"
+    ]
+   }
+  },
+  {
+   "ref": "app-categories/pain",
+   "family": "Gemini clay",
+   "name": "Bread",
+   "keywords": {
+    "en": [
+     "bread",
+     "baking"
+    ],
+    "fr": [
+     "pain",
+     "pain complet"
+    ]
+   }
+  },
+  {
+   "ref": "noto-flat/sale",
+   "family": "Noto flat",
+   "name": "Sale tag",
+   "keywords": {
+    "en": [
+     "discount",
+     "price"
+    ],
+    "fr": [
+     "solde"
+    ],
+    "es": [
+     "venta"
+    ]
+   }
+  }
+ ],
+ "cases": [
+  {
+   "q": "wach",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "shared-glossy/watch": 2,
+    "fluent/watch": 2,
+    "noto/watch": 2
+   }
+  },
+  {
+   "q": "ρολοι",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "shared-glossy/watch": 6,
+    "fluent/watch": 6,
+    "noto/watch": 6
+   }
+  },
+  {
+   "q": "ΡΟΛΌΙ",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "shared-glossy/watch": 6,
+    "fluent/watch": 6,
+    "noto/watch": 6
+   }
+  },
+  {
+   "q": "montre",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "shared-glossy/watch": 6,
+    "fluent/watch": 6,
+    "noto/watch": 6
+   }
+  },
+  {
+   "q": "something on the wrist",
+   "refs": [
+    "shared-glossy/watch"
+   ],
+   "scores": {
+    "shared-glossy/watch": 6
+   }
+  },
+  {
+   "q": "watch",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "shared-glossy/watch": 10,
+    "fluent/watch": 10,
+    "noto/watch": 10
+   }
+  },
+  {
+   "q": "wat",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "shared-glossy/watch": 8,
+    "fluent/watch": 8,
+    "noto/watch": 8
+   }
+  },
+  {
+   "q": "clock",
+   "refs": [
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "fluent/watch": 6,
+    "noto/watch": 6,
+    "noto-flat/watch": 6
+   }
+  },
+  {
+   "q": "clo",
+   "refs": [
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "fluent/watch": 4,
+    "noto/watch": 4,
+    "noto-flat/watch": 4
+   }
+  },
+  {
+   "q": "clocc",
+   "refs": [
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "fluent/watch": 2,
+    "noto/watch": 2,
+    "noto-flat/watch": 2
+   }
+  },
+  {
+   "q": "watch clock",
+   "refs": [
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch",
+    "shared-glossy/watch"
+   ],
+   "scores": {
+    "fluent/watch": 16,
+    "noto/watch": 16,
+    "noto-flat/watch": 16
+   }
+  },
+  {
+   "q": "w",
+   "refs": [],
+   "scores": {}
+  },
+  {
+   "q": "tooth",
+   "refs": [
+    "app-categories/dentist",
+    "fluent/toothbrush"
+   ],
+   "scores": {
+    "app-categories/dentist": 10,
+    "fluent/toothbrush": 8
+   }
+  },
+  {
+   "q": "δοντι",
+   "refs": [
+    "app-categories/dentist"
+   ],
+   "scores": {
+    "app-categories/dentist": 6
+   }
+  },
+  {
+   "q": "camera",
+   "refs": [
+    "shared-glossy/camera",
+    "fluent/camera"
+   ],
+   "scores": {
+    "shared-glossy/camera": 10,
+    "fluent/camera": 10
+   }
+  },
+  {
+   "q": "cameras",
+   "refs": [
+    "shared-glossy/camera",
+    "fluent/camera"
+   ],
+   "scores": {
+    "shared-glossy/camera": 2,
+    "fluent/camera": 2
+   }
+  },
+  {
+   "q": "pain",
+   "refs": [
+    "app-categories/pain"
+   ],
+   "scores": {
+    "app-categories/pain": 6
+   }
+  },
+  {
+   "q": "son",
+   "refs": [],
+   "scores": {}
+  },
+  {
+   "q": "sale",
+   "refs": [
+    "noto-flat/sale"
+   ],
+   "scores": {
+    "noto-flat/sale": 10
+   }
+  },
+  {
+   "q": "pocket watch",
+   "refs": [
+    "shared-glossy/watch",
+    "fluent/watch",
+    "noto/watch",
+    "noto-flat/watch"
+   ],
+   "scores": {
+    "shared-glossy/watch": 10,
+    "fluent/watch": 10,
+    "noto/watch": 10
+   }
+  },
+  {
+   "q": "air fryer",
+   "refs": [],
+   "scores": {}
+  }
+ ]
+}
