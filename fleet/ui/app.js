@@ -1208,7 +1208,10 @@ function initSessions() {
 
 function renderNotices(lists) {
   const seen = new Map();
-  for (const l of lists) for (const n of (l && l.notices) || []) seen.set(n.text, n);
+  // A machine that does not answer already shows as a red dot on its filter button, with the reason in its
+  // tooltip, so its "machine X: unreachable" notice is not repeated as a banner.
+  const unreachable = (n) => n.machine && /^machine \S+: unreachable\b/.test(n.text || "");
+  for (const l of lists) for (const n of (l && l.notices) || []) if (!unreachable(n)) seen.set(n.text, n);
   document.getElementById("notices").replaceChildren(...[...seen.values()].map((n) => el("div", { class: "notice" }, n.text)));
 }
 
