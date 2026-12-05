@@ -148,6 +148,53 @@ function textOf(n) {
 }
 const skillOf = (n) => { for (let a = n; a; a = a.p) if (a.k === "skill") return a; return null; };
 
+// Whether a skill's description is in a session, which readTag already knows: the heading must not say it is when it is not.
+function descHeading(n) {
+  const r = readTag(n);
+  if (r && r[1] === "typed") return "Description, not in a session: the skill runs only when typed";
+  if (r && r[1] === "off") return "Description, not in a session: the plugin is off";
+  return "Description, the line every session sees";
+}
+
+// Compare machines: the same skill or source (matched by name) on every other machine, and for a machine what only one side has.
+const machineOf = (n) => { let a = n; while (a.p) a = a.p; return a; };
+const rowsOf = (n) => total(n);
+const sameThing = (a, b) => (a.k === "source" ? a.version === b.version && rowsOf(a) === rowsOf(b) : a.x === b.x && a.kb === b.kb && rowsOf(a) === rowsOf(b));
+const twinKey = (n) => (n.k === "skill" ? n.p.t + "/" + n.t : n.t);
+function skillMap(m) {
+  const out = new Map();
+  for (const src of m.c) for (const sk of src.c) out.set(src.t + "/" + sk.t, sk);
+  return out;
+}
+function nameList(keys) {
+  if (!keys.length) return "";
+  const shown = keys.slice(0, 40).join(", ");
+  return keys.length > 40 ? shown + " and " + (keys.length - 40) + " more" : shown;
+}
+function compareFacts(n) {
+  const ms = SK.data.machines, me = machineOf(n);
+  if (ms.length < 2) return [];
+  const out = [];
+  for (const o of ms) {
+    if (o === me) continue;
+    if (n.k === "machine") {
+      const mine = skillMap(me), theirs = skillMap(o);
+      const only = [...mine.keys()].filter((k) => !theirs.has(k));
+      const they = [...theirs.keys()].filter((k) => !mine.has(k));
+      const diff = [...mine].filter(([k, sk]) => theirs.has(k) && !sameThing(sk, theirs.get(k))).map(([k]) => k);
+      if (!only.length && !they.length && !diff.length) out.push(...fact("Against " + o.t, "The same skills"));
+      out.push(...fact("Only here, not on " + o.t, nameList(only)), ...fact("Only on " + o.t, nameList(they)), ...fact("Differs on " + o.t, nameList(diff)));
+    } else if (n.k === "source" || n.k === "skill") {
+      let twin = null;
+      const key = twinKey(n);
+      if (n.k === "source") twin = o.c.find((x) => twinKey(x) === key);
+      else { const src = o.c.find((x) => x.t === n.p.t); twin = src && src.c.find((x) => x.t === n.t); }
+      out.push(...fact("On " + o.t, !twin ? "Not there" : sameThing(n, twin) ? "The same" : "Differs: " + rowsOf(n) + " rows on " + me.t + ", " + rowsOf(twin) + " on " + o.t + (n.k === "source" && n.version !== twin.version ? " (version " + (n.version || "none") + " on " + me.t + ", " + (twin.version || "none") + " on " + o.t + ")" : "")));
+    }
+  }
+  return out;
+}
+
 function fact(label, value) { return value ? [el("dt", {}, label), el("dd", {}, value)] : []; }
 
 function askBox(n) {
@@ -193,12 +240,13 @@ function detailNodes(n) {
       ...fact("Installed", n.versions > 1 ? n.versions + " versions, this one is in use" : ""));
   }
   if (n.k === "skill" || n.k === "file") facts.push(...fact("Path", n.path ? el("code", {}, n.path) : ""));
+  if (n.k === "machine" || n.k === "source" || n.k === "skill") facts.push(...compareFacts(n));
   return [
     el("div", { class: "sk-crumb" }, ...n.trail.slice(0, -1).map((p) => el("span", {}, p))),
     el("h2", {}, el("span", { class: "sk-kindic" }, sicon(KIND[n.k][0])), n.t),
     el("div", { class: "sk-tags" }, el("span", { class: "sk-tag sk-opened" }, kindWord(n)), tag(r), sizeText(n) ? el("span", { class: "sk-tag sk-opened" }, sizeText(n)) : null),
     facts.length ? el("dl", { class: "tt-facts sk-facts" }, ...facts) : null,
-    n.k === "skill" ? el("h4", {}, "Description, the line every session sees") : null,
+    n.k === "skill" ? el("h4", {}, descHeading(n)) : null,
     body, kids, askBox(n),
   ];
 }

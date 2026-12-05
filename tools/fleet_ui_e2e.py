@@ -895,6 +895,66 @@ try:
             page.set_viewport_size({"width": 1440, "height": 1000})
         check("Skills at 390 px: icon and name only, a tapped row opens the full card with a Back button, no sideways scroll", skphone)
 
+        def skdesc():
+            view("skills")
+            page.fill("#sk-q", "typed-helper")
+            skrow("typed-helper", "skill").click()
+            head = page.locator("#sk-pane h4").first.inner_text()
+            assert "every session" not in head and "typed" in head, head
+            page.fill("#sk-q", "sleeper")
+            skrow("sleeper", "skill").click()
+            head = page.locator("#sk-pane h4").first.inner_text()
+            assert "every session" not in head and "plugin is off" in head, head
+            page.fill("#sk-q", "export-guide")
+            skrow("export-guide", "skill").click()
+            assert "every session" in page.locator("#sk-pane h4").first.inner_text()
+            page.fill("#sk-q", "")
+        check("Skills: the description heading says a typed-only or plugin-off skill's description is not in a session", skdesc)
+
+        def skcompare():
+            import json as _json
+
+            def two_machines(route):
+                data = route.fetch().json()
+                far = _json.loads(_json.dumps(data["machines"][0]))
+                far["t"] = "far"
+                gone = next(src["c"] for src in far["c"] if len(src["c"]) > 1).pop()
+                for src in far["c"]:
+                    if src["t"] == "Your skills":
+                        for sk in src["c"]:
+                            sk["x"] = sk["x"] + " (older)"
+                data["machines"].append(far)
+                route.fulfill(json=data)
+            page.route("**/api/skills?fresh=1", two_machines)
+            try:
+                view("skills")
+                page.click("#sk-refresh")
+                expect(page.locator(SKROW + ".k-machine")).to_have_count(2)
+                page.locator(SKROW + ".k-machine").first.click()
+                facts = page.locator("#sk-pane .sk-facts").inner_text()
+                assert "Only here, not on far" in facts, facts
+                assert "Differs on far" in facts and "Your skills/" in facts, facts
+                page.fill("#sk-q", "export-guide")
+                skrow("export-guide", "skill").click()
+                note = page.locator("#sk-pane .sk-facts").inner_text()
+                assert "On far" in note, note
+                page.fill("#sk-q", "")
+            finally:
+                page.unroute("**/api/skills?fresh=1")
+                page.click("#sk-refresh")
+                expect(page.locator(SKROW + ".k-machine")).to_have_count(1)
+        check("Skills: a machine's pane lists what only one side has and what differs, and a skill says how it differs on the other machines", skcompare)
+
+        def skchev():
+            view("skills")
+            page.fill("#sk-q", "")
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(200)
+            box = skrow("export-guide", "skill").locator("[data-t]").bounding_box()
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            assert box["width"] >= 44 and box["height"] >= 44, box
+        check("Skills at 390 px: the open and close arrow of a row is a 44 px tap target", skchev)
+
         def skcontrast():
             def parse(c):
                 import re as _re

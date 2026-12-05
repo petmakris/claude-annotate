@@ -53,7 +53,8 @@
 .sk-kindic { display: inline-flex; margin-top: 3px; color: var(--accent); }
 .sk-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .sk-tags:empty { display: none; }
-.sk-facts { margin-bottom: 12px; grid-template-columns: 100px minmax(0, 1fr); }
+.sk-facts { margin-bottom: 12px; grid-template-columns: 130px minmax(0, 1fr); }
+.sk-facts dt { overflow-wrap: anywhere; }
 .sk-pane h4, .sk-card h4 { margin: 14px 0 6px; font-size: 12.5px; color: var(--dim); font-weight: 600; }
 .sk-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .sk-body.code { font: 13px/1.55 var(--mono); background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre; overflow-x: auto; margin: 0; }
@@ -91,5 +92,6 @@
   .sk-bar { padding: 10px 12px; }
   .sk-bar .w, #sk-refresh .w { display: none; }
   .sk-bar .act, #sk-refresh { min-width: 44px; min-height: 44px; justify-content: center; }
+  .sk-chev { width: 44px; height: 44px; margin: -6px 0; }
   .sk-stat { flex: 1 1 auto; text-align: right; }
 }
