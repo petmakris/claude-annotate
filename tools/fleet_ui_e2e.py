@@ -12,6 +12,7 @@ temp folder, printed at the end. FLEET_E2E_PORT picks the port (default 8901).
 """
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -787,7 +788,8 @@ try:
             skrow("Run the quartz check.", "rule").click()
             pane = page.locator("#sk-pane")
             expect(pane.locator("h2")).to_contain_text("Run the quartz check.")
-            expect(pane.locator(".sk-body")).to_have_text("**Run the quartz check.** Always do it before exporting.")
+            expect(pane.locator(".sk-body")).to_have_text("Run the quartz check. Always do it before exporting.")  # the bold marks are drawn, not shown
+            expect(pane.locator(".sk-body b")).to_have_text("Run the quartz check.")
             crumb = pane.locator(".sk-crumb").inner_text().replace("\n", " ")
             assert "alpha" in crumb and "export-guide" in crumb and "SKILL.md" in crumb and "Steps" in crumb, crumb
             skrow("export-guide", "skill").click()
@@ -954,6 +956,56 @@ try:
             page.set_viewport_size({"width": 1440, "height": 1000})
             assert box["width"] >= 44 and box["height"] >= 44, box
         check("Skills at 390 px: the open and close arrow of a row is a 44 px tap target", skchev)
+
+        def sksmall():
+            view("skills")
+            page.fill("#sk-q", "run.sh")
+            size = skrow("scripts/run.sh", "file").locator(".sk-num").first.inner_text()
+            assert re.fullmatch(r"\d+ B", size), size  # a few bytes, not "0 KB"
+            page.fill("#sk-q", "")
+        check("Skills: a small file shows its size in bytes, not 0 KB", sksmall)
+
+        def skhidden():
+            def more(route):
+                data = route.fetch().json()
+                for m in data["machines"]:
+                    for src in m["c"]:
+                        for sk in src["c"]:
+                            if sk["t"] == "export-guide":
+                                sk["hidden"] = 7
+                route.fulfill(json=data)
+            page.route("**/api/skills?fresh=1", more)
+            try:
+                view("skills")
+                page.click("#sk-refresh")
+                page.fill("#sk-q", "export-guide")
+                skrow("export-guide", "skill").click()
+                expect(page.locator("#sk-pane .sk-facts")).to_contain_text("7 more files are not listed")
+            finally:
+                page.unroute("**/api/skills?fresh=1")
+                page.fill("#sk-q", "")
+                page.click("#sk-refresh")
+        check("Skills: a skill with files left out says how many are not listed", skhidden)
+
+        def sksel():
+            view("skills")
+            page.fill("#sk-q", "quartz")
+            skrow("Run the quartz check.", "rule").click()
+            page.fill("#sk-q", "")
+            page.reload()
+            view("skills")
+            expect(page.locator("#sk-pane h2")).to_contain_text("Run the quartz check.")
+            expect(page.locator(SKROW + ".sel")).to_have_count(1)
+        check("Skills: a reload keeps the selected row and shows it again", sksel)
+
+        def skphonesearch():
+            view("skills")
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(200)
+            h = page.locator("#sk-q").bounding_box()["height"]
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            assert h >= 44, h
+        check("Skills at 390 px: the search box is 44 px tall", skphonesearch)
 
         def skcontrast():
             def parse(c):

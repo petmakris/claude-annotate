@@ -190,7 +190,7 @@ def skill_files(folder):
             if not n.startswith("."):
                 found.append(os.path.relpath(os.path.join(root, n), folder))
     found.sort(key=lambda r: (r != "SKILL.md", r))
-    return found[:MAX_FILES]
+    return found
 
 
 def truthy(v):
@@ -205,20 +205,23 @@ def read_skill(folder, tilde=lambda p: p):
     fm, _ = parse_md(read_text(md))
     skill = {"k": "skill", "t": fm.get("name") or os.path.basename(folder), "x": fm.get("description", ""),
              "typed": truthy(fm.get(TYPED_ONLY, "")), "path": tilde(folder), "c": []}
-    for rel in skill_files(folder):
+    files = skill_files(folder)
+    if len(files) > MAX_FILES:
+        skill["hidden"] = len(files) - MAX_FILES  # the page says how many files are not listed
+    for rel in files[:MAX_FILES]:
         full = os.path.join(folder, rel)
         try:
             size = os.path.getsize(full)
         except OSError:
             continue
-        node = {"k": "file", "t": rel, "kb": kb(size), "path": tilde(full), "c": []}
+        node = {"k": "file", "t": rel, "kb": kb(size), "b": size, "path": tilde(full), "c": []}
         if rel.lower().endswith(".md"):
             node["c"] = parse_md(read_text(full))[1]
             node["load"] = "called" if rel == "SKILL.md" else "opened"
         else:
             node["load"] = "file"
         if rel == "SKILL.md":
-            skill["kb"] = node["kb"]
+            skill["kb"], skill["b"] = node["kb"], size
         skill["c"].append(node)
     return skill
 

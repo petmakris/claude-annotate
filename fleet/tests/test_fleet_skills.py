@@ -152,6 +152,17 @@ def test_read_skill_lists_files_with_when_claude_reads_them(tmp_path):
     assert sk.read_skill(str(tmp_path / "skills")) is None  # no SKILL.md here
 
 
+def test_a_file_keeps_its_size_in_bytes_and_a_skill_with_too_many_files_says_how_many_are_left_out(tmp_path):
+    make_skill(str(tmp_path), "demo")
+    s = sk.read_skill(str(tmp_path / "skills" / "demo"))
+    assert [f["b"] for f in s["c"]] == [os.path.getsize(str(tmp_path / "skills" / "demo" / f["t"])) for f in s["c"]]
+    assert s["b"] == s["c"][0]["b"] and "hidden" not in s
+    for i in range(sk.MAX_FILES + 7):
+        put(str(tmp_path / "skills" / "demo" / "many" / ("f%03d.txt" % i)), "x")
+    s = sk.read_skill(str(tmp_path / "skills" / "demo"))
+    assert len(s["c"]) == sk.MAX_FILES and s["hidden"] == 10  # make_skill's 3 files and 407 more
+
+
 def test_a_skill_without_a_name_takes_its_folder_name_and_is_not_typed_only(tmp_path):
     put(str(tmp_path / "skills" / "plain" / "SKILL.md"), "---\ndescription: d\n---\nbody text\n")
     s = sk.skills_in(str(tmp_path))[0]

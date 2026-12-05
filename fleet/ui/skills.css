@@ -88,7 +88,7 @@
   .sk-tree { max-height: none; }
   .sk-row { --cols: minmax(0, 1fr) 44px; min-height: 48px; padding: 0 10px; }
   .sk-row > :nth-child(3), .sk-row > :nth-child(4) { display: none; }
-  .sk-bar input[type=search] { flex: 1 1 100%; }
+  .sk-bar input[type=search] { flex: 1 1 100%; height: 44px; }
   .sk-bar { padding: 10px 12px; }
   .sk-bar .w, #sk-refresh .w { display: none; }
   .sk-bar .act, #sk-refresh { min-width: 44px; min-height: 44px; justify-content: center; }

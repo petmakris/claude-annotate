@@ -31,6 +31,8 @@ const SOURCE_WORD = { "plugin": "Plugin", "profile plugin dir": "Profile dir", "
 const SHOWN_MAX = 1500;
 const ASK_TEXT_MAX = 16000;
 const SK = { data: null, nodes: [], byId: new Map(), open: new Set(), sel: null, q: "", loading: false, asked: new Map(), from: null };
+let storedSel = "";
+try { storedSel = localStorage.getItem("fleet-skills-sel") || ""; } catch (e) { /* private mode */ }
 try { SK.open = new Set(JSON.parse(localStorage.getItem("fleet-skills-open") || "[]")); } catch (e) { /* private mode */ }
 let storedOpen = SK.open.size > 0;
 const skmsg = (text, bad) => flash("sk-msg", text, bad);
@@ -72,7 +74,13 @@ function readTag(n) {
   }
   return null;
 }
-const sizeText = (n) => (n.kb !== undefined && (n.k === "file" || n.k === "skill") ? n.kb + " KB" : "");
+const sizeText = (n) => {
+  if (n.kb === undefined || (n.k !== "file" && n.k !== "skill")) return "";
+  if (n.b !== undefined && n.b < 1024) return n.b + " B";  // a small file is not "0 KB"
+  return n.kb === 0 ? "under 0.1 KB" : n.kb + " KB";
+};
+// **bold** and `code` in a row's text are shown as bold and code, built as elements, never as markup.
+const inline = (text) => text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((p) => (p.length > 4 && p.startsWith("**") ? el("b", {}, p.slice(2, -2)) : p.length > 2 && p.startsWith("`") ? el("code", {}, p.slice(1, -1)) : p));
 const kindWord = (n) => (n.k === "source" ? SOURCE_WORD[n.kind] || "Source" : KIND[n.k][1]);
 
 function terms() { return SK.q.toLowerCase().split(/\s+/).filter(Boolean); }
@@ -226,7 +234,7 @@ function askBox(n) {
 function detailNodes(n) {
   const r = readTag(n);
   const text = n.k === "skill" ? n.x || "(no description)" : n.x;
-  const body = text ? (n.k === "code" || n.k === "table" ? el("pre", { class: "sk-body code" }, text) : el("div", { class: "sk-body" }, text)) : null;
+  const body = text ? (n.k === "code" || n.k === "table" ? el("pre", { class: "sk-body code" }, text) : el("div", { class: "sk-body" }, ...inline(text))) : null;
   const kids = n.c.length
     ? el("div", { class: "sk-kids" }, el("h4", {}, "Inside, " + n.c.length),
       ...n.c.slice(0, 200).map((c) => el("button", { type: "button", class: "sk-kid", "data-id": c.id }, sicon(KIND[c.k][0], "sk-ic"), el("span", { class: "sk-kt" }, c.t), el("span", { class: "sk-kk dim" }, c.c.length ? String(total(c)) : ""))),
@@ -240,6 +248,7 @@ function detailNodes(n) {
       ...fact("Installed", n.versions > 1 ? n.versions + " versions, this one is in use" : ""));
   }
   if (n.k === "skill" || n.k === "file") facts.push(...fact("Path", n.path ? el("code", {}, n.path) : ""));
+  if (n.k === "skill" && n.hidden) facts.push(...fact("Not listed", n.hidden + " more files are not listed: only the first " + n.c.length + " are"));
   if (n.k === "machine" || n.k === "source" || n.k === "skill") facts.push(...compareFacts(n));
   return [
     el("div", { class: "sk-crumb" }, ...n.trail.slice(0, -1).map((p) => el("span", {}, p))),
@@ -273,6 +282,7 @@ function openCard(n) {
 function select(n, reveal) {
   if (reveal) { for (let a = n.p; a; a = a.p) SK.open.add(a.id); saveOpen(); }
   SK.sel = n;
+  try { localStorage.setItem("fleet-skills-sel", n.id); } catch (e) { /* private mode */ }
   renderTree();
   renderPane();
   if (reveal) focusRowSoft(n.id);
@@ -327,6 +337,12 @@ function prepare(data) {
   index(data.machines, null, 0);
   SK.data = data;
   SK.sel = SK.sel ? SK.byId.get(SK.sel.id) || null : null;
+  if (!SK.sel && storedSel) {  // after a reload: the row that was selected, with its parents open
+    SK.sel = SK.byId.get(storedSel) || null;
+    storedSel = "";
+    for (let a = SK.sel && SK.sel.p; a; a = a.p) SK.open.add(a.id);
+    if (SK.sel) saveOpen();
+  }
   if (!storedOpen) {  // first visit: machines and sources open
     for (const n of SK.nodes) if (n.k === "machine" || n.k === "source") SK.open.add(n.id);
     storedOpen = true; saveOpen();
@@ -344,6 +360,7 @@ async function loadSkills(fresh) {
     prepare(data);
     renderNotices(); renderTree();
     if (!narrow()) renderPane();
+    if (SK.sel && !narrow()) focusRowSoft(SK.sel.id);
     document.getElementById("n-skills").replaceChildren(el("span", { class: "n" }, String(skillCount())));
     if (fresh) skmsg("Read again from every machine.");
   } catch (e) {
