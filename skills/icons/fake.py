@@ -154,6 +154,11 @@ def make_test_copy(source, dest):
         raise IconsError(USAGE, "cannot copy the library: %s" % (res.stderr.strip() or res.returncode))
     # No remote: a Keep in the copy can never reach the real library's repository.
     subprocess.run(["git", "-C", dest, "remote", "remove", "origin"], capture_output=True)
+    # The source's own identity, when it has one, so a Keep can commit where no global identity exists.
+    for key in ("user.name", "user.email", "commit.gpgsign"):
+        got = subprocess.run(["git", "-C", source, "config", "--local", key], capture_output=True, text=True)
+        if got.returncode == 0 and got.stdout.strip():
+            subprocess.run(["git", "-C", dest, "config", key, got.stdout.strip()], capture_output=True)
     with open(os.path.join(dest, TEST_MARK), "w") as f:
         f.write("a test copy of %s; Keeps of test drawings land here only\n" % source)
     return dest
