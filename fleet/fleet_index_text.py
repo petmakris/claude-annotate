@@ -151,8 +151,14 @@ def _item(fleet_home, sid, path, st, rules, known=None):
     the index has no row of, or holds as a job or a worker, without reading it."""
     if known is not None:
         k = known.get(sid)
-        if not k or k.get("kind") in SKIP_KINDS:
+        if not k:
             return None, None
+        if k.get("kind") in SKIP_KINDS:
+            # a job's or a worker's text is not kept, but a work one the hub does not know as work is masked
+            if k.get("work") or (st.get(sid) or {}).get("skip") == "work" \
+                    or not stays_here(fleet_home, sid, path, rules, dict(k, **(cache.read(fleet_home, sid) or {}))):
+                return None, None
+            return {"sid": sid, "facts": {"work": True}}, dict(st.get(sid) or {}, skip="work")
     try:
         size = os.path.getsize(path)
     except OSError:

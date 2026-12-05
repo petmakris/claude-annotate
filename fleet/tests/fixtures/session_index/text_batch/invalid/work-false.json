@@ -1,0 +1,15 @@
+{
+ "why": "a machine only ever says a session is work, never that it is not",
+ "expect": "work",
+ "doc": {
+  "machine": "laptop",
+  "items": [
+   {
+    "sid": "0a1b2c3d-0000-4000-8000-000000000002",
+    "facts": {
+     "work": false
+    }
+   }
+  ]
+ }
+}

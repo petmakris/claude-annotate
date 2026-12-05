@@ -1,0 +1,36 @@
+{
+ "machine": "laptop",
+ "items": [
+  {
+   "sid": "0a1b2c3d-0000-4000-8000-000000000001",
+   "facts": {
+    "entrypoint": "cli",
+    "turns": 2
+   },
+   "text": {
+    "offset": 0,
+    "end": 2048,
+    "replace": true,
+    "messages": [
+     {
+      "role": "user",
+      "text": "my Garmin does not sync",
+      "at": 1796378400.0
+     },
+     {
+      "role": "assistant",
+      "text": "Open Garmin Connect first.",
+      "at": 1796378430.0
+     }
+    ]
+   }
+  },
+  {
+   "sid": "0a1b2c3d-0000-4000-8000-000000000002",
+   "facts": {
+    "turns": 4,
+    "work": true
+   }
+  }
+ ]
+}

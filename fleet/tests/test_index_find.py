@@ -233,6 +233,9 @@ def test_sync_sends_what_is_new_and_a_work_sessions_words_stay_on_its_machine(hu
     hub.start("mac", sid(1), {"first_prompt": "my Garmin watch", "account": "me"})
     hub.start("mac", sid(2), {"first_prompt": "the firm's garmin secret plan"})
     hub.start("mac", sid(3), {"kind": "job", "name": "j", "name_source": "job"})
+    write_transcript(os.path.join(proj, sid(4) + ".jsonl"), sid(4), ["/firm-skill do it"], uuid="u-firm")
+    hub.start("mac", sid(4), {"kind": "job", "name": "/firm-skill do it", "name_source": "prompt",
+                              "first_prompt": "/firm-skill do it"})
     fh = str(index_env / "m-mac")
     rules = fleet_work.Rules(["me"], [], None, home=home)
     sent = []
@@ -242,9 +245,11 @@ def test_sync_sends_what_is_new_and_a_work_sessions_words_stay_on_its_machine(hu
         return store.apply_text(hub.con, batch["machine"], batch["items"])
     rep = textidx.sync(fh, "mac", send, every=True, home=home, rules=rules,
                        known=store.machine_rows(hub.con, "mac"))
-    assert rep == {"sent": 2, "applied": 2, "refused": 0, "batches": 1}  # facts alone are taken too
+    assert rep == {"sent": 3, "applied": 3, "refused": 0, "batches": 1}  # facts alone are taken too
     items = {i["sid"]: i for i in sent[0]["items"]}
-    assert set(items) == {sid(1), sid(2)}  # the job is not read
+    assert set(items) == {sid(1), sid(2), sid(4)}  # the job is not read; the firm's job is only masked
+    assert items[sid(4)] == {"sid": sid(4), "facts": {"work": True}}
+    assert (hub.row(sid(4))["work"], hub.row(sid(4))["name"], hub.row(sid(4))["first_prompt"]) == (True, "", None)
     assert items[sid(2)] == {"sid": sid(2), "facts": {"turns": 1, "entrypoint": "cli", "work": True}}
     assert "secret" not in json.dumps(sent)
     assert hub.row(sid(2))["work"] is True and hub.row(sid(2))["first_prompt"] is None
@@ -261,7 +266,7 @@ def test_sync_sends_what_is_new_and_a_work_sessions_words_stay_on_its_machine(hu
     local = textidx.search_local(fh, "garmin plan", home=home)
     assert local["hits"] == [{"sid": sid(2), "line": "the firm's garmin secret plan", "role": "user",
                               "at": 1796378400.0, "n": 1}]  # 2026-12-04T10:00:00Z
-    assert local["searched"] == 1
+    assert local["searched"] == 2  # the firm's chat and its job
 
 
 def test_a_machine_answers_the_hubs_search_of_its_work_sessions_over_ssh(cluster, index_env, monkeypatch):

@@ -1,0 +1,10 @@
+{
+ "why": "a hit always shows its line",
+ "expect": "line",
+ "doc": {
+  "role": "user",
+  "at": null,
+  "field": "said",
+  "n": 1
+ }
+}
