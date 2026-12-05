@@ -151,7 +151,7 @@ def _query(payload):
     return {"env": p.get("env") or "prod", "chains": p.get("chains") or "heads", "kinds": kinds,
             "machine": p.get("machine") or None, "owner": p.get("owner") or None, "q": p.get("q") or None,
             "limit": limit, "account": p.get("account") or None, "folder": p.get("folder") or None,
-            "hidden": hidden not in (False, "0", 0)}
+            "hidden": hidden not in (False, "0", 0), "sids": p.get("sids")}
 
 
 def hub_rows(query, fleet_home=None):
