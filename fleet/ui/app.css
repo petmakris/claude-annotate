@@ -352,7 +352,10 @@ code { font-family: var(--mono); font-size: 13px; }
 .s-about p { margin: 0 0 12px; white-space: pre-wrap; max-height: 9em; overflow: auto; }
 .s-card-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .s-card-acts .s-btn.big { min-height: 44px; padding: 0 16px; font-size: 15px; }
-.s-card-acts .s-target { flex: 1 1 100%; width: auto; min-height: 44px; }
+.s-card-acts .s-target { flex: 1 1 100%; display: flex; }
+.s-card-acts .s-target .dd-btn { width: 100%; min-height: 44px; }
+.s-card-acts .s-target .dd-btn .dd-chev { margin-left: auto; }
+.dd-menu li.off { opacity: .5; cursor: default; }
 @media (max-width: 1320px) {
   .s-list { --cols: 28px minmax(130px, 1.5fr) 88px 88px 56px minmax(70px, 1fr) 72px 36px 36px 92px; }
   .s-row { gap: 0 10px; }
@@ -441,3 +444,23 @@ code { font-family: var(--mono); font-size: 13px; }
 @media (max-width: 720px) { .fx-menus > * { display: none; } }
 .fx { gap: 8px 10px; }
 .fx-b { gap: 6px; padding: 4px 9px; }
+
+/* The filter menus: the page's own dropdown (.dd), shaped like the filter buttons. */
+.fx-dd .dd-btn { min-height: 36px; border-radius: 10px; border-color: var(--line); padding: 0 10px; font-size: 13.5px; gap: 7px; }
+.fx-dd .dd-btn .dd-title { font-weight: 500; }
+.fx-dd .dd-btn .ic:not(.dd-chev) { width: 16px; height: 16px; color: var(--dim); }
+.fx-dd.on .dd-btn { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.fx-dd .dd-menu { min-width: 220px; max-height: 60vh; overflow: auto; }
+.fx-dd .dd-menu li { align-items: center; }
+.dd-n { margin-left: auto; }
+.fx-card .fx-dd, .fx-card .fx-dd .dd-btn { display: flex; width: 100%; }
+.fx-card .fx-dd .dd-btn .dd-chev { margin-left: auto; }
+.dd-menu li { color: var(--text); }
+.dd-menu li.sel { color: var(--accent); }
+.dd-menu li .dd-title { font-weight: 500; }
+.dd-menu li.sel .dd-title { font-weight: 600; }
+/* In the phone's Filters card a menu opens in the flow, under its button, so the card's own scroll shows all of it. */
+.fx-card .dd { display: block; }
+.fx-card .dd-menu { position: static; width: 100%; max-width: none; margin-top: 4px; box-shadow: none; }
+.fx-card .fx-sec[data-facet="folder"] .fx-g { grid-template-columns: 1fr; background: none; border: 0; overflow: visible; }
+.fx-n { white-space: nowrap; }

@@ -480,17 +480,20 @@ function machineMark(m) {
 }
 
 // A select that is not the browser's: a button showing the choice, and a list that opens under it.
-// options: [{ value, title, sub, chip }]. Arrow keys move, Enter or Space picks, Escape closes.
-function dropdown(label, value, options, onPick, disabled) {
+// options: [{ value, title, sub, chip, n }]; n is a count shown at the option's right. `lead` is a picture or icon
+// at the start of the button. Arrow keys move, Enter or Space picks, Escape closes.
+function dropdown(label, value, options, onPick, disabled, lead) {
   const box = el("div", { class: "dd" });
   const cur = options.find((o) => o.value === value) || options[0];
   const face = (o) => [o.chip ? chip(o.chip) : el("span", { class: "dd-title" }, o.title), o.sub ? el("span", { class: "dd-sub" }, o.sub) : null];
-  const btn = el("button", { type: "button", class: "dd-btn", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": label + ": " + cur.title, disabled }, ...face(cur), sicon("chevron-down", "dd-chev"));
+  const btn = el("button", { type: "button", class: "dd-btn", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": label + ": " + cur.title, title: label, disabled }, lead || null, ...face(cur), sicon("chevron-down", "dd-chev"));
   const menu = el("ul", { class: "dd-menu", role: "listbox", "aria-label": label, hidden: true });
   const items = options.map((o) => {
-    const li = el("li", { role: "option", tabindex: "-1", "aria-selected": o.value === value ? "true" : "false", class: o.value === value ? "sel" : "" },
-      el("span", { class: "dd-check" }, o.value === value ? sicon("check") : null), el("span", { class: "dd-col" }, ...face(o)));
-    li.addEventListener("click", () => { close(); if (o.value !== value) onPick(o.value); });
+    const li = el("li", { role: "option", tabindex: "-1", "aria-selected": o.value === value ? "true" : "false", "aria-disabled": o.disabled ? "true" : null, title: o.tip || null,
+      class: (o.value === value ? "sel" : "") + (o.disabled ? " off" : "") },
+      el("span", { class: "dd-check" }, o.value === value ? sicon("check") : null), el("span", { class: "dd-col" }, ...face(o)),
+      o.n !== undefined ? el("span", { class: "fx-n dd-n" }, String(o.n)) : null);
+    li.addEventListener("click", () => { if (o.disabled) return; close(); if (o.value !== value) onPick(o.value); });
     menu.append(li);
     return li;
   });
@@ -989,12 +992,9 @@ function facetGroups() {
   groups.push(["account", "Account", accts.map((a) => fbtn({ icon: "user", word: a || "none", n: aRows.get(a), on: F.account.has(a), title: a ? "Claude account " + a : "No account recorded", click: () => toggle(F.account, a) }))]);
   // Folder: a menu of projects, most sessions first
   const fRows = countBy(passing("folder"), projectOf);
-  const sel = el("select", { class: "fx-sel", "aria-label": "Folder", title: "Folder" }, el("option", { value: "" }, "Every folder"),
-    [...fRows.entries()].filter(([k]) => k).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => el("option", { value: k }, k + "  " + n)));
-  if (F.folder && !fRows.has(F.folder)) sel.append(el("option", { value: F.folder }, F.folder + "  0"));
-  sel.value = F.folder;
-  sel.addEventListener("change", () => { F.folder = sel.value; saveFilters(); S.shown = SHOW_STEP; renderSessions(); });
-  groups.push(["folder", "Folder", [el("label", { class: "fx-folder" + (F.folder ? " on" : "") }, filterPic("folder", "folder"), sel)]]);
+  const fOpts = [{ value: "", title: "Every folder" }, ...[...fRows.entries()].filter(([k]) => k).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => ({ value: k, title: k, n }))];
+  if (F.folder && !fRows.has(F.folder)) fOpts.push({ value: F.folder, title: F.folder, n: 0 });
+  groups.push(["folder", "Folder", [fxMenu("Folder", F.folder, fOpts, (v) => { F.folder = v; }, filterPic("folder", "folder"))]]);
   return groups;
 }
 // The picture alone, for a filter button; a machine without one gets nothing here (its name is the word).
@@ -1010,20 +1010,23 @@ function clearFilters() {
 }
 const MENU_FACETS = ["since", "account", "folder"];
 const ROW_FACETS = ["machine", "kind", "state"];  // the button groups on the filter line; Named and the menus sit by the search box
+// A facet as one of the page's own menus (never the browser's): a choice sets the filter and redraws.
+function fxMenu(label, value, options, set, lead) {
+  const box = dropdown(label, value, options, (v) => { set(v); saveFilters(); S.shown = SHOW_STEP; renderSessions(); }, false, lead);
+  box.classList.add("fx-dd");
+  if (value) box.classList.add("on");
+  return box;
+}
 function menuOf(id, kids) {  // a facet's buttons as one menu: "Any …" first, then each option with its count
   if (id === "folder") return kids[0];
-  const first = { since: "Any time", account: "Every account" }[id];
-  const opts = kids.map((b) => ({ word: b.querySelector(".w").textContent, n: b.querySelector(".fx-n").textContent, on: b.getAttribute("aria-pressed") === "true", b }));
-  const sel = el("select", { class: "fx-sel", "aria-label": id === "since" ? "Changed" : "Account", title: id === "since" ? "Changed" : "Account" },
-    el("option", { value: "" }, first), opts.map((o, i) => el("option", { value: String(i) }, o.word + "  " + o.n)));
-  const picked = opts.findIndex((o) => o.on);
-  sel.value = picked >= 0 ? String(picked) : "";
-  sel.addEventListener("change", () => {
-    if (id === "since") F.since = sel.value === "" ? "" : SINCE[Number(sel.value)][0];
-    else { F.account.clear(); if (sel.value !== "") F.account.add(opts[Number(sel.value)].word === "none" ? "" : opts[Number(sel.value)].word); }
-    saveFilters(); S.shown = SHOW_STEP; renderSessions();
-  });
-  return el("label", { class: "fx-folder" + (picked >= 0 ? " on" : "") }, id === "since" ? filterPic("since", "clock") : sicon("user"), sel);
+  const opts = kids.map((b) => ({ word: b.querySelector(".w").textContent, n: b.querySelector(".fx-n").textContent, on: b.getAttribute("aria-pressed") === "true" }));
+  if (id === "since") {
+    return fxMenu("Changed", F.since, [{ value: "", title: "Any time" }, ...SINCE.map(([k, w], i) => ({ value: k, title: w, n: opts[i].n }))], (v) => { F.since = v; }, filterPic("since", "clock"));
+  }
+  const cur = F.account.size === 1 ? [...F.account][0] : null;
+  return fxMenu("Account", cur === null ? "*" : cur === "" ? "~none" : cur,
+    [{ value: "*", title: "Every account" }, ...opts.map((o) => ({ value: o.word === "none" ? "~none" : o.word, title: o.word, n: o.n }))],
+    (v) => { F.account.clear(); if (v !== "*") F.account.add(v === "~none" ? "" : v); }, sicon("user"));
 }
 function facetRow() {
   const all = facetGroups();
@@ -1128,8 +1131,9 @@ function renderCard() {
   const title = S.renaming === r.key ? renameBox(r, renderCard) : el("h2", {}, label(r));
   const fact = (k, v) => (v === "" || v === null || v === undefined ? null : [el("dt", {}, k), el("dd", {}, v)]);
   const quote = (head, text) => (text ? el("div", { class: "s-about" }, el("h4", {}, head), el("p", {}, text)) : null);
-  const sel = el("select", { class: "h-input s-target", "aria-label": "Where Open goes" }, targetsOf().map((t) => el("option", { value: t.id, disabled: !t.ok, selected: t.id === openTarget() }, t.label)));
-  sel.addEventListener("change", () => { try { localStorage.setItem("fleet-open-target", sel.value); } catch (e) {} renderSessions(); renderCard(); });
+  const sel = dropdown("Where Open goes", openTarget(), targetsOf().map((t) => ({ value: t.id, title: t.label, disabled: !t.ok })),
+    (v) => { try { localStorage.setItem("fleet-open-target", v); } catch (e) {} renderSessions(); renderCard(); });
+  sel.classList.add("s-target");
   const close = el("button", { type: "button", class: "ib", "aria-label": "Close", title: "Close" }, icon("x"));
   close.addEventListener("click", closeCard);
   const member = memberOf(r), held = heldOf(r), asks = asksOf(r);
