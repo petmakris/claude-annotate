@@ -178,6 +178,7 @@
       if (!anchor.startsWith("req-")) continue;
       const body = item && item.body ? item.body : item;
       if (!body || typeof body !== "object") continue;
+      if (body.kind === "budget") continue; // the worker's answer to a budget action, not a request
       const id = body.id || anchor.slice(4);
       const ans = items["ans-" + id];
       out.push({ ...body, id, answer: ans ? (ans.body || ans) : null });
@@ -190,6 +191,7 @@
 
   /** What the page opens on: `#r=<id>` a slot banner, `#d=<id>` the draw tab, else by how many requests are open. */
   function route(hash, requests) {
+    if (/^#?(b|budget)(&|$)/.test(hash || "")) return { tab: "budget", request: null, wanted: null };
     const m = /(?:^|[#&])([rd])=([^&]+)/.exec(hash || "");
     if (m) {
       const id = decodeURIComponent(m[2]);
@@ -265,35 +267,181 @@
     return c.clear >= 0.58 && c.clear <= 0.79 ? "ok" : "warn";
   }
 
-  // ---- status, chips and banners (S8) ---------------------------------------------------------
+  // ---- the budget (design 4, 8, 11, 12; golden file static/tests/budget-golden.json) ------------
+  //
+  // `status.budget` is the worker's decision block (design 8) with two additions this page reads:
+  //   limits: [{key, label, used, cap, after, pct, pct_after, level, left, resets, ceiling, unit}]
+  //           key is burst.images, day.images, day.usd, month.images, month.usd or source:<name>;
+  //           unit is "images" or "usd"; level is ok|warn|confirm|blocked (a source is ok|blocked).
+  //   updated_at: when the worker wrote it (ISO), for the "updated 23:50" chip.
+  // The page never works out a level or a price: it shows what the block says, and the ui it carries.
+
+  const TONE = { ok: "plain", warn: "amber", confirm: "orange", blocked: "red", off: "red", unreadable: "red", unpriced: "red" };
+  const BANNER = { warn: "warn", confirm: "confirm", blocked: "blocked", off: "paused", unreadable: "unreadable", unpriced: "blocked" };
+  /** Chip and banner classes of the CSS for each tone. */
+  const TONE_CLASS = { plain: "", amber: "warn", orange: "conf", red: "bad" };
+
+  /** The ui rules of one decision: from its own `ui` when it carries one, else worked out from state. */
+  function budgetUi(b) {
+    if (!b) return { tone: "plain", banner: null, draw_enabled: true, draw_label: "Draw" };
+    if (b.ui) return { ...b.ui };
+    const st = b.state || "ok";
+    const stop = st === "blocked" || st === "off" || st === "unreadable" || st === "unpriced";
+    return { tone: TONE[st] || "plain", banner: BANNER[st] || null, draw_enabled: !stop, draw_label: st === "confirm" ? "Draw anyway" : "Draw" };
+  }
+
+  /** Is the decision older than its own `valid_until`? Then it counts as unknown (design 12). */
+  function budgetStale(b, now) {
+    if (!b || !b.valid_until) return false;
+    const t = Date.parse(b.valid_until);
+    return !!t && (now == null ? Date.now() : now) > t;
+  }
+  /** The decision the page may act on: none with no block, and none once it is stale. */
+  function budgetOf(status, now) {
+    const b = status && status.budget;
+    return b && !budgetStale(b, now) ? b : null;
+  }
+
+  /** "Fri 18 Dec 00:00" from an ISO string, read in the wall clock the string itself carries (no zone maths). */
+  const DAYS3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function wallParts(iso) {
+    const m = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)/.exec(String(iso || ""));
+    if (!m) return null;
+    const [y, mo, d, h, mi] = m.slice(1).map(Number);
+    return { y, mo, d, h, mi, dow: new Date(Date.UTC(y, mo - 1, d)).getUTCDay() };
+  }
+  const pad2 = (n) => String(n).padStart(2, "0");
+  function wallText(iso) {
+    const p = wallParts(iso);
+    return p ? `${DAYS3[p.dow]} ${p.d} ${MONTHS3[p.mo - 1]} ${pad2(p.h)}:${pad2(p.mi)}` : "";
+  }
+  function wallClock(iso) {
+    const p = wallParts(iso);
+    return p ? `${pad2(p.h)}:${pad2(p.mi)}` : "";
+  }
+
+  const PAUSE_REQUESTED = "Pause requested. A draw is in flight and will finish; nothing else will start.";
+  /** The paused banner: the reason and the end, from the switch (design 12). */
+  function pausedText(sw) {
+    const s = sw || {};
+    const until = s.until ? `, until ${wallText(s.until)}` : "";
+    return `Drawing is paused: ${s.reason || "no reason given"}${until}.`;
+  }
+
+
+  /** "in 9 h 55 min", "in 14 days": how long until an instant. */
+  function inText(iso, now) {
+    const t = Date.parse(iso);
+    if (!t) return "";
+    const m = Math.max(1, Math.ceil((t - (now == null ? Date.now() : now)) / 60000));
+    if (m < 60) return `in ${m} min`;
+    if (m < 1440) return `in ${Math.floor(m / 60)} h ${pad2(m % 60)} min`;
+    return `in ${Math.round(m / 1440)} days`;
+  }
+  /** "Thu 17 Dec" from "2026-12-17" (or any ISO string). */
+  function dayLabel(iso) {
+    const p = wallParts(String(iso).length === 10 ? iso + "T00:00" : iso);
+    return p ? `${DAYS3[p.dow]} ${p.d} ${MONTHS3[p.mo - 1]}` : "";
+  }
+  /** "Today 13:52", "Wed 22:40", "Mon 14 Dec" for a row's time, against today's date string. */
+  function whenText(iso, today) {
+    const p = wallParts(iso);
+    if (!p) return "";
+    const day = String(iso).slice(0, 10);
+    if (day === today) return `Today ${pad2(p.h)}:${pad2(p.mi)}`;
+    return `${DAYS3[p.dow]} ${pad2(p.h)}:${pad2(p.mi)}`;
+  }
+
+  const money2 = (v) => `$${Number(v).toFixed(2)}`;
+  /** `$25` for a whole cap, `$14.64` for a spend. */
+  const moneyCap = (v) => (Number(v) % 1 === 0 ? `$${Number(v)}` : money2(v));
+  const limitOf = (b, key) => ((b && b.limits) || []).find((l) => l.key === key) || null;
+
+  /** One chip of the header from a limit: `14 of 40 today`, `$14.64 of $25 month`. */
+  function limitChip(b, key, label) {
+    const l = limitOf(b, key);
+    if (!l) return null;
+    const used = l.unit === "usd" ? money2(l.used) : l.used;
+    const cap = l.unit === "usd" ? moneyCap(l.cap) : l.cap;
+    const tone = l.level === "blocked" ? "bad" : l.level === "confirm" ? "conf" : l.level === "warn" ? "warn" : "plain";
+    return { kind: tone, dot: true, keep: true, title: l.label || key, pct: Math.min(100, l.pct || 0), text: `${used} of ${cap} ${label}` };
+  }
 
   /** `status` item (written by the worker): everything the header says. */
-  function headerChips(status, lib) {
+  function headerChips(status, lib, now) {
     const s = status || {};
     const chips = [];
     const version = s.version || (lib && lib.version);
     if (version) chips.push({ kind: "mono", text: version });
     if (s.home) chips.push({ kind: "plain", text: s.home });
     chips.push(s.worker === false ? { kind: "bad", dot: true, text: "worker down" } : s.worker ? { kind: "ok", dot: true, text: "worker" } : { kind: "plain", text: "worker ?" });
-    // The fake backend (the free test stand-in) draws without a key; its chip stays on a phone too.
-    if (s.draw === "fake") chips.push({ kind: "test", keep: true, text: TEST_CHIP });
-    else if (s.key === false) chips.push({ kind: "warn", text: "no key" });
-    else if (s.key) chips.push({ kind: "plain", text: "key ok" });
-    if (s.cap) chips.push({ kind: s.today >= s.cap ? "warn" : "plain", text: `${s.today || 0} of ${s.cap} today` });
+    const b = s.budget || null;
+    if (!b) {
+      // The fake backend (the free test stand-in) draws without a key; its chip stays on a phone too.
+      if (s.draw === "fake") chips.push({ kind: "test", keep: true, text: TEST_CHIP });
+      else if (s.key === false) chips.push({ kind: "warn", text: "no key" });
+      else if (s.key) chips.push({ kind: "plain", text: "key ok" });
+      if (s.cap) chips.push({ kind: s.today >= s.cap ? "warn" : "plain", text: `${s.today || 0} of ${s.cap} today` });
+      return chips;
+    }
+    const fake = b.backend === "fake";
+    const stale = budgetStale(b, now);
+    if (s.key === false && !fake) chips.push({ kind: "warn", text: "no key" });
+    else if (!fake && b.backend) chips.push({ kind: "plain", text: b.backend });
+    if (!stale && ((b.switch && b.switch.on === false) || b.state === "off")) chips.push({ kind: "bad", dot: true, keep: true, text: "Paused" });
+    if (stale) chips.push({ kind: "warn", keep: true, text: `updated ${wallClock(b.updated_at || b.valid_until)}` });
+    const day = limitChip(b, "day.images", "today");
+    const month = limitChip(b, "month.usd", "month");
+    const calm = (c) => (stale && c ? { ...c, kind: "plain" } : c);
+    if (fake) {
+      chips.push({ kind: "test", keep: true, text: "TEST" });
+    } else {
+      if (day) chips.push(calm(day));
+      if (month) chips.push(calm(month));
+    }
     return chips;
+  }
+
+  /** The one banner the budget wants, or null. `{tone, kind, text, action?}`; stale means none. */
+  function budgetBanner(status, now) {
+    const b = status && status.budget;
+    if (!b || budgetStale(b, now)) return null;
+    const sw = b.switch || {};
+    if (sw.requested && sw.on !== false && b.state !== "off") return { tone: "warn", kind: "pause-requested", text: PAUSE_REQUESTED, spin: true };
+    const kind = budgetUi(b).banner;
+    if (!kind) return null;
+    if (kind === "paused") return { tone: "bad", kind, text: pausedText(sw), action: "resume" };
+    if (kind === "unreadable") return { tone: "bad", kind, text: b.text };
+    if (kind === "blocked") {
+      const lim = ((b.reasons || [])[0] || {}).limit || "";
+      const period = /^month\./.test(lim) ? "month" : /^day\./.test(lim) ? "day" : "";
+      return { tone: "bad", kind, text: b.text, ...(period && b.code === "budget_blocked" ? { action: "raise", period, limit: lim } : {}) };
+    }
+    if (kind === "confirm") return { tone: "conf", kind, text: b.text, action: b.confirm_every_draw ? "ask-off" : "draw-anyway" };
+    return { tone: "warn", kind, text: b.text };
+  }
+
+  /** The Draw button's state from the decision: stale means on (the worker still decides). */
+  function drawState(status, now) {
+    const b = budgetOf(status, now);
+    const ui = budgetUi(b);
+    return { enabled: ui.draw_enabled, label: ui.draw_label, why: ui.draw_enabled ? "" : (b && b.text) || "", state: b ? b.state : null };
   }
 
   /**
    * Banners under the header, most urgent first. Each is `{tone, text, action?, copy?}`.
    * `pageHash` is the hash this page was loaded with; `status.page_hash` is the code on main.
    */
-  function banners(status, requests, pageHash) {
+  function banners(status, requests, pageHash, now) {
     const s = status || {};
     const out = [];
     const waiting = requests.filter((r) => r.state === "queued" || r.state === "working").length;
     if (s.worker === false) out.push({ tone: "bad", text: `Worker is down on ${s.home || "main"}. ${waiting} request${waiting === 1 ? "" : "s"} wait.`, copy: "icons doctor" });
-    if (s.key === false && s.draw !== "fake") out.push({ tone: "warn", text: `No Gemini key on ${s.home || "main"}. Drawing is off. Browsing works.` });
-    if (s.cap && s.today >= s.cap) out.push({ tone: "warn", text: `Today's limit is used: ${s.today} of ${s.cap} images.` });
+    if (s.key === false && s.draw !== "fake" && !(s.budget && s.budget.backend === "fake")) out.push({ tone: "warn", text: `No Gemini key on ${s.home || "main"}. Drawing is off. Browsing works.` });
+    const bb = budgetBanner(s, now);
+    if (bb) out.push(bb);
+    else if (!s.budget && s.cap && s.today >= s.cap) out.push({ tone: "warn", text: `Today's limit is used: ${s.today} of ${s.cap} images.` });
     if (s.dirty) out.push({ tone: "warn", text: "Library working tree is not clean. New Keeps are off.", lines: s.dirty_lines || [] });
     const up = s.unpushed || null;
     if (up && up.count > 0) {
@@ -314,9 +462,144 @@
   function failure(req) {
     const e = String(req.error || "");
     if (!e) return null;
-    const tone = /^(no key|\d+ of \d+ images)/.test(e) || / is a test drawing /.test(e) ? "warn" : "bad";
+    const tone = /^(no key|\d+ of \d+ images|not drawn|drawing is paused)/i.test(e) || / is a test drawing /.test(e) ? "warn" : "bad";
     return { tone, text: e };
   }
+
+
+  // ---- budget writes: items `ans-<id>` {action: "budget", op, args, at, nonce, from: "page"} (plan 3.1) ----
+
+  const BUDGET_OPS = ["set", "pause", "resume", "extend", "ask-every-time", "refresh", "confirm", "cancel"];
+  const UNTILS = [["none", "No end"], ["+2h", "2 hours"], ["tomorrow", "Tomorrow"]];
+  const hexN = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+  /** The id `r-` plus 4 hex, like every id the page makes. */
+  const newId = () => "r-" + hexN(4);
+
+  /** `{id, body}` for one budget action; a repeat of the same action gets a new id and nonce, so it is never skipped as handled. */
+  function budgetItem(op, args, now) {
+    if (!BUDGET_OPS.includes(op)) throw new Error("no budget op " + op);
+    return { id: newId(), body: { action: "budget", op, args: args || {}, at: new Date(now || Date.now()).toISOString(), nonce: hexN(6), from: "page" } };
+  }
+
+  /** What the worker said about an action: its `req-<id>` of kind budget, or null while it has not answered. */
+  function budgetReply(items, id) {
+    const it = (items || {})["req-" + id];
+    const body = it && (it.body || it);
+    return body && body.kind === "budget" ? body : null;
+  }
+
+  // ---- the Budget tab's numbers ----------------------------------------------------------------
+
+  const LIMIT_ICON = { "burst.images": "zap", "day.images": "image", "day.usd": "dollar", "month.images": "calendar", "month.usd": "dollar" };
+  const LEVEL_WORD = { ok: "ok", warn: "warn", confirm: "confirm", blocked: "blocked" };
+  const LEVEL_CLASS = { ok: "ok", warn: "warn", confirm: "conf", blocked: "bad" };
+  /** One tap of a stepper, per limit: the unit the CLI's `budget set` takes. */
+  const STEP = { "burst.images": 1, "day.images": 5, "day.usd": 0.5, "month.images": 20, "month.usd": 1 };
+  const stepOf = (key) => STEP[key] || 1;
+  const isSource = (key) => String(key).startsWith("source:");
+  /** The key `icons budget set` takes: `source:session` is `source.session`. */
+  const setKey = (key) => String(key).replace(/^source:/, "source.");
+
+  /** The limit's value as the page writes it: dollars to the cent. */
+  const roundTo = (v, unit) => (unit === "usd" ? Math.round(v * 100) / 100 : Math.round(v));
+  const fmtLimit = (l, v) => (l.unit === "usd" ? money2(v) : String(v));
+
+  /**
+   * The stepper of a limit card. `locked` is "raising waits for the Google backstop"; the ceiling is
+   * shown beside the cap either way. Never above `ceiling`, never below `min`.
+   */
+  function stepperOf(l, draft, google) {
+    const cur = l.cap;
+    const val = draft == null ? cur : draft;
+    const step = stepOf(l.key);
+    const locked = !(google && google.isolated);
+    const ceiling = l.ceiling == null ? cur : l.ceiling;
+    const top = locked ? cur : ceiling;
+    const min = l.unit === "usd" ? step : 1;
+    return {
+      value: val, shown: fmtLimit(l, val), step, locked, ceiling, held: cur,
+      canLower: val - step >= min - 1e-9, canRaise: !locked && val + step <= top + 1e-9,
+      lower: roundTo(Math.max(min, val - step), l.unit), raise: roundTo(Math.min(top, val + step), l.unit),
+      raising: val > cur + 1e-9,
+    };
+  }
+
+  /** The day rows' `Raise today`: one confirm tap files `extend` with this much. */
+  function extendFor(l) {
+    return l.unit === "usd" ? { images: 0, usd: 1 } : { images: 10, usd: 0 };
+  }
+  function canExtend(l, google) {
+    if (!/^day\./.test(l.key) || !(google && google.isolated)) return false;
+    const e = extendFor(l);
+    const add = l.unit === "usd" ? e.usd : e.images;
+    return l.ceiling == null || l.cap + add <= l.ceiling + 1e-9;
+  }
+
+  /** The words of the Google footer (design 12, R9). */
+  function googleFooter(g) {
+    return g && g.isolated
+      ? "Dollars are list price before Google's conversion and tax. Google bills in CHF."
+      : "Dollars are list price. This key shares a project with Mealy; Google's bill is larger.";
+  }
+
+  /** Rules card: `1 <= warn < confirm <= 100`, the same check as the CLI. */
+  function percentsValid(warn, confirm) {
+    return Number.isInteger(warn) && Number.isInteger(confirm) && warn >= 1 && warn < confirm && confirm <= 100;
+  }
+
+  // ---- the confirm dialog (mock-up 02, "Confirm dialogs"): one dialog, three reasons ---------------
+
+  /**
+   * What the dialog shows for a decision at confirm level. `seen` is what the yes is bound to
+   * (design 7.4): every confirm-level limit and the `after` the person saw.
+   */
+  function confirmModel(b, n) {
+    const r = (b.reasons || []).filter((x) => x.level === "confirm");
+    const first = r[0] || (b.reasons || [])[0] || {};
+    const lim = limitOf(b, first.limit) || {};
+    const req = b.request || {};
+    const count = n || req.n || 0;
+    const burst = first.limit === "burst.images";
+    const every = !!b.confirm_every_draw && !burst && !(b.reasons || []).length;
+    const kind = every ? "ask" : burst ? "burst" : "confirm";
+    const usd = req.est_usd != null ? money2(req.est_usd) : null;
+    const cost = usd ? `about ${usd}` : "";
+    const rows = [["This draw", `${count} images${req.model ? ` · ${req.model}${req.size ? ` · ${req.size}` : ""}` : ""}`]];
+    if (cost) rows.push(["Cost", req.worst_usd != null && !burst ? `${cost}, at most ${money2(req.worst_usd)} with retries` : cost]);
+    return {
+      kind, tone: kind === "ask" ? "info" : "conf",
+      title: kind === "burst" ? "Going fast" : kind === "ask" ? `Draw ${count} icons?` : "Draw anyway?",
+      sub: b.text,
+      limit: lim.label || first.limit || "", meter: lim.key ? { used: lim.pct, after: first.pct, ticks: true } : null,
+      fromText: first.used_text != null ? first.used_text : String(first.used), afterText: first.after_text != null ? first.after_text : String(first.after),
+      capText: lim.cap != null ? fmtLimit(lim, lim.cap) : "",
+      rows, cta: `Draw ${count}${usd ? ` · about ${usd}` : ""}`,
+      note: kind === "ask" ? "Every real draw asks while this is on. Turn it off on the Budget tab."
+        : kind === "burst" ? b.text : "Your yes covers this draw for 15 minutes, and only up to these numbers.",
+      seen: r.map((x) => ({ limit: x.limit, after: x.after })),
+    };
+  }
+
+  /** A draw the page files after the yes of the dialog: bound to what was seen (design 7.4). */
+  function confirmedDrawRequest(form, id, model, now) {
+    const at = new Date(now || Date.now()).toISOString();
+    return { ...drawRequest(form, id, now), confirmed_at: at, seen: model.seen };
+  }
+
+  // ---- requests that wait for a person (design 12, Requests tab) ---------------------------------
+
+  /** What an awaiting-approval request offers: Approve (a session's request) or Confirm and Cancel (a parked confirm). */
+  function approvalModel(r) {
+    const b = r.budget || null;
+    const atConfirm = !!b && b.state === "confirm";
+    if (r.needs === "confirm") return { mode: "confirm", numbers: b ? b.text : "", level: b ? b.state : null };
+    return { mode: "approve", atConfirm, numbers: atConfirm ? b.text : "", level: b ? b.state : null };
+  }
+  /** A draw cut off by a restart after it was billed: not repeated, the person presses Redo. */
+  function billedRestart(r) {
+    return r.state === "failed" && (r.code === "recover_billed" || /billed, press Redo/i.test(String(r.error || "")));
+  }
+  const BILLED_WORDS = "Billed, worker restarted.";
 
   // ---- the requests table ---------------------------------------------------------------------
 
@@ -348,6 +631,10 @@
     requestsFrom, isOpen, tooNew, route, slotsOf, sentState,
     pickAnswer, selectionItem, approveAnswer, discardAnswer, redoAnswer, keepAnswer, retireAnswer, restoreAnswer, drawRequest,
     keepBlockers, clearTone, headerChips, banners, failure, age, requestRow, stateTone,
+    TONE, TONE_CLASS, BANNER, UNTILS, BUDGET_OPS, LIMIT_ICON, LEVEL_WORD, LEVEL_CLASS, PAUSE_REQUESTED, BILLED_WORDS,
+    budgetUi, budgetStale, budgetOf, budgetBanner, drawState, wallText, wallClock, pausedText, money2, moneyCap, limitOf, limitChip,
+    newId, budgetItem, budgetReply, stepOf, isSource, setKey, stepperOf, extendFor, canExtend, googleFooter, percentsValid, fmtLimit,
+    inText, dayLabel, whenText, confirmModel, confirmedDrawRequest, approvalModel, billedRestart,
   };
   root.IconsCore = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -86,6 +86,58 @@ def s8(p):
     p.wait_for_selector(".ban")
 
 
+LAYOUT_JS = """
+(width) => {
+  const out = [];
+  if (!document.querySelector('.b-view')) return out;
+  const v = document.documentElement;
+  if (v.scrollWidth !== width) out.push(`scrollWidth ${v.scrollWidth} != ${width}`);
+  if (width > 900) {
+    // each column's left edge is equal on every row of Limits, By source and Recent draws
+    for (const [sel, head] of [["#b-r3 .b-lg", ".b-head"], ["#b-r6 .b-sg", ".b-head"], ["#b-r7 .b-dg", ".b-head"]]) {
+      const rows = [...document.querySelectorAll(sel)];
+      const cols = rows.map((r) => [...r.children].filter((c) => c.offsetParent !== null && !/b-pairv|b-chev|b-nl/.test(c.className)).map((c) => Math.round(c.getBoundingClientRect().left)));
+      const n = Math.min(...cols.map((c) => c.length));
+      for (let i = 0; i < n; i++) {
+        const xs = new Set(cols.map((c) => c[i]));
+        if (xs.size > 1) out.push(`${sel} column ${i} left edges differ: ${[...xs].join(",")}`);
+      }
+    }
+  }
+  // tap targets: at least 40 px in both directions on the controls of the Budget tab and the header
+  for (const el of document.querySelectorAll("#b-r1 button, #b-card button, .tab, .b-seg button, .b-row")) {
+    if (el.offsetParent === null) continue;
+    const r = el.getBoundingClientRect();
+    if (r.height < 39.5 || r.width < 39.5) out.push(`small target ${el.className || el.tagName} ${Math.round(r.width)}x${Math.round(r.height)}`);
+  }
+  return out;
+}
+"""
+
+
+def budget(page):
+    page.wait_for_selector(".b-view, .rempty", timeout=8000)
+    page.wait_for_timeout(300)
+
+
+def budget_card(page):
+    budget(page)
+    page.click('#b-r3 .b-row >> nth=3')
+
+
+def budget_switch(page):
+    budget(page)
+    page.click(".b-pw")
+
+
+def budget_dialog(page):
+    page.click("[data-tab=draw]")
+    page.fill("#subject", "pocket watch")
+    page.click("#draw")
+    page.wait_for_selector("#b-modal")
+
+
+BUDGET = ["ok", "warn", "confirm", "blocked", "paused", "pause-requested", "unreadable", "stale", "test", "google-none", "google-isolated"]
 SHOTS = {
     "s1-wide": ("s1", 1440, s1),
     "s1-narrow": ("s1", 390, s3_browse),
@@ -106,6 +158,17 @@ SHOTS = {
     "s16-narrow": ("s16", 390, s16),
     "s8-wide": ("s8", 1440, s8),
 }
+for _k in BUDGET:
+    SHOTS[f"budget-{_k}-wide"] = (f"budget-{_k}", 1440, budget)
+    SHOTS[f"budget-{_k}-narrow"] = (f"budget-{_k}-narrow", 390, budget)
+SHOTS["budget-limit-card-narrow"] = ("budget-warn-narrow", 390, budget_card)
+SHOTS["budget-switch-card-narrow"] = ("budget-ok-narrow", 390, budget_switch)
+SHOTS["budget-switch-card-wide"] = ("budget-ok", 1440, budget_switch)
+SHOTS["budget-confirm-dialog-wide"] = ("budget-confirm", 1440, budget_dialog)
+SHOTS["budget-confirm-dialog-narrow"] = ("budget-confirm-narrow", 390, budget_dialog)
+SHOTS["budget-requests-approval-wide"] = ("budget-req-approval", 1440, lambda p: (p.click("[data-tab=requests]"), p.click('[data-rreq="r-91bb"]')))
+SHOTS["budget-requests-parked-wide"] = ("budget-req-parked", 1440, lambda p: (p.click("[data-tab=requests]"), p.click('[data-rreq="r-92cc"]')))
+SHOTS["budget-requests-billed-wide"] = ("budget-req-billed", 1440, lambda p: (p.click("[data-tab=requests]"), p.click('[data-rreq="r-93dd"]')))
 
 
 def main() -> int:
@@ -131,11 +194,13 @@ def main() -> int:
                 page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
                 page.on("console", lambda m, errors=errors: errors.append(m.text) if m.type == "error" else None)
                 page.goto(info["url"] + info["hash"])
-                page.wait_for_selector(".t, .rtable, .cands, .empty-note, .askcard", timeout=8000)
+                page.wait_for_selector(".t, .rtable, .cands, .empty-note, .askcard, .b-view", timeout=8000)
                 page.wait_for_timeout(300)
                 steps(page)
                 page.wait_for_timeout(300)
-                page.screenshot(path=str(out / f"{name}.png"), full_page=name.startswith(("s5", "s7", "s15")))
+                if name.startswith("budget"):
+                    errors += page.evaluate(LAYOUT_JS, width)
+                page.screenshot(path=str(out / f"{name}.png"), full_page=name.startswith(("s5", "s7", "s15", "budget")) and "dialog" not in name)
                 print(("FAIL " if errors else "ok   ") + name + (" " + "; ".join(errors[:3]) if errors else ""))
                 failures += bool(errors)
                 ctx.close()

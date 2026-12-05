@@ -47,6 +47,12 @@ export function startFake({ scenario: name = "s1", port = 0, library = true } = 
           const body = JSON.parse(b || "{}");
           items[a] = { body, version: ++version };
           puts.push({ anchor: a, body });
+          // The worker's control thread, in a few lines: a budget action is answered with `req-<id>`.
+          if (a.startsWith("ans-") && body.action === "budget") {
+            const id = a.slice(4);
+            items["req-" + id] = { body: { id, kind: "budget", state: "ready", result: {}, code: null, error: null }, version: ++version };
+            for (const s of streams) s.write(`event: item-changed\ndata: ${JSON.stringify({ anchor: "req-" + id, version })}\n\n`);
+          }
           for (const s of streams) s.write(`event: item-changed\ndata: ${JSON.stringify({ anchor: a, version })}\n\n`);
           json(res, { ok: true, version });
         });

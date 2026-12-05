@@ -379,3 +379,325 @@ test("a ready test drawing says so in the header and on each candidate, and Keep
   assert.equal(p.$$(".ban").filter((b) => /Gemini key/.test(b.textContent)).length, 0);
   assert.equal(p.$("#keep").disabled, false, p.text("#blockers"));
 });
+
+// ---- the budget (design 4, 8, 11, 12): golden cases, chips, banners, the Budget tab, writes ------------
+
+const golden = JSON.parse(fs.readFileSync(path.join(staticDir, "tests", "budget-golden.json"), "utf8"));
+const contractGolden = path.join(here, "..", "contract", "budget-golden.json");
+const FAR = "2099-01-01T00:00:00+01:00";
+
+/** The status.budget block of a golden case: its decision, the backend and switch its env names, no `ui`. */
+function blockOf(c) {
+  const env = (c.in && c.in.env) || {};
+  const { ui, ...decision } = c.out;
+  const paused = env.switch === "paused";
+  return {
+    ...decision, backend: env.backend || "gemini", valid_until: FAR, confirm_every_draw: /^Ask-every-time/.test(c.out.text || ""),
+    switch: { on: !paused, reason: paused ? "too many tests" : "", by: paused ? "page" : null, until: paused ? "2026-12-18T00:00:00+01:00" : null, requested: false },
+    limits: [],
+  };
+}
+
+test("the page's copy of the golden file is the contract's, byte for byte", () => {
+  assert.equal(fs.readFileSync(contractGolden, "utf8"), fs.readFileSync(path.join(staticDir, "tests", "budget-golden.json"), "utf8"));
+  assert.equal(golden.cases.length, 41);
+});
+
+test("golden: every case gives its ui tone, banner, Draw state and label, and the banner says the contract's words", () => {
+  const NOW = Date.now();
+  for (const c of golden.cases) {
+    const budget = blockOf(c);
+    const status = { worker: true, key: true, budget };
+    const want = c.out.ui;
+    // worked out from state alone, then read from the ui the block carries: the same answer
+    assert.deepEqual(core.budgetUi(budget), want, c.id);
+    assert.deepEqual(core.budgetUi({ ...budget, ui: want }), want, c.id);
+    const ds = core.drawState(status, NOW);
+    assert.equal(ds.enabled, want.draw_enabled, c.id);
+    assert.equal(ds.label, want.draw_label, c.id);
+    const bans = core.banners(status, [], "", NOW).filter((b) => b.kind);
+    assert.equal(bans.length, want.banner ? 1 : 0, c.id);
+    if (want.banner) {
+      assert.equal(bans[0].kind, want.banner, c.id);
+      assert.equal(bans[0].tone, { amber: "warn", orange: "conf", red: "bad" }[want.tone] || "info", c.id);
+      if (want.banner !== "paused") assert.equal(bans[0].text, c.out.text, c.id);
+      else assert.match(bans[0].text, /^Drawing is paused: too many tests, until Fri 18 Dec 00:00\.$/);
+    }
+    assert.equal(core.TONE_CLASS[want.tone] === undefined, false, c.id);
+  }
+});
+
+const lims = (o) => fx.limits(o);
+test("chips: ok is plain, warn amber, confirm orange, blocked and paused red; the money chip says $14.64 of $25", () => {
+  const chips = (kind, over) => core.headerChips({ worker: true, budget: fx.budgetBlock(kind, over) }, null, Date.now());
+  const ok = chips("ok", { limits: lims({ "month.images": { level: "ok" }, "month.usd": { level: "ok" } }) });
+  assert.deepEqual(ok.filter((c) => c.dot && c.keep).map((c) => [c.kind, c.text]), [["plain", "14 of 40 today"], ["plain", "$14.64 of $25 month"]]);
+  const warn = chips("warn");
+  assert.deepEqual(warn.filter((c) => c.keep).map((c) => [c.kind, c.text]), [["plain", "14 of 40 today"], ["warn", "$14.64 of $25 month"]]);
+  assert.equal(chips("confirm").find((c) => /month/.test(c.text)).kind, "conf");
+  assert.equal(chips("blocked").find((c) => /month/.test(c.text)).kind, "bad");
+  const paused = chips("paused");
+  assert.deepEqual(paused.find((c) => c.text === "Paused"), { kind: "bad", dot: true, keep: true, text: "Paused" });
+  assert.equal(chips("ok").some((c) => c.text === "Paused"), false);
+  const test = chips("test");
+  assert.deepEqual(test.filter((c) => c.keep).map((c) => [c.kind, c.text]), [["test", "TEST"]]);
+  assert.equal(test.some((c) => /month/.test(c.text)), false);
+});
+
+test("banners: one budget banner at a time, the texts of design 11, Resume on paused, none on unreadable", () => {
+  const NOW = Date.now();
+  const one = (kind, over) => core.banners({ worker: true, key: true, budget: fx.budgetBlock(kind, over) }, [], "", NOW).filter((b) => b.kind);
+  assert.equal(one("warn")[0].text, "Month dollars at 59% after this draw ($14.92 of $25.00). Drawing goes on.");
+  assert.deepEqual([one("confirm")[0].tone, one("confirm")[0].action], ["conf", "draw-anyway"]);
+  assert.equal(one("blocked")[0].action, "raise");
+  assert.equal(one("blocked")[0].period, "month");
+  assert.deepEqual([one("paused")[0].action, one("paused")[0].text], ["resume", "Drawing is paused: too many tests, until Fri 18 Dec 00:00."]);
+  assert.equal(one("pause-requested")[0].text, "Pause requested. A draw is in flight and will finish; nothing else will start.");
+  assert.equal(one("pause-requested")[0].kind, "pause-requested");
+  assert.equal(one("unreadable")[0].action, undefined);
+  assert.equal(one("ok").length, 0);
+  // worst first: the worker down comes before any budget banner
+  const both = core.banners({ worker: false, budget: fx.budgetBlock("blocked") }, [], "", NOW);
+  assert.match(both[0].text, /Worker is down/);
+  assert.equal(both[1].kind, "blocked");
+});
+
+test("a status past valid_until is unknown: no banner, Draw on, an amber updated chip", () => {
+  const b = fx.budgetBlock("stale");
+  const status = { worker: true, key: true, budget: b };
+  assert.equal(core.banners(status, [], "", Date.now()).some((x) => x.kind), false);
+  assert.deepEqual(core.drawState(status, Date.now()), { enabled: true, label: "Draw", why: "", state: null });
+  const chips = core.headerChips(status, null, Date.now());
+  assert.deepEqual(chips.find((c) => /^updated/.test(c.text)), { kind: "warn", keep: true, text: "updated 23:50" });
+  assert.equal(chips.filter((c) => /today|month/.test(c.text)).every((c) => c.kind === "plain"), true);
+  // before valid_until the same block still blocks
+  assert.equal(core.drawState(status, Date.parse(b.valid_until) - 1000).enabled, false);
+});
+
+test("stale on the page: the banner is gone, Draw is on, and exactly one refresh item is filed however often it repaints", async () => {
+  const p = await boot("budget-stale", { hash: "#d=none" });
+  p.page().paintAll(); p.page().paintAll();
+  assert.equal(p.$$(".ban[data-kind]").length, 0);
+  assert.match(p.text(".chips"), /updated 23:50/);
+  const refresh = p.puts.filter((x) => x.body.action === "budget" && x.body.op === "refresh");
+  assert.equal(refresh.length, 1);
+  assert.deepEqual(Object.keys(refresh[0].body).sort(), ["action", "args", "at", "from", "nonce", "op"]);
+  assert.equal(refresh[0].body.from, "page");
+  assert.match(refresh[0].anchor, /^ans-r-[0-9a-f]{4}$/);
+});
+
+test("the Draw buttons follow the decision: off at blocked, paused and unreadable, Draw anyway at confirm, plain at warn", async () => {
+  const label = async (kind) => {
+    const p = await boot("budget-" + kind, { hash: "#d=none", patch: (it) => { it.status.body.budget.limits = it.status.body.budget.limits; } });
+    await p.type(p.$("#subject"), "pocket watch");
+    const f = p.$("#draw");
+    return f ? [f.disabled, f.textContent.replace(/\s+/g, " ").trim()] : null;
+  };
+  assert.deepEqual(await label("warn"), [false, "Draw 4"]);
+  assert.deepEqual(await label("confirm"), [false, "Draw anyway"]);
+  for (const k of ["blocked", "paused", "unreadable"]) assert.equal((await label(k))[0], true, k);
+});
+
+test("a press of Draw anyway opens one dialog with the numbers, and the yes files a draw bound to what was seen", async () => {
+  const p = await boot("budget-confirm", { hash: "#d=none" });
+  await p.type(p.$("#subject"), "pocket watch");
+  await p.click(p.$("#draw"));
+  assert.equal(p.puts.length, 0);
+  assert.match(p.text("#b-modal"), /Draw anyway\?.*Month dollars would reach 70%.*\$17\.34 → \$17\.62 of \$25\.00.*4 images.*about \$0\.28, at most \$0\.83 with retries.*Draw 4 · about \$0\.28.*Your yes covers this draw for 15 minutes/);
+  await p.click(p.$("#b-yes"));
+  assert.equal(p.puts.length, 1);
+  const body = p.puts[0].body;
+  assert.equal(body.kind, "draw"); assert.equal(body.approved, "page");
+  assert.deepEqual(body.seen, [{ limit: "month.usd", after: 17620000 }]);
+  assert.ok(Date.now() - Date.parse(body.confirmed_at) < 5000);
+});
+
+test("limits card: the stepper never passes the ceiling shown beside it; lowering saves at once; raising needs one confirm tap", async () => {
+  const p = await boot("budget-google-isolated");
+  await p.click(p.$('[data-bk="day.images"][data-b="limit"]'));
+  assert.match(p.text("#b-card"), /Ceiling\s*80/);
+  for (let i = 0; i < 12; i++) await p.click(p.$('[data-b="raise"]'));
+  assert.equal(p.text("#b-card .b-val"), "80");
+  assert.equal(p.$('[data-b="raise"]').disabled, true);
+  assert.equal(p.puts.length, 0, "raising files nothing until Save");
+  await p.click(p.$('[data-b="save"]'));
+  assert.equal(p.puts.length, 1);
+  assert.deepEqual([p.puts[0].body.op, p.puts[0].body.args], ["set", { key: "day.images", value: 80 }]);
+  // month dollars: ceiling $40.00
+  const q = await boot("budget-google-isolated");
+  await q.click(q.$('[data-bk="month.usd"][data-b="limit"]'));
+  assert.match(q.text("#b-card"), /Ceiling\s*\$40\.00/);
+  for (let i = 0; i < 20; i++) await q.click(q.$('[data-b="raise"]'));
+  assert.equal(q.text("#b-card .b-val"), "$40.00");
+  // lowering: one tap, one set item
+  const r = await boot("budget-google-isolated");
+  await r.click(r.$('[data-bk="month.usd"][data-b="limit"]'));
+  await r.click(r.$('[data-b="lower"]'));
+  assert.equal(r.puts.length, 1);
+  assert.deepEqual([r.puts[0].body.op, r.puts[0].body.args], ["set", { key: "month.usd", value: 24 }]);
+});
+
+test("limits card: with no Google backstop raising is locked; Raise today is only on day rows and needs one confirm tap", async () => {
+  const p = await boot("budget-google-none");
+  await p.click(p.$('[data-bk="day.images"][data-b="limit"]'));
+  assert.equal(p.$('[data-b="raise"]').disabled, true);
+  assert.match(p.text("#b-card"), /Raising is locked: no Google backstop yet/);
+  const q = await boot("budget-google-isolated");
+  await q.click(q.$('[data-bk="month.images"][data-b="limit"]'));
+  assert.equal(q.$('[data-b="extend"]'), null);
+  await q.click(q.$('[data-bk="day.images"][data-b="limit"]'));
+  await q.click(q.$('[data-b="extend"]'));
+  assert.equal(q.puts.length, 0);
+  await q.click(q.$('[data-b="extend-yes"]'));
+  assert.equal(q.puts.length, 1);
+  assert.deepEqual([q.puts[0].body.op, q.puts[0].body.args], ["extend", { images: 10, usd: 0 }]);
+});
+
+test("switch card: Pause files one pause item with the reason and each until; Resume and Ask every time file theirs", async () => {
+  for (const until of ["none", "+2h", "tomorrow"]) {
+    const p = await boot("budget-ok");
+    await p.click(p.$('.b-pw'));
+    await p.type(p.$("#b-reason"), "too many tests");
+    await p.click(p.$$(".b-untils button").find((b) => b.dataset.bk === until));
+    await p.click(p.$('[data-b="pause"]'));
+    assert.equal(p.puts.length, 1, until);
+    assert.deepEqual([p.puts[0].body.op, p.puts[0].body.args], ["pause", { reason: "too many tests", until }]);
+  }
+  const r = await boot("budget-paused");
+  await r.click(r.$('.b-sw [data-b="resume"]'));
+  assert.deepEqual(r.puts.map((x) => [x.body.op, x.body.args]), [["resume", {}]]);
+  const a = await boot("budget-ok");
+  await a.click(a.$('.b-ask'));
+  assert.deepEqual(a.puts.map((x) => [x.body.op, x.body.args]), [["ask-every-time", { on: true, until: "none" }]]);
+  // a repeated identical Pause is a new item: new id, new nonce
+  const b = await boot("budget-ok");
+  for (let i = 0; i < 2; i++) { await b.click(b.$('.b-pw')); await b.click(b.$('[data-b="pause"]')); }
+  assert.equal(new Set(b.puts.map((x) => x.anchor)).size, 2);
+  assert.notEqual(b.puts[0].body.nonce, b.puts[1].body.nonce);
+});
+
+test("the paused banner carries Resume, and unreadable carries no button; the Paused chip opens the switch card", async () => {
+  const p = await boot("budget-paused");
+  assert.match(p.text(".ban[data-kind=paused]"), /Drawing is paused: too many tests, until Fri 18 Dec 00:00\.\s*Resume/);
+  await p.click(p.$('.ban [data-b="resume"]'));
+  assert.equal(p.puts[0].body.op, "resume");
+  const q = await boot("budget-unreadable");
+  assert.equal(q.$$(".ban[data-kind=unreadable] button").length, 0);
+  const r = await boot("budget-paused", { hash: "#d=none" });
+  await r.click(r.$("button.chip"));
+  assert.equal(r.page().state.tab, "budget");
+  assert.match(r.text("#b-card"), /Drawing is paused.*Reason.*too many tests/);
+});
+
+test("requests: Approve at confirm level shows the numbers and one tap files approve; a parked confirm has Confirm and Cancel; a billed restart has Redo", async () => {
+  const a = await boot("budget-req-approval");
+  await a.click(a.$('[data-tab="requests"]'));
+  await a.click(a.$("[data-rreq=r-91bb]"));
+  assert.match(a.text("[data-askcard=r-91bb]"), /Month dollars would reach 70% \(\$17\.62 of \$25\.00\)\. Say yes to draw\./);
+  await a.click(a.$("[data-approve=r-91bb]"));
+  assert.deepEqual(a.puts.map((x) => [x.anchor, x.body]), [["ans-r-91bb", { action: "approve" }]]);
+  const c = await boot("budget-req-parked");
+  await c.click(c.$('[data-tab="requests"]'));
+  await c.click(c.$("[data-rreq=r-92cc]"));
+  assert.deepEqual(c.$$("[data-askcard=r-92cc] .acts button").map((b) => b.textContent.trim()), ["Confirm", "Cancel"]);
+  await c.click(c.$('[data-b="req-confirm"]'));
+  await c.click(c.$('[data-b="req-cancel"]'));
+  assert.deepEqual(c.puts.map((x) => [x.body.op, x.body.args]), [["confirm", { request: "r-92cc" }], ["cancel", { request: "r-92cc" }]]);
+  const d = await boot("budget-req-billed");
+  await d.click(d.$('[data-tab="requests"]'));
+  await d.click(d.$("[data-rreq=r-93dd]"));
+  assert.match(d.text("[data-billed=r-93dd]"), /Billed, worker restarted\..*Redo/);
+  await d.click(d.$('[data-b="redo-billed"]'));
+  assert.deepEqual(d.puts.map((x) => [x.anchor, x.body.action]), [["ans-r-93dd", "redo"]]);
+});
+
+test("a budget answer from the worker is not a request: it is neither listed nor counted open", async () => {
+  const p = await boot("budget-ok", { patch: (it) => { it["req-r-aaaa"] = { body: { id: "r-aaaa", kind: "budget", state: "ready", result: {}, code: null, error: null }, version: 3 }; } });
+  assert.equal(p.page().state.requests.length, 0);
+  assert.equal(core.budgetReply({ "req-r-aaaa": { body: { kind: "budget", state: "failed", code: "budget_needs_person", error: "x" } } }, "r-aaaa").state, "failed");
+});
+
+test("the Budget tab draws every region from the status and stats items, with a row per limit and source", async () => {
+  const p = await boot("budget-warn");
+  assert.equal(p.page().state.tab, "budget");
+  assert.match(p.text("#b-r1"), /Drawing ON.*Last draw 13:52 by page.*Ask every time.*Pause/);
+  assert.match(p.text("#b-r2"), /Today\s*14\s*images\s*\$0\.97.*yesterday 12 images, \$0\.83.*Month\s*208\s*images\s*\$14\.64.*pace \$26\.70, over cap.*Kept\s*31\s*of 208.*15% of drawn images.*Per kept icon\s*\$0\.47/);
+  assert.equal(p.$$("#b-r3 .b-row").length, 6);
+  assert.match(p.text("#b-r3"), /Month dollars \$14\.64\$25\.00.*\$10\.36warn/);
+  assert.equal(p.$$("#b-r6 .b-row").length, 4);
+  assert.match(p.text("#b-r6"), /Total\s*208\$14\.64/);
+  assert.equal(p.$$("#b-r7 .b-row").length, 4);
+  assert.match(p.text("#b-r5"), /Asked\s*58 requests.*Drawn\s*201 images.*170 · \$11\.73.*\$0\.29/);
+  assert.match(p.text("#b-r9"), /No Google backstop yet.*shared with Mealy.*Dollars are list price\. This key shares a project with Mealy/);
+  const iso = await boot("budget-google-isolated");
+  assert.match(iso.text("#b-r9"), /Own project icons-gen.*2026-12-06.*2026-11: drift 4%.*Google bills in CHF/);
+  const fake = await boot("budget-test");
+  assert.match(fake.text("#b-r2"), /Test drawings: 20 today, not counted/);
+  assert.match(fake.text("#b-r1"), /Test drawings, no cost/);
+  await p.click(p.$("#b-r6 .b-row"));
+  assert.match(p.text("#b-card"), /page.*Picker/);
+  await p.click(p.$('[data-b="rules"]'));
+  assert.match(p.text("#b-card"), /Warn at\s*50%.*Confirm at\s*70%.*Per request\s*4 img.*gemini-3\.1-flash-image1K\$0\.069\$0\.067/);
+});
+
+test("the Rules card checks 1 <= warn < confirm <= 100 and files one set item per raised value", async () => {
+  const p = await boot("budget-ok");
+  await p.click(p.$('[data-b="rules"]'));
+  await p.click(p.$('[data-b="rlower"][data-bk="confirm"]'));
+  assert.deepEqual(p.puts.map((x) => x.body.args), [{ key: "confirm", value: 69 }]);
+  assert.equal(core.percentsValid(50, 50), false);
+  assert.equal(core.percentsValid(0, 50), false);
+  assert.equal(core.percentsValid(50, 101), false);
+  assert.equal(core.percentsValid(50, 70), true);
+});
+
+test("no native menu: the Budget tab, header, banners, Draw and Requests tabs draw no <select>", async () => {
+  const kinds = ["ok", "paused", "confirm"];
+  for (const k of kinds) {
+    const p = await boot("budget-" + k);
+    for (const tab of ["budget", "draw", "requests"]) {
+      p.page().state.tab = tab; p.page().paintAll();
+      assert.equal(p.$$("select").length, 0, `${k} ${tab}`);
+    }
+  }
+  const html = fs.readFileSync(path.join(staticDir, "icons.js"), "utf8");
+  const budgetPart = html.slice(html.indexOf("// ---- Budget (design 12)"), html.indexOf("// ---- toast"));
+  assert.equal(/<select|<datalist|type="date"/.test(budgetPart), false);
+});
+
+test("the Budget tab's rows share one column grid, so the columns line up at any width", async () => {
+  const p = await boot("budget-warn");
+  const cells = (sel) => p.$$(sel).map((r) => [...r.children].filter((c) => !/b-pairv|b-chev/.test(c.className)).length);
+  assert.equal(new Set(cells("#b-r3 .b-lg")).size, 1, "limits rows have the same cells as the header");
+  assert.equal(new Set(cells("#b-r6 .b-sg")).size, 1, "source rows, total and header");
+  assert.equal(new Set(cells("#b-r7 .b-dg")).size, 1, "draw rows and header");
+});
+
+test("every golden limit name the page shows comes from the block, never from arithmetic in the page", () => {
+  const src = fs.readFileSync(path.join(staticDir, "icons.js"), "utf8") + fs.readFileSync(path.join(staticDir, "icons-core.js"), "utf8");
+  assert.equal(/\*\s*0\.069|PER_IMAGE_USD\s*\*/.test(src.replace(/function estimateUsd[\s\S]*?\n  }/, "")), false);
+});
+
+// ---- guard tests: each pins one fix and is shown failing without it (see the job's DONE) ---------------
+
+test("guard: a link to #b opens the Budget tab and stays there after the page starts", async () => {
+  const p = await boot("budget-ok", { hash: "#b" });
+  assert.equal(p.page().state.tab, "budget");
+  assert.ok(p.$(".b-view"));
+});
+
+test("guard: the worker's budget answer is never a request, so it cannot open the Requests tab or count in its badge", async () => {
+  const p = await boot("budget-ok", { hash: "#none", patch: (it) => {
+    for (const id of ["r-aa01", "r-aa02"]) it["req-" + id] = { body: { id, kind: "budget", state: "ready", result: {}, code: null, error: null }, version: 3 };
+  } });
+  assert.equal(p.page().state.requests.length, 0);
+  assert.equal(p.page().state.tab, "library");
+  assert.equal(p.$(".tab .badge"), null);
+});
+
+test("guard: the Rules card shows a price to three decimals, so $0.069 is not read as $0.07", async () => {
+  const p = await boot("budget-ok");
+  await p.click(p.$('[data-b="rules"]'));
+  assert.match(p.text("#b-card"), /\$0\.069\$0\.067/);
+  assert.match(p.text("#b-card"), /\$0\.036/);
+});
