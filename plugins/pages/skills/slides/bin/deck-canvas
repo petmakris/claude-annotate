@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["playwright", "pillow", "webcompanion>=1.2"]
+# dependencies = ["playwright", "pillow", "webcompanion>=1.3"]
 # ///
 """Put a deck on the canvas: one row per slide, one board per reveal step.
 
@@ -402,7 +402,7 @@ def main() -> int:
     print(f"Capturing {deck.name}", file=sys.stderr, flush=True)
     slides = capture(deck, out, only, a.all)
     (out / "canvas.json").write_text(json.dumps(manifest(deck, title, slides, key, out), indent=1, ensure_ascii=False))
-    r = subprocess.run([sys.executable, str(ROOT / "tools" / "canvas.py"), "build", str(out / "canvas.json"),
+    r = subprocess.run([sys.executable, "-m", "webcompanion.canvas.cli", "build", str(out / "canvas.json"),
                         "--out", str(out)], capture_output=True, text=True)
     sys.stderr.write(r.stderr)
     if r.returncode:

@@ -36,7 +36,8 @@ starts with one. The three kinds of entry point:
 | Entry point | Starts as |
 |---|---|
 | `bin/claude-annotate` and everything run through it (annotate, ask_diff, dataflow, walkthrough, specimen, `glasshouse python -c`) | `uv run -q --no-project --with 'webcompanion>=1.2' python -m <module>`, set in the wrapper |
-| A script run by path (`stage.py`, `journey.py`, `draw.py`, `icons.py`, `plugins/pages/tools/canvas.py`, `slides/bin/deck-canvas`, talk's `talk.py`) | `uv run -q --script <file>`, with `dependencies = ["webcompanion>=1.2"]` in the file's PEP 723 `# /// script` header |
+| A script run by path (`stage.py`, `journey.py`, `draw.py`, `icons.py`, `slides/bin/deck-canvas`, talk's `talk.py`) | `uv run -q --script <file>`, with `dependencies = ["webcompanion>=1.2"]` in the file's PEP 723 `# /// script` header |
+| The canvas engine's command line | `webcompanion-canvas` (a console script of the package; `uv run --with webcompanion webcompanion-canvas ...`) |
 | A tool that is itself run with extra packages (`plugins/talk/tools/talk_render`) | `uv run --with playwright --with 'webcompanion>=1.2' python ...` |
 
 The floor is `>=1.2` in all of them and in `requirements-test.txt`, which is

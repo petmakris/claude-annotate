@@ -53,8 +53,8 @@ the same way.
 2. **Check and build** (Pillow makes the thumbnails):
 
    ```bash
-   uv run -q --script "$SKILL_DIR/../../tools/canvas.py" check canvas.json
-   uv run -q --script "$SKILL_DIR/../../tools/canvas.py" build canvas.json --out ~/Outbox/<name>
+   uv run -q --with "webcompanion>=1.3" webcompanion-canvas check canvas.json
+   uv run -q --with "webcompanion>=1.3" webcompanion-canvas build canvas.json --out ~/Outbox/<name>
    ```
 
    `--out` gets `index.html`, the images and `thumbs/`. Without it, the manifest's folder does.
@@ -72,7 +72,7 @@ into one stream, with dots that travel along them; `variants` add a Today and Ta
 The page only draws: write a generator that fills the manifest from the source of truth, pictures as data URIs (`icons get <ref>
 --as data-uri`, one family) and code as lines of `[text, colour]` tokens painted by Shiki (`tools/shiki`, GitHub Dark Default),
 so the canvas is rebuilt rather than maintained. The format is in `webcompanion/canvas/canvas.py` in the webcompanion package, and the real-browser check is
-`uv run tools/canvas_nodes_check.py PAGE --wide NODE_ID`.
+`uv run -q --with "webcompanion>=1.3" --with playwright webcompanion-canvas nodes-check PAGE --wide NODE_ID`.
 
 ## Zoomable: explain a topic that has depth
 
@@ -89,12 +89,12 @@ leaf's plate. Pictures first, text last.
 1. Model the topic from its source: components, relations with what travels on each, where each fact was read.
 2. Edit each scene: its kind, columns with counts, slots, one hero, a rail, the links that tell the story, a one-line caption.
 3. Generate the manifest from the model with a script (words, icons from `icons get --as data-uri`, ids checked against a lock).
-4. `canvas.py check` to 0 errors, build, then `tools/depth_check.py --text-hidden` (each scene must still show its kind with the
+4. `webcompanion-canvas check` to 0 errors, build, then `tools/depth_check.py --text-hidden` (each scene must still show its kind with the
    words hidden), `tools/depth_e2e_check.py`, and look yourself at the root and two deep scenes at 1440 and 390 px.
 
 ```bash
-uv run -q --script "$SKILL_DIR/../../tools/canvas.py" check zoomable.json
-uv run -q --script "$SKILL_DIR/../../tools/canvas.py" build zoomable.json --out ~/Outbox/<name>
+uv run -q --with "webcompanion>=1.3" webcompanion-canvas check zoomable.json
+uv run -q --with "webcompanion>=1.3" webcompanion-canvas build zoomable.json --out ~/Outbox/<name>
 uv run -q --script "$SKILL_DIR/../../tools/depth_check.py" ~/Outbox/<name>/index.html --from DEEP-A --to DEEP-B --text-hidden
 ```
 
@@ -107,4 +107,4 @@ The page: one surface for every board at one size, 4 to 6 to a line under each g
 two fingers or the wheel pan, a pinch or Ctrl + wheel zooms round the pointer, Fit all and 100 %
 are buttons, the view is remembered, a toggle shows one shot label alone. A click on a shot opens
 nothing; a tall shot shows its first screen, marked with an arrow. A project that cannot reach this repo vendors the empty page from
-`uv run -q --script "$SKILL_DIR/../../tools/canvas.py" template -o viewer.html` and puts its data in itself.
+`uv run -q --with "webcompanion>=1.3" webcompanion-canvas template -o viewer.html` and puts its data in itself.

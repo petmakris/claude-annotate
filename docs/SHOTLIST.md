@@ -262,7 +262,7 @@ The catalog's before/now beat is dropped: the viewer does not show a shot's `pre
 
 - `fixtures/ca-08/draw_screens.py` draws ten screens of an invented web shop, Northwind Goods, with Pillow: each a 1600x1000 desktop shot and a 390x844 phone shot at 2x. Products, prices, the address and the card number (a public test number) are made up.
 - `fixtures/ca-08/canvas.json` is a normal canvas manifest: four groups, ten boards, `changes.since`, two boards `changed` and one `new`. No `session` and no `comments`, so the build never talks to a webcompanion daemon.
-- Built by the real `plugins/pages/tools/canvas.py check` and `build` into the scratch folder (never `~/Outbox`), with `CLAUDE_ANNOTATE_UPDATED=1` so the build does not first update the checkout. Served by `python -m http.server` on its own port, recorded at 1200x750, device scale 2.
+- Built by the real `webcompanion-canvas check` and `build` into the scratch folder (never `~/Outbox`). Served by `python -m http.server` on its own port, recorded at 1200x750, device scale 2.
 
 #### Re-record
 
@@ -414,7 +414,7 @@ The fleet clip went with the fleet plugin to its own repository (petmakris/fleet
   - 1-7 s: Comment mode on; three pins on three boards, each typed and posted ("Show the delivery fee here", "Make the slot a list", "Say the total on Pay"); the Send button counts 1, 2, 3.
   - 7-8 s: Send: the pill turns "Waiting for a session · sent just now" and the status says "Kept 3 comments: they wait for a session".
   - 8-10.5 s: the pill opens its card: "3 comments sent just now wait here", with `/journey shop-checkout-dana` to copy.
-- **staging:** an own webcompanion daemon (scratch HOME, port 19144). The screens are an invented HTML page (`tools/promo/fixtures/ca-15/screens.html`, made-up shop, person and address) shot at 960x600. `plugins/pages/tools/canvas.py build` makes the canvas with a `journey` session; `plugins/pages/skills/journey/journey.py register shop --name checkout-dana` records it, with `JOURNEY_APPS` at `tools/promo/fixtures/ca-15/apps.json`. After the recording `journey.py batches shop-checkout-dana` must return the one batch of 3 comments, or the clip fails. Then `webcompanion forget`. Nothing goes to Lungo; no file under the real journey config is read or written.
+- **staging:** an own webcompanion daemon (scratch HOME, port 19144). The screens are an invented HTML page (`tools/promo/fixtures/ca-15/screens.html`, made-up shop, person and address) shot at 960x600. `webcompanion-canvas build` makes the canvas with a `journey` session; `plugins/pages/skills/journey/journey.py register shop --name checkout-dana` records it, with `JOURNEY_APPS` at `tools/promo/fixtures/ca-15/apps.json`. After the recording `journey.py batches shop-checkout-dana` must return the one batch of 3 comments, or the clip fails. Then `webcompanion forget`. Nothing goes to Lungo; no file under the real journey config is read or written.
 - **re-record:** `uv run tools/promo/clips/ca-15-journey.py` (options `--port 19144 --http 19156`)
 - **real vs scripted:** everything on the page is real: pins, posts, Send and the waiting card come from the canvas's own code on a real session, and the batch is read back through `journey.py`. Scripted: only the recorder's pointer and the typed words. Dropped (kit ruling): the "attached session receives the batch" inset, because attaching needs a Claude session and the follow-up is a Lungo plan, which would be a faked side effect.
 

@@ -6,18 +6,18 @@ import re
 from helpers import AUTH, make_args, run, running_app, stage_rule_breaks, talk
 
 
-def _repo_with_an_older_scene_js(tmp_path):
-    """A copy of the plugin in a fresh git repository whose first commit holds an older scene.js (the lines the demo's
-    change board talks about are not there yet), so the demo's `since <revision>` names a revision that exists
-    whatever the real history is: it was a fixed hash that a squash of the history removed."""
+def _repo_with_an_older_demo(tmp_path):
+    """A copy of the plugin in a fresh git repository whose first commit holds an older demo.md, so the demo's
+    `since <revision>` board always has a change to show, whatever the real history is (a squash of it once removed
+    a fixed hash)."""
     import shutil
     import subprocess
 
     repo = tmp_path / "plugin"
     shutil.copytree(talk.SKILL_DIR.parents[1], repo, ignore=shutil.ignore_patterns("node_modules", "__pycache__", ".git"))
-    scene = repo / "skills/stage/static/scene.js"
-    now = scene.read_text().split("\n")
-    scene.write_text("\n".join(now[:17] + ["// an older line, replaced by the next four"] + now[21:95] + now[99:]))
+    demo = repo / "skills/talk/demo.md"
+    now = demo.read_text().split("\n")
+    demo.write_text("\n".join(now[:3] + ["an older line of the script"] + now[3:]))
 
     def git(*args):
         return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
@@ -27,14 +27,14 @@ def _repo_with_an_older_scene_js(tmp_path):
     git("add", "-A")
     git("commit", "-q", "-m", "older")
     rev = git("rev-parse", "--short", "HEAD")
-    scene.write_text("\n".join(now))
+    demo.write_text("\n".join(now))
     git("commit", "-q", "-am", "newer")
     return repo, rev
 
 
 def test_every_demo_answer_goes_through_the_reply_parser_without_a_board_problem(tmp_path):
-    repo, rev = _repo_with_an_older_scene_js(tmp_path)
-    answers = [a.replace("since 352ef9d", f"since {rev}") for a in talk.load_demo()]
+    repo, rev = _repo_with_an_older_demo(tmp_path)
+    answers = [a.replace("since 76f2f10", f"since {rev}") for a in talk.load_demo()]
     assert len(answers) >= 9
     assert any(f"since {rev}" in a for a in answers)
     call = talk.Call(make_args(code=repo), "Stage demo", tmp_path / "out")
@@ -122,14 +122,6 @@ def test_every_demo_board_keeps_what_the_stage_keeps_true(tmp_path):
         for item in call.board.items:
             item.pop("scene", None)  # a scene belongs to the answer that compiled it
     assert breaks == []
-
-
-def test_the_demos_change_board_points_at_the_lines_it_talks_about():
-    """The change board's points are line numbers in today's scene.js, so an edit above them moves them."""
-    text = talk.DEMO_FILE.read_text()
-    lines = (talk.SKILL_DIR.parents[1] / "skills/stage/static/scene.js").read_text().split("\n")
-    a, b = map(int, re.search(r"\[\[point: lines (\d+)-(\d+)\]\] And this new function reads which thing is being said", text).groups())
-    assert (lines[a - 1].split("(")[0], lines[b - 1].strip()) == ("export function beingSaid", "if (Array.isArray(frame.cur)) return frame.cur;")
 
 
 def test_the_demos_small_diagram_shows_whole_and_lights_the_part_each_sentence_names(tmp_path):

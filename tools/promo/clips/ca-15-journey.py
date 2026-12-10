@@ -6,7 +6,7 @@
 
 Everything runs on a webcompanion daemon of the clip's own (scratch HOME, its own
 port). The invented Corner Shop screens (fixtures/ca-15/screens.html) are shot
-into a canvas folder, `plugins/pages/tools/canvas.py build` makes the canvas with a journey
+into a canvas folder, `webcompanion-canvas build` makes the canvas with a journey
 session, and `journey.py register` (JOURNEY_APPS = fixtures/ca-15/apps.json)
 records it as a journey canvas under the scratch HOME. The recorder pins three
 comments on three boards and presses Send for real; the page then says the
@@ -76,8 +76,8 @@ def build_canvas(d: Daemon, http_port: int) -> Path:
         "groups": [{"name": "Checkout", "id": "checkout", "boards": boards}],
     }
     (canvas / "canvas.json").write_text(json.dumps(manifest, indent=1))
-    env = {"CLAUDE_ANNOTATE_UPDATED": "1", "JOURNEY_APPS": str(FIX / "apps.json")}
-    d.run(["uv", "run", "--with", "pillow", str(REPO / "tools" / "canvas.py"), "build",
+    env = {"JOURNEY_APPS": str(FIX / "apps.json")}
+    d.run(["uv", "run", "-q", "--with", "webcompanion>=1.3", "webcompanion-canvas", "build",
            str(canvas / "canvas.json"), "--out", str(canvas)], env=env)
     d.run(["uv", "run", "-q", "--script", str(REPO / "plugins" / "pages" / "skills" / "journey" / "journey.py"), "register", "shop",
            "--name", "checkout-dana", "--checkout", str(work), "--canvas", str(canvas)], env=env)

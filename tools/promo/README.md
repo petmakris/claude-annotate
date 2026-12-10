@@ -72,9 +72,7 @@ ports its job prompt gives it; the kit's own spikes used 19100 to 19119.
 
 - A clip that changes HOME keeps `PLAYWRIGHT_BROWSERS_PATH` pointing at the
   real browser cache, or Playwright finds no Chromium.
-- `plugins/pages/tools/canvas.py build` first updates the checkout to the latest main; set
-  `CLAUDE_ANNOTATE_UPDATED=1` to skip that.
-- `draw.py claim` and `canvas.py build` print a link on port 3080 under a
+- `draw.py claim` and `webcompanion-canvas build` print a link on port 3080 under a
   scratch HOME. The session itself is on the clip's own daemon: use its port.
 - A watcher ends after one event. Ack every left-over event before recording
   (`Daemon.ack_all`).

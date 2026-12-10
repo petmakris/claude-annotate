@@ -1,9 +1,7 @@
-"""The manifest check, the build and the template (skills/canvas/canvas.py, tools/canvas.py)."""
+"""The manifest check, the build and the template (webcompanion.canvas)."""
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -11,7 +9,6 @@ import pytest
 from webcompanion.canvas import canvas
 
 PIL = pytest.importorskip("PIL.Image")
-TOOL = Path(__file__).resolve().parents[3] / "tools" / "canvas.py"
 REAL_ENSURE = canvas.ensure_session
 
 
@@ -150,20 +147,6 @@ def test_the_page_runs_the_tested_scripts_and_names_its_shots_the_way_comments_n
 def test_the_page_stays_at_the_link_it_was_opened_at():
     # A session's canvas is opened only at its session's link; no copy elsewhere is sent there.
     assert "location.replace" not in canvas.template()
-
-
-def test_the_cli_checks_and_builds(tmp_path):
-    man = journey(tmp_path)
-    ok = subprocess.run([sys.executable, str(TOOL), "check", str(man)], capture_output=True, text=True)
-    assert ok.returncode == 0 and ok.stdout.strip() == "ok"
-    bad = json.loads(man.read_text())
-    bad["groups"][0]["boards"][0]["shots"][0]["file"] = "missing.png"
-    (tmp_path / "bad.json").write_text(json.dumps(bad))
-    no = subprocess.run([sys.executable, str(TOOL), "check", str(tmp_path / "bad.json")], capture_output=True, text=True)
-    assert no.returncode == 1 and "missing.png does not exist" in no.stderr
-    out = subprocess.run([sys.executable, str(TOOL), "build", str(man), "--out", str(tmp_path / "o")], capture_output=True, text=True)
-    assert out.returncode == 0, out.stderr
-    assert (tmp_path / "o" / "index.html").is_file()
 
 
 def with_changes(tmp: Path) -> Path:

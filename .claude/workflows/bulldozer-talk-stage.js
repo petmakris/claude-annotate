@@ -19,9 +19,9 @@ const START = START || 1
 const MAX = MAX || START
 const REUSE_ROUND = REUSE_ROUND || 0
 const REUSE_TRIALS = REUSE_TRIALS || []
-const HARNESS = args.harness || '~/projects/glasshouse/tools/talk_render'
 const WT = `${RUN}/wt`
-const PRE = `You are a job of bulldozer run ${NAME} on glasshouse's /talk and /stage skills. Read ${RUN}/brief.md first: it holds the owner's words and the run's rules, and they win. The run branch ${NAME} is checked out at ${WT}; the repo's own rules are in ${WT}/CLAUDE.md. What counts as a finding and the 0-4 severity scale: ~/projects/lomem/.claude/skills/bulldozer/methods.md § "What counts as a finding" and § "Severity" (ignore everything lomem-specific: sandboxes, lomem land, flows, journeys, Lungo). Never call Azure speech, never touch the live dev.talk (port 8766) or dev.webcompanion services or the user's open calls, stop processes only by PID. Scratch goes in ${RUN}.`
+const HARNESS = args.harness || `${WT}/plugins/talk/tools/talk_render`
+const PRE = `You are a job of bulldozer run ${NAME} on glasshouse's /talk and /stage skills. Read ${RUN}/brief.md first: it holds the owner's words and the run's rules, and they win. The run branch ${NAME} is checked out at ${WT}; the repo's own rules are in ${WT}/CLAUDE.md. What counts as a finding and the 0-4 severity scale: the "What counts as a finding" and "Severity" sections of the bulldozer method, restated in ${RUN}/brief.md (ignore everything specific to another project: sandboxes, land, flows, journeys, Lungo). Never call Azure speech, never touch the live dev.talk (port 8766) or dev.webcompanion services or the user's open calls, stop processes only by PID. Scratch goes in ${RUN}.`
 
 const FINDING = {
   type: 'object',
@@ -255,6 +255,6 @@ You are the report job. Load the house-style skill (petros-skills:house-style) f
 - the ideas built and the committee's votes; the ideas voted down with why;
 - the trial scores per round (topic, boards chosen, viewer score) and how board choice changed;
 - the fixes nobody sees, the rejections, the open questions, and each round's stop ruling.
-Then run: ~/projects/env/bin/@devdomains share ${RUN}/report/index.html (or find @devdomains on PATH) and return the link it prints.`, { label: 'report', phase: 'Report', schema: { type: 'object', properties: { link: { type: 'string' }, path: { type: 'string' }, headline: { type: 'string' } }, required: ['path', 'headline'] } })
+Then run: @devdomains share ${RUN}/report/index.html (the command is on PATH) and return the link it prints.`, { label: 'report', phase: 'Report', schema: { type: 'object', properties: { link: { type: 'string' }, path: { type: 'string' }, headline: { type: 'string' } }, required: ['path', 'headline'] } })
 
 return { roundLog, report }

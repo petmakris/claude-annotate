@@ -166,7 +166,7 @@ The core guide (`SKILL.md`) says which board to pick and shows one example each.
 
 ## Depth
 
-A depth board is a document read by zooming: one outline of claims whose layers open as the camera goes in (canvas's `depth` manifest, `$SKILL_DIR/../../docs/depth-contract.md`). It is for an answer that is a whole argument, with a claim, the findings under it and the proof under each. Make the manifest before the call and check it with `tools/canvas.py check`; `tools/canvas.py outline MANIFEST --index` prints each node's id, depth, tone, title and summary, which is what you steer by.
+A depth board is a document read by zooming: one outline of claims whose layers open as the camera goes in (canvas's `depth` manifest, `$SKILL_DIR/../../docs/depth-contract.md`). It is for an answer that is a whole argument, with a claim, the findings under it and the proof under each. Make the manifest before the call and check it with `webcompanion-canvas check`; `webcompanion-canvas outline MANIFEST --index` prints each node's id, depth, tone, title and summary, which is what you steer by.
 
 - `[[show depth: docs/tour/depth.json | The tour]]` puts it up: a one-line tag, the manifest is a file under `--code`, and no body follows. A manifest the canvas refuses is not shown, and a `board:` line quotes why.
   The manifest may be `depth.format: 2` (scenes drawn as flows, hubs, stacks, loops, lanes and timelines, `canvas/references/depth-contract.md` section 3b): `[[go: id]]` takes the same ids, which are the nodes' `id`s, and a go to an alias lands on the part it stands for.

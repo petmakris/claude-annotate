@@ -7,7 +7,7 @@
 
 Run:  uv run tools/depth_doc_check.py DOC.json --quotes SOURCE.txt [--quotes MORE.txt] [--layers 4-6]
 
-It checks what `canvas.py check` cannot: that the document is true to its sources.
+It checks what `webcompanion-canvas check` cannot: that the document is true to its sources.
   - every `quote` block's text appears verbatim in a --quotes file (whitespace runs are one space, so a quote may
     wrap lines in the source; an ellipsis `...` in the quote splits it into parts that must each appear, in order);
   - every leaf is proved (code, quote, chips with an https link, or a figure, table or status with a `src`), and

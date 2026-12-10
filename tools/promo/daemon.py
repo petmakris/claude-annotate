@@ -77,7 +77,7 @@ class Daemon:
                      else ".cache/ms-playwright")
             env["PLAYWRIGHT_BROWSERS_PATH"] = os.path.join(os.path.expanduser("~"), cache)
         env["HOME"] = str(self.home)
-        env["PATH"] = str(REPO / "plugins" / "pages" / "bin") + os.pathsep + str(REPO / "plugins" / "claude-ide-review" / "bin") + os.pathsep + env.get("PATH", "")
+        env["PATH"] = str(REPO / "plugins" / "pages" / "bin") + os.pathsep + env.get("PATH", "")
         env["CLAUDE_ANNOTATE_NO_UPDATE"] = "1"
         env.pop("CLAUDE_CODE_SESSION_ID", None)
         env.update(extra or {})

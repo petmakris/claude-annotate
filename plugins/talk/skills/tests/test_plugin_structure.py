@@ -183,6 +183,8 @@ def test_no_skill_reaches_into_a_folder_outside_this_plugin():
             continue
         if any(part in {"node_modules", "__pycache__", "vendor", "tests", ".gradle", "build"} for part in f.parts):
             continue
+        if any(part.endswith(".built") for part in f.parts):   # a build's output (webcompanion's page files), not source
+            continue
         text = f.read_text(encoding="utf-8", errors="replace")
         for n in names:
             if re.search(r"plugins[/\\]" + re.escape(n) + r"\b|\.\./\.\./\.\./" + re.escape(n), text):

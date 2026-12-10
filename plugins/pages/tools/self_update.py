@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """Keep glasshouse checkouts on the latest main, driven by events, never by a timer.
 
-Two events call this:
+One event calls this:
 
 - **A push to main.** `.githooks/pre-push` starts `self_update.py all --wait <sha>`
   in the background once the suite passed. It waits until GitHub holds the pushed commit,
   updates this machine's own checkout, then every other machine named in
   `GLASSHOUSE_UPDATE_HOSTS` (ssh aliases separated by spaces, exported by the env repo) over ssh.
   Without that variable it updates this computer only and says so in one line.
-- **A canvas build.** `tools/canvas.py build` (which every Lomem journey runs) calls `here`
-  first, so a journey on a machine outside the fleet (a colleague's laptop) also gets the
-  latest viewer.
 
 `here` never blocks the work that called it and never goes over local work: on another branch,
 with uncommitted changes, with local commits, or without network, it says so in one line and
@@ -35,7 +32,7 @@ REPO = Path(__file__).resolve().parents[3]  # tools/ is in plugins/pages/ of the
 
 def home_checkout() -> Path:
     """The machine's own checkout, which skills run from (a push may come from a worktree)."""
-    p = Path(os.environ.get("GLASSHOUSE_HOME") or os.environ.get("CLAUDE_ANNOTATE_HOME") or Path.home() / "projects" / "claude-annotate").expanduser()
+    p = Path(os.environ.get("GLASSHOUSE_HOME") or os.environ.get("CLAUDE_ANNOTATE_HOME") or REPO).expanduser()
     return p if (p / ".git").exists() else REPO
 FETCH_TIMEOUT = 20
 

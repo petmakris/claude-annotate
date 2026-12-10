@@ -7,7 +7,7 @@
     uv run tools/promo/clips/ca-08-canvas.py [--port 19163]
 
 Draws the invented Northwind Goods screens (fixtures/ca-08/draw_screens.py: ten
-screens, desktop and phone), builds the canvas with the real plugins/pages/tools/canvas.py
+screens, desktop and phone), builds the canvas with the real `webcompanion-canvas` command
 from fixtures/ca-08/canvas.json (no session, no comments), serves it on its own
 port and records: the first group, a wheel pan down, Ctrl + wheel zooming into
 a phone shot, Fit all, then Changed only. Writes docs/img/ca-08.webp,
@@ -41,12 +41,9 @@ def build(site):
     subprocess.run([sys.executable, str(FIX / "draw_screens.py"), str(src)], check=True,
                    stdout=subprocess.DEVNULL)
     (src / "canvas.json").write_text((FIX / "canvas.json").read_text())
-    # CLAUDE_ANNOTATE_UPDATED stops plugins/pages/tools/canvas.py from updating this checkout first.
-    env = dict(os.environ, CLAUDE_ANNOTATE_UPDATED="1")
-    subprocess.run(["uv", "run", "-q", "--script", str(REPO / "plugins/pages/tools/canvas.py"), "check", str(src / "canvas.json")],
-                   check=True, env=env, stdout=subprocess.DEVNULL)
-    subprocess.run(["uv", "run", "-q", "--script", str(REPO / "plugins/pages/tools/canvas.py"), "build", str(src / "canvas.json"),
-                    "--out", str(site / "out")], check=True, env=env, stdout=subprocess.DEVNULL)
+    canvas = ["uv", "run", "-q", "--with", "webcompanion>=1.3", "webcompanion-canvas"]
+    subprocess.run([*canvas, "check", str(src / "canvas.json")], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([*canvas, "build", str(src / "canvas.json"), "--out", str(site / "out")], check=True, stdout=subprocess.DEVNULL)
     return site / "out"
 
 

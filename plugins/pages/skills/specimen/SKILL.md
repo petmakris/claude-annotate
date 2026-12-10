@@ -50,6 +50,8 @@ exists:
 No profile is normal. Then there is no capture: every leaf type's fields stay
 `{"kind": "null"}` or unset, and nothing on the page is tagged `captured`.
 
+> **For a project that runs the engine itself** (a profile's own tests, a build script): the engine is this skill's folder inside the installed plugin, and `pages-run root` (on PATH once the plugin is installed) prints the plugin root, so the folder is `"$(pages-run root)/skills/specimen"`. Put it on `sys.path` or run its modules as `pages-run specimen.push` and its siblings; nothing reaches it by a checkout path.
+
 ## 3. Locate the skill, then extract the shapes
 
 `pages-run` (the plugin's `bin/` runner, on PATH) finds the plugin root and checks
