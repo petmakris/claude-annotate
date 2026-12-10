@@ -223,5 +223,5 @@ def test_a_past_note_that_cannot_be_read_says_so(tmp_path):
     html, states = served(tmp_path, [])
     html = with_cfg(html, readonly=True, kind="talked", token="", call="", note={"id": "gone"}, topic="x")
     page = CallPage(html, states[:1], before="const fr = globalThis.fetch; globalThis.fetch = async (p, o = {}) => String(p).startsWith('/api/notes/') ? {ok: false, status: 404, json: async () => ({error: 'no such note'})} : fr(p, o);")
-    page.js("await advance(1500);").check("$('toasttext').textContent")
+    page.js("await advance(1500);").check("$('notetext').textContent")
     assert page.run() == ["The note could not be read: no such note"]
