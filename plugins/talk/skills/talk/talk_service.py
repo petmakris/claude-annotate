@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -30,7 +31,9 @@ LABEL = "dev.talk"
 PASSED = ("HOME", "PATH", "XDG_DATA_HOME", "TALK_AZURE_KEY_COMMAND", "TALK_AZURE_REGION", "AZURE_SPEECH_REGION",
           "TALK_SPEECH", "TALK_VOICE", "TALK_LANGUAGE", "TALK_URL_BASE", "TALK_STAGE_BASE",
           "TALK_TALKER", "TALK_OWNER_LOGINS", "TALK_IDENTITY_KEY_FILE", "TALK_CLAUDE_COMMAND",
-          "TALK_ATTACH_COMMAND", "CLAUDE_CONFIG_DIR")
+          "TALK_ATTACH_COMMAND", "TALK_PERSONAS", "CLAUDE_CONFIG_DIR")
+# A persona's token command (talk_personas.py): one variable for each persona, so they are kept by their shape.
+PASSED_SHAPE = re.compile(r"^TALK_PERSONA_[A-Z0-9_]+_TOKEN_COMMAND$")
 
 
 class ServiceError(Exception):
@@ -82,7 +85,9 @@ def service_env(env: dict) -> dict:
                                "set TALK_AZURE_KEY_COMMAND to a command that prints it instead")
         raise ServiceError("TALK_AZURE_KEY_COMMAND is not set in this shell, so the service would have no "
                            "Azure key and refuse every call; install it from a shell that has it")
-    return {k: env[k] for k in PASSED if env.get(k)}
+    kept = {k: env[k] for k in PASSED if env.get(k)}
+    kept.update({k: v for k, v in sorted(env.items()) if PASSED_SHAPE.match(k) and v})
+    return kept
 
 
 def build(script: Path, port: int, uv: str, env: dict, log: Path) -> dict:

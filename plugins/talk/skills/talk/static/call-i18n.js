@@ -260,6 +260,9 @@ const I18N = {
     "s.more": "Show all",
     "q.sent": "Sent",
     "q.read": "Read by Claude",
+    "who.name": "Who answers this note", "who.claude": "Claude", "who.about": "{who} answers this note. {about}", "who.down": "{who} cannot answer now: {why}.",
+    "who.missing": "No persona “{id}” is set up here, so Claude answers this note.", "ph.ask": "Ask {who}",
+    "src.name": "Sources", "kept": "Kept in {who}'s memory as {kind} {id}.", "kept.item": "item",
     "s.less": "Show less",
     "s.answer": "Answer {n}",
     "s.answer.of": "Answer {n} of {total}",
@@ -580,6 +583,9 @@ const I18N = {
     "s.more": "Εμφάνιση όλων",
     "q.sent": "Στάλθηκε",
     "q.read": "Το διάβασε ο Claude",
+    "who.name": "Ποιος απαντά σε αυτή τη σημείωση", "who.claude": "Claude", "who.about": "Σε αυτή τη σημείωση απαντά: {who}. {about}", "who.down": "Δεν μπορεί να απαντήσει τώρα ({who}): {why}.",
+    "who.missing": "Δεν έχει οριστεί εδώ περσόνα «{id}», γι' αυτό απαντά ο Claude.", "ph.ask": "Ρωτήστε: {who}",
+    "src.name": "Πηγές", "kept": "Κρατήθηκε στη μνήμη ({who}) ως {kind} {id}.", "kept.item": "στοιχείο",
     "s.less": "Εμφάνιση λιγότερων",
     "s.answer": "Απάντηση {n}",
     "s.answer.of": "Απάντηση {n} από {total}",
@@ -651,8 +657,27 @@ const I18N = {
   },
 };
 let uiLang = "en";          // the language the words are in now
+// Who answers this note when it is not Claude: a persona (the server's talk_personas.py), as {id, name}. On the page with no
+// call it is the one chosen in the row above the field (pickedPersona, never stored: every new page starts on Claude), then the
+// one the note was made with. Every word of the page that names the answerer says "Claude"; on a persona's note t() says the
+// persona's name there instead, so no string is written twice.
+let pickedPersona = "";
+function personaOf() {
+  if (CFG.personaOf) return CFG.personaOf;
+  if (CFG.note && CFG.note.persona) return CFG.note.persona;
+  if (typeof view === "object" && view && view.persona) return view.persona;
+  if (pickedPersona && !CFG.token) return (CFG.personas || []).find(p => p.id === pickedPersona) || null;
+  return null;
+}
+const WHO_KEEPS = /^(who\.|note\.noattach$)/;   // the words that mean Claude itself, whoever answers
+function asAnswerer(s, who) { return s.replace(/(^|[^\p{L}\p{N}])(?:[Οο] )?Claude(?![\p{L}\p{N}])/gu, (_, pre) => pre + who); }
 function t(key, vars) {
-  const s = (I18N[uiLang] && I18N[uiLang][key]) ?? I18N.en[key] ?? key;
+  let s = (I18N[uiLang] && I18N[uiLang][key]) ?? I18N.en[key] ?? key;
+  const p = personaOf();
+  if (p && p.name) {
+    if (key === "ph.talk") return p.placeholder || t("ph.ask", {who: p.name});
+    if (!WHO_KEEPS.test(key)) s = asAnswerer(s, p.name);
+  }
   return vars ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? "")) : s;
 }
 // A count: the key's .one for 1, else .other; {n} is the count.

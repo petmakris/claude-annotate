@@ -20,6 +20,16 @@
 - A run that gives no answer (no result, an error result, or success with no words or no turns) leaves the turn waiting and stalled at once, with `not_picked` in the state; no session id is kept from a failed first run. A cancelled turn stops its run. A server that stops ends its runs, and the next server runs an unanswered turn again (`Call.reoffer_open`).
 - `TALK_PROJECT_ROOTS` (separated like PATH, default `~/projects`) are the folders whose subfolders are the projects a refine may read and Start work may open; `TALK_HOME_DIR` moves the folder a note works in when it names none. The refine recipe is `references/refine.md`, read by the server, not by a session.
 
+## A persona answers a note
+
+- A persona is a named answerer that lives in another service. `TALK_PERSONAS` lists them as `id=address` pairs separated by spaces (the plugin setting `talk_personas`); `talk_personas.py` reads it, and `Server.run_persona_turn` in `talk.py` asks.
+- The service offers two routes. `GET <address>/persona` answers its card: `{"id", "name", "about", "holds", "placeholder", "voice"?}`. `POST <address>/ask` takes `{"text", "thread", "turn", "asker", "door": "talk"}` and answers `application/x-ndjson`, one JSON object a line: `{"type": "status", "words"}`, `{"type": "alive"}` at least every 15 seconds, and last, once, `{"type": "answer", "ok", "text", "sources": [{"title", "kind", "url", "detail"?}], "stored": [{"id", "kind", "title"}]}`. `ok: false` carries the reason in `text`; any other status than 200 answers `{"error"}`.
+- `thread` is the note's id, so a note is one conversation for the persona. `turn` is `<call id>:<turn id>`, so a turn asked again after a restart can be answered once. Closing the connection stops the run; no line for 60 seconds is a failure.
+- An address that is not on this machine is asked only with a token: `TALK_PERSONA_<ID>_TOKEN_COMMAND` is the command that prints it, sent as `Authorization: Bearer`. The service keeps the setting and each token command (`talk_service.py`).
+- The page with no call shows a row of toggle buttons when a persona is set up: Claude, then each persona with its card as fetched when the page was built. The choice goes with `POST /api/start` as `persona` (an id from the setting, never an address) and is never stored; `/p/<id>` opens the page on that persona. A persona whose service does not answer its card is listed with its button off and the reason.
+- A persona's note keeps its persona for life (`note.json` holds its id and name). Its answer is shown and read as plain words: no board, scene or prompt tag of it is acted on, one `[[ask: question | choice | choice]]` at the very end is a question card, sources are links only when http or https (at most 8, never read aloud), and what it kept is one quiet line each. It has no Refine, no Start work, no Claude session and no attach line.
+- A persona that gives no answer leaves the turn waiting and stalled at once with the reason in `not_picked`, as a Claude run does; Send again asks again.
+
 ## Restarting the server
 
 - A call outlives the server process that holds it.

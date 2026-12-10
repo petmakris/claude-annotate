@@ -40,6 +40,7 @@ import bisect
 import concurrent.futures
 import datetime as dt
 import difflib
+import getpass
 import hashlib
 import json
 import os
@@ -69,6 +70,7 @@ import talk_answerer  # noqa: E402
 import talk_files  # noqa: E402
 import talk_gate  # noqa: E402
 import talk_notes  # noqa: E402
+import talk_personas  # noqa: E402
 import talk_service  # noqa: E402
 import speech  # noqa: E402
 import talker  # noqa: E402
@@ -2375,6 +2377,9 @@ class Call:
         self.work_dir: Path | None = None  # the folder Claude runs in; None until a run names it
         self.pending_ask: dict | None = None  # the [[ask]] card of the reply being split
         self.not_picked: str | None = None  # why Claude gave no answer to the last turn (shown with "Not picked up")
+        self.persona: str | None = None     # the persona that answers this note (talk_personas.py), for the note's whole life
+        self.persona_name = ""              # its name as its card gave it, kept so a past note says who answered
+        self.asker = ""                     # who talks in this note, as a persona is told: the proxy's proven login, else this machine's user
         self.wake = lambda: None    # a server sets it: a turn was offered
 
     # -- carried over to the next server ------------------------------------
@@ -2401,7 +2406,8 @@ class Call:
                 "note": {"dir": str(self.note_dir) if self.note_dir else None, "kind": self.kind, "field": self.field,
                          "prompt": self.prompt, "session": self.session_id, "account": self.account,
                          "self_answered": self.self_answered, "refining": self.refining,
-                         "work_dir": str(self.work_dir) if self.work_dir else None}}
+                         "work_dir": str(self.work_dir) if self.work_dir else None,
+                         "persona": self.persona, "persona_name": self.persona_name, "asker": self.asker}}
 
     @classmethod
     def restore(cls, state: dict) -> "Call":
@@ -2446,6 +2452,8 @@ class Call:
         call.session_id, call.account = note.get("session"), note.get("account")
         call.self_answered, call.refining = bool(note.get("self_answered")), bool(note.get("refining"))
         call.work_dir = Path(note["work_dir"]) if note.get("work_dir") else None
+        call.persona = str(note["persona"]) if note.get("persona") else None
+        call.persona_name, call.asker = str(note.get("persona_name") or ""), str(note.get("asker") or "")
         if state.get("ended"):
             call.ended, call.ended_at = str(state["ended"]), float(state.get("ended_at") or time.time())
             call.turns.ended = call.turns.ended or {"reason": call.ended, "transcript": str(call.transcript)}
@@ -2475,7 +2483,8 @@ class Call:
         """The entry is listed only after the transcript took it, so a failed write leaves nothing
         half-added (an answer pending forever)."""
         text = clean_text(text)
-        label = {"you": "You", "claude": "Claude", "status": "Claude, working", "note": "Note",
+        answerer = self.persona_name or "Claude"   # a persona's note names it in the transcript
+        label = {"you": "You", "claude": answerer, "status": f"{answerer}, working", "note": "Note",
                  "board": "On the stage", "system": "Call"}[who]
         with self._add_lock:
             entry = {"id": len(self.entries), "who": who, "text": text, "at": time.time(), **extra}
@@ -3269,6 +3278,23 @@ class Call:
         asyncio.get_running_loop().create_task(self.speak(entry, self.voice))  # the voice of the moment it was said
         return entry
 
+    async def answer_plain(self, text: str, superseded: str | None = None, **extra) -> dict:
+        """An answer whose words came from outside (a persona): shown and read aloud as plain words. No tag in it is
+        read, so nothing of it reaches the stage or the key points. {} when no sentence is left, as `answer` does."""
+        shown = re.sub(r"[ \t]{2,}", " ", plain_shown(clean_text(str(text or "")))).strip()
+        if not shown:
+            return {}
+        async with self.answer_lock:
+            self.answer_no = sum(1 for e in self.entries if e["who"] == "claude") + 1
+            if superseded:
+                return self.add("claude", shown, audio=None, speech="skipped", cues=[], words=[], speech_started=None,
+                                speech_estimate=None, starts=sentence_starts(shown), superseded=True,
+                                superseded_kind=superseded, **extra)
+            entry = self.add("claude", shown, audio=None, speech="pending", cues=[], words=[], speech_started=None,
+                             speech_estimate=None, starts=sentence_starts(shown), **extra)
+        asyncio.get_running_loop().create_task(self.speak(entry, self.voice))
+        return entry
+
     async def answer_boards(self, text: str, number: int) -> tuple[int, str]:
         """Mend answer `number` with boards alone: the boards a reply holds are put on the stage and listed with
         that answer (a chip each, `repair` on the entry), shown whole with no cue. Nothing is said: no answer
@@ -3501,7 +3527,12 @@ class Call:
                 "ended_at": self.ended_at or None, "session": self.session_id,
                 "folder": str(self.work_dir or self.args.code) if (self.work_dir or self.args.code) else None,
                 "account": self.account,
+                "persona": self.persona_view(),
                 "out": str(self.out_dir), "has_prompt": bool(self.prompt)}
+
+    def persona_view(self) -> dict | None:
+        """The persona that answers this note, as a page says it: its id and its name."""
+        return {"id": self.persona, "name": self.persona_name or self.persona} if self.persona else None
 
     def end(self, reason: str) -> None:
         if self.ended:
@@ -3548,7 +3579,7 @@ class Call:
                 "turn": self.turn_view(), "ended": self.ended, "heard_upto": self.heard_upto, "acks": self.acks(),
                 "field": self.field, "stage_url": self.stage_url, "session": self.session_id,
                 "attach": attach_line(self.session_id, str(self.work_dir or self.args.code or "") or None),
-                "self_answered": self.self_answered, "not_picked": self.not_picked}
+                "self_answered": self.self_answered, "not_picked": self.not_picked, "persona": self.persona_view()}
 
 
 # ---------------------------------------------------------------------------
@@ -3658,6 +3689,8 @@ class Server:
         if not words:
             call.turns.accept_reply(turn_id, final=True)
             return True
+        if call.persona:
+            return await self.run_persona_turn(call, event, words)
         asked = any(line.get("refine") for line in said)
         refine = asked or call.refining
         folders = talk_answerer.project_folders()
@@ -3705,6 +3738,43 @@ class Server:
         call.turns.accept_reply(turn_id, final=True)
         self.save_state(call)
         await call.stage_settled()
+        return True
+
+    async def run_persona_turn(self, call: Call, event: dict, words: str) -> bool:
+        """One turn of a note a persona answers: its words are posted to the persona's service (talk_personas.py) and the
+        answer is shown as plain words, with its sources and what the persona kept. True when an answer was shown."""
+        turn_id = event["id"]
+        name = call.persona_name or call.persona
+        persona = talk_personas.find(call.persona)
+        if persona is None:
+            return self.not_picked(call, event, f"{name} is not set up on this computer: TALK_PERSONAS names the personas")
+        call.not_picked = None
+        call.changed()
+        result = await talk_personas.ask(
+            persona, words, thread=call.id, turn=f"{call.id}:{turn_id}", asker=call.asker,
+            on_status=lambda w: call.add_status(w), on_alive=call.turns.note_activity,
+            cancelled=lambda: turn_id in call.turns.cancelled_ids)
+        if turn_id in call.turns.cancelled_ids:  # the user took the turn back while the persona worked: the answer is dropped
+            call.turns.accept_reply(turn_id, final=True)
+            self.save_state(call)
+            return True
+        if result.error:
+            return self.not_picked(call, event, f"{name} did not answer: {result.error}")
+        extra = {k: v for k, v in (("sources", result.sources), ("stored", result.stored)) if v}
+        superseded = None
+        if call.turns.reply_state(turn_id) == "superseded":
+            superseded = "correction"
+        elif (call.turns.pending_id and call.turns.pending_id != turn_id) or call.added_to_since(turn_id):
+            superseded = "addition"  # the person said more meanwhile: this answer is kept, the next covers the addition
+        if result.ask and not superseded:
+            extra["ask"] = result.ask
+        entry = await call.answer_plain(result.text, superseded=superseded, **extra)
+        if not entry:
+            return self.not_picked(call, event, f"{name}'s answer had no words to show")
+        if call.kind == "dictated" and not superseded:
+            call.kind = "talked"
+        call.turns.accept_reply(turn_id, final=True)
+        self.save_state(call)
         return True
 
     def by_token(self, token: str) -> Call | None:
@@ -3975,13 +4045,34 @@ def build_app(server: Server):
         return PAGE.replace("__PRECONNECT__", stage_preconnect(stage_url)).replace(
             "__CONFIG__", json.dumps(config).replace("</", "<\\/"))
 
+    async def personas_config(chosen: str = "") -> dict:
+        """The personas a new note may be answered by, each with its card as its service gives it now (asked when
+        the page is built, never polled), and the one the address chose. None is set up: nothing is added to the page."""
+        listed = [p.public() for p in await talk_personas.cards()]
+        if not listed:
+            return {"personaMissing": chosen} if chosen else {}
+        known = next((p for p in listed if p["id"] == chosen), None)
+        return {"personas": listed, **({"persona": chosen} if known else {"personaMissing": chosen} if chosen else {})}
+
     async def home(request):
-        """The page with no call: nothing starts until the first press of the microphone or a typed Send."""
+        """The page with no call: nothing starts until the first press of the microphone or a typed Send. `/p/<id>` is
+        the same page with that persona chosen to answer the note the first press makes."""
         if not may_open(request):
             return locked()
-        config = page_config(idle=True, kind="dictated", topic="New note", notes="/notes")
+        chosen = str(request.match_info.get("persona") or "").lower()
+        config = page_config(idle=True, kind="dictated", topic="New note", notes="/notes", **await personas_config(chosen))
         return with_cookie(web.Response(text=page_html(config), content_type="text/html",
                                         headers={"Cache-Control": "no-store"}))
+
+    def asker_of(request) -> str:
+        """Who a persona is told is asking: the login the proxy vouches for, else this machine's user."""
+        login = talk_gate.proven_login(request.headers, talk_gate.read_key()) if talk_gate.enabled() else ""
+        if login:
+            return login
+        try:
+            return getpass.getuser()
+        except (KeyError, OSError):
+            return ""
 
     async def notes_page(request):
         if not may_open(request):
@@ -3995,7 +4086,7 @@ def build_app(server: Server):
         if live is not None and live.note_dir is not None:
             note = live.note_json()
         row = {k: note.get(k) for k in ("id", "kind", "title", "first_words", "started", "updated", "state", "ended",
-                                        "session", "folder", "has_prompt")}
+                                        "session", "folder", "has_prompt", "persona")}
         if live is not None and not live.ended:
             summary = server.summary(live)
             row["call"] = {k: summary[k] for k in ("unheard", "working", "stalled", "floor")}
@@ -4055,7 +4146,18 @@ def build_app(server: Server):
         body = await read_json(request, {}) if request.can_read_body else {}
         body = body if isinstance(body, dict) else {}
         language = str(body.get("language") or "auto")
-        made = await make_note(language, body.get("voice") or None, "New note", "dictated")
+        persona, voice = None, body.get("voice") or None
+        if body.get("persona"):
+            # The page names a persona by its id only, and only one the setting lists is taken: a page never gives an address.
+            found = talk_personas.find(str(body["persona"]))
+            if found is None:
+                return web.json_response({"error": f"no persona {str(body['persona'])[:40]!r} is set up here"}, status=400)
+            persona = await talk_personas.card(found)
+            if not persona.available:
+                return web.json_response({"error": f"{persona.name} cannot answer now: {persona.why}"}, status=409)
+            if persona.voice and any(v["id"] == persona.voice for v in speech.voices(wait=False)):
+                voice = persona.voice   # the persona's own voice, when this engine has it
+        made = await make_note(language, voice, "New note", "dictated", persona=persona, asker=asker_of(request))
         if isinstance(made, web.Response):
             return made
         call = made
@@ -4063,9 +4165,10 @@ def build_app(server: Server):
         # never finds another call holding it and stops the recording it has just begun.
         floor_n = server.take_floor(call)
         return web.json_response({"call": call.id, "token": call.token, "path": f"/c/{call.id}", "topic": call.topic,
-                                  "voice": call.voice, "floor_n": floor_n})
+                                  "voice": call.voice, "floor_n": floor_n, "persona": call.persona_view()})
 
-    async def make_note(language: str, voice: str | None, topic: str, kind: str, folder: Path | None = None):
+    async def make_note(language: str, voice: str | None, topic: str, kind: str, folder: Path | None = None,
+                        persona: talk_personas.Persona | None = None, asker: str = ""):
         """A call with no Claude session behind it, answered by Claude runs that Talk starts (talk_answerer.py).
         Returns the call, or the refusing response."""
         body = {"topic": topic, "kind": kind, "staged": False, "voice": voice, "page": True,
@@ -4079,6 +4182,8 @@ def build_app(server: Server):
         call.self_answered = True
         if folder is not None:
             call.work_dir = folder
+        if persona is not None:
+            call.persona, call.persona_name, call.asker = persona.id, persona.name or persona.id, asker
         server.save_state(call, force=True)
         return call
 
@@ -4091,6 +4196,8 @@ def build_app(server: Server):
             return refused(request)
         body = await read_json(request, {}) if request.can_read_body else {}
         body = body if isinstance(body, dict) else {}
+        if call.persona:
+            return web.json_response({"error": "a persona's note starts no work: Start work is for a note Claude answers"}, status=409)
         prompt = (call.prompt or "").strip()
         if not prompt:
             return web.json_response({"error": "this note has no refined prompt to start work from"}, status=409)
@@ -4143,7 +4250,8 @@ def build_app(server: Server):
                   "language": call.args.language, "languages": list(speech.LANGUAGES),
                   "engine": speech.name(wait=False), "voice": call.voice, "voices": speech.voices(wait=False),
                   "talker": talker.enabled(), "kind": call.kind,
-                  "selfAnswered": bool(call.self_answered)}   # Talk's own Claude answers it: no stage until a board needs one
+                  "selfAnswered": bool(call.self_answered),   # Talk's own Claude answers it: no stage until a board needs one
+                  "personaOf": call.persona_view()}
         html = PAGE.replace("__PRECONNECT__", stage_preconnect(call.stage_url)).replace(
             "__CONFIG__", json.dumps(config).replace("</", "<\\/"))
         resp = web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
@@ -4448,6 +4556,8 @@ def build_app(server: Server):
         if replaces is not None and (not isinstance(replaces, int) or isinstance(replaces, bool)):
             return web.json_response({"error": "replaces names the entry of the question to replace"}, status=400)
         refine = isinstance(body, dict) and body.get("refine") is True  # the Refine button: the words go through the recipe
+        if refine and call.persona:
+            return web.json_response({"error": "a persona's note has no Refine: Refine is for a note Claude answers"}, status=409)
         entry = call.offer(text[:4000], typed=not spoken, answering=answering, replaces=replaces, refine=refine)
         server.save_state(call)
         return web.json_response({"text": text, "entry": entry, **({"replaced": "replaces" in entry} if replaces is not None else {})})
@@ -4781,6 +4891,7 @@ def build_app(server: Server):
     app = web.Application(client_max_size=MAX_RECORDING_BYTES, middlewares=[owner_gate, handover_gate])
     app.add_routes([
         web.get("/", home),
+        web.get("/p/{persona}", home),
         web.get("/notes", notes_page),
         web.get("/api/notes", notes_list),
         web.get("/api/notes/{id}", note_get),

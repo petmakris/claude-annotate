@@ -10,6 +10,7 @@
   "talk_voice": "TALK_VOICE",
   "talk_azure_region": "TALK_AZURE_REGION",
   "talk_talker": "TALK_TALKER",
+  "talk_personas": "TALK_PERSONAS",
   "talk_talker_model": "TALK_TALKER_MODEL",
   "talk_local_stt_model": "TALK_LOCAL_STT_MODEL",
   "talk_local_threads": "TALK_LOCAL_THREADS",

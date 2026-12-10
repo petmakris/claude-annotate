@@ -117,6 +117,12 @@
       "title": "Words the local engine expects",
       "description": "Names and words Whisper should expect on a call, comma-separated, so it does not mishear them.",
       "default": ""
+    },
+    "talk_personas": {
+      "type": "string",
+      "title": "Talk personas",
+      "description": "Named answerers a new note on the /talk page can be given to instead of Claude: id=address pairs separated by spaces, such as guide=http://127.0.0.1:7400. Each address is a service that offers GET /persona and POST /ask. Empty: none.",
+      "default": ""
     }
   }
 }

@@ -31,10 +31,12 @@ function ensureCall() {
   if (callMaking) return callMaking;
   callMaking = (async () => {
     const r = await fetch("/api/start", {method: "POST", headers: {"Content-Type": "application/json", "X-Talk-Page": "1"},
-      body: JSON.stringify({language: CFG.language && CFG.language !== "auto" ? CFG.language : language, voice: voice || null})});
+      body: JSON.stringify({language: CFG.language && CFG.language !== "auto" ? CFG.language : language, voice: voice || null,
+                            ...(pickedPersona ? {persona: pickedPersona} : {})})});
     const b = await r.json().catch(() => ({}));
     if (!r.ok || !b.token) throw new Error(b.error || t("http", {code: r.status}));
     floorN = b.floor_n || 0;   // the note holds the floor from the start: its first poll must not read an older call's as a take
+    if (b.persona) CFG.personaOf = {...b.persona, placeholder: ((CFG.personas || []).find(p => p.id === b.persona.id) || {}).placeholder || ""};
     CFG.call = b.call; CFG.token = b.token; CFG.topic = b.topic || CFG.topic; if (b.voice) { CFG.voice = b.voice; voice = b.voice; }
     $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = "Talk · " + CFG.topic;
     try { history.replaceState(null, "", b.path); } catch {}   // a reload is now this call's page
@@ -55,6 +57,7 @@ function startPage() {
   $("app").toggleAttribute("data-dictate", DICTATE);
   $("app").toggleAttribute("data-idle", IDLE && !CFG.token);
   $("app").toggleAttribute("data-readonly", !!CFG.readonly);
+  startWho();
   if (CFG.readonly) { readNote(); return; }
   if (CFG.token) startPoll();
   // With no call the page is whole and quiet: no poll, no claim, no floor. The field and the microphone are ready.
@@ -102,10 +105,77 @@ function dictateOnView(before) {
   else fieldSaved = kept || null;
 }
 
+// ---- who answers a new note ---------------------------------------------------------------------------------------
+// With a persona set up, the page with no call shows a row of toggle buttons above the strip: Claude, then each persona. The choice
+// is this page's only (pickedPersona in call-i18n.js): it goes with the first press (ensureCall) and is never stored, so a new page is
+// always Claude's unless its address names a persona (/p/<id>). Once the note exists the row is gone and a chip beside the title says
+// who answers. A persona whose service cannot answer now has its button off, and the line above says why.
+const whoCards = () => (CFG.personas || []);
+const whoChoosing = () => whoCards().length > 0 && !CFG.token && !CFG.readonly;
+function startWho() {
+  const first = whoCards().find(p => p.id === CFG.persona);
+  if (first && first.available && !CFG.token) { pickedPersona = first.id; whoSig = ""; paintAll(); }   // the address chose it: shown, nothing started
+  if (CFG.personaMissing && !CFG.token) noteSend(t("who.missing", {id: CFG.personaMissing}), "warn");
+}
+function pickPersona(id) {
+  if (!whoChoosing()) return;
+  const card = whoCards().find(p => p.id === id);
+  if (id && !(card && card.available)) return;
+  pickedPersona = id || "";
+  whoSig = ""; paintAll();
+}
+let whoSig = "";
+function paintWho() {
+  const p = personaOf(), chip = $("pchip"), row = $("whoseg"), about = $("whoabout");
+  if (!chip || !row || !about) return;
+  chip.hidden = !p;
+  if (p && chip.textContent !== p.name) { chip.textContent = p.name; chip.title = p.name; }
+  const on = whoChoosing();
+  const sig = on ? [uiLang, pickedPersona, whoCards().map(c => c.id + (c.available ? "+" : "-")).join(",")].join("§") : "";
+  if (sig === whoSig && row.hidden === !on) return;
+  whoSig = sig; row.hidden = !on;
+  if (!on) { row.replaceChildren(); about.hidden = true; about.textContent = ""; return; }
+  const button = (id, label, off) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.dataset.who = id;
+    b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(pickedPersona === id));
+    if (off) { b.setAttribute("aria-disabled", "true"); b.title = off; }
+    b.onclick = () => pickPersona(id);
+    return b;
+  };
+  row.replaceChildren(button("", t("who.claude")), ...whoCards().map(c => button(c.id, c.name, c.available ? "" : c.why || " ")));
+  const picked = whoCards().find(c => c.id === pickedPersona), down = whoCards().find(c => !c.available);
+  let line = "";
+  if (picked) {
+    const about = [picked.about, picked.holds].map(x => String(x || "").trim().replace(/[.;]+$/, "")).filter(Boolean).join("; ");
+    line = t("who.about", {who: picked.name, about: about ? about + "." : ""}).trim();
+  }
+  else if (down) line = t("who.down", {who: down.name, why: down.why || ""});
+  about.hidden = !line; about.textContent = line;
+}
+// A persona's sources under its answer: links, opened in a tab of their own and never read aloud. Only http and https links are drawn.
+function buildSources(list) {
+  const row = document.createElement("div"); row.className = "srcs"; row.setAttribute("role", "list"); row.setAttribute("aria-label", t("src.name"));
+  for (const s of list) {
+    if (!s || !/^https?:\/\//i.test(String(s.url || ""))) continue;
+    const a = document.createElement("a"); a.href = s.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.setAttribute("role", "listitem");
+    a.textContent = s.title || s.url;
+    const what = [s.kind, s.detail].filter(Boolean).join(", ");
+    if (what) { const k = document.createElement("small"); k.textContent = what; a.append(k); }
+    row.append(a);
+  }
+  return row;
+}
+function buildKept(s) {
+  const p = document.createElement("p"); p.className = "kept"; const who = personaOf();
+  p.textContent = t("kept", {who: who ? who.name : "", kind: s.kind || t("kept.item"), id: s.id});
+  return p;
+}
+
 // ---- Copy, Refine, Send -------------------------------------------------------------------------------------------
 const actsOn = () => !CFG.readonly && !view.ended && !recorder && !!$("text").value.trim();
 function paintActs() {
-  paintAttach(); paintAsk();
+  paintAttach(); paintAsk(); paintWho();
+  $("actrefine").hidden = !!personaOf();   // Refine is Talk's own Claude run: a persona's note has none
   const on = actsOn(), el = $("acts");
   if (el.hidden === !on) return;
   el.hidden = !on;
