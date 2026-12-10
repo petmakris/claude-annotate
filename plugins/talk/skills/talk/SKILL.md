@@ -19,7 +19,7 @@ How it works, in short:
 - Nothing reaches this session before Send.
 - One talk server on the machine holds the calls of every session, each at its own link. This session answers its own call by its call id.
 
-What the page looks like, its gear, its floor rules and live mode: `references/call-page.md`. The user picks how a turn ends in Settings (Send on pause with a countdown ring, Stop on pause, or Manual); only Send on pause ever sends by itself. A Hands-free switch on the page (one call, off at load) is live mode with the screen kept awake and a dark cover; nothing in a session changes for it.
+What the page looks like, its gear, its floor rules and live mode: `references/call-page.md`. A Hands-free switch on the page (one call, off at load) is live mode with the screen kept awake and a dark cover; nothing in a session changes for it.
 
 ## 1. Preconditions (check silently; fix what you can)
 
@@ -69,6 +69,7 @@ A background task that exits with a line starting `TALK_TURN` is the user speaki
 - A `you` line with `while_working: true` was said while you were still working on their previous turn. Treat it as an addition to that question (a correction, an afterthought, "and also...") and fold it into the one answer. If you reply to the earlier turn after the addition came (whether or not you have collected it yet), that reply is kept in the conversation, tagged as replaced, and not read aloud (it prints `superseded:`): the answer that covers the addition is the one spoken.
 - With the talker on, only a line the talker handed on counts as an addition: a line it answered alone (its `talker` line says `handed_on: false`) never sets your reply aside, and your reply is read after the talker's line.
 - A `you` line with `replaces: "<turn id>"` is a correction the user marked: they set that earlier turn aside, so answer this one alone and stop the earlier one (a status for it prints `superseded:` and is not shown). A `TALK_CANCELLED` line, or a `cancelled` list on a `TALK_TURN`, names turns the user took back after you collected them: drop them and send no reply (one prints `cancelled:` and shows nothing). Re-arm the doorbell after either.
+- The user chooses how a turn ends (Settings > When I stop talking): Send on pause (live mode: a pause of 1 to 10 s, default 5, sends what was said; a countdown ring lets them keep going), Stop on pause (the microphone closes and the words wait in their field) or Manual (tap or hold to talk, then Send). Only Send on pause ever sends by itself.
 - In live mode some words never reach you: spoken commands ("go on", "pause", "repeat that", "go back", "slower", "faster", "say that again slower", "never mind", "stop listening", "start listening") are acted on by the page. While the page rests ("stop listening" until "start listening") nothing the user says reaches you. The voice speed is in Settings, Alt+S, or a spoken "slower" or "faster", never something an answer can change: do not promise to speak slower.
   - "never mind" or the Undo button take back a turn you have not collected yet.
   - If you see a plain "never mind", you already had the turn: drop what you were doing with it and say so in a few words.
