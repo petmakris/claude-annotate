@@ -10,5 +10,7 @@ pytest-xdist==3.8.0
 aiohttp==3.14.3; python_version >= "3.11"
 # The canvas viewer's build makes thumbnails with it (skills/canvas); 11.3 is the last for Python 3.9.
 pillow==11.3.0
-# talk's local-speech tests (skills/talk/local_speech.py); 2.0.2 is the last numpy for Python 3.9.
-numpy==2.0.2
+# talk's local-speech tests (skills/talk/local_speech.py); 2.0.2 is the last numpy for Python 3.9, and has no
+# ready-made build for 3.13 or newer, where installing it would compile it from source.
+numpy==2.0.2; python_version < "3.13"
+numpy==2.3.5; python_version >= "3.13"

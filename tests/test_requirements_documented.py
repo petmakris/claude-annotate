@@ -31,3 +31,12 @@ def test_both_plugin_descriptions_name_the_python_requirement():
     for plugin in plugins:
         assert "Python 3.9" in plugin["description"], \
             f"{plugin['name']} description must state the Python requirement"
+
+
+def test_the_test_tools_install_ready_made_on_every_python():
+    """The pinned numpy has no ready-made build for 3.13 or newer, and compiling it fails or takes minutes."""
+    from packaging.requirements import Requirement
+    lines = [ln for ln in (ROOT / "requirements-test.txt").read_text().splitlines() if ln and not ln.startswith("#")]
+    numpy = [r for r in map(Requirement, lines) if r.name == "numpy"]
+    for python, want in (("3.9", "==2.0.2"), ("3.12", "==2.0.2"), ("3.13", "==2.3.5"), ("3.14", "==2.3.5")):
+        assert [str(r.specifier) for r in numpy if not r.marker or r.marker.evaluate({"python_version": python})] == [want]
