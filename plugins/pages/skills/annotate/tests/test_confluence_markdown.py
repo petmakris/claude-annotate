@@ -185,3 +185,33 @@ def test_a_link_href_is_escaped_once_not_twice():
 
 def test_a_bare_pipe_row_without_a_divider_is_prose_not_a_hang():
     assert to_html("| a | b |") == "<p>| a | b |</p>"
+
+
+# --- Fences, markers and quotes the live page reads, which once came out as
+# --- another document with nothing said.
+
+@pytest.mark.parametrize("md", [
+    "```java title=x\na\n```\n\nafter", "~~~java\na\n~~~\n\nafter", "````java\na\n````\n\nafter"])
+def test_every_fence_the_page_reads_is_a_fence(md):
+    assert to_html(md) == '<pre><code class="language-java">a</code></pre><p>after</p>'
+
+
+def test_a_longer_fence_holds_a_shorter_one_and_its_html():
+    assert to_html("````\n```\n<b>x</b>\n```\n````") == (
+        "<pre><code>```\n&lt;b&gt;x&lt;/b&gt;\n```</code></pre>")
+
+
+def test_plus_bullets_and_bracketed_numbers_are_lists():
+    assert to_html("+ a\n+ b") == "<ul><li><p>a</p></li><li><p>b</p></li></ul>"
+    assert to_html("1) a\n2) b") == '<ol start="1"><li><p>a</p></li><li><p>b</p></li></ol>'
+
+
+def test_a_list_in_a_quote_stays_a_list():
+    assert to_html("> say\n>\n> - a\n> - b") == (
+        "<blockquote><p>say</p><ul><li><p>a</p></li><li><p>b</p></li></ul></blockquote>")
+
+
+@pytest.mark.parametrize("md", ["a | b\n--- | ---\n1 | 2", "> # H", "> > deep"])
+def test_what_is_not_converted_is_refused(md):
+    with pytest.raises(UnsupportedMarkdown):
+        to_html(md)

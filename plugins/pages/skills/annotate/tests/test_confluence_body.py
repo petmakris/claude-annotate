@@ -338,3 +338,13 @@ def test_an_option_that_carries_markdown_publishes_it_under_its_label():
     assert "Original" in out and "class A {}" in out
     assert out.index("Original") < out.index("class A {}") < out.index("Now")
     assert "Decisions" not in out
+
+
+def test_an_explain_block_publishes_its_code_and_its_notes():
+    out = body.render_block({"id": "section-1", "kind": "explain", "title": "How", "spec": {
+        "file": "A.java", "code": "int x = a < b;\nreturn x;\n", "notes": [
+            {"line": 1, "span": "a < b", "value": "1", "label": "**compare** `a`"},
+            {"lines": [1, 2], "label": "both"}]}}, [])
+    assert '<pre><code class="language-java">int x = a &lt; b;\nreturn x;</code></pre>' in out
+    assert ("<ol><li><p><code>a &lt; b</code> = 1: <strong>compare</strong> <code>a</code></p></li>"
+            "<li><p>Lines 1 to 2: both</p></li></ol>") in out

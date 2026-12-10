@@ -18,7 +18,7 @@ from html import escape
 from typing import Any
 
 from skills.annotate.confluence.constants import media_token
-from skills.annotate.confluence.markdown_html import to_html
+from skills.annotate.confluence.markdown_html import _inline as markdown_inline, to_html
 from skills.annotate.kinds import trait, with_trait
 from webcompanion.visuals.sequence import _numbered
 from webcompanion.visuals.views import ALL_VIEW
@@ -258,6 +258,37 @@ def _compare(spec: dict[str, Any]) -> str:
     return "".join(out) or "<p><em>Nothing to compare.</em></p>"
 
 
+def _explain(spec: dict[str, Any]) -> str:
+    """An explain block: the snippet, then its notes in the order they are
+    read, each under the code it is about."""
+    code = spec.get("code")
+    if not isinstance(code, str) or not code.strip():
+        return ""
+    path = str(spec.get("file") or "")
+    lang = str(spec.get("lang") or "").lower()
+    lang = _LANGUAGES.get(lang, lang) if lang else _language_of(path)
+    open_tag = '<code class="language-%s">' % escape(lang) if lang else "<code>"
+    out = ["<p><code>%s</code></p>" % escape(path)] if path else []
+    out.append("<pre>%s%s</code></pre>" % (open_tag, escape(code.rstrip("\n"))))
+    rows = []
+    for note in spec.get("notes") or []:
+        if not isinstance(note, dict):
+            continue
+        lines = note.get("lines")
+        if isinstance(lines, list) and len(lines) == 2:
+            where = "Lines %s to %s" % tuple(lines)
+        else:
+            places = note.get("spans") if isinstance(note.get("spans"), list) else [note]
+            where = ", ".join("<code>%s</code>%s" % (
+                escape(str(p.get("span", ""))),
+                " = %s" % markdown_inline(str(p["value"])) if p.get("value") else "")
+                for p in places if isinstance(p, dict))
+        rows.append("<li><p>%s: %s</p></li>" % (where, markdown_inline(str(note.get("label") or ""))))
+    if rows:
+        out.append("<ol>%s</ol>" % "".join(rows))
+    return "".join(out)
+
+
 def _title_of(blk: dict[str, Any]) -> str:
     """The card's name, by the same priority the page uses (block-title.js):
     an authored title first, then the spec's own."""
@@ -346,6 +377,8 @@ def render_block(blk: dict[str, Any],
                    "when the page was published: <strong>%s</strong></p>"
                    "<ul>%s</ul></div>"
                    % (escape(str(spec.get("question", ""))), options))
+    elif kind == "explain":
+        out.append(_explain(blk.get("spec") or {}))
     elif kind == "compare":
         out.append(_compare(blk.get("spec") or {}))
     elif trait(kind, "painter"):
