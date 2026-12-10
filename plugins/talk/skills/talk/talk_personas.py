@@ -80,6 +80,15 @@ def token_variable(persona_id: str) -> str:
     return "TALK_PERSONA_" + persona_id.upper().replace("-", "_") + "_TOKEN_COMMAND"
 
 
+def web_address(url: str) -> bool:
+    """An http or https address with a host. One that cannot be read (a bracket left open) is none, never an error."""
+    try:
+        parts = urlsplit(url)
+        return parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:
+        return False
+
+
 def configured(environ=None) -> list[Persona]:
     """The personas the setting lists, in its order. A pair that is not `id=http(s) address` is left out."""
     environ = os.environ if environ is None else environ
@@ -87,8 +96,7 @@ def configured(environ=None) -> list[Persona]:
     for pair in re.split(r"[\s,]+", (environ.get("TALK_PERSONAS") or "").strip()):
         pid, _, url = pair.partition("=")
         pid, url = pid.strip().lower(), url.strip().rstrip("/")
-        parts = urlsplit(url)
-        if not ID.match(pid) or pid in seen or parts.scheme not in ("http", "https") or not parts.hostname:
+        if not ID.match(pid) or pid in seen or not web_address(url):
             continue
         seen.add(pid)
         found.append(Persona(id=pid, url=url, token_command=(environ.get(token_variable(pid)) or "").strip()))
@@ -210,7 +218,7 @@ def clean_answer(text) -> tuple[str, dict | None]:
         if question and len(choices) >= 2:
             ask = {"question": question, "choices": choices}
             text = (text[:m.start()].rstrip() + " " + question).strip()
-    text = text.replace("[[", "[").replace("]]", "]")
+    text = re.sub(r"\]{2,}", "]", re.sub(r"\[{2,}", "[", text))   # a run of brackets too: "[[[[" must not leave a tag behind
     return text, ask
 
 
@@ -221,9 +229,8 @@ def clean_sources(sources) -> list[dict]:
         if not isinstance(s, dict):
             continue
         url = str(s.get("url") or "").strip()
-        parts = urlsplit(url)
         title = _line(s.get("title"), 80)
-        if parts.scheme not in ("http", "https") or not parts.hostname or not title:
+        if not web_address(url) or not title:
             continue
         one = {"title": title, "kind": _line(s.get("kind"), 24), "url": url[:2000]}
         detail = _line(s.get("detail"), 40)
@@ -257,6 +264,10 @@ def result_of(event: dict) -> Result:
 
 # ---- one ask --------------------------------------------------------------------------------------------------------
 
+class _Stopped(Exception):
+    """The ask is over before its answer: the turn was taken back, or the persona is silent."""
+
+
 async def ask(p: Persona, text: str, *, thread: str, turn: str, asker: str, on_status=None, on_alive=None,
               cancelled=None, silence: float = SILENCE_S) -> Result:
     """Ask the persona one turn and read its answer. `on_status(words)` hears each new status, `on_alive()` is called
@@ -276,31 +287,41 @@ async def ask(p: Persona, text: str, *, thread: str, turn: str, asker: str, on_s
     final: Result | None = None
     last_status, last_alive, last_line = None, 0.0, loop.time()
     timeout = aiohttp.ClientTimeout(total=None, sock_connect=5.0)
+
+    async def step(coro):
+        """One wait on the persona, asked about every second whether the turn was taken back or the silence is too long. The
+        wait itself is never cut and started again: half a line already read would be lost with it."""
+        task = asyncio.ensure_future(coro)
+        try:
+            while True:
+                done, _ = await asyncio.wait({task}, timeout=1.0)
+                if cancelled and cancelled():
+                    raise _Stopped("cancelled")
+                if done:
+                    return task.result()
+                if loop.time() - last_line > silence:
+                    raise _Stopped(f"it said nothing for {int(silence)} seconds")
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
     try:
         async with aiohttp.ClientSession(timeout=timeout) as http:
-            async with http.post(p.url + "/ask", json=body, headers=headers, allow_redirects=False) as resp:
+            resp = await step(http.post(p.url + "/ask", json=body, headers=headers, allow_redirects=False))
+            async with resp:
                 if resp.status != 200:
                     try:
-                        said = await resp.json(content_type=None)
+                        said = await step(resp.json(content_type=None))
                     except (ValueError, aiohttp.ClientError):
                         said = None
                     why = _line(said.get("error"), 300) if isinstance(said, dict) else ""
                     return Result(error=why or f"its service answered {resp.status}")
                 while True:
-                    try:
-                        raw = await asyncio.wait_for(resp.content.readline(), 1.0)
-                    except asyncio.TimeoutError:
-                        raw = None
-                    now = loop.time()
-                    if cancelled and cancelled():
-                        return Result(error="cancelled")
-                    if raw is None:
-                        if now - last_line > silence:
-                            return Result(error=f"it said nothing for {int(silence)} seconds")
-                        continue
+                    raw = await step(resp.content.readline())
                     if not raw:
                         break
-                    last_line = now
+                    last_line = now = loop.time()
                     if on_alive and now - last_alive >= STATUS_EVERY_S:
                         last_alive = now
                         on_alive()
@@ -318,6 +339,8 @@ async def ask(p: Persona, text: str, *, thread: str, turn: str, asker: str, on_s
                         if words and words != last_status:
                             last_status = words
                             on_status(words)
+    except _Stopped as stop:
+        return Result(error=str(stop))
     except asyncio.CancelledError:
         raise
     except (aiohttp.ClientConnectorError, ConnectionRefusedError):
