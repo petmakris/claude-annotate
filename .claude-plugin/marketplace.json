@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "talk",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "source": "./plugins/talk",
       "strict": true,
       "description": "Talk a problem through out loud (/talk), put live views of your work in front of you (/stage), and keep a small side window (/side). Requires Python 3.9+ on PATH and uv; /talk runs under Python 3.11+ (uv fetches it) and needs an Azure Speech key. /stage and /talk also need the separately-installed webcompanion daemon (pipx install webcompanion && webcompanion install-service)."
