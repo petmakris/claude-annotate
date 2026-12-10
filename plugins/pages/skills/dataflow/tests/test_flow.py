@@ -238,3 +238,13 @@ def test_a_field_id_must_be_a_slug():
     doc = _doc()
     doc["slices"][0]["nodes"][0]["members"] = [{"text": "x", "field": "Not A Slug"}]
     assert any("field must match" in e for e in flow.validate(doc))
+
+
+def test_a_misshapen_slice_is_named_even_when_there_are_routes():
+    from skills.dataflow import flow
+    doc = {"seed": "s", "question": "q", "generated_ts": 1, "routes": [],
+           "slices": [{"id": "a", "title": "A", "nodes": 5},
+                      {"id": "b", "title": "B", "nodes": [{"id": "n", "members": 7}]}]}
+    errors = flow.validate(doc)
+    assert "slices[0] nodes must be a list" in errors
+    assert "slices[1].nodes[0] members must be a list" in errors

@@ -96,3 +96,8 @@ def _wake_to_is_stubbed(monkeypatch):
 
     monkeypatch.setattr(_wc, "wake_to", fake)
     return calls
+
+
+def test_a_missing_flow_file_is_one_line(tmp_path, capsys):
+    assert push.main(["--flow", str(tmp_path / "nope.json"), "--cwd", str(tmp_path)]) != 0
+    assert capsys.readouterr().err.startswith("dataflow push: ")

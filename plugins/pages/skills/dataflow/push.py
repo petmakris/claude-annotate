@@ -78,7 +78,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     # ValueError: the input was refused before anything was sent.
     res, rc = wc.run_cli("dataflow push", push, Path(a.flow), a.cwd, a.slug, a.title,
-                         also=(ValueError,))
+                         also=(OSError, ValueError))
     if rc:
         return rc
     print(json.dumps(res, indent=2))

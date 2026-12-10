@@ -133,6 +133,10 @@ def validate(doc: dict) -> list[str]:
     return errors
 
 
+def _list(v: object) -> list:
+    return v if isinstance(v, list) else []
+
+
 def _route_errors(routes: object, slices: object) -> list[str]:
     """A route is one property's path, as a list of rows that already exist.
 
@@ -154,10 +158,10 @@ def _route_errors(routes: object, slices: object) -> list[str]:
         for sl in slices:
             if not isinstance(sl, dict):
                 continue
-            for n in sl.get("nodes", []) or []:
+            for n in _list(sl.get("nodes")):
                 if not isinstance(n, dict) or not isinstance(n.get("id"), str):
                     continue
-                for m in n.get("members", []) or []:
+                for m in _list(n.get("members")):
                     if isinstance(m, dict) and isinstance(m.get("field"), str):
                         known.add((n["id"], m["field"]))
 

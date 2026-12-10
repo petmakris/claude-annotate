@@ -128,3 +128,24 @@ def test_malformed_cards_are_refused_with_a_clear_error(break_it):
     break_it(spec)
     with pytest.raises(ValueError):
         render.render(spec)
+
+
+@pytest.mark.parametrize("break_it, said", [
+    (lambda s: s.pop("title"), "the spec needs `title`"),
+    (lambda s: s["cards"].append("x"), "must be an object"),
+    (lambda s: s["cards"][0].pop("id"), "cards[0] needs `id`"),
+    (lambda s: s["cards"][0]["fields"][0].pop("id"), "fields[0] needs `id`"),
+    (lambda s: s["cards"][0].update(id="a.b"), "holds no dot"),
+    (lambda s: s["edges"].append({"from": "dto.id"}), "needs `to`"),
+    (lambda s: s["edges"].append({"from": "dto", "to": "entity.id"}), "must be `card.field`"),
+    (lambda s: s.update(edges={}), "`edges` must be a list"),
+])
+def test_a_bad_spec_is_refused_with_one_line_that_says_why(break_it, said, tmp_path, monkeypatch, capsys):
+    spec = _example()
+    break_it(spec)
+    path = tmp_path / "spec.json"
+    path.write_text(json.dumps(spec))
+    monkeypatch.setattr("sys.argv", ["render.py", str(path)])
+    assert render.main() == 1
+    err = capsys.readouterr().err
+    assert said in err and err.count("\n") == 1

@@ -35,7 +35,8 @@ def backdrop_look(environ=None):
 
 
 def render(spec, extra_css=''):
-    data = json.dumps(spec, ensure_ascii=False).replace('</', '<\\/')
+    # No "<" survives: "</script" would close the page's script, and "<!--<script" keeps it from ever closing.
+    data = json.dumps(spec, ensure_ascii=False).replace('<', '\\u003c')
     title = ' · '.join(x for x in (spec.get('tag'), spec['title']) if x)
     html = (HERE / 'template.html').read_text()
     esc = title.replace('&', '&amp;').replace('<', '&lt;')
@@ -62,7 +63,9 @@ def theme_css(raw):
 def build(spec_path):
     spec_path = pathlib.Path(spec_path).resolve()
     base = spec_path.parent
-    raw = json.loads(spec_path.read_text())
+    raw = json.loads(spec_path.read_text(encoding='utf-8'))
+    if not isinstance(raw, dict):
+        raise SpecError('the spec must be a JSON object')
     spec = normalize(raw, base)
     extra = theme_css(raw) + ((base / raw['css']).read_text() if raw.get('css') else '')
     name = raw.get('out') or f"{slug(raw.get('ticket') or raw['title'])}.html"
@@ -79,6 +82,8 @@ def main(argv):
         out, screens, steps = build(argv[1])
     except SpecError as e:
         sys.exit(f'spotlight: {e}')
+    except (OSError, ValueError) as e:  # no such file, or not JSON
+        sys.exit(f'spotlight: {argv[1]}: {e}')
     print(f'{out}  {screens} screens, {steps} parts, {out.stat().st_size // 1024} KB')
 
 
