@@ -33,7 +33,7 @@ var DepthMath = (function () {
     SCENE_W: 1600, SCENE_H: 1000,
     FACE: { dot: 28, token: 110, label: 180, glance: 520, opening: 900 }, // px of a card's width where each face starts: dot, token, label, glance, opening, scene
     OPEN_FADE: [520, 760], MAX_ANIM: 40,
-    SHAPE_F: { hero: 1.3, tile: 1.3, medallion: 2.4, step: 2.4, bead: 3 } // a narrow shape reaches each face at a narrower width
+    SHAPE_F: { hero: 1.3, tile: 1.75, medallion: 2.4, step: 2.4, bead: 3 } // a narrow shape reaches each face at a narrower width
   };
 
   // ── Text height estimators: conservative, so a frame is never shorter than what it holds. ──
@@ -255,7 +255,7 @@ var DepthMath = (function () {
   }
   function cullV2(layout, view, W, H, centreY, opts) {
     var out = [], q = [layout.root], budget = (opts && opts.max) || K.MAX_DRAWN, big = 6 * Math.max(W, H) / layout.W;
-    var c = camOf(view, W, centreY), Z = view.z, top = (opts && opts.top) || 0, claimed = {}, g = gOf(W), waiting = [];
+    var c = camOf(view, W, centreY), Z = view.z, top = (opts && opts.top) || 0, claimed = {}, rects = {}, g = gOf(W), waiting = [];
     for (var qi = 0; qi < q.length && out.length < budget; qi++) {
       var n = q[qi], s = n.S * Z, wpx = layout.W * s;
       var x = (n.ox - c.cx) * Z + W / 2, y = (n.oy - c.cy) * Z + centreY;
@@ -272,7 +272,7 @@ var DepthMath = (function () {
           // between two of them, as in the middle of a flight) it is drawn after all, as its card, so the view is never empty.
           if (wpx * (n.f || 1) >= K.FACE.opening * g * 0.55) { n.fi = 3; n.face = 'glance'; waiting.push({ n: n, s: s, x: x, y: y, wpx: wpx }); continue; }
           f = { fi: 3, face: 'glance', open: 0 }; opened = false; hpx = n.cardH * s;
-        } else claimed[n.parent.id] = n.id;
+        } else { claimed[n.parent.id] = n.id; rects[n.parent.id] = { x: x, y: y, w: wpx, h: hpx }; }
       }
       if (x > W || y > H || x + wpx < 0 || y + hpx < top) continue;
       var face = s <= big;
@@ -282,11 +282,13 @@ var DepthMath = (function () {
       if (opened || !face) for (var i = 0; i < n.children.length; i++) q.push(n.children[i]);
     }
     waiting.forEach(function (w) {
-      if (claimed[w.n.parent.id] || out.length >= budget) return;
-      var hp = w.n.cardH * w.s;
+      if (out.length >= budget) return;
+      var hp = w.n.cardH * w.s, r = rects[w.n.parent.id];
+      // beside an open part its big neighbours stay as cards where they do not lie under its frame: the reader keeps where he is
+      if (claimed[w.n.parent.id] && (!r || (w.x < r.x + r.w + 10 && r.x < w.x + w.wpx + 10 && w.y < r.y + r.h + 10 && r.y < w.y + hp + 10))) return;
       if (w.x > W || w.y > H || w.x + w.wpx < 0 || w.y + hp < top) return;
       w.n.tier = 3;
-      out.push({ n: w.n, s: w.s, x: w.x, y: w.y, wpx: w.wpx, tier: 3, face: true, fa: 'glance', open: 0, opened: false, anim: false, fade: 1 });
+      out.push({ n: w.n, s: w.s, x: w.x, y: w.y, wpx: w.wpx, tier: 3, face: true, fa: 'glance', open: 0, opened: false, anim: false, fade: 1, aside: !!claimed[w.n.parent.id] });
     });
     // A scene gives up its furniture only to a part that has opened inside it; with none open it keeps its ribbons and headers.
     out.forEach(function (it) { if (it.opened && !claimed[it.n.id]) it.fade = 1; });

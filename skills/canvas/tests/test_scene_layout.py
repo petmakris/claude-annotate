@@ -320,3 +320,36 @@ def test_a_link_meets_a_medallion_on_its_disc_not_on_the_edge_of_its_label():
     x0, y0 = map(float, l["c"][1:].split(" L")[0].split())
     a = res["boxes"]["a0"]
     assert abs(x0 - (a["x"] + a["w"] / 2 + 44)) < 1 and a["y"] < y0 < a["y"] + 96
+
+
+def test_a_link_running_back_takes_a_gap_too():
+    cols = ["a", "b", "c"]
+    kids = [leaf("a0", "To", "a")] + [leaf(f"b{i}", f"Mid {i}", "b") for i in range(3)] + [leaf("c0", "From", "c")]
+    links = [{"from": "c0", "to": "a0", "kind": "call"}] + [{"from": "a0", "to": f"b{i}"} for i in range(3)]
+    res = SL.layout(flow(cols, kids, links))
+    back = next(l for l in res["lay"]["links"] if l["from"] == "c0")
+    pts = [tuple(map(float, p.split())) for p in back["c"][1:].split(" L")]
+    assert pts[0][0] > pts[-1][0]                                  # drawn from its own start, on the right
+    for i in range(3):
+        b = res["boxes"][f"b{i}"]
+        assert not any(b["x"] < x < b["x"] + b["w"] and b["y"] < y < b["y"] + b["h"] for x, y in pts), f"b{i}"
+
+
+def test_a_column_title_wider_than_its_column_is_a_problem():
+    cols = [{"id": c, "title": t} for c, t in (("a", "SHORT"), ("b", "A TITLE THAT IS FAR TOO LONG FOR ONE COLUMN"), ("c", "END"))]
+    kids = [leaf("a0", "From", "a"), leaf("b0", "Mid", "b"), leaf("c0", "To", "c")]
+    node = flow(["a", "b", "c"], kids, [{"from": "a0", "to": "b0"}, {"from": "b0", "to": "c0"}])
+    node["scene"]["cols"] = cols
+    problems = SL.layout(node)["problems"]
+    assert len(problems) == 1 and "column title 'A TITLE THAT IS FAR TOO LONG FOR ONE COLUMN'" in problems[0]
+
+
+def test_a_port_whose_line_would_cross_another_part_is_left_as_a_stub_at_the_edge():
+    inner = flow(["a", "b", "c"], [leaf("a0", "Deep", "a"), leaf("b0", "Mid", "b"), leaf("c0", "Last", "c")], [{"from": "a0", "to": "b0"}, {"from": "b0", "to": "c0"}])
+    inner.update(id="box", name="Box", slot={"col": "x"})
+    root = flow(["x", "y"], [inner, leaf("far", "Far", "y")], [{"from": "box", "to": "far", "via": {"from": "a0"}}])
+    SL.bake(root)
+    a0, b0 = inner["children"][0]["lay"], inner["children"][1]["lay"]
+    assert b0["y"] - 6 < a0["y"] + a0["h"] / 2 < b0["y"] + b0["h"] + 6          # Mid stands level with Deep, between it and the right edge
+    port = inner["scene"]["lay"]["ports"][0]
+    assert port["side"] == "right" and port["px"] == SL.SCENE_W - 44

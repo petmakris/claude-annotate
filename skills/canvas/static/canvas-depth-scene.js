@@ -39,8 +39,8 @@ var SCENE = (function () {
     if (!n.poster) return '';
     return '<span class="peek" aria-hidden="true">' + pk.slice(0, 4).map(function (p) { return img(p.icon, 'pi'); }).join('') + '</span>';
   }
-  // An identifier may break after its own joints (_ - / .), never in the middle of a word while one of those is left.
-  function nameHtml(name) { return esc(name).replace(/([_\/.-])(?=[^\s])/g, '$1<wbr>'); }
+  // An identifier may break after its own joints (_ - /), never in the middle of a word while one of those is left; a dot is no joint (".db" alone on a line reads as nothing).
+  function nameHtml(name) { return esc(name).replace(/([_\/-])(?=[^\s])/g, '$1<wbr>'); }
   function cardHtml(n) {
     var d = n.node, s = stateOf(n), shape = n.shape;
     var pill = shape === 'tile' && !d.pill ? '' : pillOf(n);      // a tile says its state by its colour; it carries a pill only when one is written on it
@@ -172,6 +172,14 @@ var SCENE = (function () {
     e.setAttribute('data-face', 'dot');
     e.style.setProperty('--u', String(K_SCENE_W / (d.lay ? d.lay.w : K_SCENE_W) * ((d.lay && d.lay.k) || 1)));
     e.style.setProperty('--ch', String(n.cardH));
+    if (n.shape === 'tile' && d.lay) {
+      // a tile's words are set in the parent's units: the size and the lines its height has room for
+      var th = d.lay.h, ident = !!d.lay.id, nl = th >= 112 || (ident && th >= 88) ? 3 : 2;
+      e.style.setProperty('--k', String(d.lay.k || 1));
+      e.style.setProperty('--th', String(th));
+      e.style.setProperty('--nl', String(nl));
+      e.style.setProperty('--fs', String(th >= 112 ? (ident ? 14 : 15) : ident ? 12 : 13));
+    }
     e.style.setProperty('--open', n.parent ? '0' : '1');
     var pill = pillOf(n);
     e.setAttribute('aria-label', d.name + (pill ? ', ' + pill : '') + (d.line ? '. ' + d.line : ''));
@@ -194,6 +202,7 @@ var SCENE = (function () {
     var fade = Math.round((it.fade == null ? 1 : it.fade) * 20) / 20;
     if (fade !== e.fade) { e.el.style.setProperty('--fade', String(fade)); e.el.classList.toggle('hush', fade <= 0); e.fade = fade; }
     if (it.opened) { var ps = Math.round(1 / it.s * 20) / 20; if (ps !== e.ps) { e.el.style.setProperty('--ps', String(ps)); e.ps = ps; } }
+    if (!!it.aside !== !!e.aside) { e.el.classList.toggle('aside', !!it.aside); e.aside = !!it.aside; }
     if (!!it.anim !== !!e.anim) { e.el.classList.toggle('anim', !!it.anim); e.anim = !!it.anim; }
   }
   // Hover: one part's links at full strength, the rest quiet.

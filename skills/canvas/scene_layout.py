@@ -498,7 +498,12 @@ class Scene:
         count = None if mode == "none" else (sum(int(p.get("count", 1)) for p in parts) if mode == "sum" else len(parts))
         sts = [eff_state(p) for p in parts if eff_state(p)]
         roll = {s: sts.count(s) for s in STATE_ORDER if sts.count(s)}
-        return {"x": r1(x), "y": HEAD_Y, "w": r1(w), "text": h.get("title", ""), "count": count, "roll": roll}
+        title = str(h.get("title", ""))
+        # the page sets it in 14.5 px capitals, letter-spaced: about 10.6 su a character
+        need = 10.6 * len(title) + (22 if count is not None else 0) + (70 if sum(roll.values()) >= 4 else 0)
+        if need > w + 0.5:
+            self.problem(f"column title {title!r}: {need:.0f} su wide in a column of {w:.0f} su; shorten it")
+        return {"x": r1(x), "y": HEAD_Y, "w": r1(w), "text": title, "count": count, "roll": roll}
 
     # -- hub
     def hub(self) -> None:
@@ -853,7 +858,13 @@ class Scene:
                 continue
             pa, pb = anchor[(r["i"], "a")], anchor[(r["i"], "b")]
             horizontal = r["sa"] in ("left", "right")
-            pts, mid = self.around(r, pa, pb) if horizontal and r["sa"] == "right" else curve_points(pa, pb, horizontal)
+            if horizontal and r["sa"] == "right":
+                pts, mid = self.around(r, pa, pb)
+            elif horizontal and r["sa"] == "left" and pb[0] < pa[0]:
+                pts, mid = self.around(r, pb, pa)          # a link running back takes the same gaps, drawn from its far end
+                pts = pts[::-1]
+            else:
+                pts, mid = curve_points(pa, pb, horizontal)
             out[r["i"]] = self.finish(r, pts, mid, thick[(r["i"], "a")], thick[(r["i"], "b")])
 
     def around(self, r: dict, pa, pb):
@@ -1117,8 +1128,17 @@ def derive_ports(node: dict, byid: dict[str, dict]) -> None:
                 lay = (cur.get("scene") or {}).get("lay")
                 box = hop.get("lay")
                 if lay is not None and box:
-                    lay.setdefault("ports", []).append({"link": i, "side": side, "y": r1(box["y"] + box["h"] / 2), "part": hop["id"],
-                                                          "px": r1(box["x"] if side == "left" else box["x"] + box["w"]),
+                    y = box["y"] + box["h"] / 2
+                    px = box["x"] if side == "left" else box["x"] + box["w"]
+                    # the line from a part to its port runs level to the frame's edge; where another part stands in its way
+                    # it would read as a link through that part, so only a stub at the edge is left
+                    for c in cur.get("children") or []:
+                        b = c.get("lay")
+                        if b and c is not hop and b["y"] - 6 < y < b["y"] + b["h"] + 6 and (b["x"] + b["w"] <= px + 1 if side == "left" else b["x"] >= px - 1):
+                            px = 44.0 if side == "left" else SCENE_W - 44.0
+                            break
+                    lay.setdefault("ports", []).append({"link": i, "side": side, "y": r1(y), "part": hop["id"],
+                                                          "px": r1(px),
                                                           "other": {"id": other_node["id"], "name": other_node.get("name", ""), "icon": other_node.get("icon")} if other_node else None})
                 cur = hop
     for c in node.get("children") or []:

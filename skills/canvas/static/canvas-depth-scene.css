@@ -108,17 +108,19 @@
 .dn.v2.medallion .v2-card .alias, .dn.v2.step .v2-card .alias { right: 14em; top: 6em; }
 .dn.v2.step .v2-card .badge, .dn.v2.medallion .v2-card .badge { left: 0; right: 0; top: calc(var(--e) * 138); text-align: center; }
 
-/* tile */
-.dn.v2.tile .v2-card .disc { left: 50%; top: 14em; width: 56em; height: 56em; transform: translateX(-50%); }
+/* tile: written in the PARENT's units (--q), so a tile that shrank to fit its field keeps words a reader can read; the picture gives way to them */
+.dn.v2.tile { --q: calc(1em / var(--k, 1)); --td: clamp(26, calc(var(--th) - 13 - var(--nl) * var(--fs) * 1.16), 56); }
+.dn.v2.tile .v2-card .disc { left: 50%; top: calc(var(--q) * 5); width: calc(var(--q) * var(--td)); height: calc(var(--q) * var(--td)); transform: translateX(-50%); }
 .dn.v2.tile .v2-card .v2-strip { display: none; }
 .dn.v2.tile .v2-card { border-radius: 8em; border-top: 5em solid var(--st); }
-.dn.v2.tile .v2-card .tx { left: 8em; right: 8em; top: 76em; bottom: auto; align-items: center; text-align: center; }
-.dn.v2.tile .v2-card .dn-name { font-size: 16em; }
+.dn.v2.tile .v2-card .tx { left: calc(var(--q) * 6); right: calc(var(--q) * 6); top: calc(var(--q) * (8 + var(--td))); bottom: auto; align-items: center; text-align: center; }
+.dn.v2.tile .v2-card b.dn-name { font-size: calc(var(--q) * var(--fs)); line-height: 1.16; -webkit-line-clamp: var(--nl); }
 .dn.v2.tile .v2-card .dn-line { display: none; }
-.dn.v2.tile.ident .v2-card .dn-name { font-size: 13.5em; }
-.dn.v2.tile .v2-card .dn-name { -webkit-line-clamp: 3; }
-.dn.v2.tile .v2-card .ord { font-size: 34em; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.dn.v2.tile .v2-card .dn-pill { align-self: center; margin-top: calc(var(--e) * 4); font-size: 12.5em; }
+.dn.v2.tile:not(.ident) .v2-card b.dn-name { overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
+/* a big neighbour of the open part stays as a quiet card: where the reader is, never louder than what he reads */
+.dn.v2.aside { opacity: .34; }
+.dn.v2.tile .v2-card .ord { font-size: calc(var(--q) * var(--td) * .62); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.dn.v2.tile .v2-card .dn-pill { display: none; }
 .dn.v2.tile .v2-card .badge { left: calc(var(--e) * 8); top: calc(var(--e) * 8); }
 
 /* ── faces: a part is drawn by its size on screen ── */
@@ -130,7 +132,7 @@
 .dn.v2[data-face="token"] .v2-card .tx, .dn.v2[data-face="token"] .v2-card .peek, .dn.v2[data-face="token"] .v2-card .badge, .dn.v2[data-face="token"] .v2-card .alias { visibility: hidden; }
 .dn.v2[data-face="token"].card .v2-card .disc, .dn.v2[data-face="token"].card-compact .v2-card .disc { left: calc(800px - var(--ch) * .38px); top: calc(var(--ch) * .12px); width: calc(var(--ch) * .76px); height: calc(var(--ch) * .76px); }
 .dn.v2[data-face="token"].hero .v2-card .disc { display: none; }
-.dn.v2[data-face="token"].tile .v2-card .disc { top: calc(50% - 30em); }
+.dn.v2[data-face="token"].tile .v2-card .disc { top: calc(50% - var(--q) * var(--td) / 2); }
 .dn.v2[data-face="token"].poster .v2-card .disc { left: calc(50% - 34em); top: calc(50% - 34em); }
 .dn.v2[data-face="label"] .v2-card .dn-pill, .dn.v2[data-face="label"] .v2-card .dn-line, .dn.v2[data-face="label"] .v2-card .peek, .dn.v2[data-face="label"] .v2-card .badge { visibility: hidden; }
 .dn.v2[data-face="label"].hero .v2-card .dn-pill { display: none; }

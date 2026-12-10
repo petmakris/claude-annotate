@@ -148,3 +148,22 @@ def test_v1_layout_is_untouched_by_the_v2_path():
       const L = DM.layoutOutline({ id: 'a', title: 'A', summary: 'S', children: [{ id: 'b', title: 'B', summary: 'x', body: [{ kind: 'text', text: 't' }] }, { id: 'c', title: 'C', summary: 'y', body: [{ kind: 'text', text: 't' }] }] }, { portrait: false });
       return { v2: !!L.v2, W: L.W, kids: L.root.children.length };""")
     assert r["v2"] is False and r["W"] >= 1000 and r["kids"] == 2
+
+
+def test_a_big_neighbour_of_the_open_part_is_drawn_aside_where_it_clears_the_open_frame(prepared):
+    r = jsd("""
+      const L = lay(), out = [];
+      // every leaf of the fixture, framed: no part drawn aside may lie under the frame that is open beside it
+      for (const n of L.nodes) {
+        if (!n.parent || n.children.length) continue;
+        const items = cullAt(L, DM.viewFor(L, [n.id], 'fit', VP), 72);
+        const open = items.find(i => i.opened && i.n.id === n.id);
+        if (!open) continue;
+        const h = open.n.H * open.s;
+        for (const i of items) if (i.aside) {
+          const hit = i.x < open.x + open.wpx && open.x < i.x + i.wpx && i.y < open.y + h && open.y < i.y + i.n.cardH * i.s;
+          out.push({ id: i.n.id, of: n.id, hit, sib: i.n.parent === open.n.parent, fa: i.fa });
+        }
+      }
+      return out;""", seed(prepared))
+    assert r and all(not i["hit"] and i["sib"] and i["fa"] == "glance" for i in r), r
