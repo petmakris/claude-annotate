@@ -123,6 +123,8 @@
 .sc-header .dn-name { margin: 0; display: inline-block; vertical-align: middle; font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; white-space: nowrap; }
 .sc-header .dn-pill { font-size: 15px; padding: 5px 13px; margin-left: 14px; vertical-align: middle; }
 .sc-caption { margin: 6px 0 0; font-size: 18px; line-height: 1.3; color: var(--on-backdrop); }
+.dn.v2.leaf .sc-header { transform: scale(1.7); transform-origin: 0 0; width: 560px; }
+.dn.v2.leaf .sc-caption { max-width: 540px; }
 .sc-under, .sc-over { position: absolute; inset: 0; pointer-events: none; }
 .sc-header, .sc-under, .sc-links, .sc-over { opacity: var(--fade, 1); }
 .dn.v2.hush .sc-header, .dn.v2.hush .sc-under, .dn.v2.hush .sc-links, .dn.v2.hush .sc-over { display: none; }
@@ -192,7 +194,7 @@
 /* the legend: taught once */
 .sc-legend { position: absolute; padding: 10px 16px 9px; border-radius: 12px; background: color-mix(in srgb, var(--panel) 82%, transparent); border: 1.5px solid color-mix(in srgb, var(--edge) 70%, transparent);
   display: grid; grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 16px; row-gap: 3px; align-content: start; }
-.sc-legend h4 { grid-column: 1 / -1; margin: 0; font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--on-backdrop-faint); }
+.sc-legend h4 { grid-column: 1 / -1; margin: 0; font-size: 12.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--on-backdrop-faint); }
 .sc-legend p { grid-column: 1 / -1; margin: 0 0 3px; font-size: 13.5px; line-height: 1.3; color: var(--on-backdrop); }
 .sc-legend .lg { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text); white-space: nowrap; }
 .sc-legend .lg i { width: 11px; height: 11px; border-radius: 50%; flex: none; }
@@ -202,7 +204,7 @@
 .sc-legend .ls.trigger { stroke: var(--ok); } .sc-legend .ls.rail { stroke: var(--edge); }
 
 /* ── the plate: the proof, at reading size (1 su = 1 px at fit of the leaf) ── */
-.v2-plate { position: absolute; left: 60px; right: 60px; top: 170px; bottom: 60px; display: flex; flex-direction: column; justify-content: center; gap: 28px; align-items: center; overflow: hidden; }
+.v2-plate { position: absolute; left: 60px; right: 60px; top: 230px; bottom: 60px; display: flex; flex-direction: column; justify-content: center; gap: 28px; align-items: center; overflow: hidden; }
 .v2-plate .blk { width: 100%; max-width: 1000px; }
 .v2-plate .b-text, .v2-plate .b-bul { font-size: 36px; line-height: 1.4; max-width: 1000px; }
 .v2-plate .b-fig { text-align: center; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; }
