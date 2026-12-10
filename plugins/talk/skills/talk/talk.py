@@ -4035,8 +4035,11 @@ def build_app(server: Server):
         if isinstance(made, web.Response):
             return made
         call = made
+        # The person who pressed the microphone is talking here now: this note holds the floor, so the poll of the page that made it
+        # never finds another call holding it and stops the recording it has just begun.
+        floor_n = server.take_floor(call)
         return web.json_response({"call": call.id, "token": call.token, "path": f"/c/{call.id}", "topic": call.topic,
-                                  "voice": call.voice})
+                                  "voice": call.voice, "floor_n": floor_n})
 
     async def make_note(language: str, voice: str | None, topic: str, kind: str, folder: Path | None = None):
         """A call with no Claude session behind it, answered by Claude runs that Talk starts (talk_answerer.py).

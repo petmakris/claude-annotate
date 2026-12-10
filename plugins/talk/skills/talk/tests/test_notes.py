@@ -51,6 +51,19 @@ def test_the_page_with_no_call_starts_nothing_and_a_call_it_makes_has_no_session
     assert call.out_dir == notes_root() / call.id and (call.out_dir / "audio").is_dir() and call.transcript.is_file()
 
 
+def test_a_note_made_by_a_press_holds_the_floor_so_an_older_call_never_takes_the_recording_it_begins():
+    async def go():
+        async with running_server() as (client, server, fake):
+            _, first = await start(client)
+            _, second = await start(client)
+            state = await (await client.get("/api/state", headers={"X-Talk-Token": second["token"]})).json()
+            return first, second, state
+
+    first, second, state = run(go())
+    assert second["floor_n"] > first["floor_n"] > 0
+    assert (state["floor_call"], state["floor_n"]) == (second["call"], second["floor_n"])
+
+
 def test_the_note_keeps_no_token_and_the_call_file_keeps_it():
     async def go():
         async with running_server() as (client, server, fake):

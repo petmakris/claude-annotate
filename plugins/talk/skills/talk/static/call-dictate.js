@@ -30,6 +30,7 @@ function ensureCall() {
       body: JSON.stringify({language: CFG.language && CFG.language !== "auto" ? CFG.language : language, voice: voice || null})});
     const b = await r.json().catch(() => ({}));
     if (!r.ok || !b.token) throw new Error(b.error || t("http", {code: r.status}));
+    floorN = b.floor_n || 0;   // the note holds the floor from the start: its first poll must not read an older call's as a take
     CFG.call = b.call; CFG.token = b.token; CFG.topic = b.topic || CFG.topic; if (b.voice) { CFG.voice = b.voice; voice = b.voice; }
     $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = "Talk · " + CFG.topic;
     try { history.replaceState(null, "", b.path); } catch {}   // a reload is now this call's page

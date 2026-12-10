@@ -17,7 +17,7 @@ MIC = ("navigator.mediaDevices = {enumerateDevices: async () => [], getUserMedia
 SERVER = ("globalThis.partial = 'buy oat'; const starts = []; const f0 = globalThis.fetch;"
           " globalThis.fetch = async (p, o = {}) => { const s = String(p);"
           "  if (s === '/api/start') { starts.push({headers: o.headers, body: JSON.parse(o.body)});"
-          "   return respond({call: 'c1', token: 'tok-c1', path: '/c/c1', topic: 'New note', voice: 'v1'}); }"
+          "   return respond({call: 'c1', token: 'tok-c1', path: '/c/c1', topic: 'New note', voice: 'v1', floor_n: 7}); }"
           "  if (s.startsWith('/api/listen/piece')) return respond({ok: true, partial: partial});"
           "  if (s.startsWith('/api/listen')) return respond({text: 'buy oat milk'});"
           "  return f0(p, o); };")
@@ -47,6 +47,13 @@ def test_the_page_with_no_call_asks_the_server_for_nothing(tmp_path):
     page.check("[polls.n, sentTo.length, starts.length, claims.length]")
     page.check("[$('app').hasAttribute('data-idle'), $('app').hasAttribute('data-dictate'), $('acts').hidden, $('topic').textContent, $('talk').hidden, $('converse').hidden]")
     assert page.run() == [[0, 0, 0, 0], [True, True, True, "New note", True, False]]
+
+
+def test_the_call_a_press_makes_starts_with_the_floor_it_was_given_so_its_first_poll_stops_nothing(tmp_path):
+    page = idle_page(tmp_path).js(MIC)
+    page.js("$('text').value = 'x'; await startRecording(); speak(); await advance(1500);")
+    page.check("[floorN, !!recorder]")
+    assert page.run() == [[7, True]]
 
 
 def test_the_first_typed_send_makes_the_call_and_then_sends_with_its_token(tmp_path):
