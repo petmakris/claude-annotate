@@ -269,5 +269,28 @@ def test_the_text_to_copy_leaves_out_a_replaced_answer_and_adds_the_words_not_se
 
 def test_a_note_id_is_only_a_folder_name(tmp_path):
     assert talk_notes.note_dir(tmp_path, "../../etc") == tmp_path / "etc"
+    assert talk_notes.note_dir(tmp_path, "..") == tmp_path / "_" and talk_notes.note_dir(tmp_path, "") == tmp_path / "_"
     assert talk_notes.read(tmp_path, "../../x") is None
     assert talk_notes.scan(tmp_path / "missing") == []
+
+
+def test_the_data_folder_can_be_moved_for_a_server_run_beside_the_real_one(monkeypatch, tmp_path):
+    monkeypatch.delenv("TALK_RUN_DIR", raising=False)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    monkeypatch.delenv("TALK_DATA_DIR", raising=False)
+    assert talk.talk_files.data_dir() == tmp_path / "xdg" / "talk"
+    monkeypatch.setenv("TALK_DATA_DIR", str(tmp_path / "mine"))
+    assert talk.talk_files.data_dir() == tmp_path / "mine"
+    assert talk.talk_files.run_dir() == tmp_path / "mine" / "run"  # its servers and calls are found there too
+
+
+def test_a_call_carried_over_from_code_before_notes_becomes_a_note(tmp_path):
+    async def go():
+        async with running_server() as (client, server, fake):
+            call = talk.Call(make_args(), "Old", tmp_path / "old-out")
+            call.id, call.token = "old-call", "old-token"
+            server.adopt(call, {})
+            return call.note_dir, (talk.DATA_DIR / "notes" / "old-call" / "note.json").is_file()
+
+    note_dir, written = run(go())
+    assert note_dir == notes_root() / "old-call" and written

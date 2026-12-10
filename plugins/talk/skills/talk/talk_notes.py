@@ -28,7 +28,8 @@ SECRET_KEYS = ("token", "pid")  # a note is read by people and sessions with cat
 
 def safe_id(note_id: str) -> str:
     """A folder name for a call id: only the name, never a path."""
-    return Path(str(note_id)).name
+    name = Path(str(note_id)).name
+    return name if name not in ("", ".", "..") else "_"
 
 
 def note_dir(root: Path, note_id: str) -> Path:

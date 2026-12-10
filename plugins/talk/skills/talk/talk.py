@@ -3555,6 +3555,8 @@ class Server:
 
     def adopt(self, call: Call, state: dict) -> Call:
         """Carry on a call a previous server on this port left open: same id, token, record and stage."""
+        if call.note_dir is None and call.demo is None:  # opened by code from before notes: it becomes one from here on
+            call.note_dir = talk_notes.note_dir(DATA_DIR / "notes", call.id)
         self.add(call, call.id, call.token, call.stage_url)
         if state.get("floor"):
             self.floor = call.id
