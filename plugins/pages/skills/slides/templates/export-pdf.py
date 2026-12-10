@@ -116,6 +116,7 @@ def bake(deck: Path) -> str:
 
 def to_pdf(deck: Path) -> Path:
     out = deck.with_suffix(".pdf")
+    out.unlink(missing_ok=True)  # an earlier export must not pass for this one
     subprocess.run(
         [CHROME or find_chrome(), "--headless=new", "--disable-gpu", "--no-sandbox",
          "--no-pdf-header-footer", "--run-all-compositor-stages-before-draw",

@@ -1,12 +1,12 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["playwright", "pillow", "webcompanion>=1.3"]
+# dependencies = ["playwright", "pillow", "webcompanion>=1.4"]
 # ///
 """Put a deck on the canvas: one row per slide, one board per reveal step.
 
     deck-canvas DECK.html [--out DIR] [--slides 3,5-7]   capture and build; prints the canvas link
-    deck-canvas comments DECK.html                       the comments: batches sent, comments not sent
+    deck-canvas comments [--out DIR] DECK.html           the comments: batches sent, comments not sent
     deck-canvas reply DECK.html COMMENT-ID TEXT          answer a comment on its board
     deck-canvas ack DECK.html EVENT-ID                   mark a Send event read
     deck-canvas watch DECK.html                          wait for Send (webcompanion watch), for a Monitor
@@ -48,7 +48,14 @@ W, H = 1280, 720
 
 
 def slug(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "deck"
+    """A name for the deck's folder and session. A name in letters a-z does not hold (Greek) gets a
+    short hash, or every such deck would be "deck" and overwrite the one before."""
+    import hashlib
+
+    name = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40]
+    if any(ch.isalnum() and not ch.isascii() for ch in text):
+        name = f"{name or 'deck'}-{hashlib.sha1(text.encode()).hexdigest()[:8]}"
+    return name or "deck"
 
 
 def wanted(spec: str | None, n: int) -> set[int]:
@@ -108,7 +115,7 @@ def fingerprints(html: str, model: dict) -> tuple[str, list[str]]:
     a slide is captured again when its own hash or the outside one changes."""
     import hashlib
 
-    lines = html.splitlines()
+    lines = html.split("\n")  # as the model counts them; splitlines also cuts at a form feed
     h = lambda t: hashlib.sha1(t.encode()).hexdigest()[:16]
     inside, per = set(), []
     for sl in model["slides"]:
@@ -117,6 +124,20 @@ def fingerprints(html: str, model: dict) -> tuple[str, list[str]]:
         per.append(h("\n".join(lines[a - 1:b])))
     outside = h("\n".join(t for i, t in enumerate(lines, 1) if i not in inside))
     return outside, per
+
+
+def to_capture(out: Path, slides: list[dict], per: list[str], outside: str, before: dict,
+               only: set[int] | None, everything: bool) -> tuple[set[int], list[str]]:
+    """The slides to capture, and the hash to record for each. A slide left out with --slides although
+    it changed gets no hash, so a later run captures it; one with a frame missing is always captured."""
+    old = before.get("slides") or []
+    same_frame = before.get("outside") == outside and len(old) == len(slides)
+    every = range(1, len(slides) + 1)
+    changed = {n for n in every if not same_frame or old[n - 1].get("hash") != per[n - 1]}
+    todo = {n for n in only if n in every} if only is not None else set(every) if everything else set(changed)
+    todo |= {n for n in every if not all((out / "shots" / f"s{n:02d}-{k:02d}.png").exists()
+                                         for k in range(slides[n - 1]["reveals"] + 1))}
+    return todo, ["" if n in changed and n not in todo else per[n - 1] for n in every]
 
 
 def capture(deck: Path, out: Path, only: set[int] | None, everything: bool) -> list[dict]:
@@ -146,16 +167,10 @@ def capture(deck: Path, out: Path, only: set[int] | None, everything: bool) -> l
         if len(slides) != len(model["slides"]):
             sys.exit(f"deck-canvas: the page shows {len(slides)} slides but the file has {len(model['slides'])}")
         same_count = len(old) == len(slides)
-        same_frame = before.get("outside") == outside and same_count
-        if only is not None:
-            todo = only
-        elif everything or not same_frame:
-            todo = set(range(1, len(slides) + 1))
-        else:
-            todo = {n for n in range(1, len(slides) + 1) if old[n - 1].get("hash") != per[n - 1]}
+        todo, hashes = to_capture(out, slides, per, outside, before, only, everything)
         for n, sl in enumerate(slides, 1):
             sl["frames"] = sl["reveals"] + 1  # the start, then one per reveal
-            sl["hash"] = per[n - 1]
+            sl["hash"] = hashes[n - 1]
             if n not in todo:
                 continue
             els = model["slides"][n - 1]["elements"]
@@ -289,8 +304,8 @@ def folder(deck: Path, out: Path | None = None) -> Path:
     return (out or Path.home() / ".cache" / "claude-annotate" / "deck-canvas" / slug(deck.stem)).resolve()
 
 
-def session_of(deck: Path) -> str:
-    page = folder(deck) / "index.html"
+def session_of(deck: Path, out: Path | None = None) -> str:
+    page = folder(deck, out) / "index.html"
     m = re.search(r'"sid":"([^"]+)"', page.read_text()) if page.exists() else None
     if not m:
         sys.exit(f"deck-canvas: {deck.name} has no canvas yet; run deck-canvas {deck} first")
@@ -318,14 +333,14 @@ def slide_lines(out: Path, n: int) -> list[int] | None:
         return None
 
 
-def comments(deck: Path) -> dict:
+def comments(deck: Path, out: Path | None = None) -> dict:
     sys.path.insert(0, str(ROOT))
     from webcompanion import api as wc
-    from skills.journey import store
+    from webcompanion.journey import store
 
-    sid = session_of(deck)
+    sid = session_of(deck, out)
     st, _ = store.fold(wc.get_threads(sid, kind="deck"))
-    out = folder(deck)
+    out = folder(deck, out)
     batches: dict[str, list] = {}
     not_sent = []
     for c in sorted(st["comments"], key=lambda c: c["number"]):
@@ -348,13 +363,13 @@ def comments(deck: Path) -> dict:
             "not_sent": not_sent}
 
 
-def reply(deck: Path, cid: str, text: str) -> dict:
+def reply(deck: Path, cid: str, text: str, out: Path | None = None) -> dict:
     sys.path.insert(0, str(ROOT))
     import hashlib
     from webcompanion import api as wc
-    from skills.journey import store
+    from webcompanion.journey import store
 
-    sid = session_of(deck)
+    sid = session_of(deck, out)
     st, _ = store.fold(wc.get_threads(sid, kind="deck"))
     c = next((c for c in st["comments"] if c["id"] == cid), None)
     if c is None:
@@ -373,15 +388,20 @@ def wc_cli() -> str:
 
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] in ("comments", "reply", "ack", "watch"):
+        # A deck put on the canvas with --out is asked about with the same --out, right after the verb.
+        out = None
+        if sys.argv[2:3] == ["--out"]:
+            out = Path(sys.argv[3])
+            del sys.argv[2:4]
         verb, deck = sys.argv[1], Path(sys.argv[2]).resolve()
         if verb == "comments":
-            print(json.dumps(comments(deck), indent=1, ensure_ascii=False))
+            print(json.dumps(comments(deck, out), indent=1, ensure_ascii=False))
         elif verb == "reply":
-            print(json.dumps(reply(deck, sys.argv[3], " ".join(sys.argv[4:]))))
+            print(json.dumps(reply(deck, sys.argv[3], " ".join(sys.argv[4:]), out)))
         elif verb == "ack":
-            return subprocess.run([wc_cli(), "ack", "--sid", session_of(deck), "--event-id", sys.argv[3]]).returncode
+            return subprocess.run([wc_cli(), "ack", "--sid", session_of(deck, out), "--event-id", sys.argv[3]]).returncode
         else:
-            return subprocess.run([wc_cli(), "watch", "--kind", "deck", "--sid", session_of(deck)]).returncode
+            return subprocess.run([wc_cli(), "watch", "--kind", "deck", "--sid", session_of(deck, out)]).returncode
         return 0
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("deck", type=Path)
@@ -415,7 +435,7 @@ def main() -> int:
     sys.path.insert(0, str(ROOT))
     from webcompanion import api as wc
     try:
-        wake = wc.wake_to(session_of(deck), kind="deck")
+        wake = wc.wake_to(session_of(deck, a.out), kind="deck")
     except Exception as e:  # the canvas is built either way
         wake = {"note": f"wake by message failed: {e}"}
     print(json.dumps({"wake": wake}))
