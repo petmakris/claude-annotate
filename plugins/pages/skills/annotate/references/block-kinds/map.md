@@ -58,7 +58,7 @@ On this page:
 Draw the spec and check it, as for any map:
 
     root="$(pages-run root)"
-    python3 "$root/tools/vz.py" svg spec.json -o map.svg
+    uv run -q --script "$root/tools/vz.py" svg spec.json -o map.svg
     uv run "$root/tools/vz_check.py" check map.svg
 
 Push only at 0 faults. `points` on an arrow are canvas coordinates of the

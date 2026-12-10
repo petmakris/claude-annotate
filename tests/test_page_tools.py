@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import os
 import subprocess
 import sys
@@ -119,3 +120,13 @@ def test_a_spec_that_is_missing_or_not_json_is_one_line(tmp_path):
     for f in (bad, tmp_path / "gone.json"):
         r = vz("svg", f)
         assert r.returncode == 1 and len(r.stderr.splitlines()) == 1 and f.name in r.stderr
+
+
+def test_no_guide_starts_vz_with_a_plain_python():
+    """vz.py imports the webcompanion package, which only uv gives it."""
+    repo = TOOLS.parents[2]
+    guides = [f for top in ("docs", "plugins") for f in (repo / top).rglob("*.md")
+              if not {"node_modules", "superpowers"} & set(f.relative_to(repo).parts)]
+    wrong = [f"{f.relative_to(repo)}: {ln.strip()}" for f in guides for ln in f.read_text(encoding="utf-8").splitlines()
+             if re.search(r"python3?\s+\S*vz\.py", ln)]
+    assert guides and wrong == []

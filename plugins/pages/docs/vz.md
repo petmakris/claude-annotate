@@ -13,10 +13,10 @@ The map and the lane sequence read three ways from one SVG (bars and graph are d
 
 ## Commands
 
-    python3 plugins/pages/tools/vz.py svg SPEC.json -o out.svg          # the drawing alone
-    python3 plugins/pages/tools/vz.py html A.json B.json -o page.html   # one self-contained page with the player
-    python3 plugins/pages/tools/vz.py html A.json --theme high-contrast -o page.html   # the theme: light (the default), dark, high-contrast, or system to follow the reader's dark mode
-    python3 plugins/pages/tools/vz.py fragment SPEC.json                # the player, for a page that loads vz.css and vz-reveal.js
+    uv run -q --script plugins/pages/tools/vz.py svg SPEC.json -o out.svg          # the drawing alone
+    uv run -q --script plugins/pages/tools/vz.py html A.json B.json -o page.html   # one self-contained page with the player
+    uv run -q --script plugins/pages/tools/vz.py html A.json --theme high-contrast -o page.html   # the theme: light (the default), dark, high-contrast, or system to follow the reader's dark mode
+    uv run -q --script plugins/pages/tools/vz.py fragment SPEC.json                # the player, for a page that loads vz.css and vz-reveal.js
     uv run plugins/pages/tools/vz_check.py check out.svg                # Chromium: every fault, in every frame, light and dark PNGs
     uv run plugins/pages/tools/vz_check.py frames out.svg --out DIR --mode build|route   # one PNG per step, for slides
 
@@ -110,7 +110,7 @@ The stage draws no Mermaid. `stage.py show diagram:-` turns a Mermaid graph or s
 
 ## In a slide deck
 
-`python3 plugins/pages/tools/vz.py deck SPEC.json --mode build|route -o part.svg` writes the drawing for a `/slides` deck: every part with a step becomes a `.frag`, so in present mode each click adds the next step, and the PDF and PNG exports show the whole. The slide's title states the claim, so the drawing leaves its own title out. `plugins/pages/skills/slides/references/components.md` says where it goes; `framework/inline.py` adds the look to the deck.
+`uv run -q --script plugins/pages/tools/vz.py deck SPEC.json --mode build|route -o part.svg` writes the drawing for a `/slides` deck: every part with a step becomes a `.frag`, so in present mode each click adds the next step, and the PDF and PNG exports show the whole. The slide's title states the claim, so the drawing leaves its own title out. `plugins/pages/skills/slides/references/components.md` says where it goes; `framework/inline.py` adds the look to the deck.
 
 ## Safety
 
