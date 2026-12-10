@@ -52,3 +52,11 @@ def test_a_separator_row_with_the_wrong_cell_count_is_no_table_and_is_mended_wit
     assert notes == ['table "T" has a separator row of 2 cells under a header of 3, so it was not a table; the separator '
                      "was rewritten to 3 (write one --- per header cell)"]
     assert talk.table_count(body) == 1
+
+
+def test_a_point_at_a_column_named_by_a_superscript_never_stops_the_reply(tmp_path):
+    call, shown = answer(tmp_path, "Look.\n\n| Unit | ² |\n|---|---|\n| m | 1 |\n| s | 2 |\n\nFirst. [[point: column ²]] Then. "
+                                   "[[point: column ³]] End.")
+    assert call.board.problems[1:] == ['point not shown: no column ³ in "Unit · ²" (columns: Unit, ²)']
+    assert [f["focus"] for i in call.board.items if i.get("scene") for f in i["scene"]["frames"]] == [[], ["cell#1.2", "cell#2.2"], []]
+    assert shown == "Look.\n\nFirst. Then. End."

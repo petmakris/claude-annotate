@@ -5,7 +5,7 @@
 #   "azure-cognitiveservices-speech>=1.40,<2",
 #   "faster-whisper>=1.1,<2; sys_platform == 'linux'",
 #   "piper-tts>=1.3,<2; sys_platform == 'linux'",
-#   "webcompanion>=1.2",
+#   "webcompanion>=1.4",
 # ]
 # ///
 """talk: a spoken conversation with a Claude Code session, one turn at a time.
@@ -1715,7 +1715,7 @@ class Board:
             return {"type": "key", "key": keys[0]}
         if m["column"]:
             raw = m["column"].strip().strip("\"'“”‘’").strip()
-            col = int(raw) if raw.isdigit() else model.columns.get(stage_scene.fold(raw))
+            col = int(raw) if raw.isdecimal() else model.columns.get(stage_scene.fold(raw))
             if not col or not 1 <= col <= len(header) or not cells:
                 self.problem(f'point not shown: no column {m["column"].strip()} in "{name}" '
                              f"(columns: {', '.join(cell_text(h) for h in header) or 'none: the table has no header'})")
