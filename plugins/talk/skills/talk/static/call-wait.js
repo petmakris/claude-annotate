@@ -3,7 +3,8 @@
 // why the voice or the open microphone is not on, that the call ended. From Send until the answer lands, the end of the
 // conversation shows Claude thinking (#thinking): three dots, the step in a few words, a clock, and one way out.
 let noteNow = null;         // {text, warn, until}: what just happened, for a few seconds
-function noteSend(text, tone, fades) { noteNow = {text, warn: tone === "warn", until: Date.now() + 7000}; paintNote(); setTimeout(paintNote, 7100); }
+// `fades`: the words are about the question in flight ("Sent again"), so they go when no question is in flight any more.
+function noteSend(text, tone, fades) { noteNow = {text, warn: tone === "warn", fades: !!fades, until: Date.now() + 7000}; paintNote(); setTimeout(paintNote, 7100); }
 // A turn went: what the line said before it ("Stopped · check the words, then Send", "Copied.") is about words that are sent now, so it goes.
 function clearNoteLine() { noteNow = null; paintNote(); }
 function showMicNote(text) { micNote = text || ""; paintNote(); if (text) announce(text); }
@@ -22,7 +23,7 @@ function voiceTrouble() {
 let micNote = "";           // why the last recording gave no words, until the next press or the next words typed
 // What the line says: the first that applies.
 function noteText() {
-  if (CFG.readonly) return {text: tr("note.past")};
+  if (CFG.readonly && !trouble) return {text: tr("note.past")};
   if (recorder) return {text: recNote()};
   if (trouble) return {text: trouble.text, warn: true, fix: {label: trouble.label, run: trouble.run}};
   if (noteNow && Date.now() < noteNow.until) return noteNow;
@@ -75,9 +76,14 @@ function writeOut(text, base) {
 
 // `replace`: the draft is a correction, so the question in flight is set aside (the server takes it back or marks it
 // replaced, and the answer to it is shown but never read aloud) instead of the draft being added to it.
+// The field after a send: what was typed while the words were on their way stays; only the words that went leave.
+function clearSent(raw) {
+  const t = $("text");
+  if (t.value.startsWith(raw)) t.value = t.value.slice(raw.length).trimStart();
+}
 let sendingText = false;   // a send is on its way: Enter pressed twice must not send the words twice
 async function sendText(replace = false) {
-  const text = $("text").value.trim(); if (!text || sendingText) return;
+  const raw = $("text").value, text = raw.trim(); if (!text || sendingText || heardComing()) return;
   if (!replace && typedCommand(text)) return;   // I: "slower" and the like move the voice, they are not a question
   if (!emit("talk:send", {text}, true)) return;   // a listener that takes the turn over (cancels the event) sends it itself
   sendingText = true;
@@ -100,7 +106,7 @@ async function sendText(replace = false) {
       const via = spoken ? "spoken" : "typed";
       if (target) noteSend(body.replaced === false ? tr("w.sent.old") : tr("w.replaced"), "", true);
       showMicNote("");   // the note about the last recording is old news once a typed message went through
-      $("text").value = ""; spoken = false; fitText(); release(); if (!audio.paused) audio.pause(); view.v = -1;
+      clearSent(raw); spoken = false; fitText(); release(); if (!audio.paused) audio.pause(); view.v = -1;
       turnSent({via, text, entry: body.entry ? body.entry.id : null});   // after the pause: its acknowledgement is not cut off
       if (answering) { answering = null; $("text").placeholder = tr("ph.talk"); clearStop(); }
       if (wake) wake();
@@ -120,12 +126,15 @@ function fitText() {
 }
 // The words typed and not sent are kept for this call in the tab's session storage, so a reload brings them back; a send, the
 // end of the call and an empty field clear them. Never put back over a say-back question's placeholder.
+// A past note has no field: it neither shows nor drops the draft of the page with no call, whose key it shares.
 const draftKey = () => "talk.draft." + CFG.call;
 function saveDraft() {
+  if (CFG.readonly) return;
   try { const v = $("text").value; if (v.trim() && !view.ended) sessionStorage.setItem(draftKey(), v); else sessionStorage.removeItem(draftKey()); } catch {}
 }
-function clearDraft() { try { sessionStorage.removeItem(draftKey()); } catch {} }
+function clearDraft() { if (!CFG.readonly) try { sessionStorage.removeItem(draftKey()); } catch {} }
 function restoreDraft() {
+  if (CFG.readonly) return;
   let kept = null; try { kept = sessionStorage.getItem(draftKey()); } catch {}
   const t = $("text");
   if (!kept || t.value || answering || view.ended) return;
@@ -219,12 +228,16 @@ function resendSet(e) {
 async function cancelTurn(ids) {
   const fl = inflight().filter(x => ids.includes(x.id)); if (!fl.length) return;
   const back = [], got = [];
-  let how = "withdrawn", questions = 0;   // `questions`: how many put back (a sent-again entry holds several)
-  try {
+  let how = "withdrawn", questions = 0, lost = false;   // `questions`: how many put back (a sent-again entry holds several)
+  {
     for (const f of fl) {
       if (got.includes(f.id)) continue;   // a collected turn's cancel took this one with it
-      const r = await api("/api/cancel", {method: "POST", body: JSON.stringify({entry: f.id}), headers: {"Content-Type": "application/json"}});
-      const b = await r.json().catch(() => ({}));
+      let b;   // a request that failed ends it: what was taken back before it still goes into the field
+      try {
+        const r = await api("/api/cancel", {method: "POST", body: JSON.stringify({entry: f.id}), headers: {"Content-Type": "application/json"}});
+        if (r.status >= 500) throw new Error("HTTP " + r.status);
+        b = await r.json().catch(() => ({}));
+      } catch { lost = true; break; }
       if (!b.cancelled) continue;
       if (b.how === "cancelled") how = "cancelled";
       for (const id of (b.entries || [f.id])) {
@@ -240,12 +253,13 @@ async function cancelTurn(ids) {
       if (matchMedia("(hover: hover)").matches) t.focus();
       t.scrollTop = 0;   // the caret is at the end of the words; the box shows them from the first line
     }
-    if (!got.length) noteSend(tr("w.late"), "warn");
+    if (lost) showError(tr("w.back.fail"));
+    else if (!got.length) noteSend(tr("w.late"), "warn");
     else if (got.length < fl.length) noteSend(tr("w.back.some", {n: got.length, m: fl.length}), "warn");
     else if (questions > 1) noteSend(tr(how === "cancelled" ? "w.cancelled.many" : "w.tookback.many", {n: questions}));
     else noteSend(tr(how === "cancelled" ? "w.cancelled.one" : "w.tookback.one"));
     view.v = -1; if (wake) wake();
-  } catch { showError(tr("w.back.fail")); }
+  }
 }
 // Send the question again as a new one that replaces the first: the server takes the first back, or marks it replaced if
 // the session has it, so only one is answered. The draft in the box is left alone.
@@ -266,6 +280,7 @@ async function playAnyway(entry) {
   const e = view.entries.find(x => x.id === entry.id) || entry;
   if (e.speech === "ready") { readerPlays(e); takeVoice(); load(e, true); return; }
   playAnywayId = e.id;
+  seen.delete(e.id);   // an answer that was there when the page opened counts as seen: asked for, it plays like a new one
   try {
     const r = await api("/api/speak", {method: "POST", body: JSON.stringify({entry: e.id}), headers: {"Content-Type": "application/json"}});
     if (!r.ok) { playAnywayId = null; const b = await r.json().catch(() => ({})); showError(b.error || tr("w.speak.fail")); }
@@ -312,7 +327,8 @@ function paintWait() {
     const dots = document.createElement("span"); dots.className = "dots"; dots.setAttribute("aria-hidden", "true"); dots.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
     const what = document.createElement("span"); what.className = "what"; what.textContent = words;
     const clock = document.createElement("span"); clock.className = "clock"; clock.setAttribute("aria-hidden", "true");
-    const [label, fn] = waitAction(m), act = document.createElement("button"); act.type = "button"; act.className = warn ? "act" : "more"; act.textContent = label; act.onclick = fn;   // a warning's button is a pill, as the fixes above the field are
+    const [label] = waitAction(m), act = document.createElement("button"); act.type = "button"; act.className = warn ? "act" : "more"; act.textContent = label;
+    act.onclick = () => { const now = waitModel(); if (now) waitAction(now)[1](); };   // a warning's button is a pill, as the fixes above the field are; it acts on the questions in flight at the press
     box.replaceChildren(dots, what, clock, act);
     box.hidden = false;
     if (first) { convoFollow = true; requestAnimationFrame(toBottom); }
@@ -322,7 +338,7 @@ function paintWait() {
   if (waitSaid !== m.step) { if (waitSaid !== null || m.step !== "sent") announce(waitTitle(m.step)); waitSaid = m.step; }
 }
 function waitActive() { return inflight().length > 0; }
-function waitOnView(before) { if (!inflight().length && noteNow) noteNow = null; statusOnView(); }
+function waitOnView(before) { if (noteNow && noteNow.fades && !inflight().length) noteNow = null; statusOnView(); }
 // A turn was sent from this page: info is {via: "typed" | "spoken" | "live", text, entry}. Called by sendText() here, by sendAgain()
 // and by sendLive(). The user pressed Send or spoke: an acknowledgement says it was taken.
 function turnSent(info) { announce(tr("w.announce.sent")); }   // no spoken "Got it": the message's ticks say it arrived

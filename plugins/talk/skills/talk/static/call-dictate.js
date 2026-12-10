@@ -23,7 +23,7 @@ function emit(name, detail, cancelable = false) {
 // ---- the first press makes the call -------------------------------------------------------------------------------
 // The call could not be made (the speech engine would not start, the server said no): the line above the field says why, with the
 // button that tries the same thing again. Never a toast that only says an HTTP status.
-function callTrouble(err, retry) { setTrouble(t("act.nocall", {why: err.message}), t("trouble.again"), retry); }
+function callTrouble(err, retry) { setTrouble(t("act.nocall", {why: err.message}), t("trouble.again"), retry); trouble.call = true; }
 
 let callMaking = null;
 function ensureCall() {
@@ -38,11 +38,14 @@ function ensureCall() {
     if (!r.ok || !b.token) throw new Error(b.error || t("http", {code: r.status}));
     floorN = b.floor_n || 0;   // the note holds the floor from the start: its first poll must not read an older call's as a take
     if (b.persona) CFG.personaOf = {...b.persona, placeholder: ((CFG.personas || []).find(p => p.id === b.persona.id) || {}).placeholder || ""};
+    clearDraft();   // the words are this call's from here: kept for the page with no call, the next new note would open with them
     CFG.call = b.call; CFG.token = b.token; CFG.topic = b.topic || CFG.topic; if (b.voice) { CFG.voice = b.voice; voice = b.voice; }
     $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = "Talk · " + CFG.topic;
     try { history.replaceState(null, "", b.path); } catch {}   // a reload is now this call's page
     $("app").removeAttribute("data-idle");
     startPoll();
+    if (trouble && trouble.call) clearTrouble();   // the call that could not be made is made now
+    saveDraft();
     fieldSaved = null; fieldChanged();   // the words already in the field are the note's first
     paintAll();
   })();
@@ -59,7 +62,8 @@ function startPage() {
   $("app").toggleAttribute("data-idle", IDLE && !CFG.token);
   $("app").toggleAttribute("data-readonly", !!CFG.readonly);
   startWho();
-  if (CFG.readonly) { readNote(); return; }
+  // A past note takes no words, read or not: ended from the start, or its field would show and a Send in it would make a new note.
+  if (CFG.readonly) { view = {...view, ended: "closed"}; paintAll(); readNote(); return; }
   if (CFG.token) startPoll();
   // With no call the page is whole and quiet: no poll, no claim, no floor. The field and the microphone are ready.
 }
@@ -68,7 +72,7 @@ function startPage() {
 // While a recording runs the words heard so far are the field's words after what stood there before. The field is read-only
 // then, so a key never fights the engine; when the recording ends the words heard replace them (writeOut with the base).
 function heardLive(words, r) {
-  if (!DICTATE) { showHeard(words); return; }
+  if (!DICTATE || r.base === undefined) { showHeard(words); return; }   // an utterance of hands-free is sent, never written into the field
   const base = (r.base || "").trimEnd(), heard = String(words || "").trim();
   const t = $("text"); t.value = base && heard ? base + " " + heard : base || heard;
   fitText(); t.scrollTop = t.scrollHeight;
@@ -173,7 +177,9 @@ function buildKept(s) {
 }
 
 // ---- Copy, Refine, Send -------------------------------------------------------------------------------------------
-const actsOn = () => !CFG.readonly && !view.ended && !recorder && !!$("text").value.trim();
+// A dictated note's recording is being turned into words: the field shows them as heard so far, and the words heard replace it.
+const heardComing = () => DICTATE && busy && endMode !== "send";
+const actsOn = () => !heardComing() && !CFG.readonly && !view.ended && !recorder && !!$("text").value.trim();
 function paintActs() {
   paintAttach(); paintAsk(); paintWho();
   $("actrefine").hidden = !!personaOf();   // Refine is Talk's own Claude run: a persona's note has none
@@ -196,14 +202,14 @@ async function actCopy() {
   if (await copyWords(text)) noteSend(t("act.copied")); else noteSend(t("act.copyfail"), "warn");
 }
 async function actRefine() {
-  const text = $("text").value.trim(); if (!text) return;
+  const raw = $("text").value, text = raw.trim(); if (!text) return;
   try { await ensureCall(); } catch (err) { callTrouble(err, actRefine); return; }
   await saveField();
   const detail = {text, handled: false};
   emit("talk:refine", detail);   // whatever else answers a Refine takes the words from the event and sets handled
   if (detail.handled) return;
   // Otherwise Talk's own Claude run does: the words go as a turn marked refine, and the recipe is what Claude is given with them.
-  if (await sendWords(text, {refine: true})) { $("text").value = ""; fitText(); }
+  if (await sendWords(text, {refine: true})) { clearSent(raw); fitText(); }
 }
 $("actcopy").onclick = actCopy;
 $("actrefine").onclick = actRefine;
@@ -220,7 +226,7 @@ async function readNote() {
     const b = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(b.error || t("http", {code: r.status}));
     pastNote = b;
-  } catch (err) { showError(t("note.loadfail", {why: err.message})); return; }
+  } catch (err) { setTrouble(t("note.loadfail", {why: err.message}), t("trouble.again"), readNote); return; }
   let n = 0; const entries = pastNote.entries.map(e => e.who === "claude" ? {...e, n: ++n, speech: "skipped"} : e);
   view = {v: 1, entries, working: false, stalled: false, listening: false, activity: [], turn: {entries: [], earlier: 0},
           ended: pastNote.note.ended || "closed", heard_upto: 1e9, acks: [], calls: []};
@@ -272,12 +278,13 @@ $("attachcopy").onclick = () => { const line = $("attachcode").textContent; if (
 // ---- a question card -----------------------------------------------------------------------------------------------
 // [[ask: question | choice | choice]] ends an answer with a card under it. A press is the reader's next turn, so the card is
 // there only while that answer is the newest thing in the call. The same card asks which project folder Start work means.
+let askSent = null;   // the answer whose card was pressed: its turn is sent, so a second tap before the next poll sends nothing
 let startAsk = null, askBusy = false, askSig = "";
 function askOf() {
   if (CFG.readonly || view.ended) return null;
   if (startAsk) return {question: startAsk.question, choices: startAsk.choices, start: true};
   const last = view.entries.filter(e => e.who === "you" || e.who === "claude").pop();
-  return last && last.who === "claude" && last.ask ? last.ask : null;
+  return last && last.who === "claude" && last.ask && last.id !== askSent ? last.ask : null;
 }
 function paintAsk() {
   const ask = askOf(), card = $("askcard");
@@ -300,7 +307,10 @@ async function pressAsk(ask, label) {
   askBusy = true; paintAsk();
   try {
     if (ask.start) await startWork(label);
-    else await sendWords(label, {answering: ask.question});
+    else {
+      const from = view.entries.filter(e => e.who === "you" || e.who === "claude").pop();
+      if (await sendWords(label, {answering: ask.question}) && from) askSent = from.id;
+    }
   } finally { askBusy = false; paintAsk(); }
 }
 
@@ -318,7 +328,12 @@ function buildPromptActs(entry) {
 }
 // Start work opens a new note in a project folder, with the prompt as its first turn. With no folder named the server answers with
 // the folders to choose from, and the choice comes back here as the card's press.
+let startBusy = false;   // a second tap must not start the work twice
+window.addEventListener("pageshow", () => { startBusy = false; });   // back from the new note
 async function startWork(folder) {
+  if (startBusy) return;
+  startBusy = true;
+  let gone = false;
   try {
     const r = await api("/api/start-work", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(folder ? {folder} : {})});
     const b = await r.json().catch(() => ({}));
@@ -326,6 +341,7 @@ async function startWork(folder) {
     if (b.ask) { startAsk = b.ask; paintAsk(); return; }
     startAsk = null; paintAsk();
     noteSend(t("act.started", {folder: b.folder}));
-    location.assign(b.path);
+    gone = true; location.assign(b.path);
   } catch (err) { showError(t("act.startfail", {why: err.message})); startAsk = null; paintAsk(); }
+  finally { if (!gone) startBusy = false; }
 }

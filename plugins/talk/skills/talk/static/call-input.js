@@ -290,7 +290,7 @@ if ("mediaSession" in navigator) {
   // In live mode a headset's play/pause press mutes and unmutes the open microphone, as the mic button does: on a
   // treadmill the headphones are the only switch in reach. Speaking over an answer still interrupts it.
   const headsetMutes = () => { if (!live || live.suspended || live.parked) return false; setMuted(!live.muted); return true; };
-  ms.setActionHandler("play", () => { if (headsetMutes()) return; readerPlays(current); audio.play(); });
+  ms.setActionHandler("play", () => { if (headsetMutes()) return; if (!current) { togglePlay(); return; } readerPlays(current); takeVoice(); wholeSrc(); audio.play().catch(playFailed); });
   ms.setActionHandler("pause", () => { if (!headsetMutes()) audio.pause(); });
   ms.setActionHandler("seekbackward", d => skip(-(d.seekOffset || 10))); ms.setActionHandler("seekforward", d => skip(d.seekOffset || 10));
 }
@@ -352,19 +352,22 @@ async function startRecording(how = "tap") {
     if (recorder && endMode === "stop" && !recorder.auto && quietStep(recorder.watch, Math.sqrt(sq / n), d.length / ctx.sampleRate * 1000, endDelay * 1000)) {
       recorder.auto = true; sendRecording();
     }
+    // Past the server's limit a recording is refused whole: it ends before that, and its words go to the field.
+    if (recorder && (recorder.ms += d.length / ctx.sampleRate * 1000) >= LIVE.hardMs) sendRecording();
     levels.push(Math.min(1, peak * 1.6)); levels.shift();
     if (!meterRaf) meterRaf = requestAnimationFrame(paintMeter);
   };
   source.connect(node); node.connect(ctx.destination);
   const started = Date.now();
   const timer = setInterval(() => $("rectime").textContent = fmt((Date.now() - started) / 1000), 250);
-  recorder = {stream, ctx, source, node, chunks, timer, peak: 0, how, locked: false, auto: false, watch: {recent: [], loud: 0, speech: false, voiced: 0, quiet: 0, waited: 0},
+  recorder = {stream, ctx, source, node, chunks, timer, peak: 0, ms: 0, how, locked: false, auto: false, watch: {recent: [], loud: 0, speech: false, voiced: 0, quiet: 0, waited: 0},
               rid: "r" + Math.random().toString(36).slice(2, 12), sent: 0, seq: 0, chain: Promise.resolve(), streaming: true};
   const r = recorder;
   r.base = $("text").value;   // the words in the field before this recording: a dictation adds to them, a Cancel puts them back
   r.pieceTimer = setInterval(() => sendPieces(r), PIECE_MS);
   $("rectime").textContent = "0:00"; setMode("recording");
-  if (!CFG.token) ensureCall().catch(err => { dropPieces(stopRecording()); setMode("idle"); callTrouble(err, () => startRecording(how)); });   // the first press makes the call
+  if (!CFG.token) ensureCall().catch(err => { if (recorder !== r) return;   // already ended by hand: Done keeps its own recording
+    dropPieces(stopRecording()); setMode("idle"); callTrouble(err, () => startRecording(how)); });   // the first press makes the call
   if (how !== "tap" && !holdWant) holdDone(r, holdQuick);   // let go while the microphone was still being asked for
 }
 // Stop on pause: has the quiet after speech lasted `delayMs`? The room's floor is the quietest moment of the last few seconds, as
@@ -607,6 +610,12 @@ document.addEventListener("keyup", ev => {
   ev.preventDefault(); holdWant = null; holdQuick = false;
   if (recorder && recorder.how === "space") holdDone(recorder, false);
 });
+// The window loses the keys while Space is held (another window, the microphone's own question): no keyup will come, so it counts as let go.
+window.addEventListener("blur", () => {
+  if (holdWant !== "space") return;
+  holdWant = null; holdQuick = false;
+  if (recorder && recorder.how === "space") holdDone(recorder, false);
+});
 function lockHold() {
   const r = recorder;
   if (r && r.how === "hold" && !r.locked) { r.locked = true; holdWant = null; paintAll(); }
@@ -645,8 +654,12 @@ $("demo").onclick = async () => {
   showPop(null);
 };
 $("end").onclick = () => {
-  if (!view.ended) { api("/api/stop", {method: "POST"}).then(() => { view.v = -1; if (wake) wake(); }); return; }
-  api("/api/close", {method: "POST"}).finally(() => { closed = true; paintAll(); });
+  if (!view.ended) { 
+    api("/api/stop", {method: "POST"}).then(r => { if (r.status >= 500) throw new Error("HTTP " + r.status); view.v = -1; if (wake) wake(); })
+      .catch(err => showError(t("set.endfail", {why: err.message})));
+    return;
+  }
+  api("/api/close", {method: "POST"}).catch(() => {}).finally(() => { closed = true; paintAll(); });
 };
 
 // ---- the hooks this file owns (I) -----------------------------------------------
@@ -677,7 +690,7 @@ function paintMic() {
   }
   $("cancel").hidden = !rec; $("send").hidden = !rec;
   if (typeof paintRing === "function") paintRing();
-  $("text").hidden = (rec && !DICTATE) || ended; $("text").readOnly = rec; $("sendtext").hidden = rec || ended || !typed || actsOn(); $("pill").hidden = ended && !rec;
+  $("text").hidden = (rec && !DICTATE) || ended; $("text").readOnly = rec || heardComing(); $("sendtext").hidden = rec || heardComing() || ended || !typed || actsOn(); $("pill").hidden = ended && !rec;
   $("pill").toggleAttribute("data-rec", rec);
   $("wave").hidden = !rec;
   if (!answering && !rec) { const ph = t(waitActive() ? "ph.wait" : liveMode && listening() ? "ph.on" : liveMode && live && live.muted ? "ph.muted" : "ph.talk"); if ($("text").placeholder !== ph) $("text").placeholder = ph; }

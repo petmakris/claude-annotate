@@ -34,6 +34,15 @@ async function startLive() {
           suspended: ctx.state === "suspended", muted: false, noSignal: false, flatMs: 0, resting: false, kept: false};
   node.onaudioprocess = ev => liveChunk(new Float32Array(ev.inputBuffer.getChannelData(0)));
   source.connect(node); node.connect(ctx.destination);
+  // A phone locked, or another app taking the microphone, stops the audio under a page that still says it listens: said as at the
+  // start (suspended), and a press or the page coming back starts it again.
+  ctx.onstatechange = () => {
+    const off = ctx.state !== "running";
+    if (!live || live.ctx !== ctx || live.suspended === off) return;
+    live.suspended = off;
+    if (off) { dropSpeech(live); settle(); }
+    paintAll();
+  };
   const track = stream.getAudioTracks()[0];
   if (track) {
     track.onended = () => { if (live && live.stream === stream) stopLive(t("mic.lost")); };
@@ -46,13 +55,19 @@ async function startLive() {
   listMics();   // the labels come with the permission: the picker can name each microphone now
   return true;
 }
+// What is being said is dropped (muted, parked, the microphone closed): its pieces stop, and the words heard so far leave the screen.
+function dropSpeech(l) {
+  l.speech = false; l.kept = false; l.chunks = []; l.ms = 0; l.voiced = 0; l.quiet = 0;
+  const p = l.piece; l.piece = null;
+  if (p) { clearInterval(p.timer); dropPieces(p); }
+}
 // Mute keeps the stream, the floor and this page's claim, and sends nothing: what is being said is dropped, a held answer goes on.
 function setMuted(on) {
   tl("mic.muted", {on});
   const l = live; if (!l || l.muted === on) return;
   l.muted = on;
   const track = l.stream.getAudioTracks()[0]; if (track) track.enabled = !on;
-  if (on) { if (l.speech) { l.speech = false; l.chunks = []; l.ms = 0; l.voiced = 0; l.quiet = 0; } l.loud = 0; levels.fill(0); setLvl(null); settle(); }
+  if (on) { dropSpeech(l); l.loud = 0; levels.fill(0); setLvl(null); settle(); }
   else { l.lastVoice = performance.now(); l.recent.length = 0; l.pre.length = 0; l.flatMs = 0; l.noSignal = false; }
   paintAll();
 }
@@ -69,6 +84,7 @@ function stopLive(note = "") {
   tl("live.stop", {note});
   const l = live; live = null;
   if (!l) return;
+  dropSpeech(l);
   l.node.disconnect(); l.source.disconnect(); l.stream.getTracks().forEach(track => track.stop()); l.ctx.close();
   levels.fill(0); setLvl(null);
   liveQueue.length = 0;           // said but not yet sent: dropped with the microphone
@@ -88,6 +104,7 @@ function wakeLive() {
 document.addEventListener("pointerdown", wakeLive, true);
 document.addEventListener("keydown", wakeLive, true);
 window.addEventListener("blur", wakeLive);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wakeLive(); });
 // This page listens: other pages of this call stop (a TV and a laptop both open), and other calls yield
 // the floor (one voice is never sent to two calls).
 let claimedAt = 0;
@@ -101,7 +118,7 @@ function claimLive() {
 }
 function parkLive(why) {
   if (!live) return;
-  if (live.speech) { live.speech = false; live.chunks = []; }
+  dropSpeech(live);
   live.parked = why;
   settle(); paintAll();
 }
@@ -348,7 +365,7 @@ function speedBySpeech(cmd, h) {
   const at = SPEEDS.indexOf(speed), to = Math.min(SPEEDS.length - 1, Math.max(0, (at < 0 ? SPEEDS.indexOf(1) : at) + SPEED_STEP[cmd]));
   if (to === at) flash(t(SPEED_STEP[cmd] < 0 ? "live.slowest" : "live.fastest"));
   else { setSpeed(SPEEDS[to]); flash(t(SPEED_STEP[cmd] < 0 ? "live.slower" : "live.faster", {x: speed})); }
-  if (cmd === "repeat_slower" && current) { readerPlays(current); audio.currentTime = h ? h.from : sentenceStart(); audio.play().catch(() => {}); }
+  if (cmd === "repeat_slower" && current) { readerPlays(current); takeVoice(); audio.currentTime = h ? h.from : sentenceStart(); audio.play().catch(() => {}); }
   else if (h && h.paused && current) { audio.currentTime = h.from; audio.play().catch(() => {}); }
 }
 // A spoken command, acted on here: no turn, no wait for Claude.
@@ -363,8 +380,8 @@ function runCommand(cmd, body) {
   if (cmd in SPEED_STEP) { speedBySpeech(cmd, h); return; }
   if (cmd === "pause") { audio.pause(); return; }
   // resume, repeat and back all play
-  if (!current) { const e = lastAnswer(); if (e && e.speech === "ready") { readerPlays(e); load(e, true); } return; }
-  readerPlays(current);
+  if (!current) { const e = lastAnswer(); if (e && e.speech === "ready") { readerPlays(e); takeVoice(); load(e, true); } return; }
+  readerPlays(current); takeVoice();
   if (cmd === "resume") { if (h && h.paused) audio.currentTime = h.from; audio.play().catch(() => {}); return; }
   if (cmd === "repeat") { audio.currentTime = h ? h.from : sentenceStart(); audio.play().catch(() => {}); return; }
   if (cmd === "back") { if (h) audio.currentTime = h.from; jump(-1); audio.play().catch(() => {}); }

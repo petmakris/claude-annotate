@@ -97,6 +97,7 @@ const pageIdSettled = (() => {
 const LOCK_KEY = "playing." + CFG.call, LOCK_MS = 3000;
 let claimOk = false;        // the server answered a claim: its holder is the truth, the storage lock is not used
 let holder = null;          // the page the server says plays: an id, or null when none
+let claimLost = false;      // a claim never reached the server: asked again when the server is back, or this page would never hear that another plays
 let tookAt = 0;             // when this page last took the claim: a poll older than that cannot say otherwise
 async function claimPlayer(take) {
   if (!CFG.token) return;   // the page with no call plays nothing
@@ -107,7 +108,7 @@ async function claimPlayer(take) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     const b = await r.json();
     if (b && (b.player === null || typeof b.player === "string")) { claimOk = true; holder = b.player; if (take) tookAt = sent; return; }
-  } catch (err) { /* the lock below stays the fallback */ }
+  } catch (err) { claimLost = true; /* the lock below stays the fallback */ }
   claimOk = false;
 }
 // Closing or reloading the page that holds the voice gives it up at once, so the next page of the call (the same
@@ -122,6 +123,7 @@ window.addEventListener("pagehide", () => {
 function takeVoice() { if (claimOk) { holder = PAGE_ID; tookAt = Date.now(); } claimPlayer(true); }
 // A poll's `player`: another page took the voice, so this page stops playing and says so.
 function seeHolder(p) {
+  if (claimLost && p !== undefined) { claimLost = false; claimPlayer(false); return; }
   if (!claimOk || p === undefined || Date.now() - tookAt < 3000) return;
   holder = p;
   if (p === null) { claimPlayer(false); return; }
@@ -207,14 +209,16 @@ function maybeAutoplay() {
   const last = fresh.filter(e => !e.superseded).pop();
   if (!last) return;
   // The rest of an answer whose first sentence (reply --first) came in the same poll: the first sentence plays, the rest after it.
-  const lead = last.follows !== undefined ? fresh.find(e => e.id === last.follows) : null;
+  // Or it came before and still waits to be said (the tab hidden, the user talking, another answer playing).
+  const waits = last.follows !== undefined && [queued && queued.id, deferred && deferred.id, hiddenHeld].includes(last.follows);
+  const lead = last.follows !== undefined ? (waits ? view.entries : fresh).find(e => e.id === last.follows) || null : null;
   // An answer the user has already spoken or typed past (its voice was still being made) never starts by
   // itself: it would play the old board after they moved on, and hold the player from the newer answer.
   const at = view.entries.findIndex(e => e.id === last.id);
   if (userMovedOn(at)) return;
   // Only the call the user is talking in reads new answers aloud; another call's wait, marked new.
   const mine = !view.floor_call || view.floor_call === CFG.call;
-  if (userBusy()) { if (mine && autoplay) deferred = last; return; }  // played once they are done (settle)
+  if (userBusy()) { if (mine && autoplay) { deferred = lead || last; restAfter = lead ? last : null; } return; }  // played once they are done (settle)
   // An answer that comes while another plays waits its turn: it is announced in the foot and starts at the end.
   if (current && !audio.paused && !audio.ended) { if (mine && autoplay) queued = lead || last; if (lead && mine && autoplay) restAfter = last; return; }
   // A tab out of sight never starts talking: the answer waits in the player and plays when the tab is back.
@@ -224,7 +228,7 @@ function maybeAutoplay() {
   hiddenHeld = away && autoplay && !recorder && mine && !other ? (lead || last).id : null;
   const go = autoplay && !recorder && mine && !away && !other;
   load(lead || last, go);
-  if (lead && go) queued = last;
+  if (lead && (go || hiddenHeld !== null)) queued = last;
 }
 let restAfter = null;       // the rest of an answer queued behind its own first sentence, itself queued behind another answer
 audio.addEventListener("ended", () => { if (restAfter && !queued) { queued = restAfter; restAfter = null; } });
@@ -232,9 +236,12 @@ let hiddenHeld = null;      // the id of a new answer that came while the tab wa
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || hiddenHeld === null) return;
   const id = hiddenHeld; hiddenHeld = null;
-  if (current && current.id === id && audio.paused && !audio.ended && audio.currentTime === 0 && !userBusy() && !recorder) {
-    audio.play().catch(() => {});
-  }
+  if (!current || current.id !== id || !audio.paused || audio.ended || audio.currentTime !== 0 || recorder) return;
+  // Meanwhile another page of the call, or another call, may have taken the voice; and a user who is talking hears it once they are done.
+  if (view.floor_call && view.floor_call !== CFG.call) return;
+  if (playingElsewhere()) { elsewhere = true; paintAll(); return; }
+  if (userBusy()) { deferred = current; return; }
+  audio.play().catch(playFailed);
 });
 // ---- the word being said ------------------------------------------------
 function playFrom(e, t, board = false) {

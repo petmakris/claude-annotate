@@ -159,7 +159,8 @@ document.addEventListener("keydown", ev => {
 });
 document.addEventListener("click", ev => { if (openMenu && !ev.target.closest(".menu, .more")) closeMenu(); });
 function rowOf(n) {
-  const li = document.createElement("li"), row = document.createElement("div");
+  const li = document.createElement("li"); li.dataset.id = n.id;
+  const row = document.createElement("div");
   const state = stateOf(n), c = n.call || {};
   row.className = "row" + (c.unheard ? " new" : "") + (n.state === "ended" ? " ended" : "") + (c.floor ? " floor" : "") + (c.stalled && !c.unheard ? " stalled" : "");
   const [kindWord, glyph] = KINDS[n.kind] || KINDS.talked;
@@ -186,14 +187,19 @@ async function refresh() {
     const body = await r.json(); notes = body.notes;
     $("err").textContent = "";
     $("other").hidden = !body.other; if (body.other) $("otherlink").href = body.other;
-    const next = JSON.stringify(notes.map(n => [n.id, n.kind, n.first_words, n.updated, stateOf(n), n.has_prompt, n.attach, n.persona && n.persona.name]));
+    if (openMenu) return;   // a menu opened while the list was on its way: the rows stay under it, the next round brings the rest
+    const next = new Date().toDateString() + JSON.stringify(notes.map(n => [n.id, n.kind, n.first_words, n.updated, stateOf(n), n.has_prompt, n.attach, n.persona && n.persona.name]));
     if (next === sig) return;
-    sig = next; closeMenu();
+    sig = next;
     $("empty").hidden = notes.length > 0;
     $("count").textContent = notes.length ? notes.length + (notes.length === 1 ? " note" : " notes") : "";
+    // The row that holds the focus is drawn again: the keyboard stays where it was.
+    const at = document.activeElement, held = at && at.closest("#list li"), kind = at && at.classList.contains("more") ? ".more" : ".open";
     $("list").replaceChildren(...notes.map(rowOf));
+    if (held) { const row = [...$("list").children].find(li => li.dataset.id === held.dataset.id); if (row) row.querySelector(kind).focus(); }
   } catch (err) { $("err").textContent = "The talk server is not answering. Trying again…"; }
 }
 refresh(); setInterval(() => { if (!document.hidden && !openMenu) refresh(); }, 2000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !openMenu) refresh(); });
 </script>
 </body></html>

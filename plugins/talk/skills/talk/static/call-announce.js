@@ -39,7 +39,8 @@ function flushAnnounce() {
   if (annQueue.length) annTimer = setTimeout(flushAnnounce, ANNOUNCE_GAP_MS);
 }
 // A new view arrived: what a screen reader would otherwise miss (the wait card says its own steps, call-wait.js). The first view only learns what is there.
-let announced = new Set();
+// (Not `before.v === -1`: a send or End also sets it, to have the next poll bring the whole view.)
+let announced = new Set(), viewedOnce = false;
 const ARRIVAL_HOLD_MS = 15000;
 const arrivalHeld = [];   // {id, line, at}: "Answer N arrived" lines waiting for the voice to be heard or to be known not to come
 // Said once the voice is silent and the answer did not play, said no more once it did (the listener heard it): the live region
@@ -57,7 +58,7 @@ function questionBefore(i) {
   return "";
 }
 function announceOnView(before) {
-  if (before.v === -1) { for (const e of view.entries) if (e.who === "claude") announced.add(e.id); return; }
+  if (!viewedOnce) { viewedOnce = true; for (const e of view.entries) if (e.who === "claude") announced.add(e.id); return; }
   view.entries.forEach((e, i) => {
     if (e.who !== "claude" || announced.has(e.id)) return;
     announced.add(e.id);

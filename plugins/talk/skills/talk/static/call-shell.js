@@ -80,14 +80,18 @@ function buildTicks(q) {
   return el;
 }
 function buildQuestion(q) {
-  const b = document.createElement("div"); b.className = "q"; b.setAttribute("role", "listitem");
+  const b = document.createElement("div"); b.className = "q"; b.dataset.id = q.id; b.setAttribute("role", "listitem");
   const long = q.text.length > QUESTION_CHARS || q.text.split("\n").length > 6;
   const text = document.createElement("div"); text.className = "qt" + (long && !qOpen.has(q.id) ? " clamped" : ""); text.textContent = q.text;
   b.append(text, buildTicks(q));
   if (long) {
     const more = document.createElement("button"); more.type = "button"; more.className = "more";
     more.textContent = tr(qOpen.has(q.id) ? "s.less" : "s.more"); more.setAttribute("aria-expanded", String(qOpen.has(q.id)));
-    more.onclick = () => { if (qOpen.has(q.id)) qOpen.delete(q.id); else qOpen.add(q.id); turnNodes.clear(); paintConvo(); };
+    more.onclick = () => {
+      if (qOpen.has(q.id)) qOpen.delete(q.id); else qOpen.add(q.id);
+      paintConvo();   // the turn is built again: the focus stays on its button
+      const again = $("turns").querySelector(`.q[data-id="${q.id}"] .more`); if (again) again.focus();
+    };
     b.append(more);
   }
   return b;
@@ -120,7 +124,7 @@ function buildTurn(t) {
   return {el, spans: [...text.querySelectorAll(".w")]};
 }
 const turnSig = (t) => [uiLang, t.a.text.length, t.a.prompt ? "p" : "", t.a.ask ? "a" : "", (t.a.sources || []).length + ":" + (t.a.stored || []).length, t.a.words?.length || 0, t.a.superseded ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
-  t.q ? t.q.id + ":" + t.q.text.length + ":" + qOpen.has(t.q.id) : "", t.also.map((q) => q.id).join(",")].join("|");
+  t.q ? t.q.id + ":" + t.q.text.length + ":" + qOpen.has(t.q.id) : "", t.also.map((q) => q.id + ":" + qOpen.has(q.id)).join(",")].join("|");
 function paintConvo() {
   const {turns, open} = turnsOf(view.entries), list = $("turns");
   const keep = new Set();
@@ -243,7 +247,10 @@ function paintTransport() {
 }
 
 // ---- the hooks -----------------------------------------------------------------------
-function relabelShell() { turnNodes.clear(); $("empty").textContent = tr("list.empty"); }
+function relabelShell() {
+  for (const node of turnNodes.values()) node.el.remove();   // every turn is built again in the new words: the old ones go
+  turnNodes.clear(); $("empty").textContent = tr("list.empty");
+}
 function render() {
   paintCalls();
   paintAll();
