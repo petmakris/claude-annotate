@@ -129,16 +129,20 @@ render.play_through = play
 
 
 def report(out: Path) -> int:
-    bad = 0
+    bad = checked = 0
     for f in json.load(open(out / "frames.json")):
         fit = f.get("fit")
         if fit is None or (f["width"] > 480 and not ALL_WIDTHS):
             continue
+        checked += 1
         status = "OK" if not fit["issues"] else "FAIL"
         bad += status == "FAIL"
         print(f"{f['file']} w{f['width']} {f['theme']} {fit['kind']} cells={fit.get('cells')} min_font={fit.get('min_font')} pans={fit.get('pans')} {status}")
         for i in fit["issues"][:6]:
             print("   ", i)
+    if not checked:  # a call page 760 px wide or less has no stage, so its shots hold no board
+        print("phone fit: FAIL, no shot shows a graph, map or table, so nothing was checked")
+        return 1
     print("phone fit:", "FAIL" if bad else "OK")
     return 1 if bad else 0
 

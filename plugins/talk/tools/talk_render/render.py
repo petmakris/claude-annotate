@@ -48,6 +48,15 @@ def log(msg: str) -> None:
     print(f"render: {msg}", flush=True)
 
 
+def talk_folder(repo: Path) -> Path:
+    """The talk plugin's folder of a glasshouse checkout (or that folder itself, or a checkout from before the split)."""
+    repo = repo.resolve()
+    for folder in (repo / "plugins" / "talk", repo):
+        if (folder / "skills" / "talk" / "talk.py").is_file():
+            return folder
+    raise SystemExit(f"--repo: no plugins/talk/skills/talk/talk.py in {repo}")
+
+
 # --------------------------------------------------------------------------- processes
 
 
@@ -364,9 +373,7 @@ def main() -> int:
     ap.add_argument("--tv", action="store_true", help="also replay at 1920x1080 (t* shots)")
     ap.add_argument("--no-dark", action="store_true")
     args = ap.parse_args()
-    repo, code, out = args.repo.resolve(), args.code.resolve(), args.out.resolve()
-    if not (repo / "skills" / "talk" / "talk.py").is_file():
-        raise SystemExit(f"--repo: no skills/talk/talk.py in {repo}")
+    repo, code, out = talk_folder(args.repo), args.code.resolve(), args.out.resolve()
     if not code.is_dir():
         raise SystemExit(f"--code: not a folder: {code}")
     out.mkdir(parents=True, exist_ok=True)

@@ -14,6 +14,7 @@ under the new plugin. Standard library only.
 import glob
 import json
 import os
+import shutil
 import sys
 
 OLD = ("claude-annotate", "claude-ide-review")
@@ -31,9 +32,14 @@ OWNERS = {
 
 
 def migrate(path: str, apply: bool) -> int:
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-    configs = data.get("pluginConfigs")
+    path = os.path.realpath(path)  # a settings.json that is a link stays one: the file it names is written
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        print(f"{path}: skipped, cannot be read: {e}", file=sys.stderr)
+        return 0
+    configs = data.get("pluginConfigs") if isinstance(data, dict) else None
     if not isinstance(configs, dict):
         return 0
     moved = 0
@@ -54,14 +60,16 @@ def migrate(path: str, apply: bool) -> int:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
             f.write("\n")
+        shutil.copymode(path, tmp)
         os.replace(tmp, path)
     return moved
 
 
 def main() -> int:
     apply = "--apply" in sys.argv[1:]
-    files = sorted(glob.glob(os.path.expanduser("~/.claude*/settings.json")))
-    total = sum(migrate(f, apply) for f in files if os.path.isfile(f) and not os.path.islink(f) or os.path.isfile(f))
+    found = glob.glob(os.path.expanduser("~/.claude*/settings.json"))
+    files = sorted({os.path.realpath(f) for f in found if os.path.isfile(f)})  # two accounts may share one file
+    total = sum(migrate(f, apply) for f in files)
     print(f"{len(files)} settings file(s) read; {total} value(s) {'moved' if apply else 'to move'}")
     return 0
 
