@@ -12,7 +12,13 @@
 - Every call keeps `notes/<call id>/` under the talk data folder (`TALK_DATA_DIR`, else `$XDG_DATA_HOME/talk`, else `~/.local/share/talk`): `note.json` (kind, title, first words, times, state, the Claude session and folder that answer it), `state.json` (the call's record, with no token), `transcript.md`, `prompt.txt` once there is a prompt, and `audio/`.
 - Closing or ending a call never removes the folder. `GET /api/notes` lists the notes by scanning the `note.json` files; `GET /api/notes/<id>` reads one; `/notes` is the page, `/n/<id>` a past note read-only.
 - A page opened at `/` has no call: the first microphone press or typed Send makes one (`POST /api/start`) with no Claude session behind it and no stage. The words in its message field are saved with the note (`POST /api/field`), so words never sent are not lost.
-- `TALK_ATTACH_COMMAND` (default `claude --resume {id}`) is the line a note's menu copies to continue its Claude session in a terminal. `TALK_OTHER_NOTES_URL` is the link to the other computer's Notes.
+- `TALK_ATTACH_COMMAND` is the line a note's menu and the page's attach line give to continue its Claude session in a terminal, with `{id}` and `{folder}` filled in (default `cd {folder} && claude --resume {id}`). `TALK_OTHER_NOTES_URL` is the link to the other computer's Notes.
+
+## Claude answers a note no session owns
+
+- `talk_answerer.py` builds the command and reads the run; `Server.wake`, `answer_turns` and `run_turn` in `talk.py` run it. A call made by `POST /api/start` (or by Start work) is `self_answered`: each turn offered on it is collected by the server itself, not a doorbell, and Claude is run for it with `$TALK_CLAUDE_COMMAND` (default `claude`; the env repo sets its launcher) as `-p --output-format stream-json --verbose`, `--session-id <uuid> --name talk-<call8>-<slug>` the first time and `--resume <id>` after, with the prompt after `--`. One run at a time for a call; a turn sent meanwhile is the next run. Nothing runs between turns.
+- A run that gives no answer (no result, an error result, or success with no words or no turns) leaves the turn waiting and stalled at once, with `not_picked` in the state; no session id is kept from a failed first run. A cancelled turn stops its run. A server that stops ends its runs, and the next server runs an unanswered turn again (`Call.reoffer_open`).
+- `TALK_PROJECT_ROOTS` (separated like PATH, default `~/projects`) are the folders whose subfolders are the projects a refine may read and Start work may open; `TALK_HOME_DIR` moves the folder a note works in when it names none. The refine recipe is `references/refine.md`, read by the server, not by a session.
 
 ## Restarting the server
 
