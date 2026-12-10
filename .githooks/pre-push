@@ -38,9 +38,13 @@ fail() {
 echo "pre-push: Python 3.9 — compiling and collecting..." >&2
 {
   uv run -q --python 3.9 python -m compileall -q -x '/node_modules/' plugins &&
-  uv run -q --python 3.9 --with-requirements "$req" \
-    env HOME="$home" \
-    python -m pytest tests plugins/talk plugins/pages -q --collect-only -n 0 -p no:cacheprovider
+  # One collection per suite, as the suites run below: both plugins hold a skills/conftest.py, and pytest
+  # refuses two of that name in one run.
+  for suite in plugins/talk plugins/pages tests; do
+    uv run -q --python 3.9 --with-requirements "$req" \
+      env HOME="$home" \
+      python -m pytest "$suite" -q --collect-only -n 0 -p no:cacheprovider || exit 1
+  done
 } >"$home/out39" 2>&1 || fail "$home/out39" "the suite does not load under Python 3.9."
 
 # Each plugin's suite runs alone, as it would for a user who installed only that plugin, then the checks that span
