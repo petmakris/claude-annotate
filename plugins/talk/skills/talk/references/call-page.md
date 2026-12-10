@@ -38,10 +38,17 @@ Read this to explain the page to the user or to debug it. Nothing here is needed
 
 ## Other calls
 
-- Every call is said in one set of words, on the Calls popover and on the list of calls at the root of the talk address: **Stalled**, **New answer** (or "N new answers"), **Answering**, **Talking now**, **Waiting for you**, **Ended**. A glyph and a colour go with each word, never the colour alone.
-- The Calls button shows in the panel's title only while another call needs the user (a stalled one or one with answers not heard), with how many. The popover lists this call first, then the others by need; **Next waiting** opens the one that needs the user most, **All calls** opens the list at the root.
+- Every call is said in one set of words, on the Calls popover and on the Notes page: **Stalled**, **New answer** (or "N new answers"), **Answering**, **Talking now**, **Waiting for you** (the Notes page says **Open** for a note with nothing to answer), **Ended** (the Notes page leaves it blank). A glyph and a colour go with each word, never the colour alone.
+- The Calls button shows in the panel's title only while another call needs the user (a stalled one or one with answers not heard), with how many. The popover lists this call first, then the others by need; **Next waiting** opens the one that needs the user most, **All calls** opens the Notes page (`/notes`).
 - The tab's title and icon say what the call is doing, state word first: `Playing · topic`, `Answering · topic`, `Stalled · topic`, `Ended · topic`, `(2) New · topic`, plain `Talk · topic` otherwise.
 - One polite live region (`#announcer`) says what happens while nobody watches the panel: Claude starts working, a call stalls or ends, an answer arrives, a board changes while the voice is silent, another call has a new answer. Each sentence is said once, never while the user is typing.
+
+## Notes and dictation
+
+- Opening the talk address (`/`) shows the page with no call and starts nothing: no call, no poll, no microphone. The first press of the microphone, or a typed Send, makes the call (`POST /api/start`) with no Claude session behind it and no stage; the address becomes `/c/<call id>`, so a reload is that call's page. Every call keeps a note folder (`notes/<call id>` under the talk data folder) that closing the call never removes.
+- On a note made this way the microphone is one recording ended by Done, whatever the Settings say (the rows that choose how a turn ends are not shown). The words heard so far appear in the message field as they are recognised, and what the recording heard replaces them when Done is pressed. The field is editable afterwards, and its words are kept with the note a moment after each change, so words never sent are not lost; a reload or a restart puts them back.
+- While the field holds words, three buttons sit under it: **Copy** (the words to the clipboard, then "Copied."), **Refine** and **Send**. Refine raises a `talk:refine` event and Send a cancelable `talk:send` event on the document; Copy raises `talk:copy`. A listener that answers a Refine sets `event.detail.handled = true`; with none, the page says Refine is not connected to a Claude session.
+- The title row has a **Notes** button (a new tab): the list of every note on this computer, built by scanning the note folders. A row gives the kind (Dictated, Refined, Talked), the first words, the time and the state; its menu has Open, Copy text, Copy prompt and Copy attach command. Opening a past note (`/n/<id>`) shows its conversation read only, with the three copies where the field was; a note whose call is still open opens as that call.
 
 ## The panel
 
