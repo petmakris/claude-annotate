@@ -9,6 +9,7 @@ const floorChannel = "BroadcastChannel" in window ? new BroadcastChannel("talk-f
 let floorTakenAt = -Infinity;
 const FLOOR_CROSS_MS = 2000;
 function takeFloor(heard) {
+  if (!CFG.token) return;   // the page with no call has no floor to take
   const epoch = ++floorEpoch;
   floorTakenAt = performance.now();
   floorNote = null;
@@ -135,7 +136,7 @@ function paintCalls() {
   // The foot: the call that needs you most (hidden while none does), and the page of every call.
   const next = nextWaiting(), foot = $("nextwait");
   foot.replaceChildren();
-  const all = document.createElement("a"); all.href = "/"; all.className = "btn callsall"; all.textContent = t("c.all");
+  const all = document.createElement("a"); all.href = "/notes"; all.className = "btn callsall"; all.textContent = t("c.all");
   if (next) {
     const b = document.createElement("button"); b.type = "button"; b.className = "btn callsnext"; b.id = "nextbtn"; b.onclick = openNextWaiting;
     b.title = t("c.open", {topic: next.topic});

@@ -93,6 +93,7 @@ globalThis.fetch = async (path, opts = {}) => {
   globalThis.sessionStorage = { getItem: (k) => (session.has(k) ? session.get(k) : null), setItem: (k, v) => session.set(k, String(v)),
                                 removeItem: (k) => session.delete(k), clear: () => session.clear(), dump: () => Object.fromEntries(session) };
 }
+globalThis.CustomEvent = ShimEvent;  // the page raises talk:send, talk:refine and talk:copy: the shim's event carries `detail` as init says
 globalThis.getSelection ??= () => "";  // no text is selected under node: a tap on a word plays
 // the headset's media keys: the page registers its play and pause handlers here, and a test presses them
 if (globalThis.navigator && !("mediaSession" in navigator)) navigator.mediaSession = { handlers: {}, setActionHandler(a, f) { this.handlers[a] = f; } };
@@ -130,11 +131,12 @@ await settle();
 
 class CallPage:
     def __init__(self, html: str, states: list, *, start: int = 0, seconds: float = 4.0, autoplay: bool = True,
-                 stored: dict | None = None, query: str = "", session: dict | None = None):
+                 stored: dict | None = None, query: str = "", session: dict | None = None, before: str = ""):
         self.html, self.states, self.start, self.seconds, self.autoplay = html, states, start, seconds, autoplay
         self.query = query  # the address' query string, "?screen=tv" and the like
         self.session = session or {}  # what this tab's sessionStorage holds when the page opens, by full key
         self.stored = stored or {}  # what this origin's localStorage holds when the page opens, by key after "talk."
+        self.before = before  # JavaScript run before the page's scripts load: a server the page asks at once (a past note)
         self.steps: list = []
 
     def js(self, code):
@@ -151,7 +153,7 @@ class CallPage:
             "shim": json.dumps(SHIM.as_uri()), "url": json.dumps(PAGE + self.query), "html": json.dumps(self.html),
             "states": json.dumps(self.states), "start": self.start, "cfg": json.dumps(cfg),
             "files": json.dumps(page_scripts(self.html)), "seconds": self.seconds, "session": json.dumps(self.session),
-            "storage": ("" if self.autoplay else 'localStorage.setItem("talk.autoplay", "false");')
+            "storage": self.before + ("" if self.autoplay else 'localStorage.setItem("talk.autoplay", "false");')
                        + "".join(f"localStorage.setItem({json.dumps('talk.' + k)}, {json.dumps(json.dumps(v))});" for k, v in self.stored.items()),
         }
         code = prelude + "\n".join(self.steps) + "\nprocess.stdout.write(JSON.stringify(out));\nprocess.exit(0);\n"

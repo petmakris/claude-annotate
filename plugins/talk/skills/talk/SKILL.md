@@ -38,8 +38,7 @@ The topic is one line naming what the call is about, from the argument or the co
    ```
    uv run --script "$SKILL_DIR/talk.py" --topic "<topic>" --code "<repo root>" --no-open [--language en|el]
    ```
-   - `--code` is the repository this session works in. The board reads code from it.
-   - No `--out`: the call's files (transcript, audio, state) go to its note folder, `notes/<call id>` under the talk data folder, and stay after the call ends. Never send them to the temp folder.
+   - `--code` is the repository this session works in. The board reads code from it. There is no `--out`: the call's files stay in its note folder, `notes/<call id>` under the talk data folder, never in the temp folder.
    - The page's address comes from `TALK_URL_BASE`, and the stage's from `TALK_STAGE_BASE`, when they are set. They are the https addresses that reach talk's port (${user_config.talk_port}, the `talk_port` setting, 8766 if that reads as a placeholder) and the webcompanion daemon's port 3080 from other machines. https is what lets the browser use the microphone from any machine. `--url-base` and `--stage-base` override them.
    - The plugin's talk settings (`/config`: `talk_url_base`, `talk_stage_base`, `talk_port`, `talk_speech`, `talk_language`, `talk_voice`, `talk_azure_region`, `talk_talker`, `talk_talker_model`, `talk_local_*`) are handed to the server as the `TALK_*` variables these lines name. A variable already set wins.
    - `--no-open` because the user is often at another machine.

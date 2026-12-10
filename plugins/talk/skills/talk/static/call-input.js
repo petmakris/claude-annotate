@@ -42,7 +42,7 @@ if (VOICES.length) {
   }
   $("voices").hidden = false;
   const kept = store.get("voice", null);
-  if (kept && kept !== voice && VOICES.some(v => v.id === kept)) chooseVoice(kept);
+  if (kept && kept !== voice && VOICES.some(v => v.id === kept)) chooseVoice(kept, !!CFG.token);   // no call yet: ensureCall sends it
   paintVoices();
 }
 
@@ -359,8 +359,10 @@ async function startRecording(how = "tap") {
   recorder = {stream, ctx, source, node, chunks, timer, peak: 0, how, locked: false, auto: false, watch: {recent: [], loud: 0, speech: false, voiced: 0, quiet: 0, waited: 0},
               rid: "r" + Math.random().toString(36).slice(2, 12), sent: 0, seq: 0, chain: Promise.resolve(), streaming: true};
   const r = recorder;
+  r.base = $("text").value;   // the words in the field before this recording: a dictation adds to them, a Cancel puts them back
   r.pieceTimer = setInterval(() => sendPieces(r), PIECE_MS);
   $("rectime").textContent = "0:00"; setMode("recording");
+  if (!CFG.token) ensureCall().catch(err => { dropPieces(stopRecording()); setMode("idle"); showError(t("act.nocall", {why: err.message})); });   // the first press makes the call
   if (how !== "tap" && !holdWant) holdDone(r, holdQuick);   // let go while the microphone was still being asked for
 }
 // Stop on pause: has the quiet after speech lasted `delayMs`? The room's floor is the quietest moment of the last few seconds, as
@@ -402,11 +404,12 @@ function sendPieces(r) {
   r.chain = r.chain.then(async () => {
     if (!r.streaming) return;
     try {
+      if (!CFG.token) await ensureCall();
       const q = new URLSearchParams({rid: r.rid, seq: String(seq), lang: language});
       const resp = await api("/api/listen/piece?" + q, {method: "POST", body: pcm.buffer, headers: {"Content-Type": "application/octet-stream"}});
       const b = await resp.json().catch(() => ({}));
       if (!resp.ok || b.stream === false) r.streaming = false;
-      else if (typeof b.partial === "string" && r.streaming && !r.closed) showHeard(b.partial);
+      else if (typeof b.partial === "string" && r.streaming && !r.closed) heardLive(b.partial, r);
     } catch { r.streaming = false; }
   });
 }
@@ -423,6 +426,7 @@ function hideHeard() { showHeard(""); }
 function dropPieces(r) {
   if (r) r.closed = true;
   hideHeard();
+  if (r && DICTATE && r.base !== undefined) restoreField(r.base);   // a recording given up on leaves the field as it was
   if (!r || !r.streaming || !r.seq) return;
   r.streaming = false;
   r.chain.then(() => api("/api/listen/piece?" + new URLSearchParams({rid: r.rid, cancel: "1"}), {method: "POST"})).catch(() => {});
@@ -457,6 +461,7 @@ async function sendRecording() {
   await r.chain;
   const wav = toWav(r.chunks, r.ctx.sampleRate);
   wav.heard = {seconds: r.chunks.reduce((n, c) => n + c.length, 0) / r.ctx.sampleRate, peak: r.peak || 0};  // kept with the recording, for the note when it comes back empty
+  wav.base = r.base;   // the field's words before it: the words heard replace what the recording showed live, never add to it
   r.closed = true;   // the field takes the words now; no later piece paints the bubble again
   await sendWav(wav, r.streaming && r.seq ? {rid: r.rid, pieces: r.seq} : null, r.auto ? "rec.stopped.pause" : "rec.stopped");
 }
@@ -479,14 +484,14 @@ async function sendWav(wav, heard = null, stoppedNote = "") {
   const extra = heard ? "&" + new URLSearchParams({rid: heard.rid, pieces: String(heard.pieces)}) : "";
   for (let wait = 1000; ; wait = Math.min(wait * 2, 8000)) {
     let resp = null, failed = "";
-    try { resp = await api("/api/listen?draft=1&lang=" + language + extra, {method: "POST", body: wav, headers: {"Content-Type": "audio/wav"}}); }
+    try { if (!CFG.token) await ensureCall(); resp = await api("/api/listen?draft=1&lang=" + language + extra, {method: "POST", body: wav, headers: {"Content-Type": "audio/wav"}}); }
     catch (err) { failed = err.message; }
     if (resp && resp.status !== 503) {
       hideHeard();
       const body = await resp.json().catch(() => ({}));
       if (!resp.ok) { if (![410, 413].includes(resp.status)) unsent = wav; showError(body.error || t("send.http", {code: resp.status})); }
-      else if (!body.text) showMicNote(micNoteText(wav.heard));
-      else { writeOut(body.text); if (stoppedNote) noteSend(t(stoppedNote)); }
+      else if (!body.text) { if (DICTATE && wav.base !== undefined) restoreField(wav.base); showMicNote(micNoteText(wav.heard)); }
+      else { writeOut(body.text, DICTATE ? wav.base : undefined); if (stoppedNote) noteSend(t(stoppedNote)); }
       break;
     }
     if (Date.now() > until) { unsent = wav; showError(t("send.failed", {why: failed || t("send.restarting")})); break; }
@@ -665,10 +670,12 @@ function paintMic() {
   }
   $("cancel").hidden = !rec; $("send").hidden = !rec;
   if (typeof paintRing === "function") paintRing();
-  $("text").hidden = rec || ended; $("sendtext").hidden = rec || ended || !typed; $("pill").hidden = ended && !rec;
+  $("text").hidden = (rec && !DICTATE) || ended; $("text").readOnly = rec; $("sendtext").hidden = rec || ended || !typed || actsOn(); $("pill").hidden = ended && !rec;
+  $("pill").toggleAttribute("data-rec", rec);
   $("wave").hidden = !rec;
   if (!answering && !rec) { const ph = t(waitActive() ? "ph.wait" : liveMode && listening() ? "ph.on" : liveMode && live && live.muted ? "ph.muted" : "ph.talk"); if ($("text").placeholder !== ph) $("text").placeholder = ph; }
   if (ended) clearDraft();
+  paintActs();
   $("rest").hidden = !(live && live.resting && !live.muted);
 }
 // The page's own layers, registered with the core: the gear, and the Keys sheet from its row in the gear and the ? key.

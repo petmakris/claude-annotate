@@ -29,6 +29,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
     <div class="grip" id="grip" role="separator" aria-orientation="vertical" aria-label="Resize the panel" data-t-aria="panel.resize" title="Drag to resize" data-t-title="panel.drag"></div>
     <header class="phead">
       <h1 class="topic" id="topic"></h1>
+      <a class="ib notesbtn" id="notesbtn" href="/notes" target="_blank" rel="noopener" aria-label="Notes" data-t-aria="head.notes" data-tip="Notes" data-t-tip="head.notes"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></a>
       <button class="ib callsbtn" id="callsbtn" type="button" aria-label="Calls" data-t-aria="head.calls" data-tip="Calls" data-t-tip="head.calls" aria-expanded="false" aria-controls="pCalls" hidden><span class="cglyph" id="callsglyph"></span><span class="dot" id="callsdot" hidden aria-hidden="true"></span></button>
       <button class="ib" id="gear" type="button" aria-label="Settings" data-t-aria="head.settings" data-tip="Settings" data-t-tip="head.settings" aria-expanded="false" aria-controls="pGear"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </header>
@@ -53,6 +54,16 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
           <button class="converse" id="converse" type="button" hidden><svg class="i-mic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg><svg class="i-stop" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.5"/></svg><svg class="i-micoff" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7M5 10a7 7 0 0 0 11.9 5M19 10a7 7 0 0 1-.4 2.3M12 17v5M2 2l20 20"/></svg><span class="vh"><span class="cv-label" id="cvlabel"></span> <span class="cv-sub" id="cvsub"></span></span></button>
           <button class="camopen" id="camopen" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="camdlg" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span class="cbadge" id="cbadge" hidden></span></button>
         </div>
+      </div>
+      <div class="acts" id="acts" role="group" aria-label="What to do with these words" data-t-aria="act.group" hidden><!-- Copy, Refine and Send, while the field holds words (call-dictate.js) -->
+        <button class="act" id="actcopy" type="button" data-t="act.copy">Copy</button>
+        <button class="act" id="actrefine" type="button" data-t="act.refine">Refine</button>
+        <button class="act go" id="actsend" type="button" data-t="act.send">Send</button>
+      </div>
+      <div class="notebar" id="notebar" role="group" aria-label="Copy from this note" data-t-aria="note.bar"><!-- a past note: its three copies where the field was -->
+        <button class="act" id="notecopytext" type="button" data-t="note.copytext">Copy text</button>
+        <button class="act" id="notecopyprompt" type="button" data-t="note.copyprompt">Copy prompt</button>
+        <button class="act" id="notecopyattach" type="button" data-t="note.copyattach">Copy attach command</button>
       </div>
       <div class="compose" id="pill" role="toolbar" aria-label="Talk or type" data-t-aria="foot.compose">
         <button class="ib" id="cancel" type="button" aria-label="Cancel" data-t-aria="foot.cancel" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -140,5 +151,6 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
 <script src="/static/call-input.js"></script>
 <script src="/static/call-live.js"></script>
 <script src="/static/call-lip.js"></script>
+<script src="/static/call-dictate.js"></script>
 <script src="/static/call-boot.js"></script>
 </body></html>

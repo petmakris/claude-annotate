@@ -99,6 +99,7 @@ let claimOk = false;        // the server answered a claim: its holder is the tr
 let holder = null;          // the page the server says plays: an id, or null when none
 let tookAt = 0;             // when this page last took the claim: a poll older than that cannot say otherwise
 async function claimPlayer(take) {
+  if (!CFG.token) return;   // the page with no call plays nothing
   await pageIdSettled;
   const sent = Date.now();
   try {

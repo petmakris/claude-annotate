@@ -314,3 +314,34 @@ a.callrow:hover{background:var(--shade)}
 .ringbtn .rt{stroke:var(--line)}
 .ringbtn .rp{stroke:var(--acc);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0}
 .ringbtn .rn{position:relative;font:600 13px var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
+
+/* ---- a note made from this page (call-dictate.js) ---- */
+.notesbtn{color:var(--muted);text-decoration:none}
+.notesbtn:hover{background:var(--shade);color:var(--ink)}
+/* Copy, Refine and Send while the field holds words: one row of pills, the send in the accent, as the stop card's buttons are. */
+.acts,.notebar{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.acts[hidden]{display:none}
+.act{min-height:calc(36px * var(--tv));padding:0 16px;border-radius:999px;border:0;background:var(--bubble);color:var(--ink);font:500 .87em var(--sans);cursor:pointer}
+.act:hover:not(:disabled){background:var(--shade)}
+.act:disabled{color:var(--faint);cursor:default}
+.act.go{background:var(--acc);color:var(--on-acc)}
+.act.go:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,white)}
+.act:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.notebar{display:none;justify-content:stretch}
+.notebar .act{flex:1 1 auto}
+.app[data-readonly] .notebar{display:flex}
+@media (max-width:760px){.act{min-height:44px}}
+/* While a dictation records, the field shows the words as they come and the level and time sit above it. */
+.compose[data-rec] textarea{color:var(--muted)}
+.app[data-dictate] .compose[data-rec]{flex-wrap:wrap;border-radius:18px;row-gap:0}
+.app[data-dictate] .compose[data-rec] #cancel{order:0}
+.app[data-dictate] .compose[data-rec] .wave{order:1;flex:1 1 0}
+.app[data-dictate] .compose[data-rec] #send{order:2}
+.app[data-dictate] .compose[data-rec] #text{order:3;flex:1 0 100%;min-height:2.9em;padding-top:4px}
+/* A dictated note is one recording ended by Done: the rows that choose how a turn ends do not apply, and are not shown. */
+.app[data-dictate] :is(#endrow,#delayrow,#howrow,#endhelp){display:none}
+/* The page with no call yet has nothing to end, no voice to choose and no demo to open. */
+.app[data-idle] :is(#voices,#end,#demo){display:none}
+.app[data-idle] #end{pointer-events:none}
+/* A past note has no player and no way to end it; its conversation and its copies are all it holds. */
+.app[data-readonly] :is(.strip,#callsbtn,#end,#demo){display:none}

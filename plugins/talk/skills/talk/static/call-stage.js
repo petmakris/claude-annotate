@@ -19,7 +19,7 @@ if (CFG.stageUrl) {
   });
   $("reloadstage").onclick = loadStage;
   loadStage();
-} else { $("stagewrap").remove(); $("nostage").hidden = false; }
+} else { $("stagewrap").remove(); $("nostage").hidden = false; if (DICTATE || IDLE || CFG.readonly) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); } }
 
 // ---- talk and stage talk to each other -----------------------------------
 // The protocol, also described at the top of stage.js. Talk to stage, posted to the stage's origin:

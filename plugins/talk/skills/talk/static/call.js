@@ -26,6 +26,9 @@ const store = {get(k, d){ try { const v = localStorage.getItem("talk." + k); ret
 const api = (path, opts = {}) => fetch(path, {...opts, headers: {"X-Talk-Token": CFG.token, ...(opts.headers || {})}});
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+// A note made from this page: no Claude session starts it, so the microphone fills the field and nothing is sent by itself.
+// IDLE is the page before its first press: it has no call yet (call-dictate.js makes it at the first mic press or Send).
+const DICTATE = CFG.kind === "dictated" && !CFG.readonly, IDLE = !!CFG.idle;
 
 $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = "Talk · " + CFG.topic;
 const audio = $("audio");
@@ -93,7 +96,9 @@ let endDelay = endDelayFrom(store.get("endDelay", null), store.get("endPause", n
 let talkHow = TALK_HOWS.includes(store.get("talkHow", "tap")) ? store.get("talkHow", "tap") : "tap";   // Manual: how the microphone is held
 let sendKey = store.get("sendKey", "enter") === "cmd" ? "cmd" : "enter";   // Return, or Command+Return, sends
 store.set("endMode", endMode); store.set("endDelay", endDelay);   // the old settings are read once
-let talkMode = endMode === "send" ? "live" : "manual";   // live: the microphone stays open (Send on pause)
+if (DICTATE) talkHow = "tap";   // a dictated note is one recording ended by Done, whatever the Settings of a talked call say (never kept)
+let talkMode = endMode === "send" && !DICTATE ? "live" : "manual";   // live: the microphone stays open (Send on pause); a dictated note never is
+if (DICTATE) endMode = "manual";
 let barge = store.get("barge", "talk") === "keyword" ? "keyword" : "talk";    // how live speech interrupts an answer
 let live = null;            // the open microphone of live mode, while it listens
 let held = null;            // the answer the user's speech is over: ducked, paused, or waiting after a cue word
@@ -154,7 +159,7 @@ async function pollOnce() {
       let n = 0; for (const e of view.entries) if (e.who === "claude") e.n = ++n;
       if (current) current = view.entries.find(e => e.id === current.id) || current;
       // A new view arrived (`before` is the one it replaces): each owner reads what changed, before anything is painted.
-      waitOnView(before); callsOnView(before); announceOnView(before); shellOnView(before);
+      waitOnView(before); callsOnView(before); announceOnView(before); shellOnView(before); dictateOnView(before);
       maybeAutoplay();
       showFailedAnswer();
       render();

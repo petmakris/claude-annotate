@@ -3427,7 +3427,8 @@ class Call:
     def view(self) -> dict:
         return {"v": self.version, "entries": self.entries, "working": self.turns.working,
                 "stalled": self.turns.stalled, "listening": self.turns.listening, "activity": self.activity_view() if self.turns.working else [],
-                "turn": self.turn_view(), "ended": self.ended, "heard_upto": self.heard_upto, "acks": self.acks()}
+                "turn": self.turn_view(), "ended": self.ended, "heard_upto": self.heard_upto, "acks": self.acks(),
+                "field": self.field}
 
 
 # ---------------------------------------------------------------------------
@@ -3743,7 +3744,7 @@ def build_app(server: Server):
         """The page with no call: nothing starts until the first press of the microphone or a typed Send."""
         if not may_open(request):
             return locked()
-        config = page_config(idle=True, kind="dictated", notes="/notes")
+        config = page_config(idle=True, kind="dictated", topic="New note", notes="/notes")
         return with_cookie(web.Response(text=page_html(config), content_type="text/html",
                                         headers={"Cache-Control": "no-store"}))
 
@@ -3811,7 +3812,7 @@ def build_app(server: Server):
         if read is None:
             return await gone(request)
         row = note_row(read["note"])
-        config = page_config(readonly=True, note=row, topic=row["title"] or "Note", kind=row["kind"], notes="/notes")
+        config = page_config(readonly=True, note=row, topic=row["first_words"] or row["title"] or "Note", kind=row["kind"], notes="/notes")
         return with_cookie(web.Response(text=page_html(config), content_type="text/html",
                                         headers={"Cache-Control": "no-store"}))
 
@@ -3857,7 +3858,7 @@ def build_app(server: Server):
         config = {"topic": call.topic, "token": call.token, "call": call.id, "stageUrl": call.stage_url, "demo": call.demo is not None,
                   "language": call.args.language, "languages": list(speech.LANGUAGES),
                   "engine": speech.name(wait=False), "voice": call.voice, "voices": speech.voices(wait=False),
-                  "talker": talker.enabled()}
+                  "talker": talker.enabled(), "kind": call.kind}
         html = PAGE.replace("__PRECONNECT__", stage_preconnect(call.stage_url)).replace(
             "__CONFIG__", json.dumps(config).replace("</", "<\\/"))
         resp = web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})

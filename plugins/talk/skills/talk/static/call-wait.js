@@ -8,6 +8,7 @@ function showMicNote(text) { micNote = text || ""; paintNote(); if (text) announ
 let micNote = "";           // why the last recording gave no words, until the next press or the next words typed
 // What the line says: the first that applies.
 function noteText() {
+  if (CFG.readonly) return {text: tr("note.past")};
   if (recorder) return {text: recNote()};
   if (noteNow && Date.now() < noteNow.until) return noteNow;
   if (micNote) return {text: micNote, warn: true};
@@ -46,8 +47,8 @@ function askAbout(text) {
   const t = $("text"); t.value = text; spoken = false;
   fitText(); t.focus(); t.selectionStart = t.selectionEnd = t.value.length;
 }
-function writeOut(text) {
-  const t = $("text"), before = t.value.trimEnd();
+function writeOut(text, base) {
+  const t = $("text"), before = (base === undefined ? t.value : base).trimEnd();   // `base`: the words that stood in the field before this recording
   t.value = before ? before + " " + text : text;
   spoken = true;
   fitText(); t.focus(); t.selectionStart = t.selectionEnd = t.value.length;
@@ -59,8 +60,12 @@ let sendingText = false;   // a send is on its way: Enter pressed twice must not
 async function sendText(replace = false) {
   const text = $("text").value.trim(); if (!text || sendingText) return;
   if (!replace && typedCommand(text)) return;   // I: "slower" and the like move the voice, they are not a question
+  if (!emit("talk:send", {text}, true)) return;   // a listener that takes the turn over (cancels the event) sends it itself
   sendingText = true;
   $("sendtext").disabled = true;
+  if (!CFG.token) {   // the page with no call: the first Send makes it
+    try { await ensureCall(); } catch (err) { showError(tr("act.nocall", {why: err.message})); sendingText = false; fitText(); return; }
+  }
   takeFloor(null);
   const target = replace === true ? inflight()[0] : null;
   try {
@@ -90,18 +95,18 @@ function fitText() {
   const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px";
   if (!t.value.trim()) spoken = false;
   $("sendtext").disabled = !t.value.trim();
-  saveDraft();
+  saveDraft(); fieldChanged();
   paintMic();
 }
 // The words typed and not sent are kept for this call in the tab's session storage, so a reload brings them back; a send, the
 // end of the call and an empty field clear them. Never put back over a say-back question's placeholder.
-const DRAFT_KEY = "talk.draft." + CFG.call;
+const draftKey = () => "talk.draft." + CFG.call;
 function saveDraft() {
-  try { const v = $("text").value; if (v.trim() && !view.ended) sessionStorage.setItem(DRAFT_KEY, v); else sessionStorage.removeItem(DRAFT_KEY); } catch {}
+  try { const v = $("text").value; if (v.trim() && !view.ended) sessionStorage.setItem(draftKey(), v); else sessionStorage.removeItem(draftKey()); } catch {}
 }
-function clearDraft() { try { sessionStorage.removeItem(DRAFT_KEY); } catch {} }
+function clearDraft() { try { sessionStorage.removeItem(draftKey()); } catch {} }
 function restoreDraft() {
-  let kept = null; try { kept = sessionStorage.getItem(DRAFT_KEY); } catch {}
+  let kept = null; try { kept = sessionStorage.getItem(draftKey()); } catch {}
   const t = $("text");
   if (!kept || t.value || answering || view.ended) return;
   t.value = kept; fitText();
