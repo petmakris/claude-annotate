@@ -12,7 +12,7 @@ allowed-tools:
 # /journey — attach this session to a journey canvas
 
 `$SKILL_DIR` is this skill's base directory. Every command below is
-`uv run -q --script "$SKILL_DIR/journey.py" <command> <canvas> …`, written `J <command>` here; always type the
+`webcompanion-journey <command> <canvas> …`, written `J <command>` here; always type the
 full form. It needs no exported variables.
 
 **The canvas is a notepad** (22 November 2026). The user pins comments on its boards, then presses
@@ -28,7 +28,7 @@ canvas, also those of the hosts in config `canvas_hosts`.
 ## Any machine
 
 The canvases live on the machine that runs the journeys (config `host`). From another machine (the Mac),
-`journey.py` runs every command over `ssh <host>` for a canvas it has no record of, and copies the board
+`webcompanion-journey` runs every command over `ssh <host>` for a canvas it has no record of, and copies the board
 images a command names into `~/.cache/claude-annotate/journey/`, so the paths it prints are readable here.
 That needs, on this machine, `canvas_hosts` in `~/.config/claude-annotate/journey/config.json` (for
 example `["main"]`) and an `ssh <host>` that logs in with no password. When it says it cannot reach the
@@ -44,7 +44,7 @@ host, say that in one line and stop.
    `CLAUDE_CODE_SESSION_ID`; never pass it by hand). `previous` set: another session was attached, and
    its watch ends by itself. Say so in one line.
 2. Arm the watch with the `Monitor` tool (load it with `ToolSearch` `select:Monitor` if needed):
-   `command` `uv run -q --script "$SKILL_DIR/journey.py" watch <canvas>`, `description` `journey-wait <canvas>`,
+   `command` `webcompanion-journey watch <canvas>`, `description` `journey-wait <canvas>`,
    `timeout_ms` `1800000`. When the monitor's time runs out, arm it again at once; when it ends with
    `JOURNEY_SUPERSEDED`, do not: another session is attached now (say so, one line).
 3. `J pending <canvas>`: `batches` waiting for Claude (oldest first, each comment in full), `not_sent`

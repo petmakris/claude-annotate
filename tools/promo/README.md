@@ -76,7 +76,7 @@ ports its job prompt gives it; the kit's own spikes used 19100 to 19119.
   scratch HOME. The session itself is on the clip's own daemon: use its port.
 - A watcher ends after one event. Ack every left-over event before recording
   (`Daemon.ack_all`).
-- `journey.py` lists only comments whose `app` matches the register record:
+- `webcompanion-journey` lists only comments whose `app` matches the register record:
   a canvas's `comments.canvas` must be the app name.
 - `webcompanion` has no `list` command. Forget a session with
   `webcompanion forget --sid <slug> --kind <kind> --force`.

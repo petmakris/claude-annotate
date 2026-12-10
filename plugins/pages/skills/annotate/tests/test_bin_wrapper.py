@@ -78,7 +78,7 @@ def test_no_uv_is_a_sentence_not_a_traceback(tmp_path):
 
 def test_every_helper_runs_under_uv_with_the_webcompanion_floor():
     text = BIN.read_text()
-    assert "WEBCOMPANION='webcompanion>=1.3'" in text
+    assert "WEBCOMPANION='webcompanion>=1.4'" in text
     assert text.count("uv run -q --no-project --with \"$WEBCOMPANION\" python") == 2
     assert "exec python3" not in text
 

@@ -1,5 +1,5 @@
 """The page's comment store (canvas-store.js), first ported from comment-store.test.ts.
-skills/journey/tests check that its Python twin (skills/journey/store.py) gives the same stores."""
+webcompanion's journey tests check that its Python twin (webcompanion.journey.store) gives the same stores."""
 from __future__ import annotations
 
 import json

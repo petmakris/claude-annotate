@@ -2,18 +2,18 @@
 # requires-python = ">=3.9"
 # dependencies = ["playwright", "pillow"]
 # ///
-"""ca-15-journey.py: pin comments on a journey canvas, press Send, the batch waits for a session.
+"""ca-15-webcompanion-journey: pin comments on a journey canvas, press Send, the batch waits for a session.
 
 Everything runs on a webcompanion daemon of the clip's own (scratch HOME, its own
 port). The invented Corner Shop screens (fixtures/ca-15/screens.html) are shot
 into a canvas folder, `webcompanion-canvas build` makes the canvas with a journey
-session, and `journey.py register` (JOURNEY_APPS = fixtures/ca-15/apps.json)
+session, and `webcompanion-journey register` (JOURNEY_APPS = fixtures/ca-15/apps.json)
 records it as a journey canvas under the scratch HOME. The recorder pins three
 comments on three boards and presses Send for real; the page then says the
-batch waits for a session. `journey.py batches` afterwards proves the batch is
+batch waits for a session. `webcompanion-journey batches` afterwards proves the batch is
 in the session. No Claude session is attached and nothing goes to Lungo.
 
-    uv run tools/promo/clips/ca-15-journey.py [--port 19144] [--http 19156]
+    uv run tools/promo/clips/ca-15-webcompanion-journey [--port 19144] [--http 19156]
 """
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def build_canvas(d: Daemon, http_port: int) -> Path:
     env = {"JOURNEY_APPS": str(FIX / "apps.json")}
     d.run(["uv", "run", "-q", "--with", "webcompanion>=1.3", "webcompanion-canvas", "build",
            str(canvas / "canvas.json"), "--out", str(canvas)], env=env)
-    d.run(["uv", "run", "-q", "--script", str(REPO / "plugins" / "pages" / "skills" / "journey" / "journey.py"), "register", "shop",
+    d.run(["uv", "run", "-q", "--with", "webcompanion>=1.4", "webcompanion-journey", "register", "shop",
            "--name", "checkout-dana", "--checkout", str(work), "--canvas", str(canvas)], env=env)
     return work
 
@@ -120,12 +120,12 @@ def main():
                 print(p.evaluate("()=>[...document.querySelectorAll('[data-board],[id^=board]')].slice(0,8).map(e=>e.id+' '+JSON.stringify(e.getBoundingClientRect()))"))
                 return
             run_clip(r)
-        batches = d.run(["uv", "run", "-q", "--script", str(REPO / "plugins" / "pages" / "skills" / "journey" / "journey.py"), "--json", "batches", KEY],
+        batches = d.run(["uv", "run", "-q", "--with", "webcompanion>=1.4", "webcompanion-journey", "--json", "batches", KEY],
                         env=env).stdout
         (scratch_root() / "work" / "ca-15" / "batches.json").write_text(batches)
         got = json.loads(batches)
         n = sum(len(b.get("comments", [])) for b in got)
-        print("journey.py batches:", len(got), "batch(es),", n, "comment(s)")
+        print("webcompanion-journey batches:", len(got), "batch(es),", n, "comment(s)")
         if n != len(COMMENTS):
             sys.exit("ca-15: the session does not hold the batch that was sent")
         f = d.run(["webcompanion", "forget", "--sid", KEY, "--kind", "journey", "--force"], check=False)
