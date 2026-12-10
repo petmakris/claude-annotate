@@ -22,6 +22,9 @@ open(os.environ["FAKE_CLAUDE_LOG"], "a").write(json.dumps({"argv": args, "cwd": 
 if os.environ.get("FAKE_CLAUDE_MODE") == "fail":
     sys.stderr.write("boom: not logged in\n"); sys.exit(1)
 sid = args[args.index("--session-id") + 1] if "--session-id" in args else args[args.index("--resume") + 1]
+if os.environ.get("FAKE_CLAUDE_MODE") == "refused":  # as Claude does when it is not logged in: a result that names the session
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "num_turns": 1, "result": "Not logged in", "session_id": sid}))
+    sys.exit(0)
 prompt = args[args.index("--") + 1] if "--" in args else ""
 def out(o): print(json.dumps(o), flush=True)
 out({"type": "system", "subtype": "init", "session_id": sid})
@@ -279,6 +282,19 @@ def test_a_run_that_fails_is_not_picked_up_at_once_with_its_reason_and_no_sessio
     assert "Hello there" in claude.runs()[-1]["argv"][-1] and "Hello again" in claude.runs()[-1]["argv"][-1]
 
 
+def test_a_refusal_that_names_a_session_does_not_make_that_session_the_notes(claude, monkeypatch):
+    async def go():
+        async with running_server() as (client, server, fake):
+            call, headers = await note(client, server)
+            monkeypatch.setenv("FAKE_CLAUDE_MODE", "refused")
+            await say(client, headers, "Hello there")
+            await until(lambda: call.not_picked)
+            return call
+
+    call = run(go())
+    assert call.not_picked == "Not logged in" and call.session_id is None  # the next try starts a session of its own
+
+
 def test_a_command_that_is_not_installed_says_what_to_set(claude, monkeypatch):
     async def go():
         async with running_server() as (client, server, fake):
@@ -304,6 +320,28 @@ def test_a_turn_the_user_takes_back_while_claude_works_gets_no_answer(claude, mo
 
     call, status = run(go())
     assert status == 200 and answers(call) == [] and call.not_picked is None and not call.turns.open_ids
+
+
+def test_words_said_while_claude_works_are_an_addition_the_first_answer_is_kept_unspoken_and_the_next_run_covers_it(claude, monkeypatch):
+    async def go():
+        async with running_server() as (client, server, fake):
+            call, headers = await note(client, server)
+            monkeypatch.setenv("FAKE_CLAUDE_SLEEP", "1.2")
+            claude.says("About the pond.")
+            await say(client, headers, "Plan the pond")
+            await until(lambda: call.turns.open_ids)
+            await say(client, headers, "and make it deep")
+            monkeypatch.setenv("FAKE_CLAUDE_SLEEP", "0")
+            claude.says("A deep pond, planned.")
+            await until(lambda: len([e for e in call.entries if e["who"] == "claude"]) == 2)
+            return call
+
+    call = run(go())
+    first, second = [e for e in call.entries if e["who"] == "claude"]
+    assert (first.get("superseded"), first.get("superseded_kind"), first["speech"]) == (True, "addition", "skipped")
+    assert second["text"] == "A deep pond, planned." and not second.get("superseded")
+    runs = claude.runs()
+    assert [r["argv"][-1] for r in runs] == ["Plan the pond", "and make it deep"] and "--resume" in runs[1]["argv"]
 
 
 def test_a_turn_collected_by_a_server_that_stopped_is_offered_again_under_its_own_id():

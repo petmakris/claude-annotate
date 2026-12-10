@@ -103,3 +103,28 @@ def test_a_note_with_no_stage_gets_one_when_the_server_makes_it(tmp_path):
     before, after = page.run()
     assert before == ["none", False, None]
     assert after == ["", True, "http://stage.test/s/abc/", "http://stage.test/s/abc/"]
+
+
+def arriving(tmp_path, answer):
+    """A page open on a note with one question, then the view with Claude's answer to it; what the list was told to scroll to."""
+    html, states = served(tmp_path, [])
+    asked, answered = copy.deepcopy(states[0]), copy.deepcopy(states[0])
+    asked.update(entries=[YOU], v="4.1")
+    answered.update(entries=[YOU, answer], v="4.2")
+    page = CallPage(with_cfg(html, kind="dictated"), [asked, answered], before=CLIP)
+    page.js("globalThis.scrolls = []; $('convo').scrollTo = (o) => { scrolls.push(o.top); }; await advance(1500); scrolls.length = 0;")
+    return page.js("await serve(1); await advance(1500);").check("scrolls")
+
+
+def test_a_refined_prompt_that_arrives_is_shown_from_its_first_line_never_from_its_end(tmp_path):
+    # nothing is laid out under node (every box measures 0): the prompt's top less its margin is where the list was told to go,
+    # and the end of the list (its scrollHeight, 0 here, 5 when set) is not
+    page = arriving(tmp_path, claude(1, "line\n" * 80, prompt=True))
+    page.steps.insert(1, "$('convo').scrollTop = 5; Object.defineProperty($('convo'), 'scrollHeight', {value: 900});")
+    assert page.run() == [[-3]]
+
+
+def test_an_ordinary_answer_still_scrolls_the_list_to_its_end(tmp_path):
+    page = arriving(tmp_path, claude(1, "Plain words."))
+    page.steps.insert(1, "$('convo').scrollTop = 5; Object.defineProperty($('convo'), 'scrollHeight', {value: 900});")
+    assert page.run() == [[900]]

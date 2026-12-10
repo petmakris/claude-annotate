@@ -250,10 +250,21 @@ function render() {
   if (audio.paused) highlight(); else paintReader();
 }
 // A new view arrived: `before` is the one it replaces. A question sent or an answer come brings the end of the list into view.
+function showTopOf(id) {
+  const node = turnNodes.get(id), box = $("convo");
+  if (!node) return;
+  scrollConvo(box.scrollTop + node.el.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, true);
+}
 function shellOnView(before) {
   const count = (v, who) => (v.entries || []).filter((e) => e.who === who).length;
   if (count(view, "claude") > count(before, "claude") || count(view, "you") > count(before, "you")) {
     const first = before.v === -1;   // the page just opened: straight to the end, no glide through the whole call
+    const newest = view.entries.filter((e) => e.who === "claude").pop();
+    if (newest && newest.prompt && !view.entries.some((e) => e.who === "you" && e.id > newest.id) && count(view, "claude") > count(before, "claude")) {
+      // A refined prompt is read from its first line: the list shows its top, never the end of a prompt taller than the panel.
+      convoFollow = false; requestAnimationFrame(() => showTopOf(newest.id));
+      return;
+    }
     convoFollow = true; requestAnimationFrame(() => toBottom(first));
   }
 }
