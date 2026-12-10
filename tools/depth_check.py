@@ -184,7 +184,7 @@ V2_SCENE = """(args) => { const [id, text] = args; const sc = window.canvasDepth
   for (const t of document.querySelectorAll(text)) { if (t.closest('.sc-legend') || t.closest('.v2-plate') || !t.textContent.trim() || !vis(t)) continue;
     const r = t.getBoundingClientRect(); const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
     if (w <= 0 || h <= 0) continue;
-    words += t.textContent.trim().split(/\s+/).length; area += w * h;
+    words += t.textContent.trim().split(/\\s+/).length; area += w * h;
     let zoom = 1; const px = parseFloat(getComputedStyle(t).fontSize) * (t.closest('.dn.v2').getBoundingClientRect().width / t.closest('.dn.v2').offsetWidth);
     if (px < 8.9 && innerWidth >= 700) out.problems.push('text ' + px.toFixed(1) + ' px: ' + t.className + ' ' + t.textContent.slice(0, 20));
     if (t.scrollWidth - t.clientWidth > 1 && t.matches('.dn-name, .dn-pill, .dn-line')) out.problems.push('clipped: ' + t.textContent.slice(0, 24));

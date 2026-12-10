@@ -1,77 +1,99 @@
-# Depth mode: how to write a document that is read by zooming
+# Zoomable: explain a topic as pictures you zoom into
 
-The reader starts on one sentence that is true of the whole topic. Every step in shows the claims that sentence rests on, and the
-last step shows one claim with its proof. This file is the author's guide; the exact data format is
-[depth-contract.md](depth-contract.md), and `tests/fixtures/depth-mini.json` is a small valid document (an invented house tour).
+The reader opens one picture of the whole topic and zooms into any part of it; each part opens, in place, into its own picture,
+down to a leaf that holds the proof. In a talk the driver flies the camera to a part with `[[go: id]]`. This file is the author's
+guide and the lessons it was built from; the exact data format is [depth-contract.md](depth-contract.md) section 3b, and
+`tests/fixtures/scene-mini.json` is a small valid document (an invented roastery).
 
-## The nine rules
+## The lesson (10 December 2026)
 
-1. **Each layer is a complete, true summary.** Read the root, then its children, then theirs: at each layer the reader has the
-   whole topic at that altitude, never a table of contents.
-2. **Children refine and never contradict.** A child may add detail, a number or a qualification; it never reverses its parent.
-3. **Altitude is chosen by the question the layer answers.** L0: what is the answer? L1: what happened, or what are the parts?
-   L2: which finding or claim? L3: where exactly (a file, a ticket, a message)? L4: the proof. Do not mix altitudes in one layer.
-4. **Fan-out is 0 or 2 to 7.** One child is an error: merge it into its parent. More than seven: group them under a new claim.
-5. **What is unresolved stays visible.** A leaf you cannot prove is tone `open` and its summary says what is missing. A container
-   shows the worst tone below it and how many leaves are open, so an open item can never look settled from above.
-6. **Every leaf is proved.** Code (from `depth_code.py fill`), a quote with its https link, a chips block with an https link, or a
-   figure, table or status whose `src` says where it was read.
-7. **A title states one claim.** A sentence, at most 100 characters, that is true on its own. A summary (at most 200) says the
-   node's whole content at its altitude and is never equal to its title or to a sibling's summary.
-8. **A real example first.** Put the concrete case (the file, the line, the quote) in the leaf; the rule that it illustrates goes in
-   its parent.
-9. **No coordinates.** No `x`, `y`, `w`, `h`, `levels` or `scale`: the page lays the outline out. Colour comes from `tone`, never
-   from the file.
+Two pages were set side by side.
 
-## Writing it, in order
+- **What failed**: an outline of claims, drawn as cards of text inside cards (format 1). Measured on its first view: no picture,
+  no line between two cards, 362 words, titles of 9 to 14 words. The owner: "a lazy layout of text structured in cards, no coherent
+  presentation of an idea." Every layer above the leaves was a table of contents with borders.
+- **What worked**: a funnel whose top level shows the whole flow at once, as components joined by ribbons that merge into one hub,
+  each with an icon, a name, a state and one line. Position carries the meaning: left to right is the order things happen. It
+  stopped working one zoom in, where each card became tiles of text again.
 
-1. **Gather.** List every source and read each at its source: `git show REF:path`, the ticket's change history, the message itself.
-   A figure you remember is a guess; re-run the command and put the command in `src`.
-2. **Leaves.** One claim, one proof. Quotes are verbatim (an ellipsis `...` marks what you left out) and carry `who`, `date` and
-   the link. Code is a `code` block with `from`, filled by `tools/depth_code.py fill` and never typed.
-3. **Group upward.** Put leaves that support one claim under that claim; write the claim from what its children say.
-4. **Root.** Stop when one sentence is true of the whole. Say only what the sources support; do not name a cause they do not state.
-5. **Ids.** Short kebab-case slugs (`^[a-z0-9][a-z0-9-]{0,63}$`), unique, never renamed, never `all`.
-6. **Check.** `canvas.py check`, `canvas.py outline MANIFEST --tree` (read one layer at a time), `depth_doc_check.py`.
-7. **Look.** Build it, open it, zoom through every layer at a wide and a narrow window.
+So the rule is: **every level is drawn as well as the top one**, a connected picture of one idea, and text is the last resort.
+Write format 2. Format 1 stays in the engine only for documents already written in it; never start a new one.
 
-## A node, a block
+## The rules
 
-```json
-{ "id": "oven-door", "title": "The oven door seals", "summary": "A strip of paper stayed in the closed door.",
-  "tone": "ok",
-  "body": [{ "kind": "code", "title": "src/Door.java", "lang": "java",
-             "from": { "repo": "~/projects/house", "ref": "3f9c2d1", "path": "src/Door.java", "start": 1, "end": 10, "hl": [5] } }] }
+1. **Picture first, text last.** A view holds icons, names, pills, one-liners, counts and the lines between parts. Paragraphs,
+   code, tables and quotes live only on a leaf's plate.
+2. **The root shows the whole system.** The first view is one connected flow (or a hub, stack, loop or lanes), never a grid,
+   never a `field`. Someone who stops there has still seen how it works.
+3. **Pick the scene kind by the verb that joins the parts.** feeds or becomes: `flow`. serves or is asked by: `hub`. stands on:
+   `stack`. then, again: `loop`. hands to, over time: `lanes`. on that date: `timeline`. only "are alike": `field`, the last
+   resort, below level 2, with a rail for what the tiles share.
+4. **Names, not sentences.** A part is a noun of 1 to 4 words beside its icon. The claim goes in `say`, which a talk reads aloud,
+   and the state goes in the pill.
+5. **Every part is connected, and every line says what travels on it.** A ribbon, call or trigger carries a bead ("release",
+   "PR", "23 skills"); its weight says how much. A part with no link stands in the scene's rail ("tooling around it").
+6. **Shape follows role.** One `hero` where the idea turns, `card`s for the main parts, `medallion`s for doors and services,
+   `card-compact` for many small outputs. Two heavy parts of one scene never share an icon; use one icon family.
+7. **A column is a quantity.** Its title is a count and a noun ("10 SOURCES"); a legend teaches the states once.
+8. **3 to 12 parts a scene.** More means a group is missing: make the group a part that opens into its own scene.
+9. **Every leaf is proved, read at its source.** Code from git at a pinned commit (`depth_code.py fill`), a quote verbatim with
+   its link, a figure whose `src` says the command that produced it. A figure you remember is a guess.
+10. **What is unresolved stays visible.** A part you cannot prove gets state `warn` or `bad` and its line says what is missing; the
+    state rolls up, so it never looks settled from above.
+11. **Ids are chosen once and locked** (a lock file the generator checks): a talk's `[[go: id]]` depends on them.
+12. **Generate it, never hand-write it.** The document is rebuilt from the source, not maintained.
+
+## How to make one, in order
+
+1. **Model.** Read the source (a repo at a pinned commit, the docs, the tickets) and write a model: components, what each one is
+   for, the relations with what travels on each, and where each fact was read. No layout yet. On a large topic, split the reading
+   across agents and merge their models.
+2. **Edit the scenes.** For each component with parts, choose the kind by its verb, the columns with their titles and counts, each
+   part's slot, the hero, the rail, the links that tell the story (drop the ones that do not), and a caption of one sentence. This
+   is the editorial layer: a small YAML beside the generator.
+3. **Words and icons.** A name, a pill and one line per part (`texts`), an icon per part (`icons get <ref> --as data-uri`).
+4. **Generate** the manifest from the model, the scene edits, the words and the icons; check the ids against the lock.
+5. **Check, then look.**
+
+```bash
+uv run -q --script "$SKILL_DIR/../../tools/canvas.py" check zoomable.json          # 0 errors: capacity, beads, columns, links
+uv run -q --script "$SKILL_DIR/../../tools/canvas.py" outline zoomable.json --tree   # read the names one level at a time
+uv run -q --script "$SKILL_DIR/../../tools/canvas.py" build zoomable.json --out ~/Outbox/<name>
+uv run -q --script "$SKILL_DIR/../../tools/depth_check.py" ~/Outbox/<name>/index.html --from DEEP-A --to DEEP-B --text-hidden
+uv run -q --script "$SKILL_DIR/../../tools/depth_e2e_check.py" --manifest zoomable.json --ids ROOT-PART,DEEP-A,DEEP-B
 ```
 
-Block kinds: `text`, `bullets`, `code`, `chips`, `status`, `table` (a cell `{"t": "...", "to": "node-id"}` flies to that node),
-`figure`, `quote`, `svg`. Tones (on leaves only): `real`, `withdrawn`, `ok`, `ready`, `open`, `neutral`. `refs` lists node ids a node
-depends on. A container may carry one overview block.
+Then open it yourself at 1440 x 900 and 390 x 844: the root, two scenes three levels down and one leaf. It is done when:
 
-## Code from git
+- with the words hidden (`--text-hidden`), every scene still shows its kind: columns and a merge, a centre and spokes, layers, a
+  ring, lanes; a grid of blanks fails;
+- the root beside the funnel that worked does not look like a wireframe;
+- at no zoom are three levels of text on screen, and at no zoom is the canvas empty of pictures;
+- no name, pill or line is clipped or under 9 px, and a scene shows at most 140 words outside its legend;
+- a `[[go]]` to the deepest part lands on that part.
 
-`tools/depth_code.py fill MANIFEST` reads `git -C repo show ref:path`, cuts `start..end`, paints it with Shiki (GitHub Dark Default,
-`tools/shiki`; run `npm ci` there once), marks the `hl` lines (file line numbers, `5` or `"12-13"`), sets `start` and, when `href`
-is unset, derives the remote's `/blob/<ref>/<path>#L<start>-L<end>` link. It fails when the file or range is not at that ref.
-`tools/depth_code.py verify MANIFEST` re-reads every `from` and checks the baked text equals the file; run it before every build.
-Use a full commit hash in `ref` for a stable link. A real line is often wider than 70 characters: `fill` reports how many.
+6. **Share** the folder with `@devdomains share` once; later builds go to the same `~/Outbox/<name>`, so the link stays.
 
-## Grounding a finished document
-
-`tools/depth_doc_check.py DOC --quotes SOURCE.txt` checks that every quote appears verbatim in its source (line wraps and runs of
-spaces are ignored), that every leaf is proved, ids are unique, fan-out is 2 to 7, tones sit on leaves, `refs` and `to` name nodes,
-the node layers are within 4 to 6, the root's roll-up names its open count, and `depth_code.py verify` passes.
+A topic's model, generator, manifest and built page belong to that topic's project, in a folder that is never pushed when the
+topic is private; only the engine lives here.
 
 ## In a talk
 
 ```
-[[show depth: tasks/topic/depth.json | Topic in layers]]      the manifest is a file under --code
-[[go: oven]]                                  the board named last, or the one holding the id
-[[go: oven-door, oven-fan]]                           the camera fits both
-[[go: all]]                                                     the root: the whole document
-[[go Topic in layers: garden]]                           board named; the id list follows the LAST colon
-[[point: node oven]]                          works too
+[[show depth: tasks/topic/zoomable.json | Topic]]       the manifest is a file under --code
+[[go: store]]                                           the board named last, or the one holding the id
+[[go: store, skills]]                                   the camera fits both
+[[go: all]]                                             the root: the whole picture
+[[go Topic: store]]                                     board named; the id list follows the LAST colon
+[[point: node store]]                                   works too
 ```
 
-Only a tag moves the camera; a sentence that names a node does not. A refused id is a problem line with the nearest ids. The camera
-holds where the last `go` left it. When the viewer zooms by hand the stage stops following until "Back to the voice".
+Only a tag moves the camera; a sentence that names a part does not. A refused id is a problem line with the nearest ids. The camera
+holds where the last `go` left it. When the viewer zooms by hand the stage stops following until "Back to the voice". A part's
+`say` is what the talk reads as its summary.
+
+## Format 1 (old documents only)
+
+An outline of claims (`title`, `summary`, `tone`, `body` blocks) laid out as nested cards, contract sections 3.1 to 3.5, checked
+by `tools/depth_doc_check.py`. Its grounding habits carry over to format 2's plates: read every source at its source, quotes
+verbatim with an ellipsis for what is left out, code filled from git and verified with `tools/depth_code.py verify` before a build.

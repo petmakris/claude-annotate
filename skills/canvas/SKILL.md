@@ -1,6 +1,6 @@
 ---
 name: canvas
-description: Show a set of screenshots (an app's screens, every state of a UI, a journey's boards, before and after) as one Figma-like canvas that pans and zooms, with comments pinned on the shots. Use whenever a session would otherwise hand-write an HTML page of screenshots, or when the user says "/canvas", "put the screenshots on a canvas", or asks to see a set of captured screens side by side. Only shows; each project keeps its own capture.
+description: Show a set of screenshots (an app's screens, every state of a UI, a journey's boards, before and after) as one Figma-like canvas that pans and zooms, with comments pinned on the shots. Use whenever a session would otherwise hand-write an HTML page of screenshots, or when the user says "/canvas", "put the screenshots on a canvas", or asks to see a set of captured screens side by side. Also the Zoomable: a topic explained as connected pictures you zoom into (a system, a repo, a pipeline), driven in a talk with [[go: id]]; use when the user says "zoomable", "depth", or wants to understand a topic by zooming. Only shows; each project keeps its own capture.
 argument-hint: "<manifest.json> [--out DIR]"
 allowed-tools:
   - Bash
@@ -74,34 +74,34 @@ The page only draws: write a generator that fills the manifest from the source o
 so the canvas is rebuilt rather than maintained. The format is in `$SKILL_DIR/canvas.py`, and the real-browser check is
 `uv run tools/canvas_nodes_check.py PAGE --wide NODE_ID`.
 
-## Depth mode: explain a topic that has depth
+## Zoomable: explain a topic that has depth
 
-For a topic that is a flow, a hub, layers or a lifecycle, write `depth.format: 2` (scenes drawn as connected pictures, not cards of text): `references/depth-contract.md` section 3b. What follows is format 1, the outline of claims.
+Use when someone wants to understand a topic (a system, a repo, a pipeline, a process) by zooming: the first view is one connected
+picture of the whole, and each part opens, in place, into its own picture, down to a leaf that holds the proof. In a talk the
+driver flies the camera with `[[go: id]]`. Write `depth.format: 2`; never start a format 1 outline.
 
-Use when someone wants to understand a topic, not see a diagram. The reader zooms: the whole document is one sentence, and each step
-in refines it into the claims under it, down to one claim with its proof (code, a link, a quote, a figure). The manifest holds a
-`depth` outline instead of `groups` or `nodes`; the page lays it out, so the file has no coordinates, zoom levels or colours.
+**The lesson (10 December 2026).** An outline of claims drawn as cards of text was rejected as "a lazy layout of text structured in
+cards, no coherent presentation of an idea"; a funnel whose top level shows the whole flow as connected components worked. So
+every level is a connected picture (a flow, hub, stack, loop, lanes or timeline, chosen by the verb that joins its parts), each
+part is an icon, a noun, a state and one line, every link says what travels on it, and paragraphs, code and tables live only on a
+leaf's plate. Pictures first, text last.
 
-1. Gather first. List the sources (git refs, files, tickets, quotes). Read each at its source, never from memory.
-2. Write leaves first. One leaf is one claim and one proof: code from `depth_code.py fill`, a link, a verbatim quote with its link,
-   a figure or table with `src`. No proof: tone `open`, and say in the summary what is missing.
-3. Group leaves under the claim they support, 2 to 7 siblings. Write the parent's summary from its children, not from your head.
-4. Repeat upward until one sentence is true of the whole. That is the root.
-5. Choose ids once, as short kebab-case slugs, and never rename them: a talk's `[[go: id]]` uses them.
-6. Run `canvas.py check`, then `canvas.py outline MANIFEST --tree` and read one layer at a time. Does each layer cover everything,
-   truthfully? If not, fix it.
-7. Build, open it and zoom through every layer before saying it is done.
+1. Model the topic from its source: components, relations with what travels on each, where each fact was read.
+2. Edit each scene: its kind, columns with counts, slots, one hero, a rail, the links that tell the story, a one-line caption.
+3. Generate the manifest from the model with a script (words, icons from `icons get --as data-uri`, ids checked against a lock).
+4. `canvas.py check` to 0 errors, build, then `tools/depth_check.py --text-hidden` (each scene must still show its kind with the
+   words hidden), `tools/depth_e2e_check.py`, and look yourself at the root and two deep scenes at 1440 and 390 px.
 
 ```bash
-uv run -q --script "$SKILL_DIR/../../tools/depth_code.py" fill depth.json      # bake code blocks that have `from`
-uv run -q --script "$SKILL_DIR/../../tools/depth_doc_check.py" depth.json --quotes SOURCE.txt   # quotes verbatim, proofs, roll-up, code
-uv run -q --script "$SKILL_DIR/../../tools/canvas.py" check depth.json
-uv run -q --script "$SKILL_DIR/../../tools/canvas.py" build depth.json --out ~/Outbox/<name>
+uv run -q --script "$SKILL_DIR/../../tools/canvas.py" check zoomable.json
+uv run -q --script "$SKILL_DIR/../../tools/canvas.py" build zoomable.json --out ~/Outbox/<name>
+uv run -q --script "$SKILL_DIR/../../tools/depth_check.py" ~/Outbox/<name>/index.html --from DEEP-A --to DEEP-B --text-hidden
 ```
 
-The nine rules, the format, the blocks and the talk tags are in `$SKILL_DIR/references/depth.md`; the exact format is in
-`$SKILL_DIR/references/depth-contract.md`. In a talk, `[[show depth: path/depth.json | Title]]` shows the page and
-`[[go: id]]` flies the camera to a node (`[[go: all]]` is the whole document).
+The twelve rules, the steps and the acceptance list are in `$SKILL_DIR/references/depth.md`; the exact format is
+`$SKILL_DIR/references/depth-contract.md` section 3b, and `tests/fixtures/scene-mini.json` is a small valid one. In a talk,
+`[[show depth: path/zoomable.json | Title]]` shows the page and `[[go: id]]` flies to a part (`[[go: all]]` is the whole). A
+private topic's generator, manifest and page stay in its own project, never here.
 
 The page: one surface for every board at one size, 4 to 6 to a line under each group's title;
 two fingers or the wheel pan, a pinch or Ctrl + wheel zooms round the pointer, Fit all and 100 %
