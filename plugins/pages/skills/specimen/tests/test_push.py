@@ -102,3 +102,22 @@ def test_no_daemon_is_exit_1_with_no_traceback(tmp_path):
     assert 'Traceback' not in result.stderr
     assert result.stderr.startswith('specimen push: ')
     assert 'webcompanion' in result.stderr.lower()
+
+
+def test_every_way_the_daemon_refuses_is_one_line_and_exit_1(tmp_path, capsys):
+    t, s = tmp_path / 't.json', tmp_path / 's.json'
+    t.write_text(json.dumps(TYPES))
+    s.write_text(json.dumps(SPECIMEN))
+    args = ['--types', str(t), '--specimen', str(s), '--cwd', str(tmp_path)]
+    for error in (push_mod.wc.DaemonConfigInvalid('no port'), push_mod.wc.SlugMismatch('another page')):
+        with patch('skills.specimen.push.wc.create_or_attach', side_effect=error):
+            assert push_mod.main(args) == 1
+        assert capsys.readouterr().err == 'specimen push: %s\n' % error
+
+
+def test_inputs_of_the_wrong_shape_are_one_line_and_exit_1(tmp_path, capsys):
+    t, s = tmp_path / 't.json', tmp_path / 's.json'
+    t.write_text('[]')
+    s.write_text(json.dumps(SPECIMEN))
+    assert push_mod.main(['--types', str(t), '--specimen', str(s), '--cwd', str(tmp_path)]) == 1
+    assert capsys.readouterr().err.startswith('specimen push: cannot read the inputs')

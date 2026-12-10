@@ -145,3 +145,34 @@ def test_signature_types_never_read_the_body():
     )
     decls, stripped = parse(src)
     assert 'Chart' not in {t.base for t in signature_types(decls['S'], stripped)}
+
+
+ENTITY = '''public class Order {
+    static final int MAX = 3;
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @NotNull
+    @Column(name = "total", columnDefinition = "numeric(19, 2)")
+    private BigDecimal total;
+    @JoinTable(name = "tags", joinColumns = {@JoinColumn(name = "order_id")})
+    private Set<Tag> tags = new HashSet<>();
+    private String note;
+
+    @GetMapping(path = "/x", produces = {"a"})
+    public Invoice invoice(@Nullable Long at) { return null; }
+}
+'''
+
+
+def test_fields_with_annotation_arguments_and_first_values_are_not_lost():
+    decls, stripped = parse(ENTITY)
+    fields = fields_of(decls['Order'], stripped)
+    assert [(f.name, f.declared.raw) for f in fields] == [
+        ('id', 'Long'), ('total', 'BigDecimal'), ('tags', 'Set<Tag>'), ('note', 'String')]
+    assert fields[1].nullability == 'non-null'
+    assert [f.line for f in fields][:2] == [3, 5]
+    assert [r.raw for r in signature_types(decls['Order'], stripped)] == ['Invoice', 'Long']
+
+
+def test_a_type_cut_short_does_not_crash_the_extraction():
+    assert parse_type_ref('List<Chart').base == 'List'
