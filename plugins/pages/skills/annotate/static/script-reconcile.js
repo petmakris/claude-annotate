@@ -227,6 +227,12 @@ function reconcile(doc) {
       if (anchor) anchor.insertAdjacentElement("afterend", section);
       else proseEl.insertBefore(section, proseEl.firstChild);
     } else {
+      // Claude moved a part: so does the page. An open editor stays put: moving
+      // it would take the caret out of the reader's hands.
+      if (section.dataset.editing == null && prevSection(section) !== anchor) {
+        if (anchor) anchor.insertAdjacentElement("afterend", section);
+        else proseEl.insertBefore(section, proseEl.firstChild);
+      }
       const domVer = parseInt(section.dataset.version || "1", 10);
       const srvVer = parseInt(blk.version, 10) || 1;
       if (srvVer > domVer) section = updateBlockContent(section, blk, srvVer);
@@ -238,6 +244,14 @@ function reconcile(doc) {
   window.AnnotateSubunits?.repaintBlocks();
   applyEngagedStyling();
   document.dispatchEvent(new CustomEvent("annotate:rendered"));
+}
+
+// The part before this one on the page, skipping what is not a part (a queue's
+// bar) and one that is only still there because it is open in the editor.
+function prevSection(section) {
+  let el = section.previousElementSibling;
+  while (el && !(el.matches("section.block") && !el._removed)) el = el.previousElementSibling;
+  return el;
 }
 
 // Where the caret is inside a card that is about to be rebuilt. A rebuilt

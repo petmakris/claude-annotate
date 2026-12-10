@@ -232,7 +232,8 @@
 
     document.addEventListener("keydown", (e) => {
       const active = document.activeElement;
-      const inField = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+      const inField = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement
+        || !!(active && active.isContentEditable);   // the section editor: "/" is a character there
       if (e.key === "/" && !inField) {
         e.preventDefault();
         input.focus();

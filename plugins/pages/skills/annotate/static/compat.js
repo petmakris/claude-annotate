@@ -377,8 +377,13 @@
       if (!ev.anchor) return;
       const key = ev.kind === "thread" ? "thread:" + ev.anchor : ev.anchor;
       const before = Object.assign({}, blockVersions().blocks);
+      const known = versions[key];
       versions[key] = ev.version;
-      if (ev.initial) return;
+      // The daemon opens EVERY stream with a snapshot marked initial, the one
+      // after a dropped connection included. Only a version this page has not
+      // met before, or has already, is a snapshot: one that moved is a change
+      // made while the page was away, and nothing else will ever report it.
+      if (ev.initial && (known === undefined || known === ev.version)) return;
       if (ev.anchor === "__session__" || ev.ended) {
         document.body.classList.add("session-finished");
         return;

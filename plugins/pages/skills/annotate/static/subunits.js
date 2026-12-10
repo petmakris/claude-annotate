@@ -55,6 +55,13 @@
   // submit is dispatched (before the promise resolves) so a fast double
   // click can't fire two rounds.
   let pendingRound = loadPending();
+  // The marks that round carried, as {key: their JSON}. The page stays open
+  // for marking while Claude works, so when the round is answered only these
+  // go: a mark made or changed since belongs to the next round. Stored beside
+  // the pending id, for the same reasons. null when not known (a round sent by
+  // an older page): then the whole store goes, as it always did.
+  const SENT_KEY = `${PENDING_KEY}.sent`;
+  let sent = loadSent();
   // Set when the watcher behind our in-flight round has gone dark. The
   // event stays queued on disk and a fresh watcher re-emits it, so
   // `pendingRound` is deliberately NOT cleared here — clearing it would
@@ -128,8 +135,22 @@
   function loadPending() {
     try { return localStorage.getItem(PENDING_KEY) || null; } catch { return null; }
   }
+  function loadSent() {
+    try {
+      const v = JSON.parse(localStorage.getItem(SENT_KEY) || "null");
+      return v && typeof v === "object" ? v : null;
+    } catch { return null; }
+  }
+  // Is this mark one the round in flight already carries, word for word?
+  function alreadySent(key) {
+    return !!pendingRound && !!sent && sent[key] === JSON.stringify(marks[key]);
+  }
   function savePending() {
     try {
+      // Before the id: the other tab reads both when the id changes.
+      if (pendingRound && pendingRound !== "inflight" && sent) {
+        localStorage.setItem(SENT_KEY, JSON.stringify(sent));
+      } else localStorage.removeItem(SENT_KEY);
       // The "inflight" sentinel covers only the POST itself and never leaves
       // this tab: a reload mid-POST cannot know whether the daemon got it.
       if (pendingRound && pendingRound !== "inflight") {
@@ -363,7 +384,8 @@
         // Same rule as a rewritten paragraph below: words the reader wrote are
         // never dropped in silence. With the whole block gone there is nowhere
         // in the round to put them, so script.js moves them to the general box.
-        if (m.text && m.kind !== "choice") {
+        // Unless they are on their way to Claude already: those were heard.
+        if (m.text && m.kind !== "choice" && !alreadySent(key)) {
           document.dispatchEvent(new CustomEvent("annotate:orphan-comment",
             { detail: { text: m.text, quote: m.selected_text || "" } }));
         }
@@ -383,7 +405,8 @@
         // nothing left to act on and goes. A comment is words the reader
         // wrote, so it is never dropped in silence: it moves to the whole
         // section, quoting the text it was about.
-        if (m.text) marks[orphanMarkKey(m)] = orphaned(m);
+        // One the round in flight carries goes: Claude has it already.
+        if (m.text && !alreadySent(key)) marks[orphanMarkKey(m)] = orphaned(m);
         delete marks[key];
         pruned = true;
       }
@@ -756,6 +779,7 @@
     // button disables synchronously — closes the window where a fast
     // double-click (or a click racing the first busy poll) fires two rounds.
     pendingRound = "inflight";
+    sent = Object.fromEntries(Object.entries(marks).map(([k, m]) => [k, JSON.stringify(m)]));
     roundError = false;
     if (roundErrorTimer) { clearTimeout(roundErrorTimer); roundErrorTimer = null; }
     renderDock();
@@ -766,6 +790,7 @@
     lastSubmittedBlockIds = [...new Set(reactions.flatMap((r) => r.spans ? r.spans.map((s) => s.block_id) : [r.block_id]))];
     WebCompanion.api.submit({ type: "round", reactions }).then((res) => {
       pendingRound = res && res.event_id ? String(res.event_id) : null;
+      if (!pendingRound) sent = null;
       savePending();
       window.AnnotatePage?.registerRoundEvent(pendingRound, lastSubmittedBlockIds);
       renderDock();
@@ -773,6 +798,7 @@
       // Surface the failure instead of silently reverting — a bare .catch
       // that only cleared pendingRound would look like Submit no-oped.
       pendingRound = null;
+      sent = null;
       roundError = true;
       renderDock();
       roundErrorTimer = setTimeout(() => {
@@ -784,17 +810,14 @@
   }
 
   function clearRound() {
-    marks = {};
+    if (!sent) marks = {};
+    else for (const key of Object.keys(marks)) if (alreadySent(key)) delete marks[key];
     pendingRound = null;
+    sent = null;
     sessionDead = false;
     saveMarks();
     savePending();
-    document.querySelectorAll("section.block[data-block-mark]").forEach(s => {
-      delete s.dataset.blockMark;
-    });
-    syncChoices();
-    paintSpans();
-    renderDock();
+    repaintAll();
   }
 
   // Choice blocks paint their own answer (renderChoice in script.js hangs the
@@ -930,7 +953,7 @@
       marks = loadMarks();
       repaintAll();
     } else if (e.key === PENDING_KEY) {
-      if (pendingRound !== "inflight") pendingRound = loadPending();
+      if (pendingRound !== "inflight") { pendingRound = loadPending(); sent = loadSent(); }
       renderDock();
     }
   });
