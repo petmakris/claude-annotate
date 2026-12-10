@@ -18,7 +18,7 @@ This is the only audit whose subject is claims rather than code. It exists becau
 - `plugins/pages/skills/annotate/tests/test_skill_structure.py` — for `plugins/pages/skills/annotate/` **only**: SKILL.md under 120 lines, every `references/…` and `docs/…` link in SKILL.md and its references resolving, no orphan reference file, the block-kind menu matching the files on disk.
 - `skills/tests/test_repo_structure.py::test_every_reference_file_is_linked_from_its_skill` — for **every** skill: each `references/**/*.md` is named by its SKILL.md or a sibling reference. Orphans are covered tree-wide; do not re-report them.
 - `skills/tests/test_repo_structure.py::test_every_runner_command_in_a_skill_doc_resolves`, `::test_every_path_under_the_plugin_root_exists` and `::test_every_shell_marker_file_exists` — runner commands, `$(glasshouse root)/…` paths and annotate-doctor's `MARKER=` path in skill docs resolve.
-- `plugins/pages/skills/dataflow/tests/test_skill_doc.py` and `plugins/claude-ide-review/skills/walkthrough/tests/test_skill_doc.py` — required sections and specific stated rules in those two SKILL.md files (not link resolution).
+- `plugins/pages/skills/dataflow/tests/test_skill_doc.py` and `ide-review/skills/walkthrough/tests/test_skill_doc.py` — required sections and specific stated rules in those two SKILL.md files (not link resolution).
 - `skills/tests/test_requirements_documented.py` — the documented requirements.
 
 ## Step 1 — build the claim inventory
@@ -29,7 +29,7 @@ The current architecture, as the tree states it (verify against the code before 
 
 - **Fourteen skills:** annotate, annotate-doctor, ask_diff, canvas, dataflow, deck, journey, pr-diff, show-diff, slides, specimen, stage, talk, walkthrough — the directories under `skills/` that have a `SKILL.md`.
 - **No in-repo server.** `skills/_shared/` holds `webcompanion_client.py`, `static/` and `README.md`; `skills/_shared/web_companion/` is deleted. Every skill except `slides` pushes to the **webcompanion daemon**, a separate project (`github.com/petmakris/webcompanion`, installed with pipx or `uv tool`), whose address and write token live in `~/.claude/webcompanion/config.json`. The daemon has one port, chosen by its own config; no skill has a `PORT_RANGE`.
-- **Contract version** is stated in `webcompanion.api` (the package, not a file here), `vscode-plugin/src/webcompanionClient.js`, `ide-plugin/.../WebCompanionHttp.java`, `plugins/pages/skills/annotate/static/daemon-http.js`, `plugins/pages/skills/annotate-doctor/doctor.sh` and `plugins/claude-ide-review/skills/show-diff/show-diff.sh`.
+- **Contract version** is stated in `webcompanion.api` (the package, not a file here), `vscode-plugin/src/webcompanionClient.js`, `ide-plugin/.../WebCompanionHttp.java`, `plugins/pages/skills/annotate/static/daemon-http.js`, `plugins/pages/skills/annotate-doctor/doctor.sh` and `ide-review/skills/show-diff/show-diff.sh`.
 - **Skills reach their code through `bin/claude-annotate`**; annotate-doctor alone uses a plain-`sh` `MARKER=` locator.
 - **Tests run** with the command in `CLAUDE.md`; no test drives a browser or starts a daemon.
 

@@ -35,7 +35,7 @@ This repository runs no server. Every route lives in the **webcompanion daemon**
 5. `ide-plugin/src/test/java/com/petros/ireview/FakeReviewServer.java` — the test double: its `createContext` registrations and the `path.endsWith(...)` branches inside `handleSession`.
 6. The VS Code client: `vscode-plugin/src/webcompanionClient.js` (every `this._request(method, path)` and its `CONTRACT`) and `vscode-plugin/src/webcompanionConfig.js`.
 7. The Python client: `webcompanion.api` (the package, not a file here) — every `request(method, path, ...)` call and its `CONTRACT`.
-8. Every other place that states the contract number: `plugins/pages/skills/annotate/static/daemon-http.js` (`CONTRACT`), `plugins/pages/skills/annotate-doctor/doctor.sh` (`WC_REQUIRED_CONTRACT`), and `plugins/claude-ide-review/skills/show-diff/show-diff.sh` (`WC_REQUIRED_CONTRACT`, checked against `webcompanion --version`). `grep -rn "Contract\|CONTRACT" skills vscode-plugin/src ide-plugin/src/main` finds them.
+8. Every other place that states the contract number: `plugins/pages/skills/annotate/static/daemon-http.js` (`CONTRACT`), `plugins/pages/skills/annotate-doctor/doctor.sh` (`WC_REQUIRED_CONTRACT`), and `ide-review/skills/show-diff/show-diff.sh` (`WC_REQUIRED_CONTRACT`, checked against `webcompanion --version`). `grep -rn "Contract\|CONTRACT" skills vscode-plugin/src ide-plugin/src/main` finds them.
 
 ## The rules
 

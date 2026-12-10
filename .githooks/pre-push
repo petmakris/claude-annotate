@@ -40,12 +40,12 @@ echo "pre-push: Python 3.9 — compiling and collecting..." >&2
   uv run -q --python 3.9 python -m compileall -q -x '/node_modules/' plugins &&
   uv run -q --python 3.9 --with-requirements "$req" \
     env HOME="$home" \
-    python -m pytest tests plugins/talk plugins/pages plugins/claude-ide-review -q --collect-only -n 0 -p no:cacheprovider
+    python -m pytest tests plugins/talk plugins/pages -q --collect-only -n 0 -p no:cacheprovider
 } >"$home/out39" 2>&1 || fail "$home/out39" "the suite does not load under Python 3.9."
 
 # Each plugin's suite runs alone, as it would for a user who installed only that plugin, then the checks that span
 # the marketplace.
-for suite in plugins/talk plugins/pages plugins/claude-ide-review tests; do
+for suite in plugins/talk plugins/pages tests; do
   echo "pre-push: running $suite (no daemon of yours)..." >&2
   uv run -q --python 3.12 --with-requirements "$req" \
     env HOME="$home" \

@@ -72,7 +72,7 @@ that a specific function lacks a direct unit test.
   only in the module's docstring does not count: that position is not
   anchored to any specific swallow, so one module-level sentence would
   exempt every `try/except` in the file. Examples of each anchored form in
-  the tree today: `plugins/claude-ide-review/skills/ask_diff/sync.py`'s `main()` documents its broad
+  the tree today: `ide-review/skills/ask_diff/sync.py`'s `main()` documents its broad
   `except Exception: return 0` in its own docstring ("a git hook must never
   block or fail the git command that fired it"), which also covers the
   inner per-session `except Exception: continue` it describes;
@@ -124,7 +124,7 @@ that a specific function lacks a direct unit test.
 
 ## Closed allowlist — never flag these
 
-0. Four small `git` wrappers: `plugins/claude-ide-review/skills/ask_diff/diff.py`,
+0. Four small `git` wrappers: `ide-review/skills/ask_diff/diff.py`,
    `plugins/pages/skills/annotate/confluence/gitref.py`, `plugins/talk/skills/stage/model.py` (`_git`)
    and `plugins/talk/skills/stage/stage.py` (`repo_root`). Ruled to stay separate, one per
    skill, because each maps git's errors for its own caller (a `SourceError`,
@@ -135,7 +135,7 @@ that a specific function lacks a direct unit test.
 
 1. Any swallow whose enclosing-function docstring, immediately-preceding
    comment, or comment inside the `catch`/`except` block states that the
-   failure is absorbed on purpose — e.g. `plugins/claude-ide-review/skills/ask_diff/sync.py::main`
+   failure is absorbed on purpose — e.g. `ide-review/skills/ask_diff/sync.py::main`
    (docstring) and
    `ide-plugin/src/main/java/com/petros/ireview/BuildInfo.java::load`
    (comment inside the `catch`). A justification that lives only in a

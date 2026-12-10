@@ -1,8 +1,9 @@
 # glasshouse
 
-A marketplace of three Claude Code plugins that put Claude's work in front of you in a browser or your IDE:
-`talk` (talk a problem through, with live boards), `pages` (annotate, slides, spotlight, canvas and more) and
-`claude-ide-review` (questions on a diff or a walkthrough, in IntelliJ and VS Code). Each installs alone.
+A marketplace of two Claude Code plugins that put Claude's work in front of you in a browser:
+`talk` (talk a problem through, with live boards) and `pages` (annotate, slides, spotlight, canvas and more). Each
+installs alone. The third, `ide-review` (questions on a diff or a walkthrough, in IntelliJ and VS Code), is its own
+repository since 10 December 2026: [petmakris/ide-review](https://github.com/petmakris/ide-review).
 
 Claude writes you a long answer. You read it in a browser instead of a terminal,
 click the one paragraph you disagree with, and type why. Claude rewrites *that
@@ -12,7 +13,7 @@ block* — not the whole answer, not a fresh reply appended below it.
 
 ## What is in it
 
-Eighteen skills in three plugins, counted from `plugins/*/skills/`. Every row
+Eighteen skills in three plugins (the IDE ones in [ide-review](https://github.com/petmakris/ide-review)). Every row
 links to its section, and every row with a clip shows that clip there.
 
 | Skill (plugin) | What it does | Shown |
@@ -27,13 +28,13 @@ links to its section, and every row with a clip shows that clip there.
 | [`canvas` (pages)](#canvas) | Many screenshots on one canvas, with comments pinned on them | clip |
 | [`dataflow` (pages)](#structure) | A feature's path through the code; hover a field to light its route | clip |
 | [`specimen` (pages)](#structure) | One Java object filled with real values, nulls marked | clip |
-| [`app_map` (claude-ide-review)](#structure) | A map of the whole application with the open file's part lit | clip |
+| [`app_map` (ide-review)](#structure) | A map of the whole application with the open file's part lit | clip |
 | [`journey` (pages)](#people-and-fleets) | Pin comments on an app's screens and send them as one batch | clip |
 | [`draw` (pages)](#people-and-fleets) | A drawing pad at a fixed link; Update sends the sketch to your session | clip |
-| [`show-diff` (claude-ide-review)](#ide) | Every changed file of a branch in one VS Code scroll; ask on a line | clip |
-| [`ask_diff` (claude-ide-review)](#ide) | Ask questions on a PR diff line in IntelliJ | clip |
-| [`walkthrough` (claude-ide-review)](#ide) | A codebase answer walked step by step in IntelliJ | clip |
-| [`pr-diff` (claude-ide-review)](#ide) | Open a PR's diff in the IntelliJ window that has its branch | text only: needs a GitHub sign-in and a real PR |
+| [`show-diff` (ide-review)](#ide) | Every changed file of a branch in one VS Code scroll; ask on a line | clip |
+| [`ask_diff` (ide-review)](#ide) | Ask questions on a PR diff line in IntelliJ | clip |
+| [`walkthrough` (ide-review)](#ide) | A codebase answer walked step by step in IntelliJ | clip |
+| [`pr-diff` (ide-review)](#ide) | Open a PR's diff in the IntelliJ window that has its branch | text only: needs a GitHub sign-in and a real PR |
 | [`annotate-doctor` (pages)](#how-it-works) | Check this machine can run everything, and install the daemon | text only: a utility |
 
 Fifteen of the seventeen skills have a clip; `pr-diff`
@@ -56,45 +57,31 @@ clip was made, and how to record it again, is in [docs/SHOTLIST.md](docs/SHOTLIS
 - **`node`** — runs the ELK layout engine behind the flowchart layout
   switcher. Without it, `kind: "flowchart"` blocks still render, but fall
   back to the simpler grid layout and ship no layout control.
-- The `claude-ide-review` plugin additionally needs an IDE half — the IntelliJ plugin for
-  `/ask-diff` and `/walkthrough`, the VS Code extension for `/show-diff` — see
-  below.
 
 On a fresh Mac without the Xcode Command Line Tools there is no `python3` at
 all; `xcode-select --install` or `brew install python` provides one. If
-anything misbehaves after installing, run `/annotate-doctor` (the pages plugin) or `/doctor`
-(claude-ide-review) for a check of your machine.
+anything misbehaves after installing, run `/annotate-doctor` (the pages plugin) for a check of your machine.
 
 ## Install
 
     /plugin marketplace add petmakris/glasshouse
 
-That registers the marketplace `glasshouse`, which publishes three plugins. Install any of them, each alone:
+That registers the marketplace `glasshouse`, which publishes two plugins. Install either, or both:
 
     /plugin install pages@glasshouse              # comment on a long answer, build and review slide decks, draw a
                                                   # feature's data flow, see one Java object filled with real values,
                                                   # explain a screen, put screenshots on a canvas
     /plugin install talk@glasshouse               # talk a problem through out loud, with live boards (/talk, /stage)
-    /plugin install claude-ide-review@glasshouse  # ask questions on a PR diff line or walkthrough step in IntelliJ,
-                                                  # or open any diff in VS Code and ask on its lines (show-diff)
 
-A skill is invoked as `<plugin>:<skill>` (`pages:annotate`, `talk:talk`, `claude-ide-review:ask-diff`); the short
-`/annotate`, `/talk` forms work while no other plugin has a skill of that name. Each plugin has its own settings
-(`/config`): `talk` the speech engine, voice and ports, `pages` the backdrop look, the annotate mode and the slides
-folders, `claude-ide-review` the app map and diff-review folders.
+A skill is invoked as `<plugin>:<skill>` (`pages:annotate`, `talk:talk`); the short `/annotate`, `/talk` forms work
+while no other plugin has a skill of that name. Each plugin has its own settings (`/config`): `talk` the speech engine,
+voice and ports, `pages` the backdrop look, the annotate mode and the slides folders.
 
-`claude-ide-review` also needs the IDE half for whichever editor you use, each a
-separate install:
+The IDE skills (`/ask-diff`, `/walkthrough`, `/pr-diff`, `/show-diff`, `/app-map`) are the `ide-review` plugin, with its
+IntelliJ plugin and VS Code extension, in [its own repository](https://github.com/petmakris/ide-review):
 
-- **IntelliJ**, for `/ask-diff` and `/walkthrough` — grab the `.zip` from
-  [Releases](https://github.com/petmakris/glasshouse/releases) and install
-  it via **Settings → Plugins → ⚙ → Install Plugin from Disk…**
-- **VS Code**, for `/show-diff` — the `petros-makris.petros-makris-vscode`
-  extension, built from `vscode-plugin/` and installed with
-  `vscode-plugin/install.sh --build` (it runs `build.sh`, then
-  `code --install-extension` on the `.vsix` it produces).
-  `/show-diff` drives nothing else.
-
+    /plugin marketplace add petmakris/ide-review
+    /plugin install ide-review@ide-review
 
 Twelve skills — `annotate`, `ask_diff`, `canvas`, `dataflow`, `deck`, `draw`,
 `journey`, `show-diff`, `specimen`, `stage`, `talk` and `walkthrough` — push to the same
@@ -130,7 +117,7 @@ reports. Re-pin after a rebase; nothing else moves it.
 | `/show-diff` | any pair, another checkout, a colleague's branch | VS Code, one scroll | **yes** |
 | `/ask-diff` | a PR diff snapshot | IntelliJ, threaded | no — it answers questions |
 
-The keys are the plugin's Mac keymap (`ide-plugin/src/main/resources/META-INF/plugin.xml`);
+The keys are the plugin's Mac keymap (`ide-plugin/src/main/resources/META-INF/plugin.xml` in ide-review);
 ⌘K in IntelliJ lists them all.
 
 Your own in-progress branch belongs to the IntelliJ keys, because you are already in the
@@ -392,7 +379,7 @@ entry point starts and what else the package carries for the skills.
 The older, similarly-named repositories
 [web-companion](https://github.com/petmakris/web-companion) (hyphenated) and
 [claude-ide-review](https://github.com/petmakris/claude-ide-review) are superseded
-by this repository and kept for their history only — they predate `webcompanion`
+by this repository and by [ide-review](https://github.com/petmakris/ide-review) and kept for their history only — they predate `webcompanion`
 above and are unrelated to it.
 
 ## License

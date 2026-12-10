@@ -1,4 +1,4 @@
-"""The marketplace publishes three plugins, each from its own folder, and each folder is complete on its own."""
+"""The marketplace publishes two plugins, each from its own folder, and each folder is complete on its own."""
 from __future__ import annotations
 
 import json
@@ -6,14 +6,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
-PLUGINS = ["talk", "pages", "claude-ide-review"]
+PLUGINS = ["talk", "pages"]
 
 
 def _marketplace() -> dict:
     return json.loads(MARKETPLACE.read_text(encoding="utf-8"))
 
 
-def test_the_marketplace_publishes_the_three_plugins_each_from_its_own_folder():
+def test_the_marketplace_publishes_the_two_plugins_each_from_its_own_folder():
     plugins = _marketplace()["plugins"]
     assert [p["name"] for p in plugins] == PLUGINS
     for plugin in plugins:
@@ -51,6 +51,5 @@ def test_each_setting_is_declared_by_the_plugin_whose_skills_read_it():
     # is declared twice.
     keys = {name: set(json.loads((ROOT / "plugins" / name / ".claude-plugin" / "plugin.json").read_text())
                       .get("userConfig", {})) for name in PLUGINS}
-    doubled = set.intersection(keys["talk"], keys["pages"]) | set.intersection(keys["pages"], keys["claude-ide-review"]) \
-        | set.intersection(keys["talk"], keys["claude-ide-review"])
+    doubled = set.intersection(keys["talk"], keys["pages"])
     assert doubled == {"backdrop"}

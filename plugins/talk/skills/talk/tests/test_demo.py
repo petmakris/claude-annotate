@@ -6,10 +6,38 @@ import re
 from helpers import AUTH, make_args, run, running_app, stage_rule_breaks, talk
 
 
+def _repo_with_an_older_scene_js(tmp_path):
+    """A copy of the plugin in a fresh git repository whose first commit holds an older scene.js (the lines the demo's
+    change board talks about are not there yet), so the demo's `since <revision>` names a revision that exists
+    whatever the real history is: it was a fixed hash that a squash of the history removed."""
+    import shutil
+    import subprocess
+
+    repo = tmp_path / "plugin"
+    shutil.copytree(talk.SKILL_DIR.parents[1], repo, ignore=shutil.ignore_patterns("node_modules", "__pycache__", ".git"))
+    scene = repo / "skills/stage/static/scene.js"
+    now = scene.read_text().split("\n")
+    scene.write_text("\n".join(now[:17] + ["// an older line, replaced by the next four"] + now[21:95] + now[99:]))
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-q", "-m", "older")
+    rev = git("rev-parse", "--short", "HEAD")
+    scene.write_text("\n".join(now))
+    git("commit", "-q", "-am", "newer")
+    return repo, rev
+
+
 def test_every_demo_answer_goes_through_the_reply_parser_without_a_board_problem(tmp_path):
-    answers = talk.load_demo()
+    repo, rev = _repo_with_an_older_scene_js(tmp_path)
+    answers = [a.replace("since 352ef9d", f"since {rev}") for a in talk.load_demo()]
     assert len(answers) >= 9
-    call = talk.Call(make_args(code=talk.SKILL_DIR.parents[1]), "Stage demo", tmp_path / "out")
+    assert any(f"since {rev}" in a for a in answers)
+    call = talk.Call(make_args(code=repo), "Stage demo", tmp_path / "out")
     for text in answers:
         call.board.problems.clear()
         call.split_reply(text)

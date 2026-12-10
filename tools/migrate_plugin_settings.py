@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Move saved settings of the old `claude-annotate` plugin to the plugins that replaced it.
+"""Move saved settings of the old `claude-annotate` plugin, and of `claude-ide-review`, to the plugins that replaced them.
 
 Claude Code saves a plugin's settings in the account's settings.json as pluginConfigs["<plugin>@<source>"].options.<key>
 (source `inline` for --plugin-dir, the marketplace name for an installed plugin). The old plugin held every key; each
@@ -16,7 +16,7 @@ import json
 import os
 import sys
 
-OLD = "claude-annotate"
+OLD = ("claude-annotate", "claude-ide-review")
 OWNERS = {
     "backdrop": ["talk", "pages"],
     "side_port": ["talk"], "side_url_base": ["talk"], "talk_port": ["talk"], "talk_url_base": ["talk"],
@@ -25,8 +25,8 @@ OWNERS = {
     "talk_local_stt_model": ["talk"], "talk_local_threads": ["talk"], "talk_local_prompt": ["talk"],
     "annotate_mode": ["pages"], "decks_dir": ["pages"], "slides_theme": ["pages"], "slides_audit_port": ["pages"],
     "specimen_profiles": ["pages"],
-    "app_map_home": ["claude-ide-review"], "ask_diff_local_exclude": ["claude-ide-review"],
-    "show_diff_history": ["claude-ide-review"],
+    "app_map_home": ["ide-review"], "ask_diff_local_exclude": ["ide-review"],
+    "show_diff_history": ["ide-review"],
 }
 
 
@@ -37,16 +37,18 @@ def migrate(path: str, apply: bool) -> int:
     if not isinstance(configs, dict):
         return 0
     moved = 0
-    for pid in [k for k in configs if k.split("@")[0] == OLD]:
+    for pid in [k for k in configs if k.split("@")[0] in OLD]:
         source = pid.split("@", 1)[1] if "@" in pid else "inline"
         options = (configs[pid] or {}).get("options") or {}
         for key, value in options.items():
             for plugin in OWNERS.get(key, []):
-                target = configs.setdefault(f"{plugin}@{source}", {}).setdefault("options", {})
+                # ide-review has its own marketplace; an installed copy is ide-review@ide-review.
+                new_source = "ide-review" if plugin == "ide-review" and source == "glasshouse" else source
+                target = configs.setdefault(f"{plugin}@{new_source}", {}).setdefault("options", {})
                 if key not in target:
                     target[key] = value
                     moved += 1
-                    print(f"{path}: {pid} {key} -> {plugin}@{source}")
+                    print(f"{path}: {pid} {key} -> {plugin}@{new_source}")
     if moved and apply:
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:

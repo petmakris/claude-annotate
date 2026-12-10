@@ -1,9 +1,0 @@
-.gitignore
-.vscodeignore
-build.sh
-install.sh
-uninstall.sh
-README.md
-node_modules/**
-test/**
-**/.DS_Store

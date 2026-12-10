@@ -7,8 +7,7 @@ P = ROOT / "plugins"
 
 # canonical file -> where a plugin carries a copy
 COPIES = {
-    ROOT / "docs" / "vz.md": [P / "talk" / "docs" / "vz.md", P / "pages" / "docs" / "vz.md",
-                              P / "claude-ide-review" / "docs" / "vz.md"],
+    ROOT / "docs" / "vz.md": [P / "talk" / "docs" / "vz.md", P / "pages" / "docs" / "vz.md"],
     P / "pages" / "skills" / "annotate" / "references" / "block-kinds" / "sequence.md":
         [P / "talk" / "docs" / "block-kinds" / "sequence.md"],
     P / "pages" / "skills" / "annotate" / "references" / "block-kinds" / "flowchart.md":

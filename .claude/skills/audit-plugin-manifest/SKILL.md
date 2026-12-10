@@ -6,9 +6,9 @@ user-invocable: true
 
 # /audit-plugin-manifest — what ships, and whether it can find itself
 
-Three plugins each have their own folder under `plugins/` (`talk`, `pages`, `claude-ide-review`) and their own `.claude-plugin/plugin.json`; `.claude-plugin/marketplace.json` lists them with `"source": "./plugins/<name>"` and `strict: true`. A skill is in exactly one plugin; what several skills share is in the webcompanion package, and a guide two plugins read is copied into each (`tests/test_shared_docs.py`). `tests/test_marketplace.py` asserts all of this.
+Two plugins each have their own folder under `plugins/` (`talk`, `pages`; the IDE plugin is its own repository, `petmakris/ide-review`) and their own `.claude-plugin/plugin.json`; `.claude-plugin/marketplace.json` lists them with `"source": "./plugins/<name>"` and `strict: true`. A skill is in exactly one plugin; what several skills share is in the webcompanion package, and a guide two plugins read is copied into each (`tests/test_shared_docs.py`). `tests/test_marketplace.py` asserts all of this.
 
-Once installed, a skill reaches its own code through its plugin's **runner** (`plugins/pages/bin/pages-run`, `plugins/claude-ide-review/bin/ide-review-run`; talk has none and runs its scripts by path). Claude Code puts `<plugin root>/bin` on PATH for `--plugin-dir` and marketplace installs alike, and the runner finds the root from its own location (`${0%/*}/..`), so a skill doc writes `pages-run push ...`, `$(pages-run root)/skills/slides` and so on.
+Once installed, a skill reaches its own code through its plugin's **runner** (`plugins/pages/bin/pages-run`; talk has none and runs its scripts by path). Claude Code puts `<plugin root>/bin` on PATH for `--plugin-dir` and marketplace installs alike, and the runner finds the root from its own location (`${0%/*}/..`), so a skill doc writes `pages-run push ...`, `$(pages-run root)/skills/slides` and so on.
 
 ## The audit contract (read first)
 
@@ -46,7 +46,7 @@ These cover the mechanical checks thoroughly. Report only what they do not enfor
 - **Rule 2 — a runner invocation the structure tests cannot see.** The tests scan only `skills/**/*.md`, only ` ```bash `/` ```sh ` fences and inline spans, and only command position. A `glasshouse <cmd>` or `$(glasshouse root)/<path>` that sits in an unlabelled ` ``` ` fence, a ` ```console `/` ```zsh ` fence, or a shipped `.py`/`.sh` file, and that does not resolve by the runner's own rules (Step 1.2) or names a path that does not exist, is **Critical** — the skill cannot run once installed and nothing else would notice until a user hit it. A resolving invocation in such a place is not a finding.
 - **Rule 3 — a skill resolves its root some other way.** A shipped skill file that finds the plugin root without the runner — reading `CLAUDE_PLUGIN_ROOT` as its only source, globbing `~/.claude/plugins/cache`, walking up from `__file__` in a doc snippet, or a reintroduced marketplace-name probe in a form `test_no_skill_doc_pastes_its_own_root_probe`'s regex misses — is **Critical**. annotate-doctor's `MARKER=` locator is the one allowlisted exception (see the allowlist).
 - **Rule 4 — descriptions are the install-time prose.** An entry `description` that restates the plugin name and nothing more is **Medium**: it is what a user reads when choosing whether to install. The covering tests only require it to be non-empty.
-- **Rule 5 — prerequisites are named honestly.** `claude-ide-review`'s description must state that it needs an IDE half — the companion IntelliJ plugin (`ide-plugin/`) for `/ask-diff` and `/walkthrough`, the VS Code extension (`vscode-plugin/`) for `/show-diff`. Each entry's description must also say which of its skills need the separately installed webcompanion daemon and which do not — every skill except `slides` pushes to it (`/show-diff` only for its per-line comments). A description that omits either is **Medium**: without the missing half the commands fail by doing nothing visible, which reads as a broken skill. The covering tests do not read description content.
+- **Rule 5 — prerequisites are named honestly.** Each entry's description must also say which of its skills need the separately installed webcompanion daemon and which do not — every skill except `slides` pushes to it. A description that omits either is **Medium**: without the missing half the commands fail by doing nothing visible, which reads as a broken skill. The covering tests do not read description content.
 - **Rule 6 — a root-shared surface reaches both plugins.** Anything at the repository root that Claude Code loads per plugin is claimed by both entries. `bin/claude-annotate` is shared on purpose and is correct as long as every command it serves works for a user who installed either plugin — it resolves inside the one shared root, so it does. A **new** executable under `bin/`, or any `hooks/`, `commands/` or `agents/` at the root, other than the known `hooks/hooks.json` while it stays inert without talk, that assumes a skill only one plugin ships (e.g. fails, prints errors, or writes state when that skill was never used) is **Critical**. The bar is the one the deleted `progress_publish.py` hook met: it keyed off state written only by its own skill and returned before doing anything when that state was absent, so under the other plugin it did nothing and exited 0.
 - **Rule 7 — a skill that could belong to either plugin.** **Decision**, not a Violation. Ask which plugin should own it, or whether it should join `SHARED_SKILLS`.
 
@@ -59,10 +59,9 @@ These cover the mechanical checks thoroughly. Report only what they do not enfor
 5. Prose that names `$CLAUDE_PLUGIN_ROOT` to explain why the runner is used — e.g. the "`$CLAUDE_PLUGIN_ROOT` is **not** exported into the Bash tool's shell" notes in the ask_diff, dataflow, deck and walkthrough SKILL.md files. Rule 3 is about code that resolves the root, not sentences about it.
 6. `./skills/annotate-doctor` appearing in both `skills` arrays — `SHARED_SKILLS` declares it.
 7. The marketplace and a plugin sharing the name `glasshouse`.
-8. `plugins/claude-ide-review/skills/ask_diff/install_hooks.sh` — it installs **git** hooks into the user's repository, not Claude Code hooks; it is not a root-shared surface.
-9. `ide-plugin/`, `vscode-plugin/`, `docs/`, `.github/`, `.githooks/` — present at the root but not loaded by Claude Code as plugin components.
-10. `docs/superpowers/` specs and plans describing manifest structure or the retired probes.
-11. Any line carrying `# manifest-exempt: <reason>`.
+8. `docs/`, `.github/`, `.githooks/` — present at the root but not loaded by Claude Code as plugin components.
+9. `docs/superpowers/` specs and plans describing manifest structure or the retired probes.
+10. Any line carrying `# manifest-exempt: <reason>`.
 
 ## Step 2 — scan
 

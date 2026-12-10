@@ -386,7 +386,7 @@ The planned "file counts per part" beat is dropped: the plugin shows no number o
 
 #### Staging
 
-- `fixtures/ca-13/make_repo.py` builds an invented Gradle repo `shop` (13 modules, Gradle `project(...)` dependencies, a CODEOWNERS file with four invented teams, one commit by Dana Example at a fixed date). `plugins/claude-ide-review/skills/app_map/tests/sample_map.json` is too small for the clip (three boxes), so it is not used.
+- `fixtures/ca-13/make_repo.py` builds an invented Gradle repo `shop` (13 modules, Gradle `project(...)` dependencies, a CODEOWNERS file with four invented teams, one commit by Dana Example at a fixed date). `ide-review/skills/app_map/tests/sample_map.json` is too small for the clip (three boxes), so it is not used.
 - `fixtures/ca-13/source.json` is the map's `source.json`: the top map with Checkout's slices, and a detail map for Orders.
 - The clip runs the real `glasshouse app_map.app_map check` and `build` with `APP_MAP_HOME` in the scratch folder; `--check` also runs `plugins/pages/tools/vz_check.py` on both drawings (0 faults on 26 November 2026). Two root files (settings.gradle, CODEOWNERS) are deliberately on no part.
 - The page holds the built `top.svg` and `orders.svg` with `vz.css` inline and the fonts copied beside it, served by `python -m http.server` on its own port, recorded at 1000x880, device scale 2.
@@ -466,7 +466,7 @@ refuses to start.
 
 ### Real and scripted
 
-**Real:** the run of `plugins/claude-ide-review/skills/show-diff/show-diff.sh`, its output and exit code;
+**Real:** the run of `ide-review/skills/show-diff/show-diff.sh`, its output and exit code;
 the extension's diff, file list and comment box; the question reaching the
 daemon (the script checks its anchor and text); the extension picking up the
 reply.

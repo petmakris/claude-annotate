@@ -18,13 +18,6 @@
       "source": "./plugins/pages",
       "strict": true,
       "description": "Read Claude's long answers in a browser and comment on any block; Claude rewrites that block in place (/annotate). Also explains a user interface part by part as one HTML page (/spotlight), builds and reviews slide decks (/slides, /deck), draws a feature's data flow (/dataflow), shows one Java object filled with real values (/specimen), shows a set of screenshots as one canvas that pans and zooms (/canvas, /journey) and gives you one drawing pad at a fixed link (/draw). Requires Python 3.9+ on PATH and uv; most skills also need the separately-installed webcompanion daemon (run /annotate-doctor to check or install it). /slides does not use the daemon."
-    },
-    {
-      "name": "claude-ide-review",
-      "version": "0.3.0",
-      "source": "./plugins/claude-ide-review",
-      "strict": true,
-      "description": "Ask Claude questions on a PR diff line or a code walkthrough step in IntelliJ, open any local diff in VS Code and ask on its lines, or open a GitHub PR's diff in the IntelliJ window that has its branch checked out (/pr-diff). Requires Python 3.9+ on PATH and uv, and either the companion IntelliJ plugin (/ask-diff, /walkthrough) or the vscode-plugin extension (/show-diff). /ask-diff and /walkthrough also need the separately-installed webcompanion daemon, as do /show-diff's per-line comments (run /doctor to check or install it); only /show-diff's read-only diff opens without it. /app-map draws a map of the application for the IntelliJ key Cmd+Shift+M and needs no daemon."
     }
   ]
 }

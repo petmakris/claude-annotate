@@ -86,7 +86,7 @@ class TestDoctorLocator(unittest.TestCase):
 
         It used to glob one level short (cache/*/claude-annotate*/), so it
         could never match anything — and its name filter would have skipped a
-        claude-ide-review install even at the right depth. Nothing on PATH
+        ide-review install even at the right depth. Nothing on PATH
         here ends in /bin, so probe 1 cannot answer and this fallback is the
         only thing that can.
         """
@@ -95,7 +95,7 @@ class TestDoctorLocator(unittest.TestCase):
 
             # A real marketplace install of the OTHER plugin, at real depth.
             versioned = (tmp / ".claude" / "plugins" / "cache"
-                         / "claude-annotate" / "claude-ide-review" / "0.1.0")
+                         / "claude-annotate" / "ide-review" / "0.1.0")
             dest = versioned / "skills" / "annotate-doctor" / "doctor.sh"
             dest.parent.mkdir(parents=True)
             dest.write_bytes(
