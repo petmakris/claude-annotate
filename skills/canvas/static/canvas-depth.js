@@ -247,6 +247,8 @@ if (DEPTH) (function () {
     if (missing.length || !ids.length) { post({ type: 'depth:missing', seq: opts.seq, id: missing[0] }); return Promise.resolve(false); }
     var v = clampView(DM.viewFor(lay, ids, framing || (ids.length > 1 ? 'fit' : 'read'), vp()));
     programmed = true;
+    // The part on the way to the target keeps its frame open, though a neighbour's card may lie under the view's centre there.
+    if (ids.length === 1) { lay.lastOpen = lay.lastOpen || {}; for (var an = lay.byId[ids[0]]; an && an.parent; an = an.parent) lay.lastOpen[an.parent.id] = an.id; }
     if (!embedded && ids.length === 1) { try { history.replaceState(null, '', '#node-' + ids[0]); } catch (e) {} }
     return new Promise(function (resolve, reject) {
       function arrive(ok) {

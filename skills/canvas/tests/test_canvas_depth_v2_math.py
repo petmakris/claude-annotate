@@ -167,3 +167,33 @@ def test_a_big_neighbour_of_the_open_part_is_drawn_aside_where_it_clears_the_ope
       }
       return out;""", seed(prepared))
     assert r and all(not i["hit"] and i["sib"] and i["fa"] == "glance" for i in r), r
+
+
+def test_a_part_whose_frame_runs_past_its_scene_is_still_drawn_and_read_when_framed(prepared):
+    # A part's frame is taller than its card, so a part at the bottom of its scene has a frame that runs past the scene's own
+    # and over a neighbour's card. The part on the way to the target keeps its frame, and reach counts in culling and reading.
+    r = jsd("""
+      // a wide, low card of a container at the bottom of its scene: its frame (a third of the scene's height) runs past the scene's
+      (function walk(n) {
+        const kids = n.children || [];
+        const c = kids.find(k => k.children && k.children.length && k.lay && !k.opens);
+        if (n.scene && c) { c.lay.w = 800; c.lay.h = 100; c.lay.x = 400; c.lay.y = 880; return true; }
+        return kids.some(walk);
+      })(D.root);
+      const L = lay(), bad = [];
+      for (const n of L.nodes) {
+        if (!(n.rY >= n.oy + n.H * n.S - 1e-9) || Math.abs(n.Hr * n.S - (n.rY - n.oy)) > 1e-9) bad.push(['reach', n.id]);
+        for (const c of n.children) if (c.rY > n.rY + 1e-9) bad.push(['child past reach', c.id]);
+      }
+      const past = L.nodes.filter(n => n.parent && n.rY > n.parent.oy + n.parent.H * n.parent.S + 1e-9).length;
+      for (const n of L.nodes) {
+        if (n.node.opens) continue;
+        L.lastOpen = {};
+        for (let a = n; a && a.parent; a = a.parent) L.lastOpen[a.parent.id] = a.id;
+        const v = DM.viewFor(L, [n.id], n.parent ? 'read' : 'fit', VP);
+        const drawn = cullAt(L, v).some(it => it.n.id === n.id), read = DM.readingAt(L, v, 1440, 900, 450);
+        if (!drawn || !read || read.id !== n.id) bad.push([n.id, drawn, read && read.id]);
+      }
+      return { bad, past };""", seed(prepared))
+    assert r["past"] >= 1                           # the case is really there
+    assert r["bad"] == []

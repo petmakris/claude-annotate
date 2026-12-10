@@ -239,6 +239,11 @@ var DepthMath = (function () {
       maxDepth = Math.max(maxDepth, n.depth);
       minS = Math.min(minS, n.S);
     });
+    // A part's frame is taller than its card, so a part near the bottom of its scene has a frame that runs past the scene's own:
+    // Hr is the height, in a node's own units, that reaches the lowest frame of any part below it.
+    order.forEach(function (n) { n.rY = n.oy + n.H * n.S; });
+    for (var oi = order.length - 1; oi >= 0; oi--) { var on = order[oi]; if (on.parent && on.rY > on.parent.rY) on.parent.rY = on.rY; }
+    order.forEach(function (n) { n.Hr = (n.rY - n.oy) / n.S; });
     return { nodes: order, byId: byId, root: top, W: K.SCENE_W, rootW: K.SCENE_W, rootH: K.SCENE_H, portrait: false, v2: true, target: 0.625, maxDepth: maxDepth, minS: minS };
   }
   var FACES = ['dot', 'token', 'label', 'glance', 'opening', 'scene'];
@@ -256,6 +261,27 @@ var DepthMath = (function () {
   function cullV2(layout, view, W, H, centreY, opts) {
     var out = [], q = [layout.root], budget = (opts && opts.max) || K.MAX_DRAWN, big = 6 * Math.max(W, H) / layout.W;
     var c = camOf(view, W, centreY), Z = view.z, top = (opts && opts.top) || 0, claimed = {}, rects = {}, g = gOf(W), waiting = [];
+    // Which sibling opens: the frames of neighbouring parts overlap (a frame is taller than its card), so the one under the
+    // centre of the view is not always one. The one that was open a moment ago keeps it, so a view deep inside a scene stays
+    // in it though a neighbour's card lies under the centre (a flight sets it along the path to its target); then a part whose
+    // card holds the centre; then the first.
+    var winners = {};
+    layout.lastOpen = layout.lastOpen || {};
+    function winner(parent) {
+      if (parent.id in winners) return winners[parent.id];
+      var best = null, bestRank = 9;
+      for (var j = 0; j < parent.children.length; j++) {
+        var m = parent.children[j], mw = layout.W * m.S * Z;
+        if (mw * (m.f || 1) < 8 || faceOfV2(m, mw, m.fi, g).fi < 4) continue;
+        var mx = (m.ox - c.cx) * Z + W / 2, my = (m.oy - c.cy) * Z + centreY, cx0 = W / 2, cy0 = centreY;
+        if (cx0 < mx || cx0 > mx + mw || cy0 < my || cy0 > my + m.Hr * m.S * Z) continue;
+        var rank = layout.lastOpen[parent.id] === m.id ? 0 : cy0 <= my + m.cardH * m.S * Z ? 1 : 2;
+        if (rank < bestRank) { best = m.id; bestRank = rank; }
+      }
+      winners[parent.id] = best;
+      if (best) layout.lastOpen[parent.id] = best;
+      return best;
+    }
     for (var qi = 0; qi < q.length && out.length < budget; qi++) {
       var n = q[qi], s = n.S * Z, wpx = layout.W * s;
       var x = (n.ox - c.cx) * Z + W / 2, y = (n.oy - c.cy) * Z + centreY;
@@ -266,15 +292,14 @@ var DepthMath = (function () {
       // A part as big as the window is a scene, and its frame (1600 x 1000) is taller than its card, so it would lie over its
       // neighbours: only the one under the centre of the view opens, and the others give way.
       if (opened && n.parent) {
-        var cxs = W / 2, cys = centreY;
-        if (!(cxs >= x && cxs <= x + wpx && cys >= y && cys <= y + hpx) || claimed[n.parent.id] && claimed[n.parent.id] !== n.id) {
+        if (winner(n.parent) !== n.id) {
           // A big part beside the open one would crowd its frame, so it waits; when no part of its scene is open (the view is
           // between two of them, as in the middle of a flight) it is drawn after all, as its card, so the view is never empty.
           if (wpx * (n.f || 1) >= K.FACE.opening * g * 0.55) { n.fi = 3; n.face = 'glance'; waiting.push({ n: n, s: s, x: x, y: y, wpx: wpx }); continue; }
           f = { fi: 3, face: 'glance', open: 0 }; opened = false; hpx = n.cardH * s;
         } else { claimed[n.parent.id] = n.id; rects[n.parent.id] = { x: x, y: y, w: wpx, h: hpx }; }
       }
-      if (x > W || y > H || x + wpx < 0 || y + hpx < top) continue;
+      if (x > W || y > H || x + wpx < 0 || y + (opened ? n.Hr * s : hpx) < top) continue;
       var face = s <= big;
       n.fi = f.fi; n.face = f.face; n.tier = f.fi;
       out.push({ n: n, s: s, x: x, y: y, wpx: wpx, tier: f.fi, face: face, fa: f.face, open: f.open, opened: opened, anim: false,
@@ -492,12 +517,14 @@ var DepthMath = (function () {
         // a node is read once it has opened into its own scene; its box is the card until then
         var gg = gOf(W);
         if (layout.W * s * (n.f || 1) < K.FACE.glance * gg * 0.9 && n !== layout.root) break;
-        var hh = n.parent && layout.W * s * (n.f || 1) < K.FACE.glance * gg ? n.cardH : n.H;
+        var hh = n.parent && layout.W * s * (n.f || 1) < K.FACE.glance * gg ? n.cardH : n.Hr;
         if (c.cx < n.ox || c.cx > n.ox + layout.W * n.S || c.cy < n.oy || c.cy > n.oy + hh * n.S) break;
         best = n;
-        var nx = null;
-        for (var j = 0; j < n.children.length; j++) {
-          var cj = n.children[j], cw = layout.W * cj.S, chh = cw * view.z * (cj.f || 1) >= K.FACE.glance * gg * 0.9 ? cj.H : cj.cardH;
+        var nx = null, lo = layout.lastOpen && layout.lastOpen[n.id], order = n.children.slice();
+        // the part that is open keeps the reading when a neighbour's card lies under the centre (as in the page's cull)
+        if (lo) order.sort(function (a, b) { return (b.id === lo) - (a.id === lo); });
+        for (var j = 0; j < order.length; j++) {
+          var cj = order[j], cw = layout.W * cj.S, chh = cw * view.z * (cj.f || 1) >= K.FACE.glance * gg * 0.9 ? cj.Hr : cj.cardH;
           if (c.cx >= cj.ox && c.cx <= cj.ox + cw && c.cy >= cj.oy && c.cy <= cj.oy + chh * cj.S) { nx = cj; break; }
         }
         n = nx;
