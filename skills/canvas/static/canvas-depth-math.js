@@ -242,28 +242,31 @@ var DepthMath = (function () {
   var FACES = ['dot', 'token', 'label', 'glance', 'opening', 'scene'];
   function smoothstep(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   // The face of a v2 frame whose card is wpx wide on screen, with the page's 6 % hysteresis on the way down.
-  function faceOfV2(n, wpx, prevFi) {
-    var w = wpx * (n.f || 1), F = K.FACE;
-    function idx(w) { return w < F.dot ? 0 : w < F.token ? 1 : w < F.label ? 2 : w < F.glance ? 3 : w < F.opening ? 4 : 5; }
+  // g shrinks the two big thresholds on a window narrower than 866 px, so a part that fills a phone still opens into its scene.
+  function gOf(W) { return Math.min(1, Math.max(0.3, W / 866)); }
+  function faceOfV2(n, wpx, prevFi, g) {
+    var w = wpx * (n.f || 1), F = K.FACE; g = g || 1;
+    function idx(w) { return w < F.dot ? 0 : w < F.token ? 1 : w < F.label ? 2 : w < F.glance * g ? 3 : w < F.opening * g ? 4 : 5; }
     var i = idx(w);
     if (typeof prevFi === 'number' && prevFi > i && prevFi >= 0) { if (idx(w * K.HYST) >= prevFi) i = prevFi; }
-    return { fi: i, face: FACES[i], open: i >= 4 ? smoothstep(K.OPEN_FADE[0], K.OPEN_FADE[1], w) : 0 };
+    return { fi: i, face: FACES[i], open: i >= 4 ? smoothstep(K.OPEN_FADE[0] * g, K.OPEN_FADE[1] * g, w) : 0 };
   }
   function cullV2(layout, view, W, H, centreY, opts) {
     var out = [], q = [layout.root], budget = (opts && opts.max) || K.MAX_DRAWN, big = 6 * Math.max(W, H) / layout.W;
-    var c = camOf(view, W, centreY), Z = view.z, top = (opts && opts.top) || 0, claimed = {};
+    var c = camOf(view, W, centreY), Z = view.z, top = (opts && opts.top) || 0, claimed = {}, g = gOf(W);
     for (var qi = 0; qi < q.length && out.length < budget; qi++) {
       var n = q[qi], s = n.S * Z, wpx = layout.W * s;
       var x = (n.ox - c.cx) * Z + W / 2, y = (n.oy - c.cy) * Z + centreY;
       if (wpx * (n.f || 1) < 8) continue;
-      var f = faceOfV2(n, wpx, n.fi), opened = f.fi >= 4;
+      var f = faceOfV2(n, wpx, n.fi, g), opened = f.fi >= 4;
+      if (!n.parent) { f = { fi: 5, face: 'scene', open: 1 }; opened = true; }
       var hpx = (opened || !n.parent ? n.H : n.cardH) * s;
       // A part as big as the window is a scene, and its frame (1600 x 1000) is taller than its card, so it would lie over its
       // neighbours: only the one under the centre of the view opens, and the others give way.
       if (opened && n.parent) {
         var cxs = W / 2, cys = centreY;
         if (!(cxs >= x && cxs <= x + wpx && cys >= y && cys <= y + hpx) || claimed[n.parent.id] && claimed[n.parent.id] !== n.id) {
-          if (wpx * (n.f || 1) >= K.FACE.opening * 0.55) { n.fi = 3; n.face = 'glance'; continue; }
+          if (wpx * (n.f || 1) >= K.FACE.opening * g * 0.55) { n.fi = 3; n.face = 'glance'; continue; }
           f = { fi: 3, face: 'glance', open: 0 }; opened = false; hpx = n.cardH * s;
         } else claimed[n.parent.id] = n.id;
       }
@@ -271,7 +274,7 @@ var DepthMath = (function () {
       var face = s <= big;
       n.fi = f.fi; n.face = f.face; n.tier = f.fi;
       out.push({ n: n, s: s, x: x, y: y, wpx: wpx, tier: f.fi, face: face, fa: f.face, open: f.open, opened: opened, anim: false,
-        fade: opened ? 1 - smoothstep(1.5 * W, 2.5 * W, wpx) : 1 });
+        fade: opened ? 1 - smoothstep(3 * W, 4.6 * W, wpx) : 1 });
       if (opened || !face) for (var i = 0; i < n.children.length; i++) q.push(n.children[i]);
     }
     // Only the frames nearest the centre animate their dots, and no more than MAX_ANIM paths in all.
@@ -445,10 +448,13 @@ var DepthMath = (function () {
     if (mode === 'start' && one) z = Math.max(zf, 1.1 * openS / S);
     if (mode === 'fit' || !one || (n === layout.root && mode !== 'start')) z = zf;
     // Format 2: a frame fits itself; a leaf whose plate is small (a ref, a figure or a quote) is shown at half the window's width, its scene round it.
-    if (layout.v2 && one && smallPlate(n)) z = Math.min(zf, vp.W * 0.5 / (layout.W * n.S));
+    if (layout.v2 && one && smallPlate(n) && vp.W >= 700) z = Math.min(zf, vp.W * 0.5 / (layout.W * n.S));
     // An axis that fits the window is centred, even when it leaves less than the padding; one that does not is anchored
     // at its start, a padding in.
-    var vx = bw * z > vp.W ? vp.pad - x0 * z : vp.W / 2 - (x0 + bw / 2) * z;
+    // Format 2 on a phone: a leaf is read at 1.5 windows wide (its type is then 12 px or more), centred.
+    var phoneLeaf = layout.v2 && one && n.leaf && n !== layout.root && vp.W < 700;
+    if (phoneLeaf) z = 1.5 * vp.W / (layout.W * n.S);
+    var vx = bw * z > vp.W && !phoneLeaf ? vp.pad - x0 * z : vp.W / 2 - (x0 + bw / 2) * z;
     var vy = bh * z > vp.H - vp.top ? vp.top + vp.pad - y0 * z : vp.top + (vp.H - vp.top) / 2 - (y0 + bh / 2) * z;
     return { x: vx, y: vy, z: z };
   }
@@ -469,13 +475,14 @@ var DepthMath = (function () {
       var s = n.S * view.z;
       if (layout.v2) {
         // a node is read once it has opened into its own scene; its box is the card until then
-        if (layout.W * s * (n.f || 1) < K.FACE.glance * 0.9 && n !== layout.root) break;
-        var hh = n.parent && layout.W * s * (n.f || 1) < K.FACE.glance ? n.cardH : n.H;
+        var gg = gOf(W);
+        if (layout.W * s * (n.f || 1) < K.FACE.glance * gg * 0.9 && n !== layout.root) break;
+        var hh = n.parent && layout.W * s * (n.f || 1) < K.FACE.glance * gg ? n.cardH : n.H;
         if (c.cx < n.ox || c.cx > n.ox + layout.W * n.S || c.cy < n.oy || c.cy > n.oy + hh * n.S) break;
         best = n;
         var nx = null;
         for (var j = 0; j < n.children.length; j++) {
-          var cj = n.children[j], cw = layout.W * cj.S, chh = cw * view.z * (cj.f || 1) >= K.FACE.glance * 0.9 ? cj.H : cj.cardH;
+          var cj = n.children[j], cw = layout.W * cj.S, chh = cw * view.z * (cj.f || 1) >= K.FACE.glance * gg * 0.9 ? cj.H : cj.cardH;
           if (c.cx >= cj.ox && c.cx <= cj.ox + cw && c.cy >= cj.oy && c.cy <= cj.oy + chh * cj.S) { nx = cj; break; }
         }
         n = nx;
@@ -495,7 +502,7 @@ var DepthMath = (function () {
   }
 
   var api = { K: K, wrapLines: wrapLines, textH: textH, blockSize: blockSize, bodySize: bodySize, layoutOutline: layoutOutline,
-    smoothstep: smoothstep, faceOfV2: faceOfV2, smallPlate: smallPlate, flight: flight, camOf: camOf, viewOfCam: viewOfCam, toScreen: toScreen, toAbs: toAbs, cull: cull, faceOf: faceOf, cardOf: cardOf, frameWidth: frameWidth, viewFor: viewFor, range: range, readingAt: readingAt };
+    smoothstep: smoothstep, faceOfV2: faceOfV2, smallPlate: smallPlate, gOf: gOf, flight: flight, camOf: camOf, viewOfCam: viewOfCam, toScreen: toScreen, toAbs: toAbs, cull: cull, faceOf: faceOf, cardOf: cardOf, frameWidth: frameWidth, viewFor: viewFor, range: range, readingAt: readingAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();

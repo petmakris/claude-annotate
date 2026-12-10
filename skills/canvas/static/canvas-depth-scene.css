@@ -20,7 +20,7 @@
 
 /* ── The card ── */
 .v2-card { position: absolute; left: 0; top: 0; width: 1600px; height: calc(var(--ch) * 1px); font-size: calc(var(--u) * 1px); line-height: 1.15;
-  background: var(--panel); border-radius: 6em; color: var(--text); opacity: calc(1 - var(--open, 0));
+  background: var(--panel); border-radius: 6em; color: var(--text); opacity: max(0, calc(1 - var(--open, 0) * 2));
   box-shadow: 0 .4em 1em color-mix(in srgb, #0f1d30 var(--sh-a), transparent), 0 3em 6.5em color-mix(in srgb, #0f1d30 calc(var(--sh-a) * .9), transparent);
   overflow: hidden; transition: opacity .18s linear; }
 .dn.v2.isroot .v2-card { display: none; }
@@ -104,14 +104,14 @@
 .dn.v2[data-face="dot"].medallion .v2-card, .dn.v2[data-face="dot"].step .v2-card { background: transparent; }
 .dn.v2[data-face="dot"].medallion .v2-card .disc, .dn.v2[data-face="dot"].step .v2-card .disc { visibility: visible; background: var(--st); box-shadow: none; }
 .dn.v2[data-face="dot"].medallion .v2-card .disc *, .dn.v2[data-face="dot"].step .v2-card .disc * { visibility: hidden; }
-.dn.v2[data-face="token"] .v2-card .tx, .dn.v2[data-face="token"] .v2-card .peek, .dn.v2[data-face="token"] .v2-card .peekgrid, .dn.v2[data-face="token"] .v2-card .badge, .dn.v2[data-face="token"] .v2-card .alias { visibility: hidden; }
+.dn.v2[data-face="token"] .v2-card .tx, .dn.v2[data-face="token"] .v2-card .peek, .dn.v2[data-face="token"] .v2-card .badge, .dn.v2[data-face="token"] .v2-card .alias { visibility: hidden; }
 .dn.v2[data-face="token"].card .v2-card .disc, .dn.v2[data-face="token"].card-compact .v2-card .disc { left: calc(800px - var(--ch) * .38px); top: calc(var(--ch) * .12px); width: calc(var(--ch) * .76px); height: calc(var(--ch) * .76px); }
 .dn.v2[data-face="token"].hero .v2-card .disc { display: none; }
 .dn.v2[data-face="label"] .v2-card .dn-pill, .dn.v2[data-face="label"] .v2-card .dn-line, .dn.v2[data-face="label"] .v2-card .peek, .dn.v2[data-face="label"] .v2-card .badge { visibility: hidden; }
 .dn.v2[data-face="label"].hero .v2-card .dn-pill { display: none; }
 
 /* ── the frame: its scene or its plate ── */
-.v2-frame { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; border-radius: 28px; opacity: var(--open, 0); overflow: hidden;
+.v2-frame { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; border-radius: 28px; opacity: min(1, calc(var(--open, 0) * 2)); overflow: hidden;
   background: color-mix(in srgb, var(--panel) 55%, transparent); border: 1.5px solid var(--edge); box-shadow: 0 8px 22px color-mix(in srgb, #0f1d30 var(--sh-a), transparent);
   -webkit-backdrop-filter: blur(.5px); }
 .dn.v2.isroot .v2-frame { background: color-mix(in srgb, var(--panel) 40%, transparent); }
@@ -203,23 +203,24 @@
 
 /* ── the plate: the proof, at reading size (1 su = 1 px at fit of the leaf) ── */
 .v2-plate { position: absolute; left: 60px; right: 60px; top: 170px; bottom: 60px; display: flex; flex-direction: column; justify-content: center; gap: 28px; align-items: center; overflow: hidden; }
-.v2-plate .blk { width: 100%; max-width: 1180px; }
-.v2-plate .b-text, .v2-plate .b-bul { font-size: 34px; line-height: 1.4; max-width: 1180px; }
-.v2-plate .b-fig { text-align: center; }
+.v2-plate .blk { width: 100%; max-width: 1000px; }
+.v2-plate .b-text, .v2-plate .b-bul { font-size: 36px; line-height: 1.4; max-width: 1000px; }
+.v2-plate .b-fig { text-align: center; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; }
+.v2-plate .b-fig-l { flex-basis: 100%; }
 .v2-plate .b-fig-v { font-size: 150px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
 .v2-plate .b-fig-v.words { font-size: 80px; }
-.v2-plate .b-fig-u { font-size: 48px; margin-left: 16px; color: var(--n-muted); }
-.v2-plate .b-fig-l { font-size: 34px; margin: 18px 0 0; color: var(--n-muted); }
+.v2-plate .b-fig-u { font-size: 56px; margin-left: 16px; color: var(--n-muted); }
+.v2-plate .b-fig-l { font-size: 36px; margin: 18px 0 0; color: var(--n-muted); }
 .v2-plate .b-quote { margin: 0; font-size: 40px; line-height: 1.35; }
-.v2-plate .b-quote footer { font-size: 26px; margin-top: 18px; color: var(--n-muted); display: flex; gap: 18px; }
-.v2-plate .b-src { font-size: 24px; color: var(--n-muted); margin-top: 10px; text-align: center; }
-.v2-plate .b-src span { text-transform: uppercase; letter-spacing: .08em; font-size: 20px; margin-right: 8px; }
-.v2-plate .b-table { font-size: 28px; width: 100%; border-collapse: collapse; }
-.v2-plate .b-table th { text-align: left; padding: 10px 18px; font-size: 22px; text-transform: uppercase; letter-spacing: .08em; color: var(--n-muted); border-bottom: 2px solid var(--edge); }
+.v2-plate .b-quote footer { font-size: 32px; margin-top: 18px; color: var(--n-muted); display: flex; gap: 18px; }
+.v2-plate .b-src { font-size: 32px; color: var(--n-muted); margin-top: 10px; text-align: center; }
+.v2-plate .b-src span { text-transform: uppercase; letter-spacing: .08em; font-size: 28px; margin-right: 8px; }
+.v2-plate .b-table { font-size: 34px; width: 100%; border-collapse: collapse; }
+.v2-plate .b-table th { text-align: left; padding: 10px 18px; font-size: 32px; text-transform: uppercase; letter-spacing: .08em; color: var(--n-muted); border-bottom: 2px solid var(--edge); }
 .v2-plate .b-table td { padding: 12px 18px; border-bottom: 1px solid var(--n-hair); height: 36px; }
 .v2-plate .b-ref { background: var(--panel); border-radius: 14px; padding: 28px 34px; box-shadow: 0 4px 14px color-mix(in srgb, #0f1d30 var(--sh-a), transparent); }
-.v2-plate .ref-path { font-family: var(--n-mono); font-size: 26px; color: var(--accent); }
-.v2-plate .ref-quote { font-family: var(--n-mono); font-size: 32px; line-height: 1.5; margin: 18px 0 0; white-space: pre-wrap; word-break: break-word; }
+.v2-plate .ref-path { font-family: var(--n-mono); font-size: 32px; color: var(--accent); }
+.v2-plate .ref-quote { font-family: var(--n-mono); font-size: 34px; line-height: 1.5; margin: 18px 0 0; white-space: pre-wrap; word-break: break-word; }
 .v2-plate .b-code { max-width: 1480px; font-size: 22px; }
 .v2-plate .blk:has(.b-code) { max-width: 1480px; }
 .v2-plate .b-tree { list-style: none; margin: 0; padding: 20px 28px; background: var(--panel); border-radius: 14px; font-family: var(--n-mono); font-size: 26px; line-height: 1.7; }
