@@ -255,7 +255,7 @@ var DepthMath = (function () {
   }
   function cullV2(layout, view, W, H, centreY, opts) {
     var out = [], q = [layout.root], budget = (opts && opts.max) || K.MAX_DRAWN, big = 6 * Math.max(W, H) / layout.W;
-    var c = camOf(view, W, centreY), Z = view.z, top = (opts && opts.top) || 0, claimed = {}, g = gOf(W);
+    var c = camOf(view, W, centreY), Z = view.z, top = (opts && opts.top) || 0, claimed = {}, g = gOf(W), waiting = [];
     for (var qi = 0; qi < q.length && out.length < budget; qi++) {
       var n = q[qi], s = n.S * Z, wpx = layout.W * s;
       var x = (n.ox - c.cx) * Z + W / 2, y = (n.oy - c.cy) * Z + centreY;
@@ -268,7 +268,9 @@ var DepthMath = (function () {
       if (opened && n.parent) {
         var cxs = W / 2, cys = centreY;
         if (!(cxs >= x && cxs <= x + wpx && cys >= y && cys <= y + hpx) || claimed[n.parent.id] && claimed[n.parent.id] !== n.id) {
-          if (wpx * (n.f || 1) >= K.FACE.opening * g * 0.55) { n.fi = 3; n.face = 'glance'; continue; }
+          // A big part beside the open one would crowd its frame, so it waits; when no part of its scene is open (the view is
+          // between two of them, as in the middle of a flight) it is drawn after all, as its card, so the view is never empty.
+          if (wpx * (n.f || 1) >= K.FACE.opening * g * 0.55) { n.fi = 3; n.face = 'glance'; waiting.push({ n: n, s: s, x: x, y: y, wpx: wpx }); continue; }
           f = { fi: 3, face: 'glance', open: 0 }; opened = false; hpx = n.cardH * s;
         } else claimed[n.parent.id] = n.id;
       }
@@ -279,6 +281,15 @@ var DepthMath = (function () {
         fade: opened ? 1 - smoothstep(2.2 * W, 3.4 * W, wpx) : 1 });
       if (opened || !face) for (var i = 0; i < n.children.length; i++) q.push(n.children[i]);
     }
+    waiting.forEach(function (w) {
+      if (claimed[w.n.parent.id] || out.length >= budget) return;
+      var hp = w.n.cardH * w.s;
+      if (w.x > W || w.y > H || w.x + w.wpx < 0 || w.y + hp < top) return;
+      w.n.tier = 3;
+      out.push({ n: w.n, s: w.s, x: w.x, y: w.y, wpx: w.wpx, tier: 3, face: true, fa: 'glance', open: 0, opened: false, anim: false, fade: 1 });
+    });
+    // A scene gives up its furniture only to a part that has opened inside it; with none open it keeps its ribbons and headers.
+    out.forEach(function (it) { if (it.opened && !claimed[it.n.id]) it.fade = 1; });
     // Only the frames nearest the centre animate their dots, and no more than MAX_ANIM paths in all.
     var cand = out.filter(function (it) { return it.opened && it.n.nlinks; });
     cand.sort(function (a, b) {
