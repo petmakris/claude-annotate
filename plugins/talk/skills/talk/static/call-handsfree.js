@@ -22,7 +22,10 @@ async function hfOn() {
   endMode = "send"; talkMode = "live"; autoplay = true; focusOnly = false;
   paintFocusOnly(); checkFocus();
   const ok = await startLive();
-  if (hf !== h) return;   // switched off while the microphone was being asked for
+  if (hf !== h) {   // switched off while the microphone was being asked for: the one that opened for it closes
+    if (ok && !hf && !h.liveWas) stopLive();
+    return;
+  }
   if (!ok) {
     const why = trouble ? trouble.text : "";
     hfEnd();
@@ -38,7 +41,7 @@ function hfEnd(why = "") {
   hf = null;
   endMode = h.was.endMode; talkMode = h.was.talkMode; autoplay = h.was.autoplay; focusOnly = h.was.focusOnly;
   hfRelease(h);
-  clearTimeout(leaveTimer); leaveTimer = 0;
+  leaveStop();   // and the button is not left filled for the next time
   if (live && !(h.liveWas && talkMode === "live")) stopLive();   // a microphone hands-free opened closes with it; one that was already open stays
   paintFocusOnly(); checkFocus();
   if (why) noteSend(t("hf.ended", {why}), "warn"); else announce(t("hf.announce.off"));
@@ -55,9 +58,13 @@ async function hfLockOn() {
   if (!navigator.wakeLock || !navigator.wakeLock.request) { h.lockWhy = "unsupported"; paintHf(); return; }
   try {
     const sentinel = await navigator.wakeLock.request("screen");
-    if (hf !== h) { sentinel.release().catch(() => {}); return; }
+    if (hf !== h || h.lock) { sentinel.release().catch(() => {}); return; }
     h.lock = sentinel; h.lockWhy = "";
-    sentinel.addEventListener("release", () => { if (h.lock === sentinel) { h.lock = null; paintHf(); } });
+    sentinel.addEventListener("release", () => { if (h.lock !== sentinel) return;
+      h.lock = null;
+      if (document.visibilityState === "visible") h.lockWhy = "released";   // the system took it back (a low battery): the cover stops saying the screen stays on
+      paintHf();
+    });
   } catch (err) { h.lockWhy = (err && err.name) || "refused"; }
   paintHf();
 }
