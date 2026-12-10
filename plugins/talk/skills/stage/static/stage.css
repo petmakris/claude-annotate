@@ -176,6 +176,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .vmeta b.plus{font-weight:600;color:var(--good)}
 .vmeta b.minus{font-weight:600;color:var(--bad)}
 
+/* A text board: the words as written, wrapped at the board's width, in the reading face (a refined prompt) */
+.prose{align-self:stretch;width:100%;max-width:68ch;margin-inline:auto;box-sizing:border-box;padding:14px 16px;border:1px solid var(--line);border-radius:12px;
+  background:var(--panel);color:var(--ink);font:15px/1.55 var(--sans);white-space:pre-wrap;overflow-wrap:anywhere}
+.pbody>.prose{margin-inline:auto}
+
 /* Key points: one card per answer, oldest first and numbered in order; the one just said keeps the amber bar */
 .points{align-self:stretch;width:100%;display:flex;flex-direction:column;gap:12px;max-width:64ch;font:15px/1.5 var(--sans)}
 .kgroup{display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 8px 8px}

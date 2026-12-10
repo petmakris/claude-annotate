@@ -95,6 +95,7 @@ const ICON_PATHS = {
   table: '<rect x="1.5" y="2.5" width="13" height="11" rx="1.6"/><path d="M1.5 6.5h13M6 6.5v7"/>',
   page: '<path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3M5.5 8.5h5M5.5 11h5"/>',
   change: '<path d="M4.5 2v6M1.5 5h6M8.5 12.5h6"/>',
+  text: '<path d="M2.5 4h11M2.5 8h11M2.5 12h7"/>',
   points: '<path d="M6 4h8M6 8h8M6 12h8"/><circle cx="2.6" cy="4" r=".9"/><circle cx="2.6" cy="8" r=".9"/><circle cx="2.6" cy="12" r=".9"/>',
   screen: '<rect x="1.5" y="2" width="13" height="9" rx="1.4"/><path d="M6 14h4M8 11v3"/><rect x="4" y="4.5" width="4" height="3" rx=".6"/>',
   depth: '<rect x="1.5" y="1.5" width="13" height="13" rx="1.8"/><rect x="4" y="4" width="8" height="8" rx="1.2"/><rect x="6.2" y="6.2" width="3.6" height="3.6" rx=".7"/>',
@@ -183,6 +184,7 @@ function metaText(src) {
   if (src.format === "table") return wdn("meta.table", tableRows(src.body));
   if (src.format === "change") return `Change · ${src.path} · +${src.added} −${src.removed}` + (src.rev ? ` · since ${src.rev}` : "");
   if (src.format === "points") return wdn("meta.points", src.items.length);
+  if (src.format === "text") return wdn("meta.text", String(src.body || "").split(/\s+/).filter(Boolean).length);
   if (src.format === "diagram") return "Mermaid source";
   if (src.format === "scene") return "Scene · " + wdn("meta.parts", (src.parts || []).length);
   if (src.format === "visual") {
@@ -265,7 +267,7 @@ function header(v) {
     a.className = "btn sm open"; a.target = "_blank"; a.rel = "noopener"; a.textContent = wd("open");
     a.href = frameUrl(src, v.body.rev);
     btns.append(a);
-  } else if (["code", "table", "diagram", "change", "points", "visual"].includes(src.format)) {
+  } else if (["code", "table", "diagram", "change", "points", "visual", "text"].includes(src.format)) {
     const text = () => src.format === "code" ? src.lines.join("\n") : src.format === "change" ? unifiedText(src)
       : src.format === "points" ? src.items.map((it) => `${it.n}. ${it.text}`).join("\n")
       : src.format === "visual" ? JSON.stringify(src.spec, null, 2) : src.body;
@@ -801,6 +803,11 @@ function renderInline(v, seq) {
       if (!current()) return;
       if (window.hljs) paintChange(v, box, src); else note(box, wd("note.highlight"), retryLibs);
     });
+  } else if (src.format === "text") {
+    // Plain words, laid out as written: a refined prompt or any text to read and copy. Never HTML, never markdown.
+    box.className = "prose";
+    box.tabIndex = 0;
+    box.textContent = String(src.body || "");
   } else if (src.format === "points") {
     box.className = "points";
     paintPoints(v, box, src);
