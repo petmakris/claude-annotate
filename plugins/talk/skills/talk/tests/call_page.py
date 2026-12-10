@@ -76,8 +76,9 @@ const respond = (body) => ({ ok: true, status: 200, json: async () => JSON.parse
 const sentTo = [];  // what the page sent the server besides its polls: [path, body]
 const claims = [];  // what the page asked of /api/player: {page, take}
 const polls = {n: 0};
+const polled = [];  // the address of each poll of /api/state, query included
 globalThis.fetch = async (path, opts = {}) => {
-  if (String(path).startsWith("/api/state")) polls.n++;
+  if (String(path).startsWith("/api/state")) { polls.n++; polled.push(String(path)); }
   if (String(path) === "/api/player") claims.push(JSON.parse(opts.body));
   else if (!String(path).startsWith("/api/state")) sentTo.push([String(path), opts.body ? JSON.parse(opts.body) : null]);
   if (String(path) === "/api/player" && globalThis.playerReply) return respond(globalThis.playerReply(JSON.parse(opts.body)));

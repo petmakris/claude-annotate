@@ -11,8 +11,13 @@
 
 - Every call keeps `notes/<call id>/` under the talk data folder (`TALK_DATA_DIR`, else `$XDG_DATA_HOME/talk`, else `~/.local/share/talk`): `note.json` (kind, title, first words, times, state, the Claude session and folder that answer it), `state.json` (the call's record, with no token), `transcript.md`, `prompt.txt` once there is a prompt, and `audio/`.
 - Closing or ending a call never removes the folder. `GET /api/notes` lists the notes by scanning the `note.json` files; `GET /api/notes/<id>` reads one; `/notes` is the page, `/n/<id>` a past note read-only.
-- A page opened at `/` has no call: the first microphone press, typed Send or Hands-free switch makes one (`POST /api/start`) with no Claude session behind it and no stage. The new note takes the floor (the answer carries `floor_n`), so another call's hold never stops the recording the press begins. The words in its message field are saved with the note (`POST /api/field`), so words never sent are not lost.
+- A page opened at `/` has no call: the first microphone press, typed Send or Hands-free switch makes one (`POST /api/start`, with the page's id and whether a stage fits on it: `page`, `stage`) with no Claude session behind it and no stage. The new note takes the floor (the answer carries `floor_n`), so another call's hold never stops the recording the press begins. The words in its message field are saved with the note (`POST /api/field`), so words never sent are not lost.
 - `TALK_ATTACH_COMMAND` is the line a note's menu and the page's attach line give to continue its Claude session in a terminal, with `{id}` and `{folder}` filled in (default `cd {folder} && claude --resume {id}`). `TALK_OTHER_NOTES_URL` is the link to the other computer's Notes.
+
+## Whether a stage is in front of the user
+
+- Each page of a call says whether a stage fits on it: `?stage=1|0` on its `/api/state?page=<id>` poll, and `page` and `stage` in `POST /api/start`. `Call.page_stage` keeps the last report of each page; `Call.stage_now()` is `available` while any page that polled in the last `STAGE_REPORT_TTL_S` can show one, `none` when every such page cannot, and the last answer when none reports. `POST /api/player {page, release: true}` ends a page's report at once.
+- `view.stage` carries it; `GET /api/stage` (the call's token) answers `{stage}` for `stage.py`. A turn handed to a doorbell carries `stage`, `stage_note` and `stage_changed` (`stage_fields` in `build_app`); the Claude run for a note gets `voice_only` and `stage_back` in `talk_answerer.plan`. `Call.answer` takes the boards and their tags out of a reply while it is `none` (`without_boards`) and adds one `board:` line (`BOARD_DROPPED_TEXT`), `put_on_stage` and `answer_prompt` do nothing for a board then, and `answer_boards` says it and shows none. The page's half is in `call-page.md`, "No stage on a phone".
 
 ## Claude answers a note no session owns
 

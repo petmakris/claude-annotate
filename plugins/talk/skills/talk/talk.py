@@ -485,6 +485,13 @@ def _split_humps(token: str) -> str:
 NO_SENTENCE = ("a board needs a sentence: this reply held only boards or key points and nothing to say, so it was "
                "not taken as the answer; send it again with the sentence that introduces each board")
 LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+# Whether a stage is in front of the user: a page that can show one (a wide view) reports "available", a phone-width page "none".
+# With none the call is voice-only: the session is told with every turn, and a board it puts on the stage is dropped and said so.
+STAGE_AVAILABLE, STAGE_NONE = "available", "none"
+STAGE_REPORT_TTL_S = PLAYER_TTL_S  # a page's report counts this long after its last poll (a backgrounded tab polls about once a minute)
+BOARD_DROPPED_TEXT = ("no stage is in front of the user: the call is voice-only, so {what} not shown and nothing on the stage "
+                      "interrupted the voice. Say it in a sentence, and offer to show it when they are at a screen.")
+_SHOW_BLOCK = re.compile(r"\[\[\s*show\b(?:(?!\[\[\s*/\s*show\s*\]\]).)*\[\[\s*/\s*show\s*\]\]", re.IGNORECASE | re.DOTALL)
 CANCELLED_TEXT = ("cancelled: the user took this turn back after you collected it, so nothing was shown or said. "
                   "Stop working on it; if nothing newer is waiting, re-arm the doorbell.")
 SUPERSEDED_STATUS_TEXT = ("superseded: the user replaced this question with a correction (the turn that carries "
@@ -2381,6 +2388,12 @@ class Call:
         self.persona_name = ""              # its name as its card gave it, kept so a past note says who answered
         self.asker = ""                     # who talks in this note, as a persona is told: the proxy's proven login, else this machine's user
         self.wake = lambda: None    # a server sets it: a turn was offered
+        # What each open page of this call can show: page id -> (a stage fits, when it last said so). The call has a stage in
+        # front of the user while one page that is open can show it (stage_now); with every report gone it keeps its last answer.
+        self.page_stage: dict[str, tuple[bool, float]] = {}
+        self.stage_last = STAGE_AVAILABLE
+        self.stage_told = STAGE_AVAILABLE     # what the session was last told, so a change is said once
+        self.answerer_told = STAGE_AVAILABLE  # the same for the Claude that Talk runs for this note
 
     # -- carried over to the next server ------------------------------------
 
@@ -3259,12 +3272,20 @@ class Call:
         tag, never read aloud and no board of it goes on the stage, so it cannot speak over the newer answer."""
         if superseded:
             return await self.answer_unspoken(text, superseded)
+        dropped, tags, voice_only = 0, 0, self.stage_now() == STAGE_NONE
+        if voice_only:
+            text, dropped, tags = self.without_boards(text)
         # Off the loop: a change tag reads git, and the page's polls and audio must not wait for it.
         # One reply at a time, from its split to its entry: two replies at once would interleave their
         # boards and take the same answer number.
         async with self.answer_lock:
             boards, keys = len(self.board.items), len(self.keys)
             shown = await asyncio.get_running_loop().run_in_executor(self.reply_pool, self.split_reply_safely, text)
+            if voice_only:
+                dropped += len(self.board.items) - boards   # a table written with no tag is a board too
+            if dropped or tags:
+                self.board.problem(BOARD_DROPPED_TEXT.format(
+                    what="the board tags were" if not dropped else "the board was" if dropped == 1 else f"the {dropped} boards were"))
             if not shown:
                 if len(self.board.items) > boards or len(self.keys) > keys:
                     self.board.problem(NO_SENTENCE)
@@ -3301,6 +3322,9 @@ class Call:
         number, turn or speech is used, and any words, points or verbs in `text` are dropped with a board: line.
         A board of the same title that was refused before simply was never listed, so the new one takes its place.
         Returns (shown boards, error): the error is set, and nothing listed, when no board was shown."""
+        if self.stage_now() == STAGE_NONE:
+            self.board.problem(BOARD_DROPPED_TEXT.format(what="the boards were"))
+            return 0, ""
         async with self.answer_lock:
             answers = [e for e in self.entries if e["who"] == "claude"]
             if not 1 <= number <= len(answers):
@@ -3406,7 +3430,7 @@ class Call:
 
     def put_on_stage(self, item: dict) -> None:
         """Put a board item on the stage, on the stage thread. A failure is a board problem."""
-        if not self.stage_cwd:
+        if not self.stage_cwd or self.stage_now() == STAGE_NONE:
             return
         name, source, title = stage_view(item)
         cwd, slug, owner = self.stage_cwd, self.stage_sid or self.stage_slug, self.stage_owner()
@@ -3457,7 +3481,7 @@ class Call:
             self.answer_no = count + 1
         self.refining = False
         self.set_prompt(prompt)
-        if await self.ensure_stage():
+        if self.stage_now() != STAGE_NONE and await self.ensure_stage():   # voice-only: the prompt stays in the conversation, no board
             item = {"kind": "text", "title": "Refined prompt", "body": prompt}
             self.reply_items = []
             self.board.add(item)
@@ -3573,8 +3597,58 @@ class Call:
             self.player, self.player_at = page, time.time()
         return self.player_now()
 
+    def report_stage(self, page: str, fits: bool) -> None:
+        """A page of this call says whether a stage fits on it now (its width), with every poll and when it opens."""
+        page = str(page)[:64]
+        if not page:
+            return
+        self.page_stage[page] = (bool(fits), time.time())
+        self.stage_now()
+
+    def drop_stage_report(self, page: str) -> None:
+        """A page is closing: what it said no longer counts."""
+        if self.page_stage.pop(str(page)[:64], None) is not None:
+            self.stage_now()
+
+    def stage_now(self) -> str:
+        """STAGE_AVAILABLE while at least one open page can show a stage, STAGE_NONE when every open page cannot. With no page
+        reporting (none yet, or all gone) the last answer stands, and a call nobody has reported on has a stage."""
+        now = time.time()
+        for page, (_, at) in list(self.page_stage.items()):
+            if now - at > STAGE_REPORT_TTL_S:
+                del self.page_stage[page]
+        if self.page_stage:
+            state = STAGE_AVAILABLE if any(fits for fits, _ in self.page_stage.values()) else STAGE_NONE
+            if state != self.stage_last:
+                self.stage_last = state
+                self.changed()
+        return self.stage_last
+
+    def tell_stage(self, who: str) -> tuple[str, bool]:
+        """(the state, whether it differs from what the attribute `who` (stage_told, answerer_told) holds); the state is then told."""
+        state, was = self.stage_now(), getattr(self, who)
+        setattr(self, who, state)
+        return state, state != was
+
+    def without_boards(self, text: str) -> tuple[str, int, int]:
+        """A reply for a voice-only call: its boards and the tags that steer them (points, verbs, key points) taken out, its
+        words and its question cards (stops, [[ask]], [[note]]) kept. Returns (the text, boards taken out, other tags taken out)."""
+        text = clean_text(text)
+        boards = len(_SHOW_BLOCK.findall(text))
+        text = _SHOW_BLOCK.sub("", text)
+        tags = 0
+
+        def keep(m):
+            nonlocal tags
+            body = m.group(1).strip()
+            if body.lower().startswith("note:") or parse_stop(body) is not None:
+                return m.group(0)
+            tags += 1
+            return ""
+        return re.sub(r"\[\[([^\[\]]*)\]\]", keep, text), boards, tags
+
     def view(self) -> dict:
-        return {"v": self.version, "entries": self.entries, "working": self.turns.working,
+        return {"v": self.version, "stage": self.stage_now(), "entries": self.entries, "working": self.turns.working,
                 "stalled": self.turns.stalled, "listening": self.turns.listening, "activity": self.activity_view() if self.turns.working else [],
                 "turn": self.turn_view(), "ended": self.ended, "heard_upto": self.heard_upto, "acks": self.acks(),
                 "field": self.field, "stage_url": self.stage_url, "session": self.session_id,
@@ -3703,7 +3777,9 @@ class Server:
         argv = talk_answerer.claude_command()
         if not talk_answerer.command_found(argv):
             return self.not_picked(call, event, f"{argv[0]} was not found: set TALK_CLAUDE_COMMAND to the command that starts Claude")
-        plan = talk_answerer.plan(call.id, call.session_id, words, cwd, refine=refine, message=message, account=account)
+        stage, stage_changed = call.tell_stage("answerer_told")
+        plan = talk_answerer.plan(call.id, call.session_id, words, cwd, refine=refine, message=message, account=account,
+                                  voice_only=stage == STAGE_NONE, stage_back=stage_changed and stage == STAGE_AVAILABLE)
         call.not_picked = None
         call.changed()
         result = await talk_answerer.run(
@@ -4161,6 +4237,8 @@ def build_app(server: Server):
         if isinstance(made, web.Response):
             return made
         call = made
+        if isinstance(body.get("page"), str) and isinstance(body.get("stage"), bool):
+            call.report_stage(body["page"], body["stage"])  # the first turn may come before the page's first poll
         # The person who pressed the microphone is talking here now: this note holds the floor, so the poll of the page that made it
         # never finds another call holding it and stops the recording it has just begun.
         floor_n = server.take_floor(call)
@@ -4346,6 +4424,8 @@ def build_app(server: Server):
         page = request.query.get("page")
         if page and call.player == page:  # the playing page's poll keeps its claim
             call.player_at = call.last_seen
+        if page and request.query.get("stage") in ("0", "1"):  # whether a stage fits on this page, said with every poll
+            call.report_stage(page, request.query["stage"] == "1")
         if call.demo is not None and call.demo_at < 0 and not call.demo_starting:
             # A demo starts once its page is open, so the first answer plays by itself.
             call.demo_starting = True
@@ -4638,6 +4718,8 @@ def build_app(server: Server):
         page = body.get("page")
         if not isinstance(page, str) or not page.strip():
             return web.json_response({"error": "name the page: {page: <id>}"}, status=400)
+        if body.get("release") is True:
+            call.drop_stage_report(page.strip())
         return web.json_response({"player": call.claim_player(page.strip(), take=body.get("take") is True,
                                                               release=body.get("release") is True)})
 
@@ -4662,6 +4744,26 @@ def build_app(server: Server):
             call.closed.set()
         return web.json_response({})
 
+    def stage_fields(call: Call) -> dict:
+        """What every turn tells the session about the stage: `stage` ("available" or "none"), and with "none" (or a change
+        back) `stage_note`, the instruction; `stage_changed` when it differs from what the session was last told."""
+        state, changed = call.tell_stage("stage_told")
+        fields = {"stage": state}
+        if state == STAGE_NONE:
+            fields["stage_note"] = talk_answerer.VOICE_ONLY_NOTE
+        elif changed:
+            fields["stage_note"] = talk_answerer.STAGE_BACK_NOTE
+        if changed:
+            fields["stage_changed"] = True
+        return fields
+
+    async def stage_state(request):
+        """Whether a stage is in front of the user: {stage: "available" | "none"} (stage.py asks before it puts a board up)."""
+        call = call_of(request)
+        if call is None:
+            return refused(request)
+        return web.json_response({"stage": call.stage_now()})
+
     async def next_turn(request):
         call = call_of(request)
         if call is None:
@@ -4680,6 +4782,7 @@ def build_app(server: Server):
         if event["type"] == "turn":
             call.collected()
             server.save_state(call)
+            event = {**event, **stage_fields(call)}
         return web.json_response(event)
 
     async def activity(request):
@@ -4745,7 +4848,8 @@ def build_app(server: Server):
         def refused_reply(problems_from: int):
             """A reply with no sentence is no answer: the turn stays open for the one sent again."""
             new = call.board.problems[problems_from:]
-            error = next((p for p in new if p == NO_SENTENCE), "nothing to say: the reply has no sentence to show or say")
+            error = next((p for p in new if p == NO_SENTENCE or p.startswith(BOARD_DROPPED_TEXT[:30])),
+                         "nothing to say: the reply has no sentence to show or say")
             return web.json_response({"error": error, "board_problems": new}, status=400)
 
         if body.get("say"):
@@ -4924,6 +5028,7 @@ def build_app(server: Server):
         web.post("/api/stop", stop),
         web.post("/api/close", close),
         web.get("/api/turn", next_turn),
+        web.get("/api/stage", stage_state),
         web.post("/api/reply", post_reply),
         web.post("/api/activity", activity),
     ])

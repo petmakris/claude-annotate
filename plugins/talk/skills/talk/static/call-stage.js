@@ -21,29 +21,41 @@ function initStage() {
   $("reloadstage").onclick = loadStage;
   loadStage();
 }
-// A note made from the page has no stage until a board needs one (a refined prompt): the server makes it then and the state
-// carries its address, and this brings it up where the stage area stood empty.
-// On a phone the stage of such a note stays folded away (the panel keeps the whole page) and a button under the refined prompt shows and
-// hides it: the prompt is already whole in the panel with its Copy and Start work, and a board over the top half left the buttons out of view.
+// Whether this page has room for a stage. A phone-width view has none: its panel takes the whole page, the stage is never loaded or laid
+// out, no control offers a board, and the page tells the server (stageRoom, said with every poll and when the width crosses the
+// breakpoint) so the call is voice-only for Claude too. A wide view has the stage beside the panel. The server's address for the
+// call's stage is `stageAddress`; CFG.stageUrl is that address only while this page has room for it, so every rule that reads
+// CFG.stageUrl ("is there a stage here") is false on a phone.
 const phoneWidth = matchMedia("(max-width:760px)");
-let stageFolded = false;
+const stageRoom = () => !phoneWidth.matches;
+let stageAddress = CFG.stageUrl || "";
+let stageStarted = false;
+function paintStageRoom() {
+  const room = stageRoom();
+  $("app").toggleAttribute("data-voice", !room);
+  CFG.stageUrl = room ? stageAddress : "";
+  $("skipboardtext").hidden = !CFG.stageUrl;   // the skip link asks the stage for the board's text: with no stage here there is nothing to read
+  if (!stageAddress || !room) {
+    // no stage to show here: on a wide page the area says why, on a phone it is not drawn at all
+    $("stagewrap").style.display = "none";
+    $("nostage").hidden = !room;
+    $("app").setAttribute("data-nostage", "");
+    if (room && (DICTATE || IDLE || CFG.readonly || CFG.selfAnswered)) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); }
+    $("follow").disabled = true;
+    return;
+  }
+  $("stagewrap").style.display = ""; $("nostage").hidden = true; $("app").removeAttribute("data-nostage");
+  $("follow").disabled = false;
+  if (!stageStarted) { stageStarted = true; stageOrigin = new URL(stageAddress, location.href).origin; initStage(); }
+  else if ($("stage").getAttribute("src")) { $("openstage").href = stageAddress; }
+}
+// A note made from the page has no stage until a board needs one (a refined prompt, on a page with room for it): the server makes it then
+// and the state carries its address, and this brings it up where the stage area stood empty.
 function adoptStage(url) {
-  if (CFG.stageUrl || !url) return;
-  CFG.stageUrl = url; stageOrigin = new URL(url, location.href).origin;
-  $("stagewrap").style.display = "";
-  if (phoneWidth.matches) stageFolded = true; else { $("nostage").hidden = true; $("app").removeAttribute("data-nostage"); }
-  initStage(); $("follow").disabled = false;
+  if (stageAddress || !url) return;
+  stageAddress = url;
+  paintStageRoom();
 }
-function toggleBoard() {
-  stageFolded = !stageFolded;
-  $("nostage").hidden = true; $("app").toggleAttribute("data-nostage", stageFolded);
-  paintAll();
-}
-if (CFG.stageUrl) {
-  initStage();
-  if (phoneWidth.matches && (DICTATE || CFG.selfAnswered)) { stageFolded = true; $("app").setAttribute("data-nostage", ""); }   // a reload keeps the phone's panel whole too
-} else { $("stagewrap").style.display = "none"; $("nostage").hidden = false; $("app").setAttribute("data-nostage", "");   // a phone gives the panel the whole page (call.css)
-  if (DICTATE || IDLE || CFG.readonly || CFG.selfAnswered) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); } }
 
 // ---- talk and stage talk to each other -----------------------------------
 // The protocol, also described at the top of stage.js. Talk to stage, posted to the stage's origin:
@@ -70,7 +82,7 @@ if (CFG.stageUrl) {
 // asked for a view it does not hold: such chips are struck through. Only messages from the embedded stage's own
 // window and origin are read. Until the stage says it is ready, what talk sends waits in a short queue.
 var stageUp = false;
-let stageOrigin = CFG.stageUrl ? new URL(CFG.stageUrl, location.href).origin : null;
+let stageOrigin = null;      // the stage's origin, once this page starts one (paintStageRoom)
 const stageOutbox = [];
 function toStage(msg) {
   if (!stageOrigin || !$("stage")) return;
@@ -111,7 +123,7 @@ window.addEventListener("message", ev => {
   }
   else if (m.type === "stage:shown") {
     const was = frontBoard;
-    frontBoard = String(m.view || ""); paintFront(); paintTransport(); paintStageTitle();
+    frontBoard = String(m.view || ""); paintTransport(); paintStageTitle();
     // the stage moves in a frame the page cannot read: say which board it is on, for a screen reader
     const title = frontBoard && frontBoard !== was ? boardTitle(frontBoard) : "";
     if (title) announce(tr("st.shows", {title}));
@@ -167,8 +179,10 @@ function paintBoardText(m) {
 if ($("skipboardtext")) $("skipboardtext").addEventListener("click", askBoardText);
 let boardAnswer = new Map();   // board -> the number of the answer that showed it
 let frontBoard = "";           // the board in front of the stage
-// A phone gives the stage more height while a board is up.
-function paintFront() { $("app").toggleAttribute("data-board", !!frontBoard); }
+
+// The width crossing the breakpoint (a phone turned, a window resized) is said to the server at once, not at the next poll.
+if (phoneWidth.addEventListener) phoneWidth.addEventListener("change", () => { paintStageRoom(); if (wake) wake(); });
+paintStageRoom();
 
 // ---- following the voice: the stage keeps it, the gear shows it -------------
 let follow = true;

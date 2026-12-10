@@ -113,8 +113,10 @@ async function claimPlayer(take) {
 // Closing or reloading the page that holds the voice gives it up at once, so the next page of the call (the same
 // tab after a reload) never waits for the server's timeout. A request that outlives the page: fetch with keepalive,
 // since sendBeacon cannot carry the token header.
+// Every page of the call says it is leaving: the server stops counting what it said about its width (stage_now), and only the holder's
+// release gives the voice up.
 window.addEventListener("pagehide", () => {
-  if (!claimOk || holder !== PAGE_ID) return;
+  if (!CFG.token) return;
   try { api("/api/player", {method: "POST", keepalive: true, headers: {"Content-Type": "application/json"}, body: JSON.stringify({page: PAGE_ID, release: true})}).catch(() => {}); } catch {}
 });
 function takeVoice() { if (claimOk) { holder = PAGE_ID; tookAt = Date.now(); } claimPlayer(true); }

@@ -300,6 +300,30 @@ def repo_root(start: Path) -> str:
     return str(start.resolve())
 
 
+def voice_only_call(cwd: str, slug: str | None) -> str | None:
+    """The id of the talk call that owns the stage `slug` names, when that call has no stage in front of its user (its page is a
+    phone-width one: the call is voice-only), else None. Asked of the call's own server, found through the call files talk keeps;
+    any trouble in asking is None, so a board is put up as before."""
+    if not slug:
+        return None
+    try:
+        from skills.talk import talk_files  # the same plugin: the one place the call files are read
+
+        sid = ensure_stage(cwd, slug=slug)["sid"]
+        for path in talk_files.calls_dir().glob("*.json"):
+            call = talk_files.read(path) or {}
+            if call.get("stage_sid") != sid or not call.get("port") or not call.get("token"):
+                continue
+            import urllib.request
+            req = urllib.request.Request("http://127.0.0.1:%d/api/stage" % int(call["port"]), headers={"X-Talk-Token": call["token"]})
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                if json.loads(resp.read() or b"{}").get("stage") == "none":
+                    return str(call.get("call") or path.stem)
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="stage.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -320,6 +344,10 @@ def main(argv=None) -> int:
     try:
         if args.slug and args.cmd in ("show", "hide", "link"):
             attach(cwd, args.slug)  # a typo is an error, never a new stage
+        if args.cmd == "show" and voice_only_call(cwd, args.slug):
+            print("stage: no stage is in front of the user: the call is voice-only, so %s was not put up. Say it in a sentence, "
+                  "and offer to show it when they are at a screen." % args.name, file=sys.stderr)
+            return 0
         if args.cmd == "show":
             stdin = sys.stdin.read() if args.source.endswith(":-") else None
             source = model.parse_source(args.source, Path(cwd), stdin)

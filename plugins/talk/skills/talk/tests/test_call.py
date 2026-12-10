@@ -44,7 +44,7 @@ def test_a_recording_becomes_a_turn(tmp_path):
 
     said, turn, languages = run(go())
     assert said["text"] == "show me the queue"
-    assert turn == {"type": "turn", "id": "t1", "said": [{"who": "you", "text": "show me the queue"}]}
+    assert turn == {"type": "turn", "id": "t1", "said": [{"who": "you", "text": "show me the queue"}], "stage": "available"}
     assert languages == ["el"]
 
 

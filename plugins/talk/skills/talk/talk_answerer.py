@@ -37,6 +37,14 @@ RULES = (
     "[[ask: the question | first choice | second choice]] (two to five choices, a few words each); the page says the "
     "question itself, so write nothing before the card and nothing after it. You may use your tools in the working folder when the person asks for work."
 )
+# What every turn tells Claude about the stage (the call page reports whether a stage fits on it, Server.stage_fields): a call with no
+# stage in front of the user is voice-only. A session answering a /talk call gets the same words in its TALK_TURN's `stage_note`.
+VOICE_ONLY_NOTE = (
+    "No stage is in front of the user: they are only listening and speaking, so this call is voice-only. Answer for the ear: "
+    "short, spoken sentences, with no code, tables, lists or \"as you can see\". Put nothing on the stage: no [[show]], [[point]] "
+    "or [[key]] tag. When the content truly needs a picture or code, say so in one sentence and offer to show it when they are at a screen."
+)
+STAGE_BACK_NOTE = "A stage is in front of the user again: boards may be used as before."
 REFINE_RULES = (
     "This turn belongs to a Refine: follow the recipe given in the message. You may only read: you have no tool "
     "that edits, runs or fetches."
@@ -189,16 +197,17 @@ def split_prompt(text: str) -> tuple[str | None, str]:
 # ---- the run ------------------------------------------------------------------------------------------------------
 
 def plan(call_id: str, session: str | None, text: str, cwd: Path, *, refine: bool = False, message: str | None = None,
-         environ=None, account: str | None = None) -> Plan:
+         environ=None, account: str | None = None, voice_only: bool = False, stage_back: bool = False) -> Plan:
     """The command for one turn. `text` is what the person said (it names the session); `message` is what Claude is
     given when that differs (a refine wraps the words in the recipe). A note with no session yet starts one (`--session-id`, `--name`); one that has
-    resumes it. A refine reads only: its tools are cut down to Read, Grep and Glob."""
+    resumes it. A refine reads only: its tools are cut down to Read, Grep and Glob. `voice_only`: no stage is in front of the
+    user, so Claude answers for the ear (VOICE_ONLY_NOTE); `stage_back`: it was voice-only on the last turn and is not now."""
     environ = os.environ if environ is None else environ
     first = not session
     session = session or str(uuid.uuid4())
     argv = claude_command(environ) + ["-p", "--output-format", "stream-json", "--verbose"]
     argv += ["--session-id", session, "--name", session_name(call_id, text)] if first else ["--resume", session]
-    rules = RULES + (" " + REFINE_RULES if refine else "")
+    rules = RULES + (" " + REFINE_RULES if refine else "") + (" " + VOICE_ONLY_NOTE if voice_only else "") + (" " + STAGE_BACK_NOTE if stage_back else "")
     argv += ["--append-system-prompt", rules]
     if refine:
         # `--tools` and `--add-dir` take any number of values: written as one word each, so the prompt is never read as one

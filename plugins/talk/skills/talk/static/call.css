@@ -104,17 +104,13 @@ svg{display:block;flex:none}
 .app[data-tv] .reader:not(.strip) .rtext{font-size:clamp(26px,1.2vw + 14px,40px)}
 .app[data-tv] .reader.strip{--sf:clamp(26px,1.2vw + 14px,40px)}
 .app[data-tv] .frame::before{padding:5px}
-/* a phone: the stage on top, the panel under it */
+/* a phone: no stage. The panel has the whole page; the stage is never laid out (the call page loads none, and paintStageRoom tells the
+   server that no stage fits here, so the call is voice-only for Claude too). The state ring is drawn round the page's edge. */
 @media (max-width:760px){
-  .app{--ph:58%}
-  .app[data-board]{--ph:52%}
-  .app,.app[data-side="left"]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--ph)}
+  .app,.app[data-side="left"]{grid-template-columns:minmax(0,1fr);grid-template-rows:0 minmax(0,1fr)}
+  .frame>.stage{display:none}
+  .frame::before,.frame::after{position:fixed}
   .toast,.app[data-side="left"] .toast{left:50%;max-width:calc(100vw - 40px)}
-  /* No stage (a note made from this page, a past note) and so no board: the stage's share of the screen held only "Nothing on the stage yet",
-     so the panel takes the whole page and the state ring is drawn round the page's edge. A board that comes brings the stage back. */
-  .app[data-nostage],.app[data-nostage][data-side="left"]{grid-template-rows:0 minmax(0,1fr)}
-  .app[data-nostage] .frame::before,.app[data-nostage] .frame::after{position:fixed}
-  .app[data-nostage] .panel{border-top:0}
 }
 @media (prefers-reduced-motion:reduce){
   .app:not([data-state="idle"]) .frame::before,.spin{animation:none!important}

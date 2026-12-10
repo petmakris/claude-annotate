@@ -50,7 +50,7 @@ def test_doorbell_prints_a_turn_and_exits(tmp_path):
     code, out, _ = run(go())
     assert code == 0
     assert out.startswith("TALK_TURN ")
-    assert json.loads(out.split(" ", 1)[1]) == {"id": "d1", "said": [{"who": "you", "text": "hello"}]}
+    assert json.loads(out.split(" ", 1)[1]) == {"id": "d1", "said": [{"who": "you", "text": "hello"}], "stage": "available"}
 
 
 def test_doorbell_prints_non_ascii_speech_intact(tmp_path):

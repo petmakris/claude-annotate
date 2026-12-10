@@ -362,9 +362,10 @@ from pathlib import Path as _Path
 _CSS = (_Path(__file__).resolve().parents[1] / "static" / "call.css").read_text()
 
 
-def test_a_phone_panel_sits_under_the_stage_and_a_sheet_fills_the_panel():
-    # the settings and keys sheets cover the panel (inset:0 inside it); on a phone the panel is 58% of the page, 52% while a board is up
-    assert ".app{--ph:58%}" in _CSS and ".app[data-board]{--ph:52%}" in _CSS
+def test_a_phone_has_no_stage_area_so_the_panel_is_the_whole_page_and_a_sheet_fills_it():
+    # the settings and keys sheets cover the panel (inset:0 inside it); on a phone the stage is never laid out and the panel has every row
+    assert '.app,.app[data-side="left"]{grid-template-columns:minmax(0,1fr);grid-template-rows:0 minmax(0,1fr)}' in _CSS
+    assert ".frame>.stage{display:none}" in _CSS and "--ph" not in _CSS and "data-board]" not in _CSS
     assert ".sheet{inset:0;" in (_Path(__file__).resolve().parents[1] / "static" / "call-panel.css").read_text()
 
 

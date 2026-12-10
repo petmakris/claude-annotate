@@ -13,9 +13,8 @@ It holds `talk.py` (the server and call page), `speech.py` (which engine speaks)
 How it works, in short:
 
 - The user speaks into a browser page, checks the words and presses **Send**, which queues them as a turn.
-- A background "doorbell" command in this session exits with the turn, which wakes this session.
-- This session answers with `talk_client.py reply`.
-- The page reads the answer aloud, lights each word as it is said, and puts boards (code, diagrams, tables) on a stage beside the conversation.
+- A background "doorbell" command in this session exits with the turn, which wakes this session; it answers with `talk_client.py reply`.
+- The page reads the answer aloud, lights each word as it is said, and puts boards (code, diagrams, tables) on a stage beside the conversation. On a phone there is no stage: the call is voice-only (see "Answering a turn").
 - Nothing reaches this session before Send.
 - One talk server on the machine holds the calls of every session, each at its own link. This session answers its own call by its call id.
 
@@ -60,6 +59,7 @@ The topic is one line naming what the call is about, from the argument or the co
 ## 3. Answering a turn
 
 A background task that exits with a line starting `TALK_TURN` is the user speaking.
+- **Voice-only.** `TALK_TURN` carries `stage`: `available` or `none`. With `none` (a phone-width page, or every open page too narrow) no stage is in front of the user: they only listen and speak, and `stage_note` repeats it. Answer for the ear: short spoken sentences, no code, tables, lists or "as you can see", and no board, point or key tag and no `stage.py show` (the board is dropped, `reply` prints a `board:` line saying so, and the call goes on). If the content truly needs a picture or code, say so in one sentence and offer to show it when they are at a screen. A `stage:` line after the turn says it changed; with `available` boards are fine again.
 
 - Its JSON holds the turn `id` and `said`, the lines since the previous turn.
 - `you` lines are what speech recognition heard, so read them charitably. Two turns sent before you collect them arrive together.

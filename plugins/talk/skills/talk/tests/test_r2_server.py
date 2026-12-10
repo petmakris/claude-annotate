@@ -241,7 +241,7 @@ def test_a_duplicated_tab_gets_a_new_id_a_reload_keeps_its_id_and_a_new_tab_gets
 
 
 @needs_node
-def test_a_page_that_holds_the_voice_releases_it_on_pagehide_and_one_that_does_not_sends_nothing(tmp_path):
+def test_every_page_says_it_is_leaving_on_pagehide_and_only_the_holders_release_frees_the_voice(tmp_path):
     html, states = served(tmp_path, ["Said to one tab."])
     holder = CallPage(html, states).js("globalThis.playerReply = (b) => ({player: b.page}); await claimPlayer(false); claims.length = 0; dispatchEvent(new ShimEvent('pagehide'));")
     holder.check("[claims, PAGE_ID]")
@@ -249,7 +249,8 @@ def test_a_page_that_holds_the_voice_releases_it_on_pagehide_and_one_that_does_n
     other.check("claims")
     [[claims, page_id]] = holder.run()
     assert claims == [{"page": page_id, "release": True}]
-    assert other.run() == [[]]
+    [left] = other.run()   # not the holder: it still says it is leaving, which ends what it said about its width (stage_now); the voice stays where it is
+    assert [c["release"] for c in left] == [True]
 
 
 # -- r2-typist-3 and r2-typist-1: the guide ------------------------------------------------------

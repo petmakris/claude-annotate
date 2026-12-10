@@ -32,6 +32,7 @@ function ensureCall() {
   callMaking = (async () => {
     const r = await fetch("/api/start", {method: "POST", headers: {"Content-Type": "application/json", "X-Talk-Page": "1"},
       body: JSON.stringify({language: CFG.language && CFG.language !== "auto" ? CFG.language : language, voice: voice || null,
+                            page: PAGE_ID, stage: stageRoom(),   // this page's width: whether a stage fits (the server tells Claude)
                             ...(pickedPersona ? {persona: pickedPersona} : {})})});
     const b = await r.json().catch(() => ({}));
     if (!r.ok || !b.token) throw new Error(b.error || t("http", {code: r.status}));
@@ -305,8 +306,6 @@ async function pressAsk(ask, label) {
 
 // ---- a refined prompt ----------------------------------------------------------------------------------------------
 // The prompt arrives as an answer that is not spoken: its words bare, with Copy and Start work under them.
-// On a phone the board of a refined prompt is folded away until asked for (call-stage.js adoptStage): "show" or "hide" is the button's word, "" no button.
-function boardOffer() { return CFG.stageUrl && phoneWidth.matches && !CFG.readonly ? (stageFolded ? "show" : "hide") : ""; }
 function buildPromptActs(entry) {
   const row = document.createElement("div"); row.className = "pacts";
   const copy = document.createElement("button"); copy.type = "button"; copy.className = "act"; copy.textContent = t("act.promptcopy");
@@ -314,13 +313,6 @@ function buildPromptActs(entry) {
   const go = document.createElement("button"); go.type = "button"; go.className = "act go"; go.textContent = t("act.startwork");
   go.onclick = () => startWork();
   if (CFG.readonly) { row.append(copy); return row; }   // a past note has no call to start work from; its prompt can still be copied
-  const offer = boardOffer();
-  if (offer) {
-    const board = document.createElement("button"); board.type = "button"; board.className = "act"; board.textContent = t(offer === "show" ? "act.showboard" : "act.hideboard");
-    board.onclick = toggleBoard;
-    row.append(copy, board, go);
-    return row;
-  }
   row.append(copy, go);
   return row;
 }

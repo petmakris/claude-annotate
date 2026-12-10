@@ -23,6 +23,7 @@ stages, rather than making a second stage; `hide` of a name the stage does not h
 the views it has. A code or change board refuses a file with a NUL, a line over 4000 bytes or lines past 200000 bytes
 (exit 2, never the daemon's exit 3), and a sequence ref that names no line is printed on stderr while the step is still shown.
 `show` refuses a view name another writer (a talk call's board, or a hand-made view) already holds.
+On a talk call's stage, when the call is voice-only (its user is on a phone and no stage is in front of them), `show` puts nothing up: it says so on stderr and exits 0. Say it in a sentence and offer to show it at a screen.
 
 `<source>` is one of:
 

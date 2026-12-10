@@ -195,9 +195,9 @@ a.callrow:hover{background:var(--shade)}
 .callsfoot :is(a,button){padding:6px 10px;border-radius:999px;font:500 .82em var(--sans);color:var(--acc);text-decoration:none}
 .callsfoot :is(a,button):hover{background:var(--shade)}
 
-/* a phone: the panel under the stage, a finger's targets */
+/* a phone: the panel is the whole page (call.css), a finger's targets */
 @media (max-width:760px){
-  .panel,.app[data-side="left"] .panel{order:0;border:0;border-top:1px solid var(--line)}
+  .panel,.app[data-side="left"] .panel{order:0;border:0}
   .grip{display:none}
   .phead{min-height:44px;padding-left:14px}
   .convo{padding:4px 14px 12px}

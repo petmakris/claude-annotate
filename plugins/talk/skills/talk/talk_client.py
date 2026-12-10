@@ -230,6 +230,8 @@ def doorbell(call_id: str | None, wait: float) -> int:
         except (ValueError, KeyError, AttributeError, TypeError):
             return emit_lost("the talk server's answer was not a turn (not JSON)")
         emit(kind, event)
+        if event.get("stage_changed") and event.get("stage_note"):  # said again on a line of its own: the stage came or went mid-call
+            print(f"stage: {event['stage']}. {event['stage_note']}", flush=True)
         return 0
 
 

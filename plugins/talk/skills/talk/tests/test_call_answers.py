@@ -5,7 +5,7 @@ import copy
 import json
 
 from call_page import CallPage, needs_node, served
-from test_call_dictate import CLIP, with_cfg
+from test_call_dictate import CLIP, SERVER, with_cfg
 
 pytestmark = needs_node
 
@@ -113,31 +113,57 @@ PHONE = ("const mm0 = globalThis.matchMedia; globalThis.matchMedia = (q) => q ==
 PACTS = "[...document.querySelectorAll('#turns .pacts .act')].map(b => b.textContent)"
 
 
-def test_on_a_phone_the_board_of_a_refined_prompt_stays_folded_and_a_button_shows_it_so_copy_and_start_work_stay_in_reach(tmp_path):
+def test_on_a_phone_a_refined_prompt_has_copy_and_start_work_and_no_board_control_and_the_stage_is_never_loaded(tmp_path):
     prompt = claude(1, "Fix the total.", prompt=True)
     phone = page_with(tmp_path, [YOU, prompt])
     phone.before += PHONE
-    phone.js("await advance(1500);").check("[$('app').hasAttribute('data-nostage'), $('stage').getAttribute('src')]").check(PACTS)
-    phone.js("document.querySelectorAll('#turns .pacts .act')[1].click(); await advance(300);").check("[$('app').hasAttribute('data-nostage')]").check(PACTS)
-    phone.js("document.querySelectorAll('#turns .pacts .act')[1].click(); await advance(300);").check("[$('app').hasAttribute('data-nostage')]").check(PACTS)
-    wide = page_with(tmp_path, [YOU, prompt]).js("await advance(1500);").check("$('app').hasAttribute('data-nostage')").check(PACTS)
-    folded, folded_buttons, shown, shown_buttons, folded_again, again_buttons = phone.run()
-    assert folded == [True, "http://stage.test/s/abc/"] and folded_buttons == ["Copy", "Show board", "Start work"]   # the board is loaded, only not in the way
-    assert shown == [False] and shown_buttons == ["Copy", "Hide board", "Start work"]
-    assert folded_again == [True] and again_buttons == folded_buttons
-    assert wide.run() == [False, ["Copy", "Start work"]]   # a wide page has room for the board beside the panel
+    phone.js("await advance(1500);").check("[$('app').hasAttribute('data-voice'), $('stage').getAttribute('src'), $('stagewrap').style.display, $('nostage').hidden, $('skipboardtext').hidden]").check(PACTS)
+    wide = page_with(tmp_path, [YOU, prompt]).js("await advance(1500);").check("[$('app').hasAttribute('data-voice'), $('stage').getAttribute('src'), $('stagewrap').style.display, $('skipboardtext').hidden]").check(PACTS)
+    shown, buttons, wide_shown, wide_buttons = phone.run() + wide.run()
+    assert shown == [True, None, "none", True, True] and buttons == ["Copy", "Start work"]   # no stage area, no empty-stage text, no control for a board
+    assert wide_shown == [False, "http://stage.test/s/abc/", "", False] and wide_buttons == ["Copy", "Start work"]   # a wide page is as it was
 
 
-def test_on_a_phone_a_stage_that_comes_later_is_folded_too_and_the_buttons_follow_it(tmp_path):
+def test_on_a_phone_a_stage_that_comes_later_is_never_started_and_on_a_wide_page_it_comes_up_where_the_area_stood_empty(tmp_path):
     html, states = served(tmp_path, [])
     first = copy.deepcopy(states[0]); first.update(entries=[YOU, claude(1, "Fix it.", prompt=True)], stage_url=None, v="5.1")
     later = copy.deepcopy(first); later.update(stage_url="http://stage.test/s/abc/", v="5.2")
-    page = CallPage(with_cfg(html, kind="dictated", stageUrl=None), [first, later], before=CLIP + PHONE)
-    page.js("await advance(1500);").check("[$('app').hasAttribute('data-nostage'), $('nostage').textContent]").check(PACTS)
-    page.js("await serve(1); await advance(1500);").check("[$('app').hasAttribute('data-nostage'), $('stage').getAttribute('src')]").check(PACTS)
-    before, before_buttons, after, after_buttons = page.run()
-    assert before == [True, "Nothing on the stage yet."] and before_buttons == ["Copy", "Start work"]
-    assert after == [True, "http://stage.test/s/abc/"] and after_buttons == ["Copy", "Show board", "Start work"]
+    state = "[$('app').hasAttribute('data-voice'), $('stage').getAttribute('src'), $('nostage').hidden, $('nostage').textContent]"
+    phone = CallPage(with_cfg(html, kind="dictated", stageUrl=None), [first, later], before=CLIP + PHONE)
+    phone.js("await advance(1500);").check(state).check(PACTS)
+    phone.js("await serve(1); await advance(1500);").check(state).check(PACTS)
+    wide = CallPage(with_cfg(html, kind="dictated", stageUrl=None), [first, later], before=CLIP)
+    wide.js("await advance(1500);").check(state)
+    wide.js("await serve(1); await advance(1500);").check(state)
+    before, before_buttons, after, after_buttons, wide_before, wide_after = phone.run() + wide.run()
+    assert before[:3] == [True, None, True] and after == before   # the empty-stage words are hidden and before_buttons == after_buttons == ["Copy", "Start work"]
+    assert wide_before == [False, None, False, "Nothing on the stage yet."] and wide_after == [False, "http://stage.test/s/abc/", True, "Nothing on the stage yet."]
+
+
+def test_a_page_says_with_every_poll_whether_a_stage_fits_on_it_and_says_so_at_once_when_the_width_crosses_the_breakpoint(tmp_path):
+    html, states = served(tmp_path, [])
+    # a media query the test can flip, with the listeners the page adds
+    flip = ("const mm1 = globalThis.matchMedia; const listeners = []; let narrow = true; globalThis.flip = async (to) => { narrow = to; for (const f of listeners) f({matches: to}); };"
+            "globalThis.matchMedia = (q) => q === '(max-width:760px)' ? {get matches() { return narrow; }, addEventListener: (_, f) => listeners.push(f)} : mm1(q);")
+    page = CallPage(html, states[:1], before=CLIP + flip)
+    page.js("await advance(1500);").check("polled[polled.length - 1].split('?')[1].split('&').filter(x => x.startsWith('stage=') || x.startsWith('page=')).map(x => x.split('=')[0] + '=' + (x.startsWith('page=') ? 'id' : x.split('=')[1]))")
+    page.check("[$('app').hasAttribute('data-voice'), $('stage').getAttribute('src')]")
+    page.js("const n = polled.length; await flip(false); await advance(50); globalThis.n = n;")
+    page.check("[polled.length > n, polled[polled.length - 1].includes('&stage=1'), $('app').hasAttribute('data-voice'), $('stage').getAttribute('src'), $('stagewrap').style.display]")
+    page.js("await flip(true); await advance(50);").check("[polled[polled.length - 1].includes('&stage=0'), $('app').hasAttribute('data-voice'), $('stagewrap').style.display, CFG.stageUrl]")
+    narrow, narrow_state, crossed, back = page.run()
+    assert narrow == ["page=id", "stage=0"] and narrow_state == [True, None]   # a phone says no stage fits and loads none
+    assert crossed == [True, True, False, "http://stage.test/s/abc/", ""]   # turned wide: told at once, the stage starts where it stands
+    assert back == [True, True, "none", ""]   # turned narrow again: told at once, the area goes (what was loaded stays loaded, unseen)
+
+
+def test_the_page_with_no_call_tells_its_width_when_the_first_press_makes_the_call(tmp_path):
+    html, states = served(tmp_path, [])
+    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New note", stageUrl=None)
+    page = CallPage(html, states[:1], before=PHONE + CLIP).js(SERVER)
+    page.js("ensureCall(); await advance(300);").check("starts.map(s => [s.body.stage, typeof s.body.page])")
+    [started] = page.run()
+    assert started == [[False, "string"]]
 
 
 def test_a_turn_that_was_not_picked_up_says_why(tmp_path):

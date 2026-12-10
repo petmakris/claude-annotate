@@ -138,7 +138,7 @@ const BACK_MS = 4000;
 async function pollOnce() {
   try {
     const epoch = floorEpoch;
-    const r = await api("/api/state?v=" + view.v + "&page=" + PAGE_ID);
+    const r = await api("/api/state?v=" + view.v + "&page=" + PAGE_ID + "&stage=" + (stageRoom() ? 1 : 0));   // this page's width: whether a stage fits (the call is voice-only when no open page has room)
     if (r.status === 403 || r.status === 410) {
       if (!view.ended) { view = {...view, ended: "the talk server no longer holds this call", working: false}; render(); }
       return true;
