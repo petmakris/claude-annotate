@@ -54,6 +54,7 @@ def test_the_azure_key_itself_never_goes_into_the_plist():
 
 def test_install_writes_the_plist_and_loads_it(tmp_path, monkeypatch):
     ran = []
+    monkeypatch.setattr(talk_service, "systemd_supported", lambda: False)  # a Mac, wherever the test runs
     monkeypatch.setattr(talk_service, "supported", lambda: True)
     monkeypatch.setattr(talk_service.shutil, "which", lambda name: "/bin/uv")
     monkeypatch.setattr(talk_service, "launchctl", lambda *a: ran.append(a) or subprocess.CompletedProcess(a, 0, "", ""))

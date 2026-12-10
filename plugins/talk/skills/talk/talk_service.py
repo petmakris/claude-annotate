@@ -34,7 +34,9 @@ LABEL = "dev.talk"
 PASSED = ("HOME", "PATH", "XDG_DATA_HOME", "TALK_AZURE_KEY_COMMAND", "TALK_AZURE_REGION", "AZURE_SPEECH_REGION",
           "TALK_SPEECH", "TALK_VOICE", "TALK_LANGUAGE", "TALK_URL_BASE", "TALK_STAGE_BASE",
           "TALK_TALKER", "TALK_OWNER_LOGINS", "TALK_IDENTITY_KEY_FILE", "TALK_CLAUDE_COMMAND",
-          "TALK_ATTACH_COMMAND", "TALK_FOLDER_COMMAND", "TALK_PERSONAS", "CLAUDE_CONFIG_DIR")
+          "TALK_ATTACH_COMMAND", "TALK_FOLDER_COMMAND", "TALK_PERSONAS", "TALK_PROJECT_ROOTS", "TALK_HOME_DIR",
+          "TALK_DATA_DIR", "TALK_RUN_DIR", "TALK_OTHER_NOTES_URL", "TALK_TALKER_MODEL", "TALK_LOCAL_CACHE",
+          "TALK_LOCAL_PROMPT", "TALK_LOCAL_STT_MODEL", "TALK_LOCAL_THREADS", "CLAUDE_CONFIG_DIR")
 # A persona's token command (talk_personas.py): one variable for each persona, so they are kept by their shape.
 PASSED_SHAPE = re.compile(r"^TALK_PERSONA_[A-Z0-9_]+_TOKEN_COMMAND$")
 
@@ -117,7 +119,9 @@ def installed_env() -> dict:
     """The settings the installed plist carries, of the kind a plist may carry; empty when there is none."""
     try:
         kept = plistlib.loads(plist_path().read_bytes()).get("EnvironmentVariables") or {}
-    except (OSError, ValueError, plistlib.InvalidFileException):
+    except Exception:  # noqa: BLE001 - a damaged plist raises whatever its parser raises; the install writes a good one
+        return {}
+    if not isinstance(kept, dict):
         return {}
     return {k: v for k, v in kept.items() if isinstance(v, str) and (k in PASSED or PASSED_SHAPE.match(k))
             and k not in ("HOME", "PATH")}
