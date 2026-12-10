@@ -84,7 +84,7 @@ def test_demo_moves_read_what_was_said():
 
 
 def test_the_gears_demo_opens_one_demo_call_and_keeps_it_ready(tmp_path, monkeypatch):
-    monkeypatch.setattr(talk, "open_call", lambda args, topic, out, cwd, base=None: (
+    monkeypatch.setattr(talk, "open_call", lambda args, topic, out, cwd, base=None, **kw: (
         talk.Call(args, topic, out), []))
     monkeypatch.setattr(talk.speech, "ensure_running", lambda **kw: {})
 

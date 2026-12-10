@@ -7,6 +7,13 @@
 - Closing the page never ends the call. Only End call, `--end`, or an hour with no turn and no doorbell does.
 - So always re-arm the doorbell after an answer.
 
+## Notes: a call leaves a folder
+
+- Every call keeps `notes/<call id>/` under the talk data folder (`TALK_DATA_DIR`, else `$XDG_DATA_HOME/talk`, else `~/.local/share/talk`): `note.json` (kind, title, first words, times, state, the Claude session and folder that answer it), `state.json` (the call's record, with no token), `transcript.md`, `prompt.txt` once there is a prompt, and `audio/`.
+- Closing or ending a call never removes the folder. `GET /api/notes` lists the notes by scanning the `note.json` files; `GET /api/notes/<id>` reads one; `/notes` is the page, `/n/<id>` a past note read-only.
+- A page opened at `/` has no call: the first microphone press or typed Send makes one (`POST /api/start`) with no Claude session behind it and no stage. The words in its message field are saved with the note (`POST /api/field`), so words never sent are not lost.
+- `TALK_ATTACH_COMMAND` (default `claude --resume {id}`) is the line a note's menu copies to continue its Claude session in a terminal. `TALK_OTHER_NOTES_URL` is the link to the other computer's Notes.
+
 ## Restarting the server
 
 - A call outlives the server process that holds it.

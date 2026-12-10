@@ -66,6 +66,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from live_turns import TurnQueue  # noqa: E402
 import talk_files  # noqa: E402
+import talk_notes  # noqa: E402
 import talk_service  # noqa: E402
 import speech  # noqa: E402
 import talker  # noqa: E402
@@ -76,7 +77,7 @@ from skills.stage import scene as stage_scene  # noqa: E402
 from webcompanion import shared as webcompanion_shared  # noqa: E402
 from webcompanion.visuals.flowchart import _KNOWN_ROLES as FLOWCHART_ROLES  # noqa: E402
 
-DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "talk"
+DATA_DIR = talk_files.data_dir()  # TALK_DATA_DIR moves it (see talk_files.data_dir)
 SESSIONS_DIR = DATA_DIR / "sessions"
 DEFAULT_PORT = 8766
 LINGER_S = 30 * 60  # after the call ends, the page can still replay its answers for this long
@@ -2324,6 +2325,13 @@ class Call:
         self.player: str | None = None
         self.player_at = 0.0
         self.live_revive: dict | None = None  # a hanging thought carried over from the last server
+        # The note this call is: a folder kept after the call ends (talk_notes.py). None for a call that leaves none (a demo).
+        self.note_dir: Path | None = None
+        self.kind = "talked"        # how far the note got: dictated (words only), refined (a prompt made), talked (a conversation)
+        self.field = ""             # the words in the page's message field, not sent: kept so a reload or a restart never loses them
+        self.prompt: str | None = None  # the refined prompt, once there is one (prompt.txt)
+        self.session_id: str | None = None  # the Claude session that answers this note, once one does
+        self.account: str | None = None     # the account folder that session runs on
 
     # -- carried over to the next server ------------------------------------
 
@@ -2345,7 +2353,9 @@ class Call:
                 "talker_held": sorted(self.talker_held), "leads": [[k, v] for k, v in self.leads.items()],
                 "live_held": ({"text": self.live_held["text"], "interrupted": self.live_held["interrupted"]}
                               if self.live_held else None),
-                "ended": self.ended, "ended_at": self.ended_at}
+                "ended": self.ended, "ended_at": self.ended_at,
+                "note": {"dir": str(self.note_dir) if self.note_dir else None, "kind": self.kind, "field": self.field,
+                         "prompt": self.prompt, "session": self.session_id, "account": self.account}}
 
     @classmethod
     def restore(cls, state: dict) -> "Call":
@@ -2383,6 +2393,11 @@ class Call:
         call.talker_held = {int(k) for k in state.get("talker_held") or []}
         call.leads = {str(k): int(v) for k, v in state.get("leads") or []}
         call.live_revive = state.get("live_held") or None
+        note = state.get("note") or {}
+        call.note_dir = Path(note["dir"]) if note.get("dir") else None
+        call.kind = note.get("kind") if note.get("kind") in talk_notes.KINDS else "talked"
+        call.field, call.prompt = str(note.get("field") or ""), note.get("prompt")
+        call.session_id, call.account = note.get("session"), note.get("account")
         if state.get("ended"):
             call.ended, call.ended_at = str(state["ended"]), float(state.get("ended_at") or time.time())
             call.turns.ended = call.turns.ended or {"reason": call.ended, "transcript": str(call.transcript)}
@@ -3338,9 +3353,43 @@ class Call:
 
     # -- the end ------------------------------------------------------------
 
+    def set_field(self, text: str) -> bool:
+        """The words in the page's message field. Kept with the note, so words dictated or typed and never sent
+        are not lost. Returns whether they changed."""
+        text = clean_text(str(text or ""))[:20000]
+        if text == self.field:
+            return False
+        self.field = text
+        self.last_turn = time.time()  # typing or dictating is the user being here: the idle clock starts again
+        return True
+
+    def set_prompt(self, text: str) -> None:
+        """The refined prompt: kept as the note's prompt.txt, and the note is a refined one (unless Claude talked in it)."""
+        self.prompt = clean_text(str(text or "")).strip() or None
+        if self.prompt and self.kind == "dictated":
+            self.kind = "refined"
+        if self.note_dir is not None:
+            if self.prompt:
+                talk_notes.write_text(self.note_dir / "prompt.txt", self.prompt + "\n")
+            else:
+                (self.note_dir / "prompt.txt").unlink(missing_ok=True)
+        self.changed()
+
+    def note_json(self) -> dict:
+        """note.json: what the Notes list shows, and what a row needs to continue the note."""
+        return {"id": self.id, "kind": self.kind, "title": self.topic,
+                "first_words": talk_notes.first_words_of(self.entries, self.field),
+                "started": self.started, "updated": max(self.last_turn, self.started),
+                "state": "ended" if self.ended else "open", "ended": self.ended or None,
+                "ended_at": self.ended_at or None, "session": self.session_id,
+                "folder": str(self.args.code) if self.args.code else None, "account": self.account,
+                "out": str(self.out_dir), "has_prompt": bool(self.prompt)}
+
     def end(self, reason: str) -> None:
         if self.ended:
             return
+        if self.field.strip():
+            self.record("You, not sent", self.field.strip())  # words dictated or typed and never sent stay in the transcript
         self.ended, self.ended_at = reason, time.time()
         self.add("system", f"The call ended: {reason}.")
         self.turns.finish(reason, str(self.transcript))
@@ -3485,12 +3534,15 @@ class Server:
     def save_state(self, call: Call, force: bool = False) -> None:
         """Write the call's state file when anything in it has changed since it was last written."""
         key = (call.version, call.turns.state_key(), call.owner_session, call.heard_upto, bool(call.last_seen),
-               self.floor == call.id, self.floor_n, call.ended, len(call.picks))
+               self.floor == call.id, self.floor_n, call.ended, len(call.picks), call.field, call.kind, call.prompt,
+               call.session_id)
         if key == call.saved_key and not force:
             return
         try:
-            talk_files.write_private(talk_files.state_file(call.id),
-                                     {**call.snapshot(), "floor": self.floor == call.id, "floor_n": self.floor_n})
+            snapshot = {**call.snapshot(), "floor": self.floor == call.id, "floor_n": self.floor_n}
+            talk_files.write_private(talk_files.state_file(call.id), snapshot)
+            if call.note_dir is not None:  # the record that stays after the call is closed: no token in it
+                talk_notes.write(call.note_dir.parent, call.note_dir.name, call.note_json(), snapshot)
         except (RuntimeError, OSError, TypeError, ValueError) as err:
             say(f"talk: call {call.id}: its state was not saved: {err}")
             return
@@ -3574,6 +3626,7 @@ class Server:
                     await asyncio.wait_for(call.turns.end_collected.wait(), END_GRACE_S)
                 except asyncio.TimeoutError:
                     pass
+        self.save_state(call, force=True)  # the note's last word: closing the call never removes its folder
         self.calls.pop(call.id, None)
         self.gone_tokens.add(call.token)
         self.gone_transcripts[call.token] = str(call.transcript)
@@ -3655,11 +3708,141 @@ def build_app(server: Server):
     async def gone(request):
         return web.Response(text=GONE_PAGE, status=404, content_type="text/html", headers={"Cache-Control": "no-store"})
 
+    def direct(request) -> bool:
+        """The request came straight to this port from this machine, not through a proxy that forwards another
+        machine's (a proxy adds a forwarded-for header)."""
+        peer = request.transport.get_extra_info("peername") if request.transport else None
+        host = peer[0] if peer else ""
+        forwarded = any(request.headers.get(h) for h in ("X-Forwarded-For", "Forwarded", "X-Forwarded-Host"))
+        return host in ("127.0.0.1", "::1") and not forwarded
+
+    def may_open(request) -> bool:
+        """The idle page, the Notes page and the route that starts a call. The one place that says who may: the
+        browser on this machine, or one that has opened a call page here (its cookie). The service batch puts the
+        owner's login check here for requests that come through the proxy."""
+        return may_list(request) or direct(request)
+
+    def locked():
+        return web.Response(text=HOME_LOCKED, status=404, content_type="text/html", headers={"Cache-Control": "no-store"})
+
+    def with_cookie(resp):
+        resp.set_cookie(HOME_COOKIE, server.home_key, max_age=30 * 86400, httponly=True, samesite="Lax", path="/")
+        return resp
+
+    def page_config(**own) -> dict:
+        """What every page of the app knows before it asks: the speech settings, never a call."""
+        return {"topic": "", "token": "", "call": "", "stageUrl": None, "demo": False, "language": "auto",
+                "languages": list(speech.LANGUAGES), "engine": speech.name(wait=False), "voice": "",
+                "voices": speech.voices(wait=False), "talker": talker.enabled(), **own}
+
+    def page_html(config: dict, stage_url: str | None = None) -> str:
+        return PAGE.replace("__PRECONNECT__", stage_preconnect(stage_url)).replace(
+            "__CONFIG__", json.dumps(config).replace("</", "<\\/"))
+
     async def home(request):
-        if not may_list(request):
-            return web.Response(text=HOME_LOCKED, status=404, content_type="text/html",
-                                headers={"Cache-Control": "no-store"})
-        return web.Response(text=HOME_PAGE, content_type="text/html", headers={"Cache-Control": "no-store"})
+        """The page with no call: nothing starts until the first press of the microphone or a typed Send."""
+        if not may_open(request):
+            return locked()
+        config = page_config(idle=True, kind="dictated", notes="/notes")
+        return with_cookie(web.Response(text=page_html(config), content_type="text/html",
+                                        headers={"Cache-Control": "no-store"}))
+
+    async def notes_page(request):
+        if not may_open(request):
+            return locked()
+        return with_cookie(web.Response(text=NOTES_PAGE, content_type="text/html", headers={"Cache-Control": "no-store"}))
+
+    def note_row(note: dict) -> dict:
+        """A note as the list says it: from the call itself while the server holds it open, else from its folder.
+        A folder that says open with no call on this server behind it is a call that was cut off: it is ended."""
+        live = server.calls.get(note.get("id", ""))
+        if live is not None and live.note_dir is not None:
+            note = live.note_json()
+        row = {k: note.get(k) for k in ("id", "kind", "title", "first_words", "started", "updated", "state", "ended",
+                                        "session", "folder", "has_prompt")}
+        if live is not None and not live.ended:
+            summary = server.summary(live)
+            row["call"] = {k: summary[k] for k in ("unheard", "working", "stalled", "floor")}
+        elif row["state"] == "open":
+            row.update(state="ended", ended=row["ended"] or "the server stopped")
+        row["attach"] = attach_line(row["session"])
+        return row
+
+    def attach_line(session: str | None) -> str | None:
+        """What to type in a terminal to continue the note's Claude session, with the machine's own command."""
+        template = os.environ.get("TALK_ATTACH_COMMAND", "claude --resume {id}")
+        return template.replace("{id}", session) if session else None
+
+    async def notes_list(request):
+        if not may_open(request):
+            return forbidden()
+        loop = asyncio.get_running_loop()
+        found = await loop.run_in_executor(None, talk_notes.scan, DATA_DIR / "notes")
+        # The other computer's notes are a link, never a merge: each computer lists the notes it holds.
+        return web.json_response({"notes": [note_row(n) for n in found], "other": os.environ.get("TALK_OTHER_NOTES_URL") or None})
+
+    async def note_get(request):
+        """One note, whole: its row, its entries, the words not sent, its prompt, and the text to copy."""
+        if not may_open(request):
+            return forbidden()
+        note_id = request.match_info["id"]
+        live = server.calls.get(note_id)
+        loop = asyncio.get_running_loop()
+        if live is not None and live.note_dir is not None:
+            read = {"note": live.note_json(), "entries": list(live.entries), "field": live.field,
+                    "prompt": live.prompt or "", "text": talk_notes.plain_text(live.topic, live.entries, live.field)}
+        else:
+            read = await loop.run_in_executor(None, talk_notes.read, DATA_DIR / "notes", note_id)
+        if read is None:
+            return web.json_response({"error": "no such note"}, status=404)
+        return web.json_response({**read, "note": note_row(read["note"])})
+
+    async def note_page(request):
+        """A past note: the call page with nothing to say to, its conversation drawn from its folder. A note whose
+        call is still open is that call's page."""
+        if not may_open(request):
+            return locked()
+        note_id = request.match_info["id"]
+        live = server.calls.get(note_id)
+        if live is not None and not live.ended:
+            raise web.HTTPFound(f"/c/{note_id}")
+        loop = asyncio.get_running_loop()
+        read = await loop.run_in_executor(None, talk_notes.read, DATA_DIR / "notes", note_id)
+        if read is None:
+            return await gone(request)
+        row = note_row(read["note"])
+        config = page_config(readonly=True, note=row, topic=row["title"] or "Note", kind=row["kind"], notes="/notes")
+        return with_cookie(web.Response(text=page_html(config), content_type="text/html",
+                                        headers={"Cache-Control": "no-store"}))
+
+    async def start_call(request):
+        """The first press of the microphone, or a typed Send, on the page with no call: make the call, with no Claude
+        session behind it and no stage until a board needs one. The custom header keeps another site's form from
+        making calls: a browser sends it only from this page's own script."""
+        if not may_open(request) or request.headers.get("X-Talk-Page") != "1":
+            return forbidden()
+        body = await read_json(request, {}) if request.can_read_body else {}
+        body = body if isinstance(body, dict) else {}
+        language = str(body.get("language") or "auto")
+        resp = await register_call(server, {"topic": "New note", "kind": "dictated", "staged": False,
+                                            "language": language if language in speech.LANGUAGES else "auto",
+                                            "voice": body.get("voice") or None})
+        if resp.status != 200:
+            return resp
+        made = json.loads(resp.text)
+        call = server.calls[made["call"]]
+        return web.json_response({"call": call.id, "token": call.token, "path": made["path"], "topic": call.topic,
+                                  "voice": call.voice})
+
+    async def field(request):
+        """The words in the page's message field, kept with the note."""
+        call = call_of(request)
+        if call is None:
+            return refused(request)
+        body = await read_json(request, {}) if request.can_read_body else {}
+        if not isinstance(body, dict) or not isinstance(body.get("text"), str):
+            return web.json_response({"error": "text is the words in the field"}, status=400)
+        return web.json_response({"saved": call.set_field(body["text"])})
 
     async def calls_list(request):
         if not may_list(request):
@@ -4311,6 +4494,12 @@ def build_app(server: Server):
     app = web.Application(client_max_size=MAX_RECORDING_BYTES, middlewares=[handover_gate])
     app.add_routes([
         web.get("/", home),
+        web.get("/notes", notes_page),
+        web.get("/api/notes", notes_list),
+        web.get("/api/notes/{id}", note_get),
+        web.get("/n/{id}", note_page),
+        web.post("/api/start", start_call),
+        web.post("/api/field", field),
         web.get("/api/calls", calls_list),
         web.post("/api/calls", register),
         web.get("/api/health", health),
@@ -4350,7 +4539,8 @@ async def watch(call: Call) -> None:
         now = time.time()
         if not call.ended:
             idle = call.args.idle_minutes * 60
-            if (call.demo is None and now - max(call.last_turn, call.last_doorbell) > idle
+            # An open page is someone there: a call is quiet only when no turn, no doorbell and no page poll has come.
+            if (call.demo is None and now - max(call.last_turn, call.last_doorbell, call.last_seen) > idle
                 and not call.turns.waiters and not call.busy(idle)):  # a demo stays ready: it never goes idle
                 call.end(f"nothing was said and no session listened for {call.args.idle_minutes} minutes")
         elif now - call.ended_at > LINGER_S or (now - call.last_seen > PAGE_GONE_S if call.last_seen
@@ -4370,27 +4560,39 @@ class CallError(Exception):
     """A call could not be opened; the message says why, for the session to relay."""
 
 
-def open_call(args, topic: str, out_dir: Path, cwd: Path, stage_base: str | None = None) -> tuple[Call, list[str]]:
+def open_call(args, topic: str, out_dir: Path | None, cwd: Path, stage_base: str | None = None,
+              kind: str = "talked", staged: bool = True, noted: bool = True) -> tuple[Call, list[str]]:
     """Make a call: its record, a stage of its own and its voice. Blocks, so a server runs it off the loop.
-    Returns the call and the lines its launch prints."""
-    # The same folder `stage.py show` falls back to (the git root), so both reach one stage.
-    stage_cwd = str(args.code) if args.code else stage_mod.repo_root(Path(cwd))
+    Returns the call and the lines its launch prints.
+
+    `out_dir` None: the call's files go in its note folder (`notes/<call id>`), which every call but a demo keeps
+    after it ends. `staged` False: no stage until a board needs one (a note made from the page's microphone)."""
     call_id = new_call_id()
-    # A stage of its own for every call, so one call's boards never land among another's.
-    stage_slug = stage_mod.wc.slugify(f"{stage_mod.PRIVATE_SLUG_PREFIX}{call_id[:8]}")
-    try:
-        stage_row = stage_mod.ensure_stage(stage_cwd, slug=stage_slug, title=f"Talk · {topic}")
-    except stage_mod.wc.SlugMismatch as err:
-        raise CallError(f"talk could not open this call's stage: {err}")
-    except stage_mod.DAEMON_ERRORS + (ValueError,) as err:
-        raise CallError(f"talk needs the webcompanion daemon for its stage: {err}")
-    if stage_row.get("slug", stage_slug) != stage_slug or not stage_row.get("sid"):
-        raise CallError(f"the stage for this call came back as {stage_row.get('slug')!r} "
-                        f"(sid {stage_row.get('sid')!r}), not {stage_slug!r}")
+    note_dir = talk_notes.note_dir(DATA_DIR / "notes", call_id) if noted else None
+    if out_dir is None:
+        out_dir = note_dir or SESSIONS_DIR / call_id
+    stage_cwd = stage_slug = stage_row = None
+    if staged:
+        # The same folder `stage.py show` falls back to (the git root), so both reach one stage.
+        stage_cwd = str(args.code) if args.code else stage_mod.repo_root(Path(cwd))
+        # A stage of its own for every call, so one call's boards never land among another's.
+        stage_slug = stage_mod.wc.slugify(f"{stage_mod.PRIVATE_SLUG_PREFIX}{call_id[:8]}")
+        try:
+            stage_row = stage_mod.ensure_stage(stage_cwd, slug=stage_slug, title=f"Talk · {topic}")
+        except stage_mod.wc.SlugMismatch as err:
+            raise CallError(f"talk could not open this call's stage: {err}")
+        except stage_mod.DAEMON_ERRORS + (ValueError,) as err:
+            raise CallError(f"talk needs the webcompanion daemon for its stage: {err}")
+        if stage_row.get("slug", stage_slug) != stage_slug or not stage_row.get("sid"):
+            raise CallError(f"the stage for this call came back as {stage_row.get('slug')!r} "
+                            f"(sid {stage_row.get('sid')!r}), not {stage_slug!r}")
     call = Call(args, topic, out_dir)
     call.id = call_id
-    call.stage_cwd, call.stage_slug, call.stage_sid = stage_cwd, stage_row["slug"], stage_row["sid"]
-    call.stage_url = rebase(stage_row["url"], stage_base)
+    call.note_dir = note_dir
+    call.kind = kind if kind in talk_notes.KINDS else "talked"
+    if stage_row:
+        call.stage_cwd, call.stage_slug, call.stage_sid = stage_cwd, stage_row["slug"], stage_row["sid"]
+        call.stage_url = rebase(stage_row["url"], stage_base)
     call.voice, problem = speech.resolve_voice(args.voice)
     lines = [f"Speech {speech.name()}, voice {args.voice or call.voice}"
              + (f" (profile {call.voice})" if args.voice and call.voice != args.voice else "")]
@@ -4421,8 +4623,8 @@ async def _register_call(server: Server, body: dict):
         return web.json_response({"error": error}, status=status)
 
     topic = str(body.get("topic") or "").strip()
-    if not topic or not body.get("out"):
-        return refuse(400, "a call needs a topic and an out folder")
+    if not topic:
+        return refuse(400, "a call needs a topic")
     language = str(body.get("language") or "auto")
     if language not in speech.LANGUAGES:
         return refuse(400, f"unknown language {language}")
@@ -4438,8 +4640,11 @@ async def _register_call(server: Server, body: dict):
         hint = speech.fix()
         return refuse(503, f"{err}. {hint}, then run again." if hint else f"{err}, then run again.")
     try:
-        call, lines = await loop.run_in_executor(None, open_call, args, topic, Path(body["out"]),
-                                                 Path(body.get("cwd") or Path.cwd()), body.get("stage_base"))
+        out = Path(body["out"]) if body.get("out") else None
+        call, lines = await loop.run_in_executor(
+            None, lambda: open_call(args, topic, out, Path(body.get("cwd") or Path.cwd()), body.get("stage_base"),
+                                    kind=str(body.get("kind") or "talked"), staged=body.get("staged") is not False,
+                                    noted=not body.get("demo")))
     except CallError as err:
         return refuse(502, str(err))
     if body.get("demo"):
@@ -4854,8 +5059,8 @@ def uninstall_service(port: int) -> int:
 
 def launch(args) -> int:
     info = start_server(args.port)
-    out_dir = (args.out or SESSIONS_DIR / f"{dt.datetime.now():%Y%m%d-%H%M%S}-{slugify(args.topic)}").resolve()
-    body = {"topic": args.topic, "code": str(args.code) if args.code else None, "out": str(out_dir),
+    body = {"topic": args.topic, "code": str(args.code) if args.code else None,
+            "out": str(args.out.resolve()) if args.out else None,  # none: the call's files go in its note folder
             "voice": args.voice, "language": args.language, "idle_minutes": args.idle_minutes,
             "stage_base": args.stage_base, "cwd": str(Path.cwd()), "demo": bool(getattr(args, "demo", False))}
     try:
@@ -4961,7 +5166,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="A spoken conversation with a Claude Code session.")
     parser.add_argument("--topic", help="what the call is about (required unless --doctor)")
     parser.add_argument("--code", type=Path, help="the folder [[show code: ...]] reads from, and the stage's folder")
-    parser.add_argument("--out", type=Path, help="where the transcript and audio go")
+    parser.add_argument("--out", type=Path, help="where the transcript and audio go (default: the call's note folder, which stays after the call)")
     parser.add_argument("--voice", default=os.environ.get("TALK_VOICE"),
                         help="an Azure neural voice (default en-US-AvaMultilingualNeural), or with TALK_SPEECH=local "
                              "a Piper voice (default en_US-amy-medium)")
@@ -5027,15 +5232,15 @@ p{margin:0;color:#667085}</style></head><body><main><h1>This call link is not ac
 # starts, so a page reloaded after a git pull still gets markup and code of one version; a launch
 # replaces a server whose code is stale (code_version).
 PAGE = (STATIC_DIR / "call.html").read_text()
-HOME_PAGE = (STATIC_DIR / "home.html").read_text()
+NOTES_PAGE = (STATIC_DIR / "notes.html").read_text()
 STATIC = {path.name: path.read_bytes() for path in STATIC_DIR.iterdir() if path.suffix in STATIC_TYPES}
 # The backdrop looks are a page file the package carries (webcompanion.shared), served here beside the call page's own.
 STATIC["backdrop.min.css"] = webcompanion_shared.read_static("backdrop.min.css").encode("utf-8")
 
 
-HOME_LOCKED = GONE_PAGE.replace("This call link is not active", "Open a call first").replace(
+HOME_LOCKED = GONE_PAGE.replace("This call link is not active", "Open Talk on its own computer").replace(
     "The call may have ended, or the link is incomplete. Ask the Claude session for the current link.",
-    "The list of calls opens in a browser that has opened one call's link. Ask the Claude session for its link.")
+    "Talk opens in a browser on the computer it runs on, or in one that has opened a call's link.")
 assert HOME_LOCKED != GONE_PAGE
 
 

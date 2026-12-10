@@ -170,11 +170,12 @@ def test_the_servers_summary_of_a_call_says_when_it_stalled_and_when_it_last_mov
     assert (stalled["stalled"], stalled["last_at"]) == (True, at)
 
 
-def test_the_all_calls_page_says_the_words_of_the_popover():
+def test_the_notes_page_says_the_words_of_the_popover():
     from pathlib import Path
-    home = (Path(__file__).resolve().parents[1] / "static" / "home.html").read_text()
+    notes = (Path(__file__).resolve().parents[1] / "static" / "notes.html").read_text()
     js = (Path(__file__).resolve().parents[1] / "static" / "call-i18n.js").read_text()   # the words are in the page's table
-    for word in ("New answer", "Ended", "Stalled", "Answering", "Talking now", "Waiting for you"):
-        assert f'"{word}"' in home and f'"{word}"' in js, word
-    assert '" new answers"' in home and '"{n} new answers"' in js
-    assert '"Open"' not in home.split("function stateOf")[1].split("let sig")[0]
+    for word in ("New answer", "Stalled", "Answering", "Talking now"):
+        assert f'"{word}"' in notes and f'"{word}"' in js, word
+    assert '" new answers"' in notes and '"{n} new answers"' in js
+    stated = notes.split("function stateOf")[1].split("const svg")[0]
+    assert '"Open"' in stated and '"Ended"' not in stated  # a note at rest says nothing; one that is open says Open

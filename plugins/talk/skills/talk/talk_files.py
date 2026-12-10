@@ -18,9 +18,16 @@ from pathlib import Path
 CALL_FORMAT = 2
 
 
+def data_dir() -> Path:
+    """What talk keeps across calls: the notes, the voice samples. `TALK_DATA_DIR` moves it (a server run for a
+    check keeps its own); else `$XDG_DATA_HOME/talk`, else `~/.local/share/talk`."""
+    if os.environ.get("TALK_DATA_DIR"):
+        return Path(os.environ["TALK_DATA_DIR"])
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "talk"
+
+
 def run_dir() -> Path:
-    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "talk"
-    return Path(os.environ.get("TALK_RUN_DIR") or data / "run")
+    return Path(os.environ.get("TALK_RUN_DIR") or data_dir() / "run")
 
 
 def server_file(port: int) -> Path:

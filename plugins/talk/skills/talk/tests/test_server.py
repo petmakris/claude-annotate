@@ -132,16 +132,13 @@ def test_the_list_of_calls_opens_only_after_a_call_page_was_opened(tmp_path):
     async def go():
         async with running_server() as (client, server, fake):
             add_call(server, tmp_path, topic="Alpha")
-            home_before = await client.get("/")
             list_before = await client.get("/api/calls")
             page = await client.get(f"/c/{CALL}")
-            home_after = await client.get("/")
             listed = await (await client.get("/api/calls")).json()
-            return home_before.status, list_before.status, page.status, home_after.status, await home_after.text(), listed
+            return list_before.status, page.status, listed
 
-    home_before, list_before, page, home_after, html, listed = run(go())
-    assert (home_before, list_before, page, home_after) == (404, 403, 200, 200)
-    assert "Talk calls" in html and '<link rel="stylesheet" href="/static/tokens.css">' in html
+    list_before, page, listed = run(go())
+    assert (list_before, page) == (403, 200)
     assert [c["topic"] for c in listed["calls"]] == ["Alpha"]
 
 
@@ -493,7 +490,7 @@ def test_a_turn_being_worked_on_is_not_ended_as_idle(tmp_path):
 
     async def go(active):
         call = talk.Call(make_args(idle_minutes=0.05), "T", tmp_path / "out")
-        call.last_seen = time.time()
+        call.last_seen = time.time() - 60  # its page is gone: only an open page keeps a quiet call (the next test)
         call.offer("do the long thing", typed=True)
         await call.turns.next(timeout=0)
         call.last_turn = call.last_doorbell = time.time() - 60
@@ -519,6 +516,8 @@ def test_a_quiet_call_stays_open_while_its_session_listens(tmp_path):
         call.last_doorbell = time.time() - 5 * 3600
         if doorbell == "polled":
             call.last_doorbell = time.time()
+        if doorbell == "page":  # no session at all, only a page that polled a moment ago: a note made from the page
+            call.last_seen = time.time()
         waiting = asyncio.ensure_future(call.turns.next(timeout=5)) if doorbell == "waiting" else None
         task = asyncio.ensure_future(talk.watch(call))
         await asyncio.sleep(1.3)
@@ -529,6 +528,7 @@ def test_a_quiet_call_stays_open_while_its_session_listens(tmp_path):
 
     assert run(go("waiting")) is None
     assert run(go("polled")) is None
+    assert run(go("page")) is None  # a call with an open page does not end by the idle rule
     assert run(go("gone")) == "nothing was said and no session listened for 0.05 minutes"
 
 
