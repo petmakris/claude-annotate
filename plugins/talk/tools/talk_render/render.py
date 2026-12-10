@@ -353,7 +353,7 @@ def play_through(page, shooter: Shooter, prefix: str, width: int, theme: str, mo
 def main() -> int:
     global _repo_for_cleanup
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--repo", required=True, type=Path, help="the claude-annotate checkout whose talk and stage are rendered")
+    ap.add_argument("--repo", required=True, type=Path, help="the glasshouse checkout whose talk and stage are rendered")
     ap.add_argument("--answer", required=True, type=Path, help="a file holding the answer in talk's tag language")
     ap.add_argument("--code", required=True, type=Path, help="the folder the boards read from (talk --code)")
     ap.add_argument("--out", required=True, type=Path)

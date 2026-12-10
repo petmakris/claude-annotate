@@ -125,7 +125,7 @@ def main(argv: list) -> int:
             # Refuse rather than guess which one is right -- validating
             # against either would silently check the wrong repo's files.
             sys.stderr.write(
-                "claude-annotate: the workspace this session was created in "
+                "glasshouse: the workspace this session was created in "
                 "does not match where this check is running from.\n"
                 "  session's workspace root (from blocks.json's own path): %s\n"
                 "  check was run against:                                  %s\n"
@@ -137,7 +137,7 @@ def main(argv: list) -> int:
     problems = check(doc, root)
     if not problems:
         return 0
-    sys.stderr.write("claude-annotate: %d anchor problem(s)\n" % len(problems))
+    sys.stderr.write("glasshouse: %d anchor problem(s)\n" % len(problems))
     for p in problems:
         sys.stderr.write("  %s\n" % p)
     return 1

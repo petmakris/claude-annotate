@@ -3,7 +3,7 @@
 
 The Python is never executed. It is parsed with `ast` (structure) and `tokenize`
 (the trailing-comment tags), then lowered to the {nodes, edges} spec that
-claude-annotate's `kind: "flowchart"` block already validates and renders.
+glasshouse's `kind: "flowchart"` block already validates and renders.
 
 Statement            -> node role
 ---------------------------------

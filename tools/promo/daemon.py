@@ -15,7 +15,7 @@ In a clip script:
 
     from daemon import Daemon
     with Daemon(".scratch/home-ca01", 19101) as d:
-        d.run(["claude-annotate", "push", "--blocks", f, "--cwd", repo])  # HOME set
+        d.run(["pages-run", "push", "--blocks", f, "--cwd", repo])  # HOME set
         url = d.url("/s/<slug>/")
 
 `start` refuses a port something already listens on and names the holder.
@@ -77,7 +77,7 @@ class Daemon:
                      else ".cache/ms-playwright")
             env["PLAYWRIGHT_BROWSERS_PATH"] = os.path.join(os.path.expanduser("~"), cache)
         env["HOME"] = str(self.home)
-        env["PATH"] = str(REPO / "bin") + os.pathsep + env.get("PATH", "")
+        env["PATH"] = str(REPO / "plugins" / "pages" / "bin") + os.pathsep + str(REPO / "plugins" / "claude-ide-review" / "bin") + os.pathsep + env.get("PATH", "")
         env["CLAUDE_ANNOTATE_NO_UPDATE"] = "1"
         env.pop("CLAUDE_CODE_SESSION_ID", None)
         env.update(extra or {})

@@ -85,7 +85,7 @@ HERE_CONFIG = HOME / ".config" / "claude-annotate" / "journey"
 # ({"file", "needle"}: the file of the CLI's source that must contain the needle for the CLI to run named
 # journeys; unset: every CLI does), canvas_hosts (ssh targets whose canvases this machine can attach to, tried
 # in order for a canvas not registered here), remote_journey (journey.py on those hosts; default
-# ~/projects/claude-annotate/skills/journey/journey.py) and remote_python (default python3).
+# ~/projects/glasshouse/plugins/pages/skills/journey/journey.py) and remote_python (default python3).
 CONFIG_FILE = Path(os.environ.get("JOURNEY_CONFIG") or HERE_CONFIG / "config.json")
 try:
     CONFIG = json.loads(CONFIG_FILE.read_text())
@@ -838,7 +838,7 @@ def canvas_hosts() -> list[str]:
 def remote_command(args: list[str]) -> str:
     """The far side's command line: its python, its journey.py (a leading ~/ is its own home) and the args."""
     py = CONFIG.get("remote_python") or "python3"
-    path = CONFIG.get("remote_journey") or "~/projects/claude-annotate/skills/journey/journey.py"
+    path = CONFIG.get("remote_journey") or "~/projects/glasshouse/plugins/pages/skills/journey/journey.py"
     where = '"$HOME"/' + shlex.quote(path[2:]) if path.startswith("~/") else shlex.quote(path)
     return " ".join([shlex.quote(py), where, *(shlex.quote(a) for a in args)])
 

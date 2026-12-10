@@ -1,4 +1,4 @@
-"""Run claude-annotate's own talk.py from a checkout with the silent engine, never Azure.
+"""Run glasshouse's own talk.py from a checkout with the silent engine, never Azure.
 
     uv run --with aiohttp python serve.py --repo <checkout> -- <talk.py arguments>
 

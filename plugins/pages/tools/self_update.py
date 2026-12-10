@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Keep claude-annotate checkouts on the latest main, driven by events, never by a timer.
+"""Keep glasshouse checkouts on the latest main, driven by events, never by a timer.
 
 Two events call this:
 
 - **A push to main.** `.githooks/pre-push` starts `self_update.py all --wait <sha>`
   in the background once the suite passed. It waits until GitHub holds the pushed commit,
   updates this machine's own checkout, then every other machine named in
-  `CLAUDE_ANNOTATE_UPDATE_HOSTS` (ssh aliases separated by spaces, exported by the env repo) over ssh.
+  `GLASSHOUSE_UPDATE_HOSTS` (ssh aliases separated by spaces, exported by the env repo) over ssh.
   Without that variable it updates this computer only and says so in one line.
 - **A canvas build.** `tools/canvas.py build` (which every Lomem journey runs) calls `here`
   first, so a journey on a machine outside the fleet (a colleague's laptop) also gets the
@@ -35,7 +35,7 @@ REPO = Path(__file__).resolve().parents[3]  # tools/ is in plugins/pages/ of the
 
 def home_checkout() -> Path:
     """The machine's own checkout, which skills run from (a push may come from a worktree)."""
-    p = Path(os.environ.get("CLAUDE_ANNOTATE_HOME") or Path.home() / "projects" / "claude-annotate").expanduser()
+    p = Path(os.environ.get("GLASSHOUSE_HOME") or os.environ.get("CLAUDE_ANNOTATE_HOME") or Path.home() / "projects" / "claude-annotate").expanduser()
     return p if (p / ".git").exists() else REPO
 FETCH_TIMEOUT = 20
 
@@ -62,30 +62,30 @@ def here(repo: Path = REPO, say=print, force: bool = False) -> bool:
             return False
         branch = _out(repo, "rev-parse", "--abbrev-ref", "HEAD")
         if branch != "main":
-            say(f"claude-annotate: on branch {branch or '?'}, not main; not updating")
+            say(f"glasshouse: on branch {branch or '?'}, not main; not updating")
             return False
         if _out(repo, "status", "--porcelain", "--untracked-files=no"):
-            say("claude-annotate: uncommitted changes; not updating")
+            say("glasshouse: uncommitted changes; not updating")
             return False
         if _git(repo, "fetch", "-q", "origin", "main").returncode != 0:
-            say("claude-annotate: could not reach origin; using the checkout as it is")
+            say("glasshouse: could not reach origin; using the checkout as it is")
             return False
         ahead = _out(repo, "rev-list", "--count", "origin/main..HEAD")
         behind = _out(repo, "rev-list", "--count", "HEAD..origin/main")
         if ahead not in ("", "0"):
-            say(f"claude-annotate: {ahead} local commit(s) not on origin; not updating")
+            say(f"glasshouse: {ahead} local commit(s) not on origin; not updating")
             return False
         if behind in ("", "0"):
             return False
         old = _out(repo, "rev-parse", "HEAD")
         if _git(repo, "merge", "--ff-only", "-q", "origin/main").returncode != 0:
-            say("claude-annotate: fast-forward failed; using the checkout as it is")
+            say("glasshouse: fast-forward failed; using the checkout as it is")
             return False
         new = _out(repo, "rev-parse", "HEAD")
-        say(f"claude-annotate: updated {old[:7]}..{new[:7]} ({behind} commit(s))")
+        say(f"glasshouse: updated {old[:7]}..{new[:7]} ({behind} commit(s))")
         return True
     except (OSError, subprocess.SubprocessError) as e:
-        say(f"claude-annotate: update skipped ({e.__class__.__name__})")
+        say(f"glasshouse: update skipped ({e.__class__.__name__})")
         return False
 
 
@@ -100,10 +100,10 @@ def wait_for_origin(repo: Path, sha: str, tries: int = 24, pause: float = 5.0) -
 
 
 def update_hosts(env: Optional[dict] = None) -> List[str]:
-    """The ssh alias of every other machine to update, from `CLAUDE_ANNOTATE_UPDATE_HOSTS`."""
+    """The ssh alias of every other machine to update, from `GLASSHOUSE_UPDATE_HOSTS` (`CLAUDE_ANNOTATE_UPDATE_HOSTS`, its old name, still read)."""
     env = os.environ if env is None else env
     seen: List[str] = []
-    for host in (env.get("CLAUDE_ANNOTATE_UPDATE_HOSTS") or "").split():
+    for host in (env.get("GLASSHOUSE_UPDATE_HOSTS") or env.get("CLAUDE_ANNOTATE_UPDATE_HOSTS") or "").split():
         if host not in seen:
             seen.append(host)
     return seen
@@ -112,8 +112,8 @@ def update_hosts(env: Optional[dict] = None) -> List[str]:
 # What each other machine runs: this script when its checkout has it, else a plain fast-forward
 # pull (a checkout from before this script existed), which then brings the script along.
 REMOTE = (
-    "cd ~/projects/claude-annotate && if [ -f tools/self_update.py ]; "
-    "then CLAUDE_ANNOTATE_NO_UPDATE= python3 tools/self_update.py here; "
+    "cd ~/projects/glasshouse && if [ -f plugins/pages/tools/self_update.py ]; "
+    "then CLAUDE_ANNOTATE_NO_UPDATE= python3 plugins/pages/tools/self_update.py here; "
     "else git pull -q --ff-only && echo 'pulled (no self_update.py there yet)'; fi"
 )
 
@@ -123,7 +123,7 @@ def everywhere(repo: Path = REPO, say=print, env: Optional[dict] = None) -> int:
     here(repo, say=say, force=True)
     hosts = update_hosts(env)
     if not hosts:
-        say("claude-annotate: CLAUDE_ANNOTATE_UPDATE_HOSTS is not set; updated this computer only")
+        say("glasshouse: GLASSHOUSE_UPDATE_HOSTS is not set; updated this computer only")
     for host in hosts:
         name = host
         try:
@@ -144,14 +144,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("here", help="fast-forward this checkout when it is safe (the default)")
-    a = sub.add_parser("all", help="this checkout, then every machine in CLAUDE_ANNOTATE_UPDATE_HOSTS")
+    a = sub.add_parser("all", help="this checkout, then every machine in GLASSHOUSE_UPDATE_HOSTS")
     a.add_argument("--wait", default="", help="first wait until origin's main is this commit (after a push)")
     a.add_argument("--since", default="", help=argparse.SUPPRESS)  # an older pre-push hook still passes it
     args = ap.parse_args(argv)
     if args.cmd == "all":
         repo = home_checkout()
         if args.wait and not wait_for_origin(repo, args.wait):
-            print(f"claude-annotate: origin never showed {args.wait[:7]}; nothing updated")
+            print(f"glasshouse: origin never showed {args.wait[:7]}; nothing updated")
             return 1
         return everywhere(repo)
     here(REPO, force=True)

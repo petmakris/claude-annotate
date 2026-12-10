@@ -17,7 +17,7 @@ class PrDiffWindowPickerTest {
     private static final Window MAIN = new Window("/ws/main/shop", "master", List.of(MB), false);
     private static final Window TICKET291 = new Window("/ws/ticket-291/shop", "TICKET-291-archival", List.of(MB), false);
     private static final Window REVIEW = new Window("/ws/review/shop", "TICKET-314-bought", List.of(MB), false);
-    private static final Window OTHER = new Window("/x/annotate", "main", List.of("https://github.com/petmakris/claude-annotate"), true);
+    private static final Window OTHER = new Window("/x/annotate", "main", List.of("https://github.com/petmakris/glasshouse"), true);
 
     private static Optional<String> picked(List<Window> open, String path, String branch, String repo) {
         return PrDiffWindowPicker.pick(open, path, branch, repo).map(Window::basePath);

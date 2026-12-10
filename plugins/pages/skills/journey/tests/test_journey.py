@@ -314,7 +314,7 @@ def far(tmp_path, monkeypatch):
 
 def test_the_far_command_line_runs_the_hosts_journey_py_from_its_own_home():
     assert journey.remote_command(["has", "a b"]) == \
-        'python3 "$HOME"/projects/claude-annotate/skills/journey/journey.py has \'a b\''
+        'python3 "$HOME"/projects/glasshouse/plugins/pages/skills/journey/journey.py has \'a b\''
 
 
 def test_a_canvas_this_machine_lacks_is_found_on_the_canvas_host_by_running_journey_py_there(far, monkeypatch):

@@ -84,14 +84,14 @@ Run all of Step 2 again in `$wt`. It must be green on every Python. Then:
     git fetch -q origin && git rebase origin/main
     git push origin HEAD:main
 
-The pre-push hook runs the suite once more. claude-annotate is the user's personal tooling, so pushing needs no ask. If the user's checkout is on main with no changes of its own, `git pull --ff-only` there. Otherwise tell them it is behind. Remove the worktree: `git worktree remove "$wt"`.
+The pre-push hook runs the suite once more. glasshouse is the user's personal tooling, so pushing needs no ask. If the user's checkout is on main with no changes of its own, `git pull --ff-only` there. Otherwise tell them it is behind. Remove the worktree: `git worktree remove "$wt"`.
 
 If a fix needs product judgment, or Step 5 is not green, push nothing. Report what is committed in `$wt` and leave the worktree for the user.
 
 ## Output template
 
 ```
-Failing tests — claude-annotate — origin/main at {short sha}
+Failing tests — glasshouse — origin/main at {short sha}
 
 Ran: Python 3.9 and {newest}, node {version}, empty HOME.
 Verdict: {one sentence: "all green", or "N failures from M causes, K fixed and pushed".}

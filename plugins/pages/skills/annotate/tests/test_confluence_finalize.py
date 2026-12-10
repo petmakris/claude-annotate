@@ -64,7 +64,7 @@ def test_state_merges_rather_than_replaces(tmp_path):
 
 
 def test_state_is_writable_from_the_command_line(tmp_path):
-    """publishing.md records the page through `claude-annotate
+    """publishing.md records the page through `pages-run
     confluence.state`, so the record needs no `python3 -c` and no plugin root."""
     assert state.main(["--workspace", str(tmp_path), "page_id=42",
                        "space_id=S1"]) == 0

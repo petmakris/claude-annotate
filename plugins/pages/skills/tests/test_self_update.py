@@ -115,7 +115,7 @@ class SelfUpdateTest(unittest.TestCase):
         self.assertFalse([c for c in calls if c and c[0] == "ssh"])
         self.assertEqual(
             [s for s in self.said if "UPDATE_HOSTS" in s],
-            ["claude-annotate: CLAUDE_ANNOTATE_UPDATE_HOSTS is not set; updated this computer only"],
+            ["glasshouse: GLASSHOUSE_UPDATE_HOSTS is not set; updated this computer only"],
         )
 
 

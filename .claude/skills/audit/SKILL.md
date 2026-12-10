@@ -1,6 +1,6 @@
 ---
 name: audit
-description: Master codebase audit for claude-annotate. Runs all focused sub-audits — `/audit-engine-boundary`, `/audit-http-surface`, `/audit-plugin-manifest`, `/audit-docs-truth`, `/audit-code-health`, `/audit-demo`, `/audit-tests`, `/audit-failing-tests` — then presents one unified actionable report. Use when the user says "/audit", "audit the codebase", "run a full audit", "full sweep", or wants everything checked instead of one targeted sub-audit.
+description: Master codebase audit for glasshouse. Runs all focused sub-audits — `/audit-engine-boundary`, `/audit-http-surface`, `/audit-plugin-manifest`, `/audit-docs-truth`, `/audit-code-health`, `/audit-demo`, `/audit-tests`, `/audit-failing-tests` — then presents one unified actionable report. Use when the user says "/audit", "audit the codebase", "run a full audit", "full sweep", or wants everything checked instead of one targeted sub-audit.
 user-invocable: true
 ---
 
@@ -56,7 +56,7 @@ and this table together, even though only the table is enforced.
 ## Output template
 
 ```
-Audit — claude-annotate — actionable items
+Audit — glasshouse — actionable items
 
 Scope: full sweep across {N} sub-audits. Scanned {M} tracked files.
 Verdict: {one sentence — strongest finding across all sub-reports, or "nothing actionable across the board".}

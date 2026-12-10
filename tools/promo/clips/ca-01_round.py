@@ -1,7 +1,7 @@
 """ca-01_round.py: what the four annotate clips (ca-01 to ca-04) share.
 
 A clip's own daemon on a scratch HOME, the invented acme-billing repo, pushes
-through `claude-annotate`, and the Claude side of a round. The Claude side is
+through `glasshouse`, and the Claude side of a round. The Claude side is
 the scripted part of these clips: it runs the same commands a Claude session
 runs (watch, progress, push, progress --done, ack), with a rewrite that was
 written beforehand. Not a clip by itself; clips load it with `load()`.
@@ -66,7 +66,7 @@ class Stage:
         return False
 
     def ca(self, *args):
-        return self.daemon.run([str(REPO / "bin/claude-annotate"), *args])
+        return self.daemon.run([str(REPO / "plugins/pages/bin/pages-run"), *args])
 
     def push(self, blocks, first=False):
         args = ["push", "--blocks", str(blocks), "--cwd", str(self.repo), "--eval"]

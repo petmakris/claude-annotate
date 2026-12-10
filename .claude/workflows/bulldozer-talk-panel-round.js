@@ -11,7 +11,7 @@ const NAME = args.name
 const R = args.round
 const H = `${RUN}/harness`
 const T = `${RUN}/trials/r${R}`
-const PRE = `You are a job of bulldozer run ${NAME} on claude-annotate's /talk side panel, round ${R}. Read ${RUN}/brief.md first; its rules win. The run branch ${NAME} is checked out at ${ROOT} (never edit files there). The repo's rules are in CLAUDE.md. Never call Azure speech, never touch the live talk server on port 8766 or restart webcompanion or talk services, stop processes only by PID. The repo is public: nothing committed may hold home paths, machine names or company names.`
+const PRE = `You are a job of bulldozer run ${NAME} on glasshouse's /talk side panel, round ${R}. Read ${RUN}/brief.md first; its rules win. The run branch ${NAME} is checked out at ${ROOT} (never edit files there). The repo's rules are in CLAUDE.md. Never call Azure speech, never touch the live talk server on port 8766 or restart webcompanion or talk services, stop processes only by PID. The repo is public: nothing committed may hold home paths, machine names or company names.`
 
 const HARNESS = `The trial harness (${H}):
 ${args.harness}

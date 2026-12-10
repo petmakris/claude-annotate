@@ -1,4 +1,8 @@
-# claude-annotate
+# glasshouse
+
+A marketplace of three Claude Code plugins that put Claude's work in front of you in a browser or your IDE:
+`talk` (talk a problem through, with live boards), `pages` (annotate, slides, spotlight, canvas and more) and
+`claude-ide-review` (questions on a diff or a walkthrough, in IntelliJ and VS Code). Each installs alone.
 
 Claude writes you a long answer. You read it in a browser instead of a terminal,
 click the one paragraph you disagree with, and type why. Claude rewrites *that
@@ -8,29 +12,29 @@ block* — not the whole answer, not a fresh reply appended below it.
 
 ## What is in it
 
-Eighteen skills, counted from `skills/`. Every row
+Eighteen skills in three plugins, counted from `plugins/*/skills/`. Every row
 links to its section, and every row with a clip shows that clip there.
 
-| Skill | What it does | Shown |
+| Skill (plugin) | What it does | Shown |
 |---|---|---|
-| [`annotate`](#use) | A long answer in a browser; comment on one part, only that part is rewritten | clip |
+| [`annotate` (pages)](#use) | A long answer in a browser; comment on one part, only that part is rewritten | clip |
 | [`annotate` part kinds](#not-just-prose) | Decisions, mockups, diagrams, tables, code and more, each commentable | clips |
-| [`deck`](#decks) | Comment on a line of your HTML deck; Claude edits that line in the file | clip |
-| [`slides`](#decks) | Build and audit HTML decks; the audit names what overflows | clip |
-| [`talk`](#talk-and-stage) | Talk a problem through; boards light up as each word is said | clip |
-| [`stage`](#talk-and-stage) | One live page of boards that reloads as files change | clip |
-| [`spotlight`](#spotlight) | Explain a screen part by part, the rest dimmed | clip |
-| [`canvas`](#canvas) | Many screenshots on one canvas, with comments pinned on them | clip |
-| [`dataflow`](#structure) | A feature's path through the code; hover a field to light its route | clip |
-| [`specimen`](#structure) | One Java object filled with real values, nulls marked | clip |
-| [`app_map`](#structure) | A map of the whole application with the open file's part lit | clip |
-| [`journey`](#people-and-fleets) | Pin comments on an app's screens and send them as one batch | clip |
-| [`draw`](#people-and-fleets) | A drawing pad at a fixed link; Update sends the sketch to your session | clip |
-| [`show-diff`](#ide) | Every changed file of a branch in one VS Code scroll; ask on a line | clip |
-| [`ask_diff`](#ide) | Ask questions on a PR diff line in IntelliJ | clip |
-| [`walkthrough`](#ide) | A codebase answer walked step by step in IntelliJ | clip |
-| [`pr-diff`](#ide) | Open a PR's diff in the IntelliJ window that has its branch | text only: needs a GitHub sign-in and a real PR |
-| [`annotate-doctor`](#how-it-works) | Check this machine can run everything, and install the daemon | text only: a utility |
+| [`deck` (pages)](#decks) | Comment on a line of your HTML deck; Claude edits that line in the file | clip |
+| [`slides` (pages)](#decks) | Build and audit HTML decks; the audit names what overflows | clip |
+| [`talk` (talk)](#talk-and-stage) | Talk a problem through; boards light up as each word is said | clip |
+| [`stage` (talk)](#talk-and-stage) | One live page of boards that reloads as files change | clip |
+| [`spotlight` (pages)](#spotlight) | Explain a screen part by part, the rest dimmed | clip |
+| [`canvas` (pages)](#canvas) | Many screenshots on one canvas, with comments pinned on them | clip |
+| [`dataflow` (pages)](#structure) | A feature's path through the code; hover a field to light its route | clip |
+| [`specimen` (pages)](#structure) | One Java object filled with real values, nulls marked | clip |
+| [`app_map` (claude-ide-review)](#structure) | A map of the whole application with the open file's part lit | clip |
+| [`journey` (pages)](#people-and-fleets) | Pin comments on an app's screens and send them as one batch | clip |
+| [`draw` (pages)](#people-and-fleets) | A drawing pad at a fixed link; Update sends the sketch to your session | clip |
+| [`show-diff` (claude-ide-review)](#ide) | Every changed file of a branch in one VS Code scroll; ask on a line | clip |
+| [`ask_diff` (claude-ide-review)](#ide) | Ask questions on a PR diff line in IntelliJ | clip |
+| [`walkthrough` (claude-ide-review)](#ide) | A codebase answer walked step by step in IntelliJ | clip |
+| [`pr-diff` (claude-ide-review)](#ide) | Open a PR's diff in the IntelliJ window that has its branch | text only: needs a GitHub sign-in and a real PR |
+| [`annotate-doctor` (pages)](#how-it-works) | Check this machine can run everything, and install the daemon | text only: a utility |
 
 Fifteen of the seventeen skills have a clip; `pr-diff`
 and `annotate-doctor` are described in text. How each
@@ -52,31 +56,38 @@ clip was made, and how to record it again, is in [docs/SHOTLIST.md](docs/SHOTLIS
 - **`node`** — runs the ELK layout engine behind the flowchart layout
   switcher. Without it, `kind: "flowchart"` blocks still render, but fall
   back to the simpler grid layout and ship no layout control.
-- `claude-ide-review` additionally needs an IDE half — the IntelliJ plugin for
+- The `claude-ide-review` plugin additionally needs an IDE half — the IntelliJ plugin for
   `/ask-diff` and `/walkthrough`, the VS Code extension for `/show-diff` — see
   below.
 
 On a fresh Mac without the Xcode Command Line Tools there is no `python3` at
 all; `xcode-select --install` or `brew install python` provides one. If
-anything misbehaves after installing, run `/annotate-doctor` for a check of
-your machine.
+anything misbehaves after installing, run `/annotate-doctor` (the pages plugin) or `/doctor`
+(claude-ide-review) for a check of your machine.
 
 ## Install
 
-    /plugin marketplace add petmakris/claude-annotate
+    /plugin marketplace add petmakris/glasshouse
 
-That registers the marketplace, which publishes two plugins. Install any of them:
+That registers the marketplace `glasshouse`, which publishes three plugins. Install any of them, each alone:
 
-    /plugin install claude-annotate      # comment on a long answer, build and review slide decks, draw a feature's
-                                         # data flow, or see one Java object filled with real values
-    /plugin install claude-ide-review    # ask questions on a PR diff line or walkthrough step in IntelliJ,
-                                         # or open any diff in VS Code and ask on its lines (show-diff)
+    /plugin install pages@glasshouse              # comment on a long answer, build and review slide decks, draw a
+                                                  # feature's data flow, see one Java object filled with real values,
+                                                  # explain a screen, put screenshots on a canvas
+    /plugin install talk@glasshouse               # talk a problem through out loud, with live boards (/talk, /stage)
+    /plugin install claude-ide-review@glasshouse  # ask questions on a PR diff line or walkthrough step in IntelliJ,
+                                                  # or open any diff in VS Code and ask on its lines (show-diff)
+
+A skill is invoked as `<plugin>:<skill>` (`pages:annotate`, `talk:talk`, `claude-ide-review:ask-diff`); the short
+`/annotate`, `/talk` forms work while no other plugin has a skill of that name. Each plugin has its own settings
+(`/config`): `talk` the speech engine, voice and ports, `pages` the backdrop look, the annotate mode and the slides
+folders, `claude-ide-review` the app map and diff-review folders.
 
 `claude-ide-review` also needs the IDE half for whichever editor you use, each a
 separate install:
 
 - **IntelliJ**, for `/ask-diff` and `/walkthrough` — grab the `.zip` from
-  [Releases](https://github.com/petmakris/claude-annotate/releases) and install
+  [Releases](https://github.com/petmakris/glasshouse/releases) and install
   it via **Settings → Plugins → ⚙ → Install Plugin from Disk…**
 - **VS Code**, for `/show-diff` — the `petros-makris.petros-makris-vscode`
   extension, built from `vscode-plugin/` and installed with

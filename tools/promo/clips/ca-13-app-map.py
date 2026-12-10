@@ -166,7 +166,7 @@ def build_map(scratch: Path, check: bool) -> Path:
     (home / "shop" / "source.json").write_text((FIX / "source.json").read_text())
     env = dict(os.environ, APP_MAP_HOME=str(home))
     for cmd in ("check", "build"):
-        r = subprocess.run([str(ROOT / "bin" / "claude-annotate"), "app_map.app_map", cmd, "shop", "--repo", str(repo)],
+        r = subprocess.run([str(ROOT / "plugins" / "claude-ide-review" / "bin" / "ide-review-run"), "app_map.app_map", cmd, "shop", "--repo", str(repo)],
                            env=env, capture_output=True, text=True)
         rep = json.loads(r.stdout)
         if not rep["ok"]:

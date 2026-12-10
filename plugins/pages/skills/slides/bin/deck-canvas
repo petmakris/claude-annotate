@@ -43,7 +43,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]  # the claude-annotate checkout
+ROOT = Path(__file__).resolve().parents[3]  # the glasshouse checkout
 W, H = 1280, 720
 
 

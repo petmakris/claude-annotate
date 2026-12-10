@@ -14,7 +14,7 @@
 #
 # When the suite passes and the push goes to main, it starts tools/self_update.py in the
 # background: once GitHub holds the pushed commit, this machine and every ssh alias in
-# CLAUDE_ANNOTATE_UPDATE_HOSTS fast-forward to it. A push is the event; no timer polls for it.
+# GLASSHOUSE_UPDATE_HOSTS fast-forward to it. A push is the event; no timer polls for it.
 set -e
 cd "$(git rev-parse --show-toplevel)"
 # git hands the refs on stdin: <local ref> <local sha> <remote ref> <remote sha>.

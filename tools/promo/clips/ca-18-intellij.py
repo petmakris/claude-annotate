@@ -59,7 +59,7 @@ DRIVER_PORT = int(os.environ.get("CA18_DRIVER_PORT", 19191))
 FRAME_BOUNDS = (80, 60, 960, 640)               # points; captured at 2x
 PKG = "checkout/src/main/java/com/acme/shop/checkout"
 DISPLAY = os.environ.get("CA18_DISPLAY", ":77")    # Linux: the virtual display
-CA = str(REPO_ROOT / "bin" / "claude-annotate")
+CA = str(REPO_ROOT / "plugins" / "claude-ide-review" / "bin" / "ide-review-run")
 
 UNIFIED_BUTTON = (862, 88)      # the diff toolbar's one-column button, frame points at 960x640
 

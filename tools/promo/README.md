@@ -57,7 +57,7 @@ macOS.
     from encode import encode
 
     with Daemon(".scratch/home-ca01", 19120) as d, Recorder(frames_dir("ca-01")) as r:
-        d.run(["claude-annotate", "push", "--blocks", "...", "--cwd", "..."])
+        d.run(["pages-run", "push", "--blocks", "...", "--cwd", "..."])
         r.goto(d.url("/s/<slug>/"))
         r.hold(1.0)
         r.click("text=2 million rows")

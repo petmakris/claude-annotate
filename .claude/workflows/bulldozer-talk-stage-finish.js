@@ -6,7 +6,7 @@ export const meta = {
 const RUN = args.run
 const NAME = args.name
 const WT = `${RUN}/wt`
-const PRE = `You are a job of bulldozer run ${NAME} on claude-annotate's /talk and /stage skills. Read ${RUN}/brief.md first; its rules win. The run branch ${NAME} is checked out at ${WT}; the repo's rules are in ${WT}/CLAUDE.md. The render harness is ~/projects/claude-annotate/tools/talk_render (README.md). Never call Azure speech, never touch dev.talk (8766) or dev.webcompanion, stop processes only by PID.`
+const PRE = `You are a job of bulldozer run ${NAME} on glasshouse's /talk and /stage skills. Read ${RUN}/brief.md first; its rules win. The run branch ${NAME} is checked out at ${WT}; the repo's rules are in ${WT}/CLAUDE.md. The render harness is ~/projects/glasshouse/tools/talk_render (README.md). Never call Azure speech, never touch dev.talk (8766) or dev.webcompanion, stop processes only by PID.`
 
 phase('Plan')
 const plan = await agent(`${PRE}

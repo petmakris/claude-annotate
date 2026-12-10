@@ -6,7 +6,7 @@ export const meta = {
 const RUN = args.run
 const NAME = args.name
 const WT = args.root
-const PRE = `You are a job of bulldozer run ${NAME} on claude-annotate's /talk side panel. Read ${RUN}/brief.md first; its rules win. The run branch ${NAME} is checked out at ${WT}; the repo's rules are in ${WT}/CLAUDE.md. The render harness is plugins/talk/tools/talk_render in the checkout (README.md). Load the petros-skills:house-style skill before changing UI. Never call Azure speech, never touch dev.talk (8766) or dev.webcompanion, stop processes only by PID.`
+const PRE = `You are a job of bulldozer run ${NAME} on glasshouse's /talk side panel. Read ${RUN}/brief.md first; its rules win. The run branch ${NAME} is checked out at ${WT}; the repo's rules are in ${WT}/CLAUDE.md. The render harness is plugins/talk/tools/talk_render in the checkout (README.md). Load the petros-skills:house-style skill before changing UI. Never call Azure speech, never touch dev.talk (8766) or dev.webcompanion, stop processes only by PID.`
 
 phase('Plan')
 const plan = await agent(`${PRE}

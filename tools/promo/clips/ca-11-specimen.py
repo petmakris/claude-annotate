@@ -9,7 +9,7 @@
 Everything the page shows is real tool output on invented data:
 - fixtures/ca-11/src holds an invented shop (Order, Customer, OrderLine, Lombok
   @Data, discountCode @Nullable). It is copied into a scratch git repo and the
-  real `claude-annotate specimen.extract_types Order` reads its shapes.
+  real `glasshouse specimen.extract_types Order` reads its shapes.
 - fixtures/ca-11/shop-specimen.json is the populated instance (the part a
   session writes by hand), fixtures/ca-11/leaves.json an invented capture for
   the one leaf type (PaymentMethod), so one value is tagged `captured`.
@@ -85,9 +85,9 @@ def main():
     with Daemon(home, a.port) as d:
         env = d.env()
         make_repo(work, env)
-        d.run(["claude-annotate", "specimen.extract_types", "Order",
+        d.run(["pages-run", "specimen.extract_types", "Order",
                "--worktree", str(work), "--out", str(types)])
-        sess = json.loads(d.run(["claude-annotate", "specimen.push", "--types", str(types),
+        sess = json.loads(d.run(["pages-run", "specimen.push", "--types", str(types),
                                  "--specimen", str(FIX / "shop-specimen.json"),
                                  "--cwd", str(work), "--leaves", str(FIX / "leaves.json")]).stdout)
         try:

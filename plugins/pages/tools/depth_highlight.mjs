@@ -1,7 +1,7 @@
 // Tokens for the code blocks of a depth document: stdin is JSON [{"lang": "java", "text": "..."}], stdout the
 // same list as lines of [text, colour] pairs, painted by Shiki with GitHub Dark Default (the house code look).
 // Usage: node tools/depth_highlight.mjs [SHIKI_DIR]   (default: tools/shiki beside this file)
-// Shiki comes from claude-annotate's own pinned copy, so nothing is fetched. Exit 3 when it is not installed
+// Shiki comes from glasshouse's own pinned copy, so nothing is fetched. Exit 3 when it is not installed
 // (run `npm ci` in tools/shiki), so depth_code.py can say so plainly.
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";

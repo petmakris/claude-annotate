@@ -1,6 +1,6 @@
 export const meta = {
   name: 'bulldozer-talk-stage',
-  description: 'One bulldozer round on claude-annotate /talk and /stage: finders with three skeptics, unsuspecting-viewer trials, judge, idea committee, batch fixes, landing; the report after the last round',
+  description: 'One bulldozer round on glasshouse /talk and /stage: finders with three skeptics, unsuspecting-viewer trials, judge, idea committee, batch fixes, landing; the report after the last round',
   phases: [
     { title: 'Set-up', detail: 'render harness on its own port, baseline suite' },
     { title: 'Find', detail: 'one finder per area, three skeptics per finding' },
@@ -19,9 +19,9 @@ const START = START || 1
 const MAX = MAX || START
 const REUSE_ROUND = REUSE_ROUND || 0
 const REUSE_TRIALS = REUSE_TRIALS || []
-const HARNESS = args.harness || '~/projects/claude-annotate/tools/talk_render'
+const HARNESS = args.harness || '~/projects/glasshouse/tools/talk_render'
 const WT = `${RUN}/wt`
-const PRE = `You are a job of bulldozer run ${NAME} on claude-annotate's /talk and /stage skills. Read ${RUN}/brief.md first: it holds the owner's words and the run's rules, and they win. The run branch ${NAME} is checked out at ${WT}; the repo's own rules are in ${WT}/CLAUDE.md. What counts as a finding and the 0-4 severity scale: ~/projects/lomem/.claude/skills/bulldozer/methods.md § "What counts as a finding" and § "Severity" (ignore everything lomem-specific: sandboxes, lomem land, flows, journeys, Lungo). Never call Azure speech, never touch the live dev.talk (port 8766) or dev.webcompanion services or the user's open calls, stop processes only by PID. Scratch goes in ${RUN}.`
+const PRE = `You are a job of bulldozer run ${NAME} on glasshouse's /talk and /stage skills. Read ${RUN}/brief.md first: it holds the owner's words and the run's rules, and they win. The run branch ${NAME} is checked out at ${WT}; the repo's own rules are in ${WT}/CLAUDE.md. What counts as a finding and the 0-4 severity scale: ~/projects/lomem/.claude/skills/bulldozer/methods.md § "What counts as a finding" and § "Severity" (ignore everything lomem-specific: sandboxes, lomem land, flows, journeys, Lungo). Never call Azure speech, never touch the live dev.talk (port 8766) or dev.webcompanion services or the user's open calls, stop processes only by PID. Scratch goes in ${RUN}.`
 
 const FINDING = {
   type: 'object',

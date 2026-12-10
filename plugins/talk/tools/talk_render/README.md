@@ -1,6 +1,6 @@
 # talk_render: render a /talk answer the way a user sees it
 
-Renders one /talk answer the way a user sees it, from any claude-annotate checkout, with no speech cost.
+Renders one /talk answer the way a user sees it, from any glasshouse checkout, with no speech cost.
 
     uv run --with playwright --with 'webcompanion>=1.2' python tools/talk_render/render.py --repo <checkout> --answer <file> --code <folder> --out <dir> \
         [--question "what the user asked"] [--topic T] [--pace 1.0] [--no-phone] [--no-dark]
