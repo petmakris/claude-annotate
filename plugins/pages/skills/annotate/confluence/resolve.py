@@ -16,6 +16,7 @@ authored line is not one of the matches, the guess is refused.
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 from skills.annotate import anchors
 from skills.annotate.confluence import gitref
@@ -35,7 +36,7 @@ def _matches_in_window(lines: list[str], snippet: str, authored: int) -> int:
 def _permalink(web: str, commit: str, path: str,
                start: int, end: int) -> str:
     span = "#L%d" % start if end <= start else "#L%d-L%d" % (start, end)
-    return "%s/blob/%s/%s%s" % (web, commit, path, span)
+    return "%s/blob/%s/%s%s" % (web, commit, quote(path), span)
 
 
 def resolve_all(pairs: list[tuple[str, dict[str, Any]]], *, repo: str,

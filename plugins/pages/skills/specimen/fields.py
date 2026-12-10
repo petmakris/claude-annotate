@@ -65,7 +65,8 @@ def parse_type_ref(text: str) -> TypeRef:
     if '<' not in raw:
         return TypeRef(raw=raw, base=raw.replace('[]', '').replace('...', '').strip(), args=())
     base = raw[:raw.index('<')].strip()
-    inner = raw[raw.index('<') + 1:raw.rindex('>')]
+    close = raw.rfind('>')
+    inner = raw[raw.index('<') + 1:close if close > len(base) else len(raw)]
     return TypeRef(raw=raw, base=base, args=tuple(_split_depth_zero(inner)))
 
 
@@ -79,6 +80,31 @@ def _nullability(annotations: list[str]) -> str:
 
 def _line_at(stripped: str, offset: int) -> int:
     return stripped.count('\n', 0, offset) + 1
+
+
+_ANNOTATION_ARGS = re.compile(r'@[A-Za-z_][\w.]*\s*(?=\()')
+
+
+def _blank_annotation_args(stripped: str) -> str:
+    """The source with every annotation's argument list blanked, same length and newlines.
+
+    `@Column(name = "x") private String y;` is a field, and its parentheses, `=` and braces are the
+    annotation's, not a method's or an initialiser's.
+    """
+    out, at = list(stripped), 0
+    while True:
+        m = _ANNOTATION_ARGS.search(stripped, at)
+        if not m:
+            return ''.join(out)
+        depth, i = 0, m.end()
+        while i < len(stripped):
+            depth += {'(': 1, ')': -1}.get(stripped[i], 0)
+            if out[i] != '\n':
+                out[i] = ' '
+            i += 1
+            if depth == 0:
+                break
+        at = i
 
 
 def _component_list(decl: TypeDecl, stripped: str) -> tuple[str, int] | None:
@@ -162,7 +188,10 @@ def _class_fields(decl: TypeDecl, stripped: str) -> list[Field]:
     for start, stop in _own_body_spans(decl, stripped):
         for m in _FIELD_STATEMENT.finditer(stripped[start:stop]):
             statement = m.group(0)[:-1]
-            if '(' in statement or '=' in statement or not statement.strip():
+            # An initial value is not part of the declaration. A constant (static, with a value) is not the
+            # object's data, so it stays out.
+            statement, equals, _ = statement.partition('=')
+            if '(' in statement or not statement.strip() or (equals and re.search(r'\bstatic\b', statement)):
                 continue
             parsed = _parse_declaration(statement)
             if parsed:
@@ -174,6 +203,7 @@ def _class_fields(decl: TypeDecl, stripped: str) -> list[Field]:
 
 
 def fields_of(decl: TypeDecl, stripped: str) -> list[Field]:
+    stripped = _blank_annotation_args(stripped)
     if decl.kind == 'record':
         return _record_fields(decl, stripped)
     return _class_fields(decl, stripped)
@@ -188,6 +218,7 @@ def signature_types(decl: TypeDecl, stripped: str) -> list[TypeRef]:
     Method bodies are never inspected. A type touched only inside a body is found
     later, by walking transitively from a field, or not at all.
     """
+    stripped = _blank_annotation_args(stripped)
     refs: list[TypeRef] = []
     for start, stop in _own_body_spans(decl, stripped):
         for m in _METHOD.finditer(stripped[start:stop]):

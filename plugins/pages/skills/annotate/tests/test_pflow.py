@@ -184,3 +184,21 @@ def test_node_budget_is_reported_but_does_not_fail():
 
 def test_a_small_flow_has_no_warnings():
     assert _spec("    a()\n    b()\n")["warnings"] == []
+
+
+# ------------------------------------------------- nothing is left out quietly
+
+@pytest.mark.parametrize("source, line", [
+    ("def f(r):\n    go()\n\n\ndef g(r):\n    stop()\n", 5),
+    ("def f(r):\n    go()\n\nafter()\n", 4),
+])
+def test_code_outside_the_one_function_is_refused(source, line):
+    with pytest.raises(PflowError) as e:
+        compile_source(source)
+    assert e.value.line == line
+
+
+def test_a_source_that_is_not_text_says_so_instead_of_crashing_the_push():
+    from skills.annotate.render import render_block
+    body = render_block({"id": "section-1", "kind": "flowchart", "spec": {"source": ["def f(): go()"]}})
+    assert "must be a string" in body["svg"]

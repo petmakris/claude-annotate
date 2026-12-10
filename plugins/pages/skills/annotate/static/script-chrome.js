@@ -83,8 +83,9 @@ if (doneBtn) {
   let strip = newStrip();
   input.insertAdjacentElement("afterend", strip);
 
+  let sending = false;
   const sync = () => {
-    sendBtn.disabled = input.value.trim() === "";
+    sendBtn.disabled = sending || input.value.trim() === "";
     try {
       if (input.value) {
         localStorage.setItem(KEY, input.value);
@@ -95,8 +96,9 @@ if (doneBtn) {
   sync();
 
   function send() {
-    const text = input.value.trim();
-    if (!text) return;
+    const raw = input.value, text = raw.trim();
+    if (!text || sending) return;
+    sending = true;
     sendBtn.disabled = true;
     // Read before sending: the page locks itself the moment the daemon has
     // this comment, so asking afterwards always answered "busy", and every
@@ -106,12 +108,14 @@ if (doneBtn) {
     WebCompanion.api.submit(payload).then((res) => {
       const eventId = res && res.event_id;
       if (eventId) pendingEvents.set(String(eventId), { general: true });
-      input.value = "";
-      images = [];
+      // Only what was sent goes: the reader may have written on meanwhile.
+      const sent = payload.images.map((i) => i.token);
+      sending = false;
+      if (input.value.startsWith(raw)) input.value = input.value.slice(raw.length).trimStart();
+      images = images.filter((i) => !sent.includes(i.token));
       const fresh = newStrip();
       strip.replaceWith(fresh);
       strip = fresh;
-      try { localStorage.removeItem(KEY); } catch {}
       sync();
       // The server queues events, so a send while Claude is mid-update is
       // safe — but say so, instead of implying an immediate response.
@@ -121,6 +125,7 @@ if (doneBtn) {
           : "sent — Claude is responding…";
       }
     }).catch(() => {
+      sending = false;
       sendBtn.disabled = false;
       if (statusEl) statusEl.textContent = "send failed — try again";
     });
@@ -144,9 +149,9 @@ if (doneBtn) {
   // Same chord as the comment cards: Enter is a newline, ⌘/Ctrl+Enter sends.
   // Plain-Enter-to-send once cost a user a multi-line answer mid-compose.
   input.addEventListener("keydown", (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); send(); }
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); afterUploads(input, send); }
   });
-  sendBtn.addEventListener("click", send);
+  sendBtn.addEventListener("click", () => afterUploads(input, send));
 })();
 
 // ── Top-bar panels ───────────────────────────────────────────────────────

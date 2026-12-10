@@ -25,6 +25,8 @@ def _git(repo: str, *args: str) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(["git", "-C", repo, *args],
                               capture_output=True, text=True,
+                              # A file that is not UTF-8 is still a file to cite.
+                              encoding="utf-8", errors="replace",
                               timeout=GIT_TIMEOUT)
     except subprocess.TimeoutExpired:
         raise GitError("git %s in %s did not answer within %ds"
@@ -32,7 +34,8 @@ def _git(repo: str, *args: str) -> subprocess.CompletedProcess:
 
 
 def commit_of(repo: str, ref: str) -> str:
-    r = _git(repo, "rev-parse", ref)
+    # An annotated tag is an object of its own; the pages cite its commit.
+    r = _git(repo, "rev-parse", "--verify", "%s^{commit}" % ref)
     if r.returncode:
         raise GitError("cannot resolve %r in %s: %s"
                        % (ref, repo, r.stderr.strip()))
@@ -68,7 +71,8 @@ def read_lines(repo: str, ref: str, path: str) -> list[str] | None:
 
 
 _SSH = re.compile(r"^git@([^:]+):(.+?)(?:\.git)?$")
-_HTTPS = re.compile(r"^https?://([^/]+)/(.+?)(?:\.git)?$")
+# A remote may carry a user and a token; they never reach a page.
+_HTTPS = re.compile(r"^https?://(?:[^/@]*@)?([^/@]+)/(.+?)(?:\.git)?$")
 
 
 def web_url(remote: str) -> str:
@@ -81,4 +85,5 @@ def web_url(remote: str) -> str:
         m = pattern.match(remote.strip())
         if m:
             return "https://%s/%s" % (m.group(1), m.group(2))
-    raise GitError("cannot derive a web URL from remote %r" % remote)
+    raise GitError("cannot derive a web URL from remote %r"
+                   % re.sub(r"//[^/@]*@", "//", remote))

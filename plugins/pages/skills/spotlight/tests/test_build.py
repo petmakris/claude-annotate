@@ -170,3 +170,20 @@ def test_the_backdrop_look_comes_from_the_setting_and_falls_back_to_mist(monkeyp
     assert B.backdrop_look() == 'mist'
     monkeypatch.delenv('CLAUDE_ANNOTATE_BACKDROP')
     assert B.backdrop_look() == 'mist'
+
+
+@pytest.mark.parametrize('text', [None, '{"title": ', '["x"]'])
+def test_a_missing_or_broken_spec_is_one_line(tmp_path, text):
+    p = tmp_path / 'spotlight.json'
+    if text is not None:
+        p.write_text(text)
+    with pytest.raises(SystemExit) as e:
+        B.main(['build.py', str(p)])
+    assert str(e.value.code).startswith('spotlight: ')
+
+
+def test_no_word_of_the_spec_can_end_or_hold_open_the_pages_script(tmp_path):
+    word = '<!--<script></script>'
+    out, _, _ = B.build(spec_dir(tmp_path, one([{'title': word, 'box': [1, 1, 5, 5]}])))
+    assert page_spec(out)['screens'][0]['steps'][0]['title'] == word
+    assert '<' not in out.read_text().split('<script id="spec" type="application/json">')[1].split('</script>')[0]

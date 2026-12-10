@@ -31,11 +31,13 @@ _HTML_TAG = re.compile(
     r"<\s*/?\s*[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*)?\s*/?\s*>")
 _IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 
-_FENCE = re.compile(r"^\s*```(\S*)\s*$")
+# The marker, and the first word after it: the language. A closing fence is
+# the same character, at least as long, alone on its line.
+_FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([^`\s]*)[^`]*$")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 # The indent is captured because it is what decides nesting depth.
-_BULLET = re.compile(r"^(\s*)[-*]\s+(.*)$")
-_ORDERED = re.compile(r"^(\s*)(\d+)\.\s+(.*)$")
+_BULLET = re.compile(r"^(\s*)[-*+]\s+(.*)$")
+_ORDERED = re.compile(r"^(\s*)(\d+)[.)]\s+(.*)$")
 _QUOTE = re.compile(r"^>\s?(.*)$")
 _TABLE_DIVIDER = re.compile(r"^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$")
 _RULE = re.compile(r"^ {0,3}(?:-{3,}|\*{3,}|_{3,})\s*$")
@@ -52,6 +54,11 @@ _ITALIC = re.compile(r"(?<!\*)\*([^*]+)\*(?!\*)")
 
 class UnsupportedMarkdown(ValueError):
     """A construct this converter will not guess at."""
+
+
+def _closes(line: str, fence: str) -> bool:
+    s = line.strip()
+    return len(s) >= len(fence) and s == fence[0] * len(s)
 
 
 def _inline(text: str) -> str:
@@ -142,12 +149,15 @@ def _cells(row: str) -> list[str]:
 
 
 def _guard(md: str) -> None:
-    fenced = False
+    fenced = ""
     for line in md.split("\n"):
-        if _FENCE.match(line):
-            fenced = not fenced
-            continue
         if fenced:
+            if _closes(line, fenced):
+                fenced = ""
+            continue
+        opened = _FENCE.match(line)
+        if opened:
+            fenced = opened.group(1)
             continue
         # Inline code spans are literal text, not markup — `<T>` is a code
         # sample, not raw HTML, so strip spans before scanning for either.
@@ -238,8 +248,8 @@ def to_html(md: str) -> str:
 
         fence = _FENCE.match(line)
         if fence:
-            lang, body, i = fence.group(1), [], i + 1
-            while i < len(lines) and not _FENCE.match(lines[i]):
+            marker, lang, body, i = fence.group(1), fence.group(2), [], i + 1
+            while i < len(lines) and not _closes(lines[i], marker):
                 body.append(lines[i])
                 i += 1
             i += 1  # the closing fence
@@ -282,6 +292,12 @@ def to_html(md: str) -> str:
                        "</table>" % (thead, tbody))
             continue
 
+        if ("|" in line and i + 1 < len(lines) and "|" in lines[i + 1]
+                and _TABLE_DIVIDER.match(lines[i + 1])):
+            raise UnsupportedMarkdown(
+                "a table whose rows do not start with `|` is not converted — "
+                "start each row with one: %s" % line.strip())
+
         marker = _BULLET.match(line) or _ORDERED.match(line)
         if marker:
             html, i = _list_at(lines, i, len(marker.group(1)))
@@ -293,8 +309,12 @@ def to_html(md: str) -> str:
             while i < len(lines) and _QUOTE.match(lines[i]):
                 quoted.append(_QUOTE.match(lines[i]).group(1))
                 i += 1
-            out.append("<blockquote><p>%s</p></blockquote>"
-                       % _inline(" ".join(quoted).strip()))
+            for q in quoted:
+                if (_HEADING.match(q) or _QUOTE.match(q) or _RULE.match(q)
+                        or q.lstrip().startswith("|")):
+                    raise UnsupportedMarkdown(
+                        "a Confluence quote holds only text, lists and code — %s" % q.strip())
+            out.append("<blockquote>%s</blockquote>" % to_html("\n".join(quoted)))
             continue
 
         para = []

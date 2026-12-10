@@ -70,11 +70,13 @@ def main(argv=None) -> int:
         specimen = json.loads(Path(a.specimen).read_text(encoding='utf-8'))
         leaves = load_leaves(a.leaves) if a.leaves else {}
         res = push(types_payload, specimen, a.cwd, a.title, leaves)
-    except (OSError, ValueError, KeyError) as e:
+    except KeyError as e:
+        print('specimen push: cannot read the inputs: no %s in them' % e, file=sys.stderr)
+        return 1
+    except (OSError, ValueError, AttributeError, TypeError) as e:
         print('specimen push: cannot read the inputs: %s' % e, file=sys.stderr)
         return 1
-    except (wc.DaemonNotConfigured, wc.DaemonUnreachable, wc.ContractMismatch,
-            RuntimeError) as e:
+    except (wc.DaemonError, RuntimeError) as e:
         print('specimen push: %s' % e, file=sys.stderr)
         return 1
     print(json.dumps(res, indent=2))

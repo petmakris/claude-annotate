@@ -128,3 +128,25 @@ def test_a_stalled_git_is_a_git_error_not_a_hang(repo, monkeypatch):
     with pytest.raises(gitref.GitError):
         gitref.commit_of(str(repo), "master")
     assert seen["timeout"] == 30
+
+
+def test_a_remote_s_token_never_reaches_a_page():
+    assert gitref.web_url("https://alex:s3cret@example.org/acme/app.git") == \
+        "https://example.org/acme/app"
+    with pytest.raises(gitref.GitError) as e:
+        gitref.web_url("ftp://alex:s3cret@example.org/acme/app")
+    assert "s3cret" not in str(e.value)
+
+
+def test_an_annotated_tag_cites_its_commit(repo):
+    _git(repo, "tag", "-a", "v1", "-m", "one")
+    assert gitref.commit_of(str(repo), "v1") == gitref.commit_of(str(repo), "master")
+
+
+def test_a_file_that_is_not_utf8_and_has_a_space_in_its_name_is_cited(repo):
+    (repo / "my file#1.java").write_bytes(b"caf\xe9\nline();\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "latin")
+    out = _resolve(repo, [("section-1", {"file": "my file#1.java", "line": 2, "snippet": "line();"})])
+    assert out[0]["status"] == "ok"
+    assert out[0]["url"].endswith("/my%20file%231.java#L2")

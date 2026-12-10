@@ -40,6 +40,7 @@
 
   var DOC = null;     // __specimen__ body
   var FIELDS = {};    // "<fqn>#<field>" -> row body
+  var SEEN = {};      // anchor -> the version last reported
   var OPEN = {};      // node path -> false when the reader collapsed it
 
   // Two views of the same document. The tree shows structure; the table puts
@@ -1044,7 +1045,28 @@
     return seen;
   }
 
-  function render() {
+  // The comment box the runtime opened, which sits among the rows: redrawing
+  // the page under it (a toggle, a push) must not take the words with it.
+  function keepComposer(draw) {
+    var box = root.querySelector ? root.querySelector("[data-wc-composer]") : null;
+    var field = box && box.contains(document.activeElement) ? document.activeElement : null;
+    draw();
+    if (!box) return;
+    var anchor = box.getAttribute("data-wc-composer");
+    var rows = root.querySelectorAll("[data-wc-anchor]");
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute("data-wc-anchor") !== anchor) continue;
+      rows[i].parentNode.insertBefore(box, rows[i].nextSibling);
+      if (field) field.focus();
+      return;
+    }
+    root.insertBefore(box, root.firstChild);
+    if (field) field.focus();
+  }
+
+  function render() { keepComposer(draw); }
+
+  function draw() {
     root.textContent = "";
     if (!DOC) {
       root.appendChild(el("p", "specimen-idle", "Waiting for a specimen to be pushed."));
@@ -1111,7 +1133,12 @@
         onDelta: function (d) {
           // The bulk fetch above already reflects the snapshot every
           // `initial` delta is echoing; only a real change needs a redraw.
-          if (d.kind !== "item" || d.initial) return;
+          // A stream that reconnects sends that snapshot again, so a version
+          // that moved meanwhile is a real change.
+          if (d.kind !== "item") return;
+          var known = SEEN[d.anchor];
+          SEEN[d.anchor] = d.version;
+          if (d.initial && (known === undefined || known === d.version)) return;
           refetch();
         },
       });

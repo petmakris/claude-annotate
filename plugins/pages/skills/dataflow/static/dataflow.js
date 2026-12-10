@@ -14,6 +14,7 @@
   let FLOW = null;
   let THREADS = {};                 // anchor -> {latest_synthesis, question, ...}
   const PENDING = new Set();        // anchors whose question is queued
+  const SEEN = {};                  // "<kind>:<anchor>" -> the version last reported
   const OPEN = new Set();           // node ids expanded, preserved across renders
 
   /* ------------------------------------------------------------- helpers */
@@ -326,8 +327,10 @@
       }
       PENDING.add(anchorOf(n.id));
       form.remove();
-      renderThread(box, n);
-      wrap.querySelector(".ic.ask").classList.add("has");
+      // Asked of the page as it is now: a push may have redrawn this node.
+      const now = document.getElementById("n-" + n.id) || wrap;
+      renderThread(now.querySelector("[data-thread]"), n);
+      now.querySelector(".ic.ask").classList.add("has");
     };
     send.onclick = submit;
     // Enter sends, Shift+Enter breaks the line — the shape every chat box has.
@@ -408,6 +411,13 @@
   function render() {
     const doc = FLOW || {};
     const app = document.getElementById("app");
+    // A question being written stays: a push redraws the whole board.
+    const writing = new Map();
+    app.querySelectorAll("[data-thread]").forEach((box) => {
+      const form = box.querySelector(".ask-form");
+      if (form) writing.set(box.dataset.thread, form);
+    });
+    const focused = document.activeElement;
     app.replaceChildren();
 
     /* header */
@@ -530,6 +540,13 @@
     wrap.append(legend);
 
     app.append(wrap);
+    writing.forEach((form, id) => {
+      const box = document.querySelector(`[data-thread="${CSS.escape(id)}"]`);
+      if (!box) { toast("the part you were asking about is gone", true); return; }
+      box.style.display = "";
+      box.append(form);
+      if (focused && form.contains(focused)) focused.focus();
+    });
     paintRoute();
   }
 
@@ -565,7 +582,13 @@
   function connect() {
     window.WebCompanion.init({
       onDelta(ev) {
-        if (ev.kind === "item" && ev.anchor === "__flow__" && !ev.initial) {
+        // Every stream opens with a snapshot marked initial, the one after a dropped
+        // connection included. A version that moved meanwhile is news all the same.
+        const key = ev.kind + ":" + ev.anchor;
+        const known = SEEN[key];
+        SEEN[key] = ev.version;
+        const news = !ev.initial || (known !== undefined && known !== ev.version);
+        if (ev.kind === "item" && ev.anchor === "__flow__" && news) {
           refetchFlow();
           return;
         }
@@ -576,7 +599,7 @@
           if (node && wrap) renderThread(wrap.querySelector("[data-thread]"), node);
           return;
         }
-        if (ev.kind === "thread" && !ev.initial) {
+        if (ev.kind === "thread" && news) {
           // The daemon's thread-changed delta carries only {anchor, version} —
           // re-derive from a fresh bulk fetch rather than trying to flatten one
           // thread's delta in isolation, since WcThreads.derive expects the

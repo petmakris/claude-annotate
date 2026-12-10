@@ -442,7 +442,11 @@
   }
 
   window.addEventListener('keydown', (e) => {
+    // A key held with Cmd, Ctrl or Alt is the browser's own: find in page, back and forward.
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'f' || e.key === 'F') {
+      const f = e.target;
+      if (f && (f.tagName === 'INPUT' || f.tagName === 'TEXTAREA' || f.isContentEditable)) return;
       e.preventDefault();
       // Present mode without fullscreen (opened at #present) goes fullscreen
       // first; only a second F leaves.

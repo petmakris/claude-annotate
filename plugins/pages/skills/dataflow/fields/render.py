@@ -45,6 +45,35 @@ LANES = ("above", "below")
 ROW_MODES = ("real", "follow")
 
 
+def _check_shape(spec) -> None:
+    """Everything below reads these without looking, so each is checked here, with a line that says what is missing."""
+    def named(v, key: str, where: str) -> None:
+        if not isinstance(v, dict):
+            raise ValueError(f"{where} must be an object")
+        if not isinstance(v.get(key), str) or not v[key].strip():
+            raise ValueError(f"{where} needs `{key}`, a non-empty string")
+
+    named(spec, "title", "the spec")
+    for key in ("cards", "edges"):
+        if not isinstance(spec.get(key, []), list):
+            raise ValueError(f"the spec's `{key}` must be a list")
+    if not spec.get("cards"):
+        raise ValueError("the spec has no cards")
+    for i, c in enumerate(spec["cards"]):
+        named(c, "id", f"cards[{i}]")
+        if "." in c["id"]:
+            raise ValueError(f"card {c['id']!r}: an id holds no dot, an edge's end is `card.field`")
+        if not isinstance(c.get("fields", []), list):
+            raise ValueError(f"card {c['id']!r}: `fields` must be a list")
+        for k, f in enumerate(c.get("fields", [])):
+            named(f, "id", f"card {c['id']!r}: fields[{k}]")
+    for i, e in enumerate(spec.get("edges", [])):
+        for end in ("from", "to"):
+            named(e, end, f"edges[{i}]")
+            if "." not in e[end]:
+                raise ValueError(f"edges[{i}]: `{end}` is {e[end]!r}; it must be `card.field`")
+
+
 def validate(spec: dict) -> None:
     """Refuse a spec the layout cannot draw honestly, before anything is drawn.
 
@@ -52,8 +81,7 @@ def validate(spec: dict) -> None:
     the engine). `slot` is still type-checked so that no spec that was refused before is
     accepted now, but it is never compared with the edges. engine/validate.js repeats every check
     and throws, so a page that skipped this still fails loudly under --check."""
-    if not spec.get("cards"):
-        raise ValueError("the spec has no cards")
+    _check_shape(spec)
     cards = {c["id"]: c for c in spec["cards"]}
     if len(cards) != len(spec["cards"]):
         raise ValueError("two cards share an id")
@@ -147,9 +175,13 @@ def main() -> int:
     ap.add_argument("--check", metavar="OUT.html", type=Path,
                     help="write the page here, screenshot it to OUT.png and print the layout report")
     args = ap.parse_args()
-    with open(args.spec, encoding="utf-8") as fh:
-        spec = json.load(fh)
-    page = render(spec)
+    try:
+        with open(args.spec, encoding="utf-8") as fh:
+            spec = json.load(fh)
+        page = render(spec)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"{args.spec}: {e.args[0] if isinstance(e, KeyError) else e}", file=sys.stderr)
+        return 1
     if has_legacy_keys(spec):
         print(LEGACY_NOTE, file=sys.stderr)
     if not args.check:

@@ -144,6 +144,8 @@ def _compile_flowchart_source(blk: dict, spec: dict
     source = spec.get("source")
     if not source:
         return spec, [], None
+    if not isinstance(source, str):
+        return {**spec, "nodes": [], "edges": []}, [], "`source` must be a string of Python"
     # Authored as pflow: nodes/edges are derived, so any that were stored
     # alongside the source are stale by definition and get replaced.
     try:

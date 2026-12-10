@@ -443,14 +443,20 @@ function sanitizeFreeHtml(root) {
   for (const n of toRemove) n.remove();
 }
 
+const FIRST_LOAD_RETRY_MS = 3000;
 async function loadAndRenderBlocks() {
   if (!proseEl || !blockMd) return;
   let data;
   try {
     const r = await fetch(BASE + "raw", { cache: "no-store" });
-    if (!r.ok) return;
+    if (!r.ok) throw new Error("HTTP " + r.status);
     data = await r.json();
   } catch (_) {
+    // Nothing else asks again until the document changes, so a page opened on
+    // a connection that failed once stayed blank. Ask until it answers.
+    setTimeout(() => {
+      if (!proseEl.querySelector("section.block")) loadAndRenderBlocks();
+    }, FIRST_LOAD_RETRY_MS);
     return;
   }
   if (window.AnnotateGlossary) {

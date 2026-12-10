@@ -264,6 +264,14 @@ class Compiler:
         if fn is None:
             raise self.refuse("no `def` found — a pflow source is one function", 1)
 
+        for n in tree.body:
+            docstring = (n is tree.body[0] and isinstance(n, ast.Expr)
+                         and isinstance(n.value, ast.Constant))
+            if n is not fn and not docstring:
+                raise self.refuse(
+                    "outside the `def` — a pflow source is one function, and this would "
+                    "be left out of the drawing", n.lineno)
+
         tags = self.tags.get(fn.lineno, {})
         label = tags.get("entry") or fn.name
         entry = self.add("entry", label, fn.lineno, label=label)
