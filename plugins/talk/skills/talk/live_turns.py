@@ -62,7 +62,10 @@ class TurnQueue:
 
     def put_back(self, event: dict) -> None:
         """A collected turn whose doorbell went away before it was printed: offer it again."""
+        told = event.get("turns") if event.get("type") == "cancelled" else event.get("cancelled")
+        self.notices = [{"id": i, "kind": "cancelled"} for i in told or []] + self.notices  # it was not told after all
         if event.get("type") != "turn":
+            self._changed.set()
             return
         self.open_ids.discard(event["id"])
         self.folded_ids.discard(event["id"])
@@ -151,6 +154,10 @@ class TurnQueue:
         self.notices = list(data.get("notices") or [])
         self.ended = data.get("ended") or None
         self.offered_at = self.clock()
+        if self.open_ids or self.stale_ids:
+            # The session had it when the last server went: its silence is counted from now, or the page would say at once
+            # that Claude has gone quiet.
+            self.collected_at = self.clock()
 
     def state_key(self) -> tuple:
         return (self.pending_id, len(self.lines), tuple(sorted(self.offered_ids)), tuple(sorted(self.open_ids)),
@@ -191,6 +198,8 @@ class TurnQueue:
                 try:
                     await asyncio.wait_for(self._changed.wait(), timeout)
                 except asyncio.TimeoutError:
+                    if self._changed.is_set():  # something came in the moment the wait ended: look before leaving
+                        continue
                     return None
         finally:
             self.waiters -= 1
