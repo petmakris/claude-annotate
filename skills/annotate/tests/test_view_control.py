@@ -4,9 +4,9 @@ import pathlib
 import pytest
 
 from skills.annotate import render as render_mod
-from skills._shared.visuals import views
-from skills._shared.visuals.flowchart import ValidationError, validate
-from skills._shared.visuals.tests.test_views import orders_sync
+from webcompanion.visuals import views
+from webcompanion.visuals.flowchart import ValidationError, validate
+from skills.annotate.tests.orders_sync import orders_sync
 from skills.annotate.tests.page_source import SCRIPT_JS
 
 SCRIPT = SCRIPT_JS

@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from skills._shared.atomic import write_text_atomic
+from webcompanion.atomic import write_text_atomic
 from skills.annotate.explain import _languages
 from skills.annotate.kinds import KINDS, RETIRED, trait
 

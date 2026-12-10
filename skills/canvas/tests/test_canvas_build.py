@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from skills.canvas import canvas
+from webcompanion.canvas import canvas
 
 PIL = pytest.importorskip("PIL.Image")
 TOOL = Path(__file__).resolve().parents[3] / "tools" / "canvas.py"

@@ -8,9 +8,9 @@ import subprocess
 
 import pytest
 
-from skills._shared.visuals import elk_layout
+from webcompanion.visuals import elk_layout
 from skills.annotate.render import render_block
-from skills._shared.visuals.tests.test_views import orders_sync
+from skills.annotate.tests.orders_sync import orders_sync
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None,
                                 reason="node not installed")

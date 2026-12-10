@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-STATIC = Path(__file__).resolve().parents[1] / "static"
+from webcompanion.canvas.canvas import STATIC  # noqa: E402
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
 

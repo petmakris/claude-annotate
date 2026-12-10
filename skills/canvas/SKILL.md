@@ -17,7 +17,7 @@ the same way.
    where each group numbers its boards from 1, a stable `id` as well (`#board-<id>` and comments
    use it), a title, an optional caption, and its shots. Give a shot its size in CSS pixels and, for a
    full-page shot, the window it was taken in (`viewport`): the canvas draws that first screen,
-   the click viewer the whole image. The full format is in `$SKILL_DIR/canvas.py`.
+   the click viewer the whole image. The full format is in `webcompanion/canvas/canvas.py` in the webcompanion package.
 
    ```json
    {
@@ -34,7 +34,7 @@ the same way.
 
    To mark what changed since an earlier capture, give each board a `change` (`changed`,
    `unchanged`, `new`), each shot its `previous` image (and `diff`, the box that differs), and the
-   manifest `changes` with `since` and the `removed` boards; the format is in `$SKILL_DIR/canvas.py`.
+   manifest `changes` with `since` and the `removed` boards; the format is in `webcompanion/canvas/canvas.py` in the webcompanion package.
    The page then outlines changed and new boards, adds Changed only (with the count) at the top
    right, and opens a changed shot now, before or side by side. The project does the comparing.
 
@@ -71,7 +71,7 @@ into one stream, with dots that travel along them; `variants` add a Today and Ta
 (`https://`, in a new tab) or to another card (`#id` zooms there); a click on a card zooms to it and a second click to its code.
 The page only draws: write a generator that fills the manifest from the source of truth, pictures as data URIs (`icons get <ref>
 --as data-uri`, one family) and code as lines of `[text, colour]` tokens painted by Shiki (`tools/shiki`, GitHub Dark Default),
-so the canvas is rebuilt rather than maintained. The format is in `$SKILL_DIR/canvas.py`, and the real-browser check is
+so the canvas is rebuilt rather than maintained. The format is in `webcompanion/canvas/canvas.py` in the webcompanion package, and the real-browser check is
 `uv run tools/canvas_nodes_check.py PAGE --wide NODE_ID`.
 
 ## Zoomable: explain a topic that has depth

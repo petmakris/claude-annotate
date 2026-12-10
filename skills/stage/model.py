@@ -9,7 +9,7 @@ import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 
-from skills._shared.visuals import bars_svg, flowchart, graph_svg, label_check, map_svg, reading, sequence, sequence_svg
+from webcompanion.visuals import bars_svg, flowchart, graph_svg, label_check, map_svg, reading, sequence, sequence_svg
 from skills.stage import compare, scene
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -513,7 +513,7 @@ def screen_source(cwd: Path, raw: str) -> dict:
     """A spotlight spec (skills/spotlight) as a screen board: its screens, each part keyed p1, p2, ... in order.
     An image stays in the spec's folder, which the stage serves (stage.py mounts it), so the view holds only
     the path, the image's size and its crop; every box is in the drawn screen's pixels, as the spotlight draws it."""
-    from skills.spotlight import build as spotlight  # the spotlight's own checks, so the two never disagree
+    from webcompanion import spotlight  # the spotlight skill's own checks, so the two never disagree
     rel = raw.strip()
     if not rel:
         raise SourceError("expected screen:<path to a spotlight.json in the project>")
@@ -575,7 +575,7 @@ def depth_source(cwd: Path, raw: str) -> dict:
     """A depth document (skills/canvas, the `depth` manifest key) as a board: the manifest is checked, built into a
     `<stem>.built/` folder beside it, and the stage mounts that folder (stage.py) and shows its index.html in an
     iframe. The view holds only the outline (id, title, parent) the voice steers by, never the page itself."""
-    from skills.canvas import canvas, depth  # the canvas's own checks, so the two never disagree
+    from webcompanion.canvas import canvas, depth  # the canvas's own checks, so the two never disagree
     rel = raw.strip()
     if not rel:
         raise SourceError("expected depth:<path to a depth manifest .json in the project>")

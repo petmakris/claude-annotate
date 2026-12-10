@@ -9,7 +9,7 @@
    rather than declared as separate <script> tags in a <head> that dataflow's
    page never gets to author (the daemon writes the shell).
 
-   wc-boot.js (a copy of skills/_shared/static/wc-boot.js) inserts the list in
+   wc-boot.js (the package's wc-boot.js) inserts the list in
    one go — the four download in parallel and still run in this order.
 */
 import { loader } from "./wc-boot.js";

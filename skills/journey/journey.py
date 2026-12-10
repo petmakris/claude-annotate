@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
-# dependencies = ["webcompanion>=1.1"]
+# dependencies = ["webcompanion>=1.2"]
 # ///
 """/journey: a sandbox's journey canvas as a webcompanion session, answered by the Claude session the user attached.
 
@@ -66,7 +66,7 @@ HERE = Path(__file__).resolve().parent
 # The skill and the app CLIs run this file by path (also over ssh from another machine), not
 # through bin/claude-annotate, so the plugin root is not on PYTHONPATH.
 sys.path.insert(0, str(HERE.parents[1]))
-from skills._shared import atomic
+from webcompanion import atomic
 from webcompanion import devdomains  # noqa: E402  # noqa: E402
 from webcompanion import api as wc  # noqa: E402
 

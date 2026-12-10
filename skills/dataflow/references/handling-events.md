@@ -15,13 +15,13 @@ on a node lands here.
    answering.
 3. **Compose the answer:**
    - Fetch the current document —
-     `skills._shared.webcompanion_client.get_items(sid, kind="dataflow")["__flow__"]["body"]`
+     `webcompanion.api.get_items(sid, kind="dataflow")["__flow__"]["body"]`
      — and find the node by id. Its `file`, `line`, `summary` and `note` are
      the subject.
    - `Read` the anchored file around that line. `Grep`/`Glob` for whatever the
      question pulls in beyond it.
    - Other nodes' threads —
-     `skills._shared.webcompanion_client.get_threads(sid, kind="dataflow")`
+     `webcompanion.api.get_threads(sid, kind="dataflow")`
      — are READ-ONLY background. Never write into another node's thread.
    - 2–4 sentences, naming actual methods, fields and line numbers, written to
      the style guide below. Do not modify code.

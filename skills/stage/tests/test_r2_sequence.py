@@ -10,8 +10,8 @@ import pytest
 from skills.stage import model, scene
 from skills.stage.tests.stage_page import StagePage, needs_node, visual
 from skills.stage.tests.test_compare import step
-from skills._shared.visuals import sequence_svg
-from skills._shared.visuals.sequence import ValidationError
+from webcompanion.visuals import sequence_svg
+from webcompanion.visuals.sequence import ValidationError
 
 A, B, C = {"id": "a", "label": "A"}, {"id": "b", "label": "B"}, {"id": "c", "label": "C"}
 OUT = {"title": "Same hops", "lines": ["only the order moved"], "tone": "green"}

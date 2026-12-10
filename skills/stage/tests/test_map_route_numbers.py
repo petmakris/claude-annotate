@@ -3,7 +3,7 @@
 box the request has reached keeps its colour in route mode though the spec gave it no `r`."""
 from __future__ import annotations
 
-from skills._shared.visuals import map_svg
+from webcompanion.visuals import map_svg
 from skills.stage import scene
 from skills.stage.tests.stage_page import StagePage, needs_node, visual
 

@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from skills.canvas import canvas
+from webcompanion.canvas import canvas
 
 GOOD = {
     "title": "Pipeline", "id": "pipe",

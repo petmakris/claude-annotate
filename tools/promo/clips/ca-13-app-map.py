@@ -33,7 +33,7 @@ from encode import encode  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 FIX = ROOT / "tools" / "promo" / "fixtures" / "ca-13"
-STATIC = ROOT / "skills" / "_shared" / "static"
+from webcompanion.shared import STATIC  # noqa: E402
 OUT = ROOT / "docs" / "img" / "ca-13.webp"
 W, H = 1000, 880
 

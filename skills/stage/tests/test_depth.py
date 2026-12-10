@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from skills.canvas import canvas
+from webcompanion.canvas import canvas
 from skills.stage import model, scene
 from skills.stage.tests.test_stage import fake  # noqa: F401  (the daemon, faked, for the show tests)
 from skills.stage import stage

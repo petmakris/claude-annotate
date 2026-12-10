@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from .. import canvas
+from webcompanion.canvas import canvas
 
 DEPTH_JS = (canvas.STATIC / "canvas-depth.js").read_text()
 PAGE_JS = (canvas.STATIC / "canvas-page.js").read_text()

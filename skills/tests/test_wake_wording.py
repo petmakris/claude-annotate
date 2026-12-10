@@ -5,8 +5,8 @@ messaging is gone, so no skill may tell a session to run `fleet ack`, `fleet joi
 import os
 import re
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-WOKEN = ["skills/_shared/README.md", "skills/deck/SKILL.md", "skills/walkthrough/SKILL.md", "skills/ask_diff/SKILL.md",
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+WOKEN = ["skills/deck/SKILL.md", "skills/walkthrough/SKILL.md", "skills/ask_diff/SKILL.md",
          "skills/dataflow/SKILL.md", "skills/walkthrough/references/handling-events.md",
          "skills/ask_diff/references/handling-events.md", "skills/dataflow/references/handling-events.md"]
 
@@ -27,4 +27,3 @@ def test_each_woken_skill_gives_the_first_line_webcompanion_sends():
     for rel, kind in (("skills/walkthrough/SKILL.md", "walkthrough"), ("skills/ask_diff/SKILL.md", "interactive-review"),
                       ("skills/dataflow/SKILL.md", "dataflow"), ("skills/deck/SKILL.md", "deck")):
         assert re.search(r"`WEBCOMPANION_EVENT skill=%s sid=<sid>\s+event_id=<id>`" % re.escape(kind), read(rel)), rel
-    assert "    WEBCOMPANION_EVENT skill=<kind> sid=<sid> event_id=<id>\n" in read("skills/_shared/README.md")

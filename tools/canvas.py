@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
-# dependencies = ["webcompanion>=1.1", "pillow"]
+# dependencies = ["webcompanion>=1.2", "pillow"]
 # ///
 """Show a set of screenshots as one canvas that pans and zooms like Figma's (skills/canvas).
 
@@ -14,7 +14,7 @@ own folder). `check` prints what is wrong with a manifest and exits 1, or prints
 manifest's nodes: `--index` (the default) is one line per node, `id | depth | tone | title | summary`, which the talk
 model reads; `--tree` is an indented tree with each container's roll-up. `template`
 writes the page with no data in it, for a project that fills it in itself.
-The manifest's format is in skills/canvas/canvas.py.
+The manifest's format is in webcompanion/canvas/canvas.py (the webcompanion package).
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ if sys.argv[1:2] == ["build"] and not os.environ.get("CLAUDE_ANNOTATE_UPDATED"):
         os.environ["CLAUDE_ANNOTATE_UPDATED"] = "1"
         os.execv(sys.executable, [sys.executable, *sys.argv])
 
-from skills.canvas import canvas, depth  # noqa: E402
+from webcompanion.canvas import canvas, depth  # noqa: E402
 
 
 def main() -> int:
@@ -75,7 +75,7 @@ def main() -> int:
         for w in depth.warnings(m):
             print(f"warning: {w}", file=sys.stderr)
         if a.layout and (m.get("depth") or {}).get("format") == 2:
-            from skills.canvas import scene_layout
+            from webcompanion.canvas import scene_layout
             stack = [m["depth"]["root"]]
             while stack:
                 n = stack.pop()

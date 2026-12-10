@@ -15,7 +15,7 @@ import pytest
 
 from skills.journey import journey, store
 
-STATIC = Path(__file__).resolve().parents[2] / "canvas" / "static"
+from webcompanion.canvas.canvas import STATIC  # noqa: E402
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
 T = "2026-10-30T09:00:00.000Z"

@@ -108,7 +108,7 @@ echo "DECK_PATH=$DECK_PATH"; echo "DECK_NAME=$DECK_NAME"
    It captures every slide (about two seconds a slide on a first run, only the changed slides after)
    and prints the canvas link, the same on every run, with the comments kept.
 
-4. **Send wakes you by a message from webcompanion**, as every webcompanion skill here (`skills/_shared/README.md`,
+4. **Send wakes you by a message from webcompanion**, as every webcompanion skill here (`docs/waking-a-session.md` in the webcompanion repository,
    "Waking a session by message"): its first line is `WEBCOMPANION_EVENT skill=deck sid=<sid>
    event_id=<id>`. The run prints `{"wake": …}` last; when it has a `note`, do what it says. If the
    session still cannot be woken, run `"$DC" watch "$DECK_PATH"` with

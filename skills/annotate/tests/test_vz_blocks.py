@@ -25,9 +25,9 @@ from skills.annotate.tests.page_source import SCRIPT_JS
 
 REPO = Path(__file__).resolve().parents[3]
 STATIC = REPO / "skills" / "annotate" / "static"
-SHARED_STATIC = REPO / "skills" / "_shared" / "static"
-SHIM = REPO / "skills" / "_shared" / "tests" / "dom_shim.mjs"
-GOLDEN = REPO / "skills" / "_shared" / "visuals" / "tests" / "golden.json.gz"
+from webcompanion.shared import STATIC as SHARED_STATIC  # noqa: E402
+from webcompanion.testing import DOM_SHIM as SHIM  # noqa: E402
+GOLDEN = Path(__file__).resolve().parent / "data" / "golden.json.gz"
 
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
@@ -110,7 +110,7 @@ def test_cutting_the_title_band_moves_nothing_in_the_drawing(kind):
     """A map's `points` are canvas coordinates laid out under the title band,
     so the page keeps the author's layout and starts the viewBox below the
     band instead of drawing the spec again without a title."""
-    from skills._shared.visuals import map_svg, sequence_svg
+    from webcompanion.visuals import map_svg, sequence_svg
     spec = _map(subtitle="where the rules live") if kind == "map" else _seq()
     lib = (map_svg if kind == "map" else sequence_svg).render(spec, "vz-section-5")
     stored = render_block({"id": "section-5", "kind": kind, "spec": spec})["svg"]
@@ -124,7 +124,7 @@ def test_cutting_the_title_band_moves_nothing_in_the_drawing(kind):
 
 
 def test_a_drawing_with_no_title_is_stored_as_drawn():
-    from skills._shared.visuals import sequence_svg
+    from webcompanion.visuals import sequence_svg
     spec = _seq()
     del spec["title"], spec["subtitle"]
     stored = render_block({"id": "section-5", "kind": "sequence", "spec": spec})["svg"]
@@ -216,7 +216,7 @@ def test_the_page_loads_the_look_and_the_player_in_order():
         "diagram.css must come after vz.css to hold it to the page's theme"
     assert "vz-reveal.js" in js and js.index("vz-reveal.js") < js.index("script.js")
     for name in ("vz.css", "vz-reveal.js"):
-        assert (STATIC / name).read_bytes() == (SHARED_STATIC / name).read_bytes()
+        assert (SHARED_STATIC / name).is_file() and not (STATIC / name).exists(), "the page loads the package's copy"
 
 
 def test_the_players_boot_after_every_render():
@@ -250,7 +250,7 @@ def test_the_page_has_the_faces_the_drawings_were_measured_in():
     for family, file in (("Inter", "Inter-Variable.woff2"), ("JetBrains Mono", "JetBrainsMono-Variable.woff2")):
         face = re.search(r"@font-face\s*\{[^}]*font-family:\s*'%s'[^}]*\}" % family, core)
         assert face and f"fonts/{file}" in face.group(0), family
-        assert (STATIC / "fonts" / file).read_bytes() == (SHARED_STATIC / "fonts" / file).read_bytes()
+        assert (SHARED_STATIC / "fonts" / file).is_file()
 
 
 EXPORT_RUN = """
@@ -281,7 +281,7 @@ def test_share_carries_the_whole_drawing_with_no_player(tmp_path):
     script = tmp_path / "run.mjs"
     script.write_text(EXPORT_RUN % {
         "shim": json.dumps(SHIM.as_uri()), "body": json.dumps(markup),
-        "reveal": json.dumps(str(STATIC / "vz-reveal.js")), "export": json.dumps(str(STATIC / "export.js"))})
+        "reveal": json.dumps(str(SHARED_STATIC / "vz-reveal.js")), "export": json.dumps(str(STATIC / "export.js"))})
     proc = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, proc.stderr
     got = json.loads(proc.stdout.strip().splitlines()[-1])

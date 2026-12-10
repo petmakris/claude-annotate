@@ -1,7 +1,7 @@
 import re
 import unittest
 
-from skills._shared.visuals import map_svg
+from webcompanion.visuals import map_svg
 from skills.app_map import convert
 
 SPEC = {

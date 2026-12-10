@@ -68,7 +68,7 @@ for hook in post-commit post-rewrite post-checkout; do
     {
         echo ""
         echo "$MARKER"
-        echo "PYTHONPATH=\"$PLUGIN_ROOT\" uv run -q --no-project --with 'webcompanion>=1.1' python -m skills.ask_diff.sync >/dev/null 2>&1 &"
+        echo "PYTHONPATH=\"$PLUGIN_ROOT\" uv run -q --no-project --with 'webcompanion>=1.2' python -m skills.ask_diff.sync >/dev/null 2>&1 &"
     } >> "$hook_path"
     chmod +x "$hook_path"
 done

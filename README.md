@@ -375,8 +375,8 @@ for you.
 
 This repository runs no server of its own. Every skill reaches the daemon
 through the `webcompanion` Python package, run under `uv` (`uv` is a requirement:
-`/annotate-doctor` checks it); `skills/_shared/README.md` says how each kind of
-entry point starts, what else is shared and the rule for what may live there.
+`/annotate-doctor` checks it); `docs/the-package.md` says how each kind of
+entry point starts and what else the package carries for the skills.
 
 The older, similarly-named repositories
 [web-companion](https://github.com/petmakris/web-companion) (hyphenated) and

@@ -38,7 +38,7 @@ MARKER = ROOT / ".claude" / "skills" / "audit-tests" / "last-audit"
 PYTEST = ["uv", "run", "-q", "--with-requirements", "requirements-test.txt", "python", "-m", "pytest",
           "-q", "-p", "no:cacheprovider"]
 ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-ALSO_TESTED_BY = {"_shared": ["skills"]}
+ALSO_TESTED_BY: dict = {}
 
 
 # ---- the worktree ----------------------------------------------------------------------------

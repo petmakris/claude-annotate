@@ -8,7 +8,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import vm from "node:vm";
-import { install, document } from "../../_shared/tests/dom_shim.mjs";
+import { pathToFileURL } from "node:url";
+// The DOM stand-in the webcompanion package carries (webcompanion.testing.DOM_SHIM); skills/conftest.py puts its path in WC_DOM_SHIM.
+const { install, document } = await import(pathToFileURL(process.env.WC_DOM_SHIM).href);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = (f) => readFileSync(path.join(here, "..", "static", f), "utf8");

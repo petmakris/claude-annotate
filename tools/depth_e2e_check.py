@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["playwright", "pytest", "aiohttp>=3.10,<4", "webcompanion>=1.1", "pillow"]
+# dependencies = ["playwright", "pytest", "aiohttp>=3.10,<4", "webcompanion>=1.2", "pillow"]
 # ///
 """End to end, with no live call and no daemon: a talk board of kind `depth` moves the camera of a depth page.
 
@@ -327,7 +327,7 @@ def main() -> int:
     else:
         manifest = manifest.resolve()
         code = (a.code or manifest.parent).resolve()
-    from skills.canvas import canvas
+    from webcompanion.canvas import canvas
     if a.stub:
         # the stub stands in for the engine: any manifest with a `depth` key passes, and "building" copies the stub page
         def build(path, out):
@@ -337,7 +337,7 @@ def main() -> int:
         canvas.check = lambda m, base=None: [] if isinstance(m.get("depth"), dict) else ["no depth key"]
         canvas.build = build
     m = json.loads(manifest.read_text())
-    from skills.canvas import depth
+    from webcompanion.canvas import depth
     rows = depth.outline_index(m["depth"]["root"])
     ids = pick_ids(rows, a.ids)
     item, targets, _ = compile_talk(manifest, code, ids, "Depth document")

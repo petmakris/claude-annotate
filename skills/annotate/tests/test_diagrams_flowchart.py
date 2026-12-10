@@ -1,8 +1,8 @@
 """Flowchart validator + renderer tests."""
 import pytest
 
-from skills._shared.visuals import flowchart as flowchart_module
-from skills._shared.visuals.flowchart import (
+from webcompanion.visuals import flowchart as flowchart_module
+from webcompanion.visuals.flowchart import (
     ValidationError, render, render_variants, validate,
 )
 
@@ -309,8 +309,8 @@ def test_stylesheet_caps_the_flowchart_rather_than_stretching_it():
     import pathlib
     import re
 
-    css = (pathlib.Path(__file__).resolve().parents[1]
-           / "static" / "visuals.css").read_text()
+    from webcompanion import shared
+    css = shared.read_static("visuals.css")
     rule = [l for l in css.splitlines() if l.startswith(".annotate-flow {")][0]
     assert "max-width: 100%" in rule
     # a bare `width: 100%` is the stretch this rule exists to avoid

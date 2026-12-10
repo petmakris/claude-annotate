@@ -13,7 +13,7 @@ The deck carries these marker pairs (the skeleton has all of them):
     <!-- theme:css -->...<!-- /theme:css -->           <theme>/theme.css
     <!-- theme:logo -->...<!-- /theme:logo -->         <theme>/logo.svg, if the theme has one
     <!-- framework:js -->...<!-- /framework:js -->     framework/deck.js
-    <!-- vz:css -->...<!-- /vz:css -->                 skills/_shared/static/vz.css, the look of maps and
+    <!-- vz:css -->...<!-- /vz:css -->                 webcompanion.shared vz.css, the look of maps and
                                                        lane sequences (tools/vz.py deck); added once a
                                                        deck holds one (an <svg class="vz">)
 
@@ -47,7 +47,6 @@ from slides_config import config_dir, config_path, load_config
 
 HERE = pathlib.Path(__file__).resolve().parent
 SHIPPED = HERE.parent / "themes"
-VZ_CSS = HERE.parents[1] / "_shared" / "static" / "vz.css"
 VZ_FONTS = ("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800"
             "&family=JetBrains+Mono:wght@400;500;600&display=swap")
 
@@ -117,13 +116,24 @@ def without_os_scheme(css: str) -> str:
     return "".join(out)
 
 
+def vz_css() -> str:
+    """vz.css, the look of maps and lane sequences: a page file the webcompanion package carries. A deck with no map
+    never needs it, so inline.py runs under a plain python3 until one does."""
+    try:
+        from webcompanion import shared
+    except ImportError:
+        sys.exit("inline.py: a deck with a map or lane sequence takes its look from the webcompanion package; run it as "
+                 "uv run -q --with 'webcompanion>=1.2' python inline.py DECK.html")
+    return shared.read_static("vz.css")
+
+
 def vz_block() -> str:
     """Maps and lane sequences are measured in Inter and JetBrains Mono, so the block loads both."""
     today = datetime.date.today().isoformat()
     note = (f"<!-- vz:css snapshot ({today}): how maps and lane sequences draw, light unless the deck sets "
             f"data-theme=\"dark\"; never the OS's scheme. This deck owns this copy. -->")
     return (f'<!-- vz:css -->\n{note}\n<link rel="stylesheet" href="{VZ_FONTS}">\n<style>\n'
-            f'{without_os_scheme(VZ_CSS.read_text()).rstrip()}\n</style>\n<!-- /vz:css -->')
+            f'{without_os_scheme(vz_css()).rstrip()}\n</style>\n<!-- /vz:css -->')
 
 
 def pattern(name: str) -> re.Pattern:

@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from .. import canvas, depth
+from webcompanion.canvas import canvas, depth
 
 JS = (canvas.STATIC / "canvas-depth-scene.js").read_text()
 CSS = (canvas.STATIC / "canvas-depth-scene.css").read_text()

@@ -1,4 +1,4 @@
-"""The call page's own JavaScript (call.js and the call-*.js files its HTML loads after it) run under node on a small DOM (skills/_shared/tests/dom_shim.mjs):
+"""The call page's own JavaScript (call.js and the call-*.js files its HTML loads after it) run under node on a small DOM (webcompanion.testing.DOM_SHIM):
 no browser, no microphone, no stage page.
 
 A call is served as the other tests serve it (a fake speech engine, each answer `seconds` long with its words
@@ -22,7 +22,7 @@ import pytest
 from helpers import AUTH, CALL, run as run_async, running_app
 
 STATIC = Path(__file__).resolve().parents[1] / "static"
-SHIM = Path(__file__).resolve().parents[2] / "_shared" / "tests" / "dom_shim.mjs"
+from webcompanion.testing import DOM_SHIM as SHIM  # noqa: E402
 STAGE = "http://stage.test/s/abc/"
 PAGE = f"http://127.0.0.1:8000/c/{CALL}"
 

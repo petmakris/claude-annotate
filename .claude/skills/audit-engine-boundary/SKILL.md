@@ -15,17 +15,16 @@ The directory keeps its old name; the subject changed. This repository used to c
 
 ## Covering tests — read these first, do not duplicate them
 
-- `skills/tests/test_smoke_engine_status.py` — the shared-layer rule, asserted: only Python modules live in `_shared` (no `.sh`), every shared module is imported by at least two skills' production code, tests never count as importers, and no production file names `web_companion/server`, `ensure_server.sh`, `server.run(` or `watcher.sh`. The same file's `TestOnlyTalkBindsAPort` scans every production `.py` and `.sh` under `skills/` (not tests, `static/`, `vendor/`) for any server bind (aiohttp `web.run_app`/`AppRunner`/`TCPSite`, `http.server`, `socketserver`, `HTTPServer`, `serve_forever`, `asyncio.start_server`, `.bind(`/`.listen(`, uvicorn and the like) outside the `SERVER_SKILLS` allowlist, which names only `talk`.
-- `skills/tests/test_shared_static_copies.py` — every canonical file in `skills/_shared/static/` is listed in its `EXPECTED` table, every expected per-skill copy exists, and every copy is byte-identical (except the `OWN` entries, e.g. annotate's deliberately diverged `core.css`); the retired `_shared/web_companion/static/` stays gone.
+- `skills/tests/test_smoke_engine_status.py` — the shared-layer rule, asserted: there is no `skills/_shared`, no production file names it, and only talk and side bind a port.
 - `skills/tests/test_repo_structure.py::test_no_vendoring_artifacts` and `::test_engine_is_not_marked_generated` — no `VENDOR.txt`/`VENDOR.sha256` in `_shared`, no `GENERATED FILE` banner on any `.py`/`.sh` under it.
 
 Report only what these do not enforce, plus anywhere one has gone stale (for example its regex no longer matching the shape of a server launch, or its `EXPECTED` table naming a skill that no longer exists).
 
 ## Step 1 — load the sources of truth
 
-1. `skills/_shared/README.md` — the written rule and the history of what moved where.
+1. `docs/the-package.md` — the written rule: what the webcompanion package carries and how a skill reaches it.
 2. `webcompanion.api` (the package, not a file here) — its public functions (`load_config`, `request`, `run_cli`, `create_or_attach`, `list_sessions`, `all_sessions`, `put_items`, `get_items`, `get_item`, `put_item`, `register_assets`, `get_threads`, `append_thread`, `delete_thread`, `submit_event`), its `CONTRACT`, its `_CONFIG_PATH`, the headers it sets (`X-WebCompanion-Contract`, `X-WebCompanion-Token`) and its `TIMEOUT_S`. This is what a skill must import rather than redo.
-3. `skills/_shared/static/` — the canonical assets, and the `EXPECTED`/`OWN` tables in `skills/tests/test_shared_static_copies.py`.
+3. The package's `webcompanion/shared/static/` (the page files) in the webcompanion repository.
 4. Every skill's production code: `git ls-files 'skills/*'`, excluding `skills/tests/`, `skills/_shared/tests/` and each `skills/<skill>/tests/`. Fourteen skills today: annotate, annotate-doctor, ask_diff, canvas, dataflow, deck, journey, pr-diff, show-diff, slides, specimen, stage, talk, walkthrough.
 
 ## The rules

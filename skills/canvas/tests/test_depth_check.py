@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from .. import canvas, depth
+from webcompanion.canvas import canvas, depth
 
 FIXTURE = Path(__file__).parent / "fixtures" / "depth-mini.json"
 

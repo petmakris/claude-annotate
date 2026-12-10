@@ -27,8 +27,8 @@ import difflib
 import re
 from typing import Any
 
-from skills._shared.visuals import sequence_svg
-from skills._shared.visuals.sequence import ValidationError
+from webcompanion.visuals import sequence_svg
+from webcompanion.visuals.sequence import ValidationError
 
 SIDES = ("before", "after")
 SIDE_KEYS = {"label", "actors", "steps"}

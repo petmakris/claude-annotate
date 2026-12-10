@@ -82,4 +82,4 @@ def test_invoked_command_uses_the_sync_module_with_no_arguments(tmp_path):
     repo = _git_init(tmp_path / "repo5")
     _install(repo)
     content = (repo / ".git" / "hooks" / "post-commit").read_text()
-    assert "python -m skills.ask_diff.sync" in content and "--with 'webcompanion>=1.1'" in content
+    assert "python -m skills.ask_diff.sync" in content and "--with 'webcompanion>=1.2'" in content

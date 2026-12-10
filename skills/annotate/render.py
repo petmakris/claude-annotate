@@ -16,11 +16,11 @@ import html as _html
 import re
 from typing import Callable
 
-from skills._shared.visuals import map_svg, player, sequence_svg
-from skills._shared.visuals.flowchart import render as render_flowchart
-from skills._shared.visuals.flowchart import render_variants as render_flowchart_variants
-from skills._shared.visuals import elk_layout, flavours
-from skills._shared.visuals import views as views_mod
+from webcompanion.visuals import map_svg, player, sequence_svg
+from webcompanion.visuals.flowchart import render as render_flowchart
+from webcompanion.visuals.flowchart import render_variants as render_flowchart_variants
+from webcompanion.visuals import elk_layout, flavours
+from webcompanion.visuals import views as views_mod
 from skills.annotate.pflow import PflowError, compile_source as compile_pflow
 from skills.annotate.explain import compile_spec as compile_explain
 from skills.annotate.kinds import KINDS, trait

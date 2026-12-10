@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from skills._shared.visuals import map_svg
+from webcompanion.visuals import map_svg
 
 from . import convert, facts, paths
 

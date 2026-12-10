@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
-# dependencies = ["webcompanion>=1.1"]
+# dependencies = ["webcompanion>=1.2"]
 # ///
 """/draw: one drawing pad at a link that never changes.
 
@@ -38,7 +38,6 @@ SLUG = "draw"
 HOME = Path.home()
 STATE = HOME / ".claude" / "draw"
 CONFIG = HOME / ".config" / "claude-annotate" / "draw.json"
-PAD_FILES = [HERE.parent / "annotate" / "static" / "drawpad.js", HERE.parent / "annotate" / "static" / "drawpad.css"]
 WC_STATE = HOME / ".claude" / "webcompanion"
 
 
@@ -85,7 +84,7 @@ def ensure() -> str:
     # renderer serves one folder. Copying on every claim keeps the page as new as the plugin.
     static = STATE / "static"
     static.mkdir(parents=True, exist_ok=True)
-    for f in [*sorted((HERE / "static").iterdir()), *PAD_FILES]:
+    for f in sorted((HERE / "static").iterdir()):  # drawpad.js and its css come from the package, served by the daemon
         shutil.copyfile(f, static / f.name)
     wc.register_assets(row["sid"], str(static), "draw.js", kind=KIND)
     return row["sid"]

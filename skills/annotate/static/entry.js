@@ -27,7 +27,7 @@ const { asset, fail, loadStylesheet, loadScript, loadScripts } = loader(import.m
 
 // style.css and its parts, in cascade order (style.css's header says why).
 const CSS = [
-  // The page's ground and grain: Petros's backdrop library (skills/_shared/static/backdrop.min.css), first so the page's own rules win.
+  // The page's ground and grain: Petros's backdrop library (webcompanion/shared/static/backdrop.min.css), first so the page's own rules win.
   "backdrop.min.css",
   "core.css",
   "style.css",
@@ -45,7 +45,7 @@ const CSS = [
   "style-read-aloud.css",
   "style-edit.css",
   "visuals.css",
-  // Maps and lane sequences (skills/_shared/static/vz.css). Before
+  // Maps and lane sequences (webcompanion/shared/static/vz.css). Before
   // diagram.css, which ties their colours to the page's theme.
   "vz.css",
   "diagram.css",
@@ -68,7 +68,7 @@ const JS = [
   "kinds.js",
   // The daemon's request headers, for the two files that fetch directly
   // (speech-client.js, edit.js), and the editor opener (wc-open.js, a copy
-  // of skills/_shared/static/wc-open.js) script.js's code panes use.
+  // of webcompanion/shared/static/wc-open.js) script.js's code panes use.
   "daemon-http.js",
   "wc-open.js",
   "popover.js",

@@ -163,7 +163,7 @@ Run both from `$(claude-annotate root)/skills/spotlight/`.
 
 ## On the stage and in a call
 
-The same spec is also a stage board, drawn with the stage's own spotlight (`skills/_shared/static/spotlight.js`, the
+The same spec is also a stage board, drawn with the stage's own spotlight (`spotlight.js` in the webcompanion package, the
 older look: dimmed screen, text beside it). It draws a step's own boxes and focus, but not notes, card screens or questions yet:
 
 - `uv run -q --script "$(claude-annotate root)/skills/stage/stage.py" show <name> screen:<path/spotlight.json>` puts it on the

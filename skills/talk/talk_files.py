@@ -80,7 +80,7 @@ def write_private(path: Path, data: dict) -> None:
     """Readable by this user only, since it holds a token. Replaced whole, never half written."""
     # Imported here: the activity hook and talk_client read these files by path with only this folder
     # importable, and only talk.py (which puts the plugin root on sys.path) ever writes one.
-    from skills._shared import atomic
+    from webcompanion import atomic
     atomic.write_text_atomic(path, json.dumps(data), mode=0o600)
 
 

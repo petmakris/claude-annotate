@@ -5,7 +5,7 @@
 #   "azure-cognitiveservices-speech>=1.40,<2",
 #   "faster-whisper>=1.1,<2; sys_platform == 'linux'",
 #   "piper-tts>=1.3,<2; sys_platform == 'linux'",
-#   "webcompanion>=1.1",
+#   "webcompanion>=1.2",
 # ]
 # ///
 """talk: a spoken conversation with a Claude Code session, one turn at a time.
@@ -73,7 +73,8 @@ import talker  # noqa: E402
 from skills.stage import stage as stage_mod  # noqa: E402
 from skills.stage import model as stage_model  # noqa: E402
 from skills.stage import scene as stage_scene  # noqa: E402
-from skills._shared.visuals.flowchart import _KNOWN_ROLES as FLOWCHART_ROLES  # noqa: E402
+from webcompanion import shared as webcompanion_shared  # noqa: E402
+from webcompanion.visuals.flowchart import _KNOWN_ROLES as FLOWCHART_ROLES  # noqa: E402
 
 DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "talk"
 SESSIONS_DIR = DATA_DIR / "sessions"
@@ -5028,6 +5029,8 @@ p{margin:0;color:#667085}</style></head><body><main><h1>This call link is not ac
 PAGE = (STATIC_DIR / "call.html").read_text()
 HOME_PAGE = (STATIC_DIR / "home.html").read_text()
 STATIC = {path.name: path.read_bytes() for path in STATIC_DIR.iterdir() if path.suffix in STATIC_TYPES}
+# The backdrop looks are a page file the package carries (webcompanion.shared), served here beside the call page's own.
+STATIC["backdrop.min.css"] = webcompanion_shared.read_static("backdrop.min.css").encode("utf-8")
 
 
 HOME_LOCKED = GONE_PAGE.replace("This call link is not active", "Open a call first").replace(

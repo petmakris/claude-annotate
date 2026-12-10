@@ -1,10 +1,13 @@
-#!/usr/bin/env python3
-"""Draw maps and lane sequences from their JSON specs (skills/_shared/visuals). Standard library only.
+#!/usr/bin/env -S uv run -q --script
+# /// script
+# dependencies = ["webcompanion>=1.2"]
+# ///
+"""Draw maps and lane sequences from their JSON specs (webcompanion.visuals).
 
-Run:  python3 tools/vz.py svg SPEC.json [--uid ID] [-o OUT.svg]
-      python3 tools/vz.py html SPEC.json [SPEC.json ...] [--title T] -o OUT.html
-      python3 tools/vz.py fragment SPEC.json [--uid ID] [-o OUT.html]
-      python3 tools/vz.py deck SPEC.json [--mode build|route] [--uid ID] [-o OUT.svg]
+Run:  tools/vz.py svg SPEC.json [--uid ID] [-o OUT.svg]
+      tools/vz.py html SPEC.json [SPEC.json ...] [--title T] -o OUT.html
+      tools/vz.py fragment SPEC.json [--uid ID] [-o OUT.html]
+      tools/vz.py deck SPEC.json [--mode build|route] [--uid ID] [-o OUT.svg]
 
 A spec with "actors" is a sequence, one with "columns" and "boxes" a map. `svg` writes the drawing
 alone, `fragment` the player a page embeds next to vz.css and vz-reveal.js, `html` one page that holds
@@ -19,10 +22,7 @@ import re
 import sys
 from pathlib import Path
 
-# Run by path, not through bin/claude-annotate, so the plugin root is not on PYTHONPATH yet.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from skills._shared.visuals import map_svg, player, sequence_svg  # noqa: E402
+from webcompanion.visuals import map_svg, player, sequence_svg  # noqa: E402
 
 
 def uid_for(path: Path, given: str | None) -> str:

@@ -25,18 +25,22 @@ import re
 import subprocess
 from pathlib import Path
 
+from webcompanion import shared
+
 STATIC = Path(__file__).resolve().parents[1] / "static"
 FONTS = {
-    "Monaspace Radon": STATIC / "fonts" / "MonaspaceRadon-Regular.woff2",
-    "Bricolage Grotesque": STATIC / "fonts" / "BricolageGrotesque-Variable.woff2",
+    "Monaspace Radon": shared.STATIC / "fonts" / "MonaspaceRadon-Regular.woff2",
+    "Bricolage Grotesque": shared.STATIC / "fonts" / "BricolageGrotesque-Variable.woff2",
     # The stage face, which maps and lane sequences (vz.css) are measured in.
-    "Inter": STATIC / "fonts" / "Inter-Variable.woff2",
-    "JetBrains Mono": STATIC / "fonts" / "JetBrainsMono-Variable.woff2",
+    "Inter": shared.STATIC / "fonts" / "Inter-Variable.woff2",
+    "JetBrains Mono": shared.STATIC / "fonts" / "JetBrainsMono-Variable.woff2",
 }
 # Every stylesheet a stored drawing needs, in the page's cascade order
 # (entry.js): vz.css draws maps and lane sequences, and diagram.css after it
 # holds them to the light theme.
 STYLESHEETS = ("core.css", "visuals.css", "vz.css", "diagram.css")
+# The two the package carries (webcompanion.shared); the other two are the annotate page's own.
+SHARED_SHEETS = ("visuals.css", "vz.css")
 SCALE = 2
 
 # The stylesheets declare their own @font-face rules pointing at a relative
@@ -89,7 +93,7 @@ def _intrinsic_size(svg: str) -> tuple[str, str]:
 
 def standalone_html(svg: str) -> str:
     """The SVG with everything it needs to look like it does on the page."""
-    css = "".join((STATIC / name).read_text() for name in STYLESHEETS)
+    css = "".join((shared.STATIC / name if name in SHARED_SHEETS else STATIC / name).read_text() for name in STYLESHEETS)
     css = _FONT_FACE_RE.sub("", css)
     width, height = _intrinsic_size(svg)
     wrapped = "<div style='width:%spx;height:%spx'>%s</div>" % (width, height, svg)

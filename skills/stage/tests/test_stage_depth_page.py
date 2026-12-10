@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from skills.canvas import canvas
+from webcompanion.canvas import canvas
 from skills.stage import model, scene
 from skills.stage.tests.stage_page import StagePage, needs_node
 from skills.stage.tests.test_depth import MANIFEST, project

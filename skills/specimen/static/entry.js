@@ -9,7 +9,7 @@
   link.href = asset("specimen.css");
   document.head.appendChild(link);
 
-  // A copy of skills/_shared/static/wc-open.js. specimen.js only calls it from
+  // A copy of webcompanion/shared/static/wc-open.js. specimen.js only calls it from
   // a click, so it need not finish before specimen.js runs.
   const open = document.createElement("script");
   open.src = asset("wc-open.js");

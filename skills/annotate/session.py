@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 
 from webcompanion import api as wc
-from skills._shared.atomic import write_text_atomic
+from webcompanion.atomic import write_text_atomic
 
 FIELDS = ("sid", "slug", "cwd", "blocks", "title")
 

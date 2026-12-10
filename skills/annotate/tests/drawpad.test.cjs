@@ -2,7 +2,7 @@
 /* The drawing pad's geometry. Run: node skills/annotate/tests/drawpad.test.cjs */
 const path = require("path");
 global.window = {};
-require(path.join(__dirname, "..", "static", "drawpad.js"));
+require(path.join(process.env.WC_SHARED_STATIC, "drawpad.js"));
 const { widthAt, bounds, hits, zoomAbout, fitView } = window.DrawPad._geometry;
 
 let failures = 0, ran = 0;

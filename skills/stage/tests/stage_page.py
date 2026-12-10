@@ -1,5 +1,5 @@
 """The stage page's own JavaScript (stage.js, with scene.js, lanes.js and map.js) run under node on a small DOM
-(skills/_shared/tests/dom_shim.mjs), embedded as a talk call embeds it: no browser, no daemon.
+(webcompanion.testing.DOM_SHIM), embedded as a talk call embeds it: no browser, no daemon.
 
 A test puts views up with show() as stage.show() would (its items go through a fake daemon), opens the page,
 sends it the messages the call page sends, and reads back what the page did with check(). Everything runs
@@ -19,8 +19,28 @@ import pytest
 
 from skills.stage import model, stage
 
-STATIC = Path(__file__).resolve().parents[1] / "static"
-SHIM = Path(__file__).resolve().parents[2] / "_shared" / "tests" / "dom_shim.mjs"
+import atexit
+import tempfile
+
+import webcompanion.shared
+
+SOURCE_STATIC = Path(__file__).resolve().parents[1] / "static"
+
+
+def _assembled_static() -> Path:
+    """The stage's static folder with the page files the daemon serves from the package beside it, as a browser
+    sees them: `screenboard.js` imports `./spotlight.js`, which the stage does not carry."""
+    here = Path(tempfile.mkdtemp(prefix="stage-static-"))
+    atexit.register(shutil.rmtree, here, True)
+    shutil.copytree(SOURCE_STATIC, here, dirs_exist_ok=True)
+    for f in webcompanion.shared.STATIC.glob("*"):
+        if f.is_file() and not (here / f.name).exists():
+            shutil.copy(f, here / f.name)
+    return here
+
+
+STATIC = _assembled_static()
+from webcompanion.testing import DOM_SHIM as SHIM  # noqa: E402
 ROW = {"sid": "abc", "slug": "abc", "kind": "stage", "url": "http://stage.test/s/abc/", "state": "live"}
 
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")

@@ -94,9 +94,9 @@ done
 
 # --- uv and the webcompanion package ----------------------------------------
 # Every skill reaches the webcompanion daemon only through the webcompanion
-# Python package, run under uv (`uv run --with 'webcompanion>=1.1'`, or a
+# Python package, run under uv (`uv run --with 'webcompanion>=1.2'`, or a
 # PEP 723 header in the script). Without uv no skill that pushes can start.
-WC_PACKAGE='webcompanion>=1.1'
+WC_PACKAGE='webcompanion>=1.2'
 if command -v uv >/dev/null 2>&1; then
   ok "uv — $(uv --version 2>&1 | tr -d '\n') ($(command -v uv))"
   if uv run -q --no-project --with "$WC_PACKAGE" python -c 'from webcompanion import api' >/dev/null 2>&1; then
@@ -150,7 +150,7 @@ done
 # failure for the same reason: something the user set up is not working.
 #
 # WC_REQUIRED_CONTRACT mirrors vscode-plugin/src/webcompanionClient.js:9 and
-# skills/show-diff/show-diff.sh's own copy of the same constant. All three
+# the show-diff skill's own copy of the same constant. All three
 # must move together when the contract version changes.
 WC_REQUIRED_CONTRACT=1
 if command -v webcompanion >/dev/null 2>&1; then

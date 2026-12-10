@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from .. import depth, scene_layout as SL
+from webcompanion.canvas import depth, scene_layout as SL
 
 FIXTURE = Path(__file__).parent / "fixtures" / "scene-mini.json"
 

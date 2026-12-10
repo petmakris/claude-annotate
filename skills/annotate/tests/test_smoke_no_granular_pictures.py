@@ -26,7 +26,8 @@ from skills.annotate.tests.page_source import SCRIPT_JS, STYLE_CSS
 REPO = Path(__file__).resolve().parents[3]
 STATIC = REPO / "skills" / "annotate" / "static"
 DIAGRAM_CSS = STATIC / "diagram.css"
-VISUALS_CSS = STATIC / "visuals.css"
+from webcompanion.shared import STATIC as _SHARED  # noqa: E402
+VISUALS_CSS = _SHARED / "visuals.css"
 
 
 def _diagram_css() -> str:

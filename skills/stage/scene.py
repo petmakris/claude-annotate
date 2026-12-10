@@ -747,7 +747,7 @@ def map_model(spec: dict) -> SceneModel:
     boxes do, as on a flowchart. A route step (`route:<r>`, every route arrow with that `r`) brings the boxes
     its arrows join, and is said with the boxes it arrives at. Parts are named by a box's name, a zone's label,
     and a route step's arrow labels and caption title."""
-    from skills._shared.visuals.map_svg import arrow_keys
+    from webcompanion.visuals.map_svg import arrow_keys
 
     plain = lambda t: fold(str(t or "").replace("`", ""))  # noqa: E731
     up: dict[str, list[str]] = {}
@@ -838,7 +838,7 @@ def graph_model(spec: dict) -> SceneModel:
     """A graph board (graph_svg): its nodes by how many parents deep they are, then lane; an edge shows once both its
     nodes do. With a before and an after (some node not `same`) the two frames are keys too (`mode:before`,
     `mode:after`, `mode:both`), so the voice can point at one."""
-    from skills._shared.visuals import graph_svg
+    from webcompanion.visuals import graph_svg
 
     layer = graph_svg.layout(spec)["layer"]
     nodes = sorted(spec["nodes"], key=lambda n: layer[n["id"]])

@@ -2,7 +2,7 @@
 
 A journey canvas keeps its comments in its webcompanion session as an op log:
 each create, edit, resolve, reply and delete is one message, in the thread of
-the board it is about, carrying the op (skills/canvas/static/canvas-store.js).
+the board it is about, carrying the op (webcompanion.canvas, canvas-store.js).
 `fold` is that file's `fold` in Python, so the journey tool sees exactly the
 comments the page shows; tests/test_store.py runs both on the same cases.
 """

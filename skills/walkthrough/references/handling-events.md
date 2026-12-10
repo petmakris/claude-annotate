@@ -15,13 +15,13 @@ on a step lands here.
    answering.
 3. **Compose the answer:**
    - Fetch the current steps document —
-     `skills._shared.webcompanion_client.get_items(sid, kind="walkthrough")["__steps__"]["body"]`
+     `webcompanion.api.get_items(sid, kind="walkthrough")["__steps__"]["body"]`
      — and locate the step by id. Its `file`, `line`, and `markdown` are the
      subject of the question.
    - `Read` the anchored file around that line. Use `Grep`/`Glob` for anything
      the question pulls in beyond it.
    - Other steps' threads —
-     `skills._shared.webcompanion_client.get_threads(sid, kind="walkthrough")`
+     `webcompanion.api.get_threads(sid, kind="walkthrough")`
      — are READ-ONLY background. Never write into another step's thread.
    - 2–4 sentences, code-aware, markdown links inline, fenced code blocks for
      suggested snippets, written to the style guide below. **Do not modify

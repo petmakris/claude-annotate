@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from .. import depth
+from webcompanion.canvas import depth
 from .helpers import jsd, needs_node
 
 pytestmark = needs_node

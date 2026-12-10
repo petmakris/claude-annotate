@@ -123,7 +123,7 @@ One sentence in terminal:
 Nothing to arm: no watcher, no `Monitor`. The daemon wakes this session with a
 **message from webcompanion** each time a question is asked on a diff line in the IDE, and a message reaches an
 idle session, however long it has been quiet. The design and every case are in
-"Waking a session by message" in `skills/_shared/README.md` under the plugin root (`claude-annotate root`).
+"Waking a session by message" in `docs/waking-a-session.md` of the webcompanion repository (github.com/petmakris/webcompanion), the package every skill here runs on.
 
 Check the push's `wake` field once. When it has a `note`, do what it says: a
 daemon too old means `webcompanion install-service`, then push again.

@@ -39,7 +39,7 @@ under Rule 6, check all of them for a covering file:
 - `skills/*/tests/` — the per-skill Python suites.
 - `skills/tests/` — repository-level and cross-skill tests (structure, the
   doctor, the bootstrap guard, the shared layer and its static copies).
-- `skills/_shared/tests/` — the shared daemon client.
+- The webcompanion package (a separate repository) holds the shared daemon client and the shared code; its tests run there.
 - `ide-plugin/src/test/java/` — the Java suite.
 - `vscode-plugin/test/` — the VS Code extension's Node tests.
 

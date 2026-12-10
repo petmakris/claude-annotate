@@ -244,7 +244,8 @@ def test_visuals_css_still_names_its_font_directly():
     """The counterpart to the test above: tokenising these rules to
     var(--font-code) would make diagram text follow a setting the geometry
     around it cannot follow."""
-    css = (Path(__file__).resolve().parents[1] / "static" / "visuals.css").read_text()
+    from webcompanion import shared
+    css = shared.read_static("visuals.css")
     assert "var(--vis-mono, 'Monaspace Radon'" in css, \
         "diagram text now follows the reader's code font, but its SVG is still " \
         "measured for Monaspace — regenerate the metrics or revert this"

@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from skills._shared.atomic import write_text_atomic
+from webcompanion.atomic import write_text_atomic
 
 NAME = "confluence.json"
 

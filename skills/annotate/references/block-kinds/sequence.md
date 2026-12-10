@@ -51,7 +51,7 @@ A sequence-diagram block looks like this in `blocks.json`:
 
 Block id remains `section-N` (assigned by `next_block_id`); step ids are `s1`, `s2`, ... per `next_step_id`. Both are stable across rewrites.
 
-How the page draws it (`skills/_shared/visuals/sequence_svg.py`; the guide is `vz.md` § Lane sequence spec, in the plugin's `docs` folder):
+How the page draws it (`webcompanion/visuals/sequence_svg.py`; the guide is `vz.md` § Lane sequence spec, in the plugin's `docs` folder):
 
 - Each actor heads a lane: its `label`, and its `role` as a second line.
 - What a step carries sits in a chip on its arrow: `label`, then `sub` in mono. Backticks in any text make a mono span.

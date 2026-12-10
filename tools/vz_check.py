@@ -1,13 +1,13 @@
 # /// script
 # requires-python = ">=3.9"
-# dependencies = ["playwright==1.55.0"]
+# dependencies = ["playwright==1.55.0", "webcompanion>=1.2"]
 # ///
 """Check a map or lane sequence (svg.vz) in Chromium, and export it as PNG.
 
 Run:  uv run tools/vz_check.py check FILE.svg [FILE.svg ...] [--out DIR]
       uv run tools/vz_check.py frames FILE.svg --out DIR [--mode build|route]
 
-`check` draws each SVG with skills/_shared/static/vz.css and the Inter and JetBrains Mono fonts, in
+`check` draws each SVG with webcompanion.shared vz.css and the Inter and JetBrains Mono fonts, in
 light and dark, and lists every fault: text off the canvas, text that leaves its box or touches its
 edge, labels that overlap, a step badge over text or touching an arrow, an arrow through text or through a box, a filled arrow, text with no
 visible colour, a missing title. For a map it also checks every build and route frame, since a part
@@ -28,8 +28,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-CSS = ROOT / "skills" / "_shared" / "static" / "vz.css"
-FONTS = ROOT / "skills" / "_shared" / "static" / "fonts"
+from webcompanion import shared  # noqa: E402
+CSS = shared.STATIC / "vz.css"
+FONTS = shared.STATIC / "fonts"
 
 PROBE = r"""
 (mode) => {

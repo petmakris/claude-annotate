@@ -174,7 +174,8 @@ class TestThePanelPaintsTheDocument(unittest.TestCase):
         self.assertNotIn("body { font-size: calc(", CSS)
 
     def test_every_offered_font_has_a_face_and_a_licence(self):
-        fonts = STATIC / "fonts"
+        from webcompanion.shared import STATIC as SHARED
+        fonts = SHARED / "fonts"
         for family, woff2, licence in (
             ("Inter", "Inter-Variable.woff2", "INTER_LICENSE.txt"),
             ("JetBrains Mono", "JetBrainsMono-Variable.woff2", "JETBRAINS_MONO_LICENSE.txt"),
