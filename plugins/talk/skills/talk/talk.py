@@ -64,7 +64,8 @@ from pathlib import Path
 # this folder nor the plugin root is importable until they are put on sys.path here.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from live_turns import TurnQueue  # noqa: E402
+from live_turns import TurnQueue, STALLED_AFTER  # noqa: E402
+import talk_answerer  # noqa: E402
 import talk_files  # noqa: E402
 import talk_notes  # noqa: E402
 import talk_service  # noqa: E402
@@ -101,6 +102,18 @@ STATIC_TYPES = {".css": "text/css", ".js": "text/javascript"}
 
 def say(line: str) -> None:
     print(line, flush=True)
+
+
+def attach_line(session: str | None, folder: str | None = None) -> str | None:
+    """What to type in a terminal to continue a note's Claude session. `TALK_ATTACH_COMMAND` is the machine's own
+    line, with `{id}` and `{folder}`; the default goes to the note's folder first, since a session is found from there."""
+    if not session:
+        return None
+    template = os.environ.get("TALK_ATTACH_COMMAND")
+    if template is None:
+        template = "cd {folder} && claude --resume {id}" if folder else "claude --resume {id}"
+    import shlex
+    return template.replace("{folder}", shlex.quote(folder or ".")).replace("{id}", session)
 
 
 def new_call_id() -> str:
@@ -316,6 +329,8 @@ def board_text(item: dict) -> str:
         elif kind == "scene":
             words = [html_unescape(re.sub(r"<[^>]*>", " ", re.sub(r"<(script|style)\b.*?</\1>", " ", body, flags=re.S | re.I)))]
         elif kind == "diagram":
+            words = [body]
+        elif kind == "text":
             words = [body]
         elif kind == "depth":
             words = [w for r in item["visual"].get("nodes") or [] for w in (r.get("title"), r.get("summary")) if w]
@@ -747,15 +762,17 @@ def parse_key(marker: str) -> str | None:
     return " ".join(m["text"].split()) if m else None
 
 
-_STOP_HEAD = re.compile(r"(?P<type>check|guess|say[ \t]*(?:it[ \t]*)?back|deeper)(?![a-z0-9])[ \t]*(?::(?P<rest>.*))?\Z",
+_STOP_HEAD = re.compile(r"(?P<type>check|guess|ask|say[ \t]*(?:it[ \t]*)?back|deeper)(?![a-z0-9])[ \t]*(?::(?P<rest>.*))?\Z",
                         re.IGNORECASE | re.DOTALL)
 STOP_BUTTONS = {"check": ["Go on", "Again, slower", "Another example"], "deeper": ["Go deeper", "That's enough"]}
 CHECK_QUESTION = "Clear so far?"
+ASK_CHOICES_MAX = 5
 
 
 def parse_stop(marker: str) -> dict | None:
     """A tag that stops the voice to ask the reader: [[check]] or [[check: question]], [[guess: question |
-    choice | *right choice | ...]], [[say back: question]], [[deeper]]. Returns {type, question, choices,
+    choice | *right choice | ...]], [[say back: question]], [[deeper]]; and [[ask: question | choice | choice]], a
+    question card at the end of an answer whose press is the reader's next turn. Returns {type, question, choices,
     right, problem}: `question` is said before the answer stops, `problem` (or None) says what was wrong.
     None when the marker is not one of them."""
     m = _STOP_HEAD.match(marker.strip())
@@ -775,6 +792,13 @@ def parse_stop(marker: str) -> dict | None:
             stop["problem"] = "a guess needs a question and two choices or more: [[guess: question | choice | *right | choice]]"
         elif len(right) > 1:
             stop["problem"] = "a guess marks one right choice with *, not several"
+    elif kind == "ask":
+        stop["choices"] = given
+        if not question or len(given) < 2:
+            stop["problem"] = "an ask needs a question and two choices or more: [[ask: question | choice | choice]]"
+        elif len(given) > ASK_CHOICES_MAX:
+            stop["problem"] = f"an ask holds at most {ASK_CHOICES_MAX} choices"
+            stop["choices"] = given[:ASK_CHOICES_MAX]
     elif given:
         stop["problem"] = f"[[{m['type']}]] takes no choices: its buttons are fixed"
     if kind == "sayback" and not question:
@@ -2332,6 +2356,12 @@ class Call:
         self.prompt: str | None = None  # the refined prompt, once there is one (prompt.txt)
         self.session_id: str | None = None  # the Claude session that answers this note, once one does
         self.account: str | None = None     # the account folder that session runs on
+        self.self_answered = False  # no session owns this note: Talk runs Claude for each turn (talk_answerer.py)
+        self.refining = False       # a Refine is under way: its runs may only read, until the prompt is delivered
+        self.work_dir: Path | None = None  # the folder Claude runs in; None until a run names it
+        self.pending_ask: dict | None = None  # the [[ask]] card of the reply being split
+        self.not_picked: str | None = None  # why Claude gave no answer to the last turn (shown with "Not picked up")
+        self.wake = lambda: None    # a server sets it: a turn was offered
 
     # -- carried over to the next server ------------------------------------
 
@@ -2355,7 +2385,9 @@ class Call:
                               if self.live_held else None),
                 "ended": self.ended, "ended_at": self.ended_at,
                 "note": {"dir": str(self.note_dir) if self.note_dir else None, "kind": self.kind, "field": self.field,
-                         "prompt": self.prompt, "session": self.session_id, "account": self.account}}
+                         "prompt": self.prompt, "session": self.session_id, "account": self.account,
+                         "self_answered": self.self_answered, "refining": self.refining,
+                         "work_dir": str(self.work_dir) if self.work_dir else None}}
 
     @classmethod
     def restore(cls, state: dict) -> "Call":
@@ -2398,10 +2430,26 @@ class Call:
         call.kind = note.get("kind") if note.get("kind") in talk_notes.KINDS else "talked"
         call.field, call.prompt = str(note.get("field") or ""), note.get("prompt")
         call.session_id, call.account = note.get("session"), note.get("account")
+        call.self_answered, call.refining = bool(note.get("self_answered")), bool(note.get("refining"))
+        call.work_dir = Path(note["work_dir"]) if note.get("work_dir") else None
         if state.get("ended"):
             call.ended, call.ended_at = str(state["ended"]), float(state.get("ended_at") or time.time())
             call.turns.ended = call.turns.ended or {"reason": call.ended, "transcript": str(call.transcript)}
         return call
+
+    def reoffer_open(self) -> None:
+        """A server that stopped while Claude was answering a turn of a self-answered note: the run went with it, so the
+        turn is offered again under its own id and the next server runs it again (the session is a file and resumes)."""
+        turns = self.turns
+        ids = set(turns.open_ids) | set(turns.folded_ids)
+        if not ids:
+            return
+        lines = [self.said_lines[e] for e, t in sorted(self.turn_of.items()) if turns.resolve(t) in ids and e in self.said_lines]
+        first = sorted(ids)[0]
+        turns.open_ids.clear()
+        turns.folded_ids.clear()
+        if lines:
+            turns.offer(first, lines)
 
     def unspoken(self) -> list[dict]:
         """Answers whose audio a previous server was still making when it went."""
@@ -2457,7 +2505,7 @@ class Call:
     # -- turns --------------------------------------------------------------
 
     def offer(self, text: str, typed: bool, interrupted: dict | None = None, live: bool = False,
-              answering: str | None = None, replaces: int | None = None) -> dict:
+              answering: str | None = None, replaces: int | None = None, refine: bool = False) -> dict:
         """What the user said becomes a turn. `answering`: the [[say back]] question it answers. The
         guesses picked since the last turn go with it (`picks`), so Claude knows what they guessed.
         `replaces`: the entry of a question still in flight that this is a correction of (see `replace`): the
@@ -2471,6 +2519,9 @@ class Call:
             extra["replaces"] = replaces
         entry = self.add("you", text, typed=typed, **extra)
         said = {"who": "you", "text": text, **{k: v for k, v in extra.items() if k != "replaces"}}
+        if refine:
+            said["refine"] = True
+            self.refining = True
         if replaced and replaced["turn"]:
             said["replaces"] = replaced["turn"]  # the session had it: it is told which turn to drop
         if self.picks:
@@ -2490,6 +2541,7 @@ class Call:
             asyncio.get_running_loop().create_task(self.talk_first(f"t{self.turn_count}", said, entry["id"]))
             return entry
         self.turns.offer(f"t{self.turn_count}", [said])
+        self.wake()
         return entry
 
     async def talk_first(self, turn_id: str, said: dict, entry_id: int | None = None) -> None:
@@ -2516,6 +2568,7 @@ class Call:
             held.pop("talker_held", None)
             self.changed()
         self.turns.offer(turn_id, lines)
+        self.wake()
 
     async def demo_play(self, i: int) -> None:
         """Play demo answer i, as a Claude session's reply would come: boards, voice and all."""
@@ -2878,6 +2931,7 @@ class Call:
         if repair_of is not None and repair_of != count:
             self.reply_shows = 1  # an earlier answer's board never takes the stage from the answer being heard
         self.board.begin_reply()
+        self.pending_ask = None
         keys_before = len(self.keys)
         shown = ""
 
@@ -3137,8 +3191,16 @@ class Call:
         problem = stop.pop("problem")
         if problem:
             self.board.problem(problem)
-            if stop["type"] != "check" and stop["type"] != "deeper":
+            if stop["type"] == "ask" and len(stop["choices"]) >= 2 and stop["question"]:
+                pass  # too many choices were cut: the card stands
+            elif stop["type"] != "check" and stop["type"] != "deeper":
                 return f" {stop['question']} " if stop["question"] else ""
+        if stop["type"] == "ask":
+            # A question card is not a pause in the voice: the answer says its question and ends, and the card stays under
+            # it until the reader presses a choice (a turn) or says something else.
+            self.pending_ask = {"question": stop["question"], "choices": list(stop["choices"])}
+            self.record("Ask", f"{stop['question']} " + " / ".join(stop["choices"]))
+            return f" {stop['question']} "
         self.board.cues.append({"kind": "stop", "view": None, "stop": {k: v for k, v in stop.items() if v is not None}})
         self.record("Stop", f"{stop['type']}: {stop['question']}".rstrip(": "))
         return (f" {stop['question']}" if stop["question"] else "") + CUE + " "
@@ -3185,6 +3247,8 @@ class Call:
                     self.board.problem(NO_SENTENCE)
                 return {}
             # Every key the speech thread sets exists already, so a page poll never sees the entry change size.
+            if self.pending_ask:
+                extra["ask"] = self.pending_ask
             entry = self.add("claude", shown, audio=None, speech="pending", cues=self.reply_cues, words=[],
                              speech_started=None, speech_estimate=None,
                              starts=sentence_starts(shown), **extra)  # where each sentence after the first begins: the page reads these
@@ -3325,6 +3389,45 @@ class Call:
     def stage_owner(self) -> str:
         return f"talk call {self.id or '?'}"
 
+    async def ensure_stage(self) -> bool:
+        """A note made from the page has no stage until a board needs one: make it now, in the note's folder. The page
+        sees `stage_url` in its next state and puts the stage up. False when the daemon could not make it."""
+        if self.stage_cwd:
+            return True
+        folder = str(self.work_dir or self.args.code or talk_answerer.home_dir(DATA_DIR))
+        try:
+            row = await asyncio.get_running_loop().run_in_executor(None, make_stage, self.id, self.topic, folder)
+        except CallError as err:
+            say(f"talk: call {self.id}: no stage: {err}")
+            return False
+        self.stage_cwd, self.stage_slug, self.stage_sid = folder, row["slug"], row["sid"]
+        self.stage_url = rebase(row["url"], os.environ.get("TALK_STAGE_BASE"))
+        self.changed()
+        return True
+
+    async def answer_prompt(self, prompt: str, lead: str = "") -> dict:
+        """The refined prompt: an answer that is not spoken (its words are the prompt, bare, for Copy), kept as the
+        note's prompt, and a text board on the stage. `lead` is a plain sentence Claude put beside it, said as its own answer first."""
+        if lead.strip():
+            await self.answer(lead.strip())
+        async with self.answer_lock:
+            count = sum(1 for e in self.entries if e["who"] == "claude")
+            entry = self.add("claude", prompt, audio=None, speech="skipped", cues=[], words=[], speech_started=None,
+                             speech_estimate=None, starts=[], prompt=True)
+            self.answer_no = count + 1
+        self.refining = False
+        self.set_prompt(prompt)
+        if await self.ensure_stage():
+            item = {"kind": "text", "title": "Refined prompt", "body": prompt}
+            self.reply_items = []
+            self.board.add(item)
+            self.reply_shows = 0
+            for shown in self.reply_items:
+                self.put_on_stage(shown)
+            self.reply_items = []
+            await self.stage_settled()
+        return entry
+
     def touch_stage(self) -> None:
         """An open call's page polling keeps its stage in use, so the daemon's idle expiry never ends it."""
         now = time.time()
@@ -3382,7 +3485,8 @@ class Call:
                 "started": self.started, "updated": max(self.last_turn, self.started),
                 "state": "ended" if self.ended else "open", "ended": self.ended or None,
                 "ended_at": self.ended_at or None, "session": self.session_id,
-                "folder": str(self.args.code) if self.args.code else None, "account": self.account,
+                "folder": str(self.work_dir or self.args.code) if (self.work_dir or self.args.code) else None,
+                "account": self.account,
                 "out": str(self.out_dir), "has_prompt": bool(self.prompt)}
 
     def end(self, reason: str) -> None:
@@ -3428,7 +3532,9 @@ class Call:
         return {"v": self.version, "entries": self.entries, "working": self.turns.working,
                 "stalled": self.turns.stalled, "listening": self.turns.listening, "activity": self.activity_view() if self.turns.working else [],
                 "turn": self.turn_view(), "ended": self.ended, "heard_upto": self.heard_upto, "acks": self.acks(),
-                "field": self.field}
+                "field": self.field, "stage_url": self.stage_url, "session": self.session_id,
+                "attach": attach_line(self.session_id, str(self.work_dir or self.args.code or "") or None),
+                "self_answered": self.self_answered, "not_picked": self.not_picked}
 
 
 # ---------------------------------------------------------------------------
@@ -3472,6 +3578,7 @@ class Server:
         self.stop = asyncio.Event()
         self.handing_over = False
         self.inflight = 0
+        self.answerers: dict[str, asyncio.Task] = {}  # call id -> the task running Claude for its turns
 
     def open_count(self) -> int:
         return self.registering + sum(1 for c in self.calls.values() if not c.ended)
@@ -3487,7 +3594,104 @@ class Server:
         call.ack_pool = self.speech.lane(lambda: 5)  # behind every call's answers
         own.shutdown(wait=False)
         self.calls[call.id] = call
+        call.wake = lambda c=call: self.wake(c)
         return call
+
+    # -- Claude answers a note no session owns (talk_answerer.py) --------------------------------------------
+
+    def wake(self, call: Call) -> None:
+        """A turn was offered on `call`: when no session owns the note, Claude is run for it. One run at a time for a
+        call; a turn sent meanwhile is picked up when the run ends."""
+        if not call.self_answered or call.ended or call.demo is not None or self.handing_over or self.stop.is_set():
+            return
+        task = self.answerers.get(call.id)
+        if task is not None and not task.done():
+            return
+        self.answerers[call.id] = asyncio.get_running_loop().create_task(self.answer_turns(call))
+
+    async def answer_turns(self, call: Call) -> None:
+        try:
+            while not call.ended and not self.handing_over:
+                event = await call.turns.next(timeout=0)
+                if event is None or event["type"] != "turn":
+                    break
+                call.collected()
+                self.save_state(call)
+                if not await self.run_turn(call, event):
+                    break  # not picked up: the page offers Send again; nothing is retried by itself
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001
+            traceback.print_exc()
+            say(f"talk: call {call.id}: answering failed: {type(err).__name__}: {err}")
+
+    def not_picked(self, call: Call, event: dict, why: str) -> bool:
+        """The run gave no answer: the turn is waiting again and counts as not picked up at once, with the reason."""
+        turns = call.turns
+        turns.put_back(event)
+        turns.offered_at = turns.clock() - STALLED_AFTER - 1
+        turns.last_activity = float("-inf")
+        call.not_picked = why
+        say(f"talk: call {call.id}: not picked up: {why}")
+        call.changed()
+        self.save_state(call)
+        return False
+
+    async def run_turn(self, call: Call, event: dict) -> bool:
+        """One turn: run Claude for it and put its answer in the call. True when an answer was shown."""
+        turn_id, said = event["id"], event["said"]
+        words = talk_answerer.said_text(said)
+        if not words:
+            call.turns.accept_reply(turn_id, final=True)
+            return True
+        asked = any(line.get("refine") for line in said)
+        refine = asked or call.refining
+        folders = talk_answerer.project_folders()
+        message = talk_answerer.refine_message(words, folders) if asked else words
+        cwd = Path(call.work_dir or call.args.code or talk_answerer.home_dir(DATA_DIR))
+        if not cwd.is_dir():
+            return self.not_picked(call, event, f"the note's folder is gone: {cwd}")
+        call.work_dir = cwd
+        account = call.account or os.environ.get("CLAUDE_CONFIG_DIR") or None
+        argv = talk_answerer.claude_command()
+        if not talk_answerer.command_found(argv):
+            return self.not_picked(call, event, f"{argv[0]} was not found: set TALK_CLAUDE_COMMAND to the command that starts Claude")
+        plan = talk_answerer.plan(call.id, call.session_id, words, cwd, refine=refine, message=message, account=account)
+        call.not_picked = None
+        call.changed()
+        result = await talk_answerer.run(
+            plan, on_status=lambda w: call.add_status(w), on_alive=call.turns.note_activity,
+            cancelled=lambda: turn_id in call.turns.cancelled_ids)
+        if result.session and not result.error:  # a run that failed leaves no session worth resuming
+            call.session_id, call.account = result.session, account
+        if turn_id in call.turns.cancelled_ids:  # the user took the turn back while Claude worked: the answer is dropped
+            call.turns.accept_reply(turn_id, final=True)
+            self.save_state(call)
+            return True
+        if result.error:
+            return self.not_picked(call, event, result.error)
+        state = call.turns.reply_state(turn_id)
+        text = result.text
+        prompt, around = talk_answerer.split_prompt(text)
+        superseded = None
+        if state == "superseded":
+            superseded = "correction"
+        elif (call.turns.pending_id and call.turns.pending_id != turn_id) or call.added_to_since(turn_id):
+            superseded = "addition"  # the person said more meanwhile: this answer is kept, the next covers the addition
+        if superseded:
+            entry = await call.answer(prompt or text, superseded=superseded)
+        elif prompt:
+            entry = await call.answer_prompt(prompt, around)
+        else:
+            entry = await call.answer(text)
+            if entry and call.kind == "dictated" and not call.refining:  # a question card of a refine is no conversation
+                call.kind = "talked"
+        if not entry:
+            return self.not_picked(call, event, "Claude's answer had no words to show")
+        call.turns.accept_reply(turn_id, final=True)
+        self.save_state(call)
+        await call.stage_settled()
+        return True
 
     def by_token(self, token: str) -> Call | None:
         if not token:
@@ -3558,6 +3762,9 @@ class Server:
         if call.note_dir is None and call.demo is None:  # opened by code from before notes: it becomes one from here on
             call.note_dir = talk_notes.note_dir(DATA_DIR / "notes", call.id)
         self.add(call, call.id, call.token, call.stage_url)
+        if call.self_answered and not call.ended:
+            call.reoffer_open()
+            call.wake()
         if state.get("floor"):
             self.floor = call.id
         self.floor_n = max(self.floor_n, int(state.get("floor_n") or 0))
@@ -3583,6 +3790,8 @@ class Server:
         """Stop taking requests, let the ones running finish, and leave every open call's state for the
         next server on this port. Nothing is ended: the call goes on when that server starts."""
         self.handing_over = True
+        for task in list(self.answerers.values()):
+            task.cancel()  # a run in progress ends with this server; the next one runs the turn again (reoffer_open)
         for call in self.calls.values():
             if not call.ended:
                 call.turns.suspend()
@@ -3768,13 +3977,8 @@ def build_app(server: Server):
             row["call"] = {k: summary[k] for k in ("unheard", "working", "stalled", "floor")}
         elif row["state"] == "open":
             row.update(state="ended", ended=row["ended"] or "the server stopped")
-        row["attach"] = attach_line(row["session"])
+        row["attach"] = attach_line(row["session"], row.get("folder"))
         return row
-
-    def attach_line(session: str | None) -> str | None:
-        """What to type in a terminal to continue the note's Claude session, with the machine's own command."""
-        template = os.environ.get("TALK_ATTACH_COMMAND", "claude --resume {id}")
-        return template.replace("{id}", session) if session else None
 
     async def notes_list(request):
         if not may_open(request):
@@ -3827,15 +4031,66 @@ def build_app(server: Server):
         body = await read_json(request, {}) if request.can_read_body else {}
         body = body if isinstance(body, dict) else {}
         language = str(body.get("language") or "auto")
-        resp = await register_call(server, {"topic": "New note", "kind": "dictated", "staged": False,
-                                            "language": language if language in speech.LANGUAGES else "auto",
-                                            "voice": body.get("voice") or None})
+        made = await make_note(language, body.get("voice") or None, "New note", "dictated")
+        if isinstance(made, web.Response):
+            return made
+        call = made
+        return web.json_response({"call": call.id, "token": call.token, "path": f"/c/{call.id}", "topic": call.topic,
+                                  "voice": call.voice})
+
+    async def make_note(language: str, voice: str | None, topic: str, kind: str, folder: Path | None = None):
+        """A call with no Claude session behind it, answered by Claude runs that Talk starts (talk_answerer.py).
+        Returns the call, or the refusing response."""
+        body = {"topic": topic, "kind": kind, "staged": False, "voice": voice,
+                "language": language if language in speech.LANGUAGES else "auto"}
+        if folder is not None:
+            body["code"] = str(folder)
+        resp = await register_call(server, body)
         if resp.status != 200:
             return resp
-        made = json.loads(resp.text)
-        call = server.calls[made["call"]]
-        return web.json_response({"call": call.id, "token": call.token, "path": made["path"], "topic": call.topic,
-                                  "voice": call.voice})
+        call = server.calls[json.loads(resp.text)["call"]]
+        call.self_answered = True
+        if folder is not None:
+            call.work_dir = folder
+        server.save_state(call, force=True)
+        return call
+
+    async def start_work(request):
+        """Start work from a refined prompt: a new note in a project folder, with the prompt as its first turn. With no
+        folder named, the folders the prompt names are offered as a card (a single match is taken); the answer is
+        a name from that same list, so a page never makes Claude run in a folder Talk did not offer."""
+        call = call_of(request)
+        if call is None:
+            return refused(request)
+        body = await read_json(request, {}) if request.can_read_body else {}
+        body = body if isinstance(body, dict) else {}
+        prompt = (call.prompt or "").strip()
+        if not prompt:
+            return web.json_response({"error": "this note has no refined prompt to start work from"}, status=409)
+        folders = await asyncio.get_running_loop().run_in_executor(None, talk_answerer.project_folders)
+        if not folders:
+            return web.json_response({"error": "no project folders: TALK_PROJECT_ROOTS names the folders that hold them"},
+                                     status=409)
+        named = str(body.get("folder") or "")
+        chosen = next((f for f in folders if f.name == named), None) if named else None
+        if named and chosen is None:
+            return web.json_response({"error": f"{named} is not one of the project folders"}, status=400)
+        if chosen is None:
+            named_once = talk_answerer.folder_matches(folders, prompt, whole=True)
+            if len(named_once) == 1:  # only a folder the prompt names whole is taken without asking
+                chosen = named_once[0]
+            else:
+                matches = talk_answerer.folder_matches(folders, prompt)
+                offered = (matches if len(matches) >= 2 else folders)[:talk_answerer.PROJECT_CHOICES_MAX]
+                return web.json_response({"ask": {"question": "Which project?", "choices": [f.name for f in offered]}})
+        made = await make_note(call.args.language, call.voice, talk_notes.first_words(prompt, 48) or "New note",
+                               "talked", chosen.path)
+        if not isinstance(made, Call):
+            return made
+        made.set_prompt(prompt)
+        made.offer(prompt, typed=True)
+        server.save_state(made, force=True)
+        return web.json_response({"call": made.id, "path": f"/c/{made.id}", "folder": chosen.name})
 
     async def field(request):
         """The words in the page's message field, kept with the note."""
@@ -4164,7 +4419,8 @@ def build_app(server: Server):
         replaces = body.get("replaces") if isinstance(body, dict) else None
         if replaces is not None and (not isinstance(replaces, int) or isinstance(replaces, bool)):
             return web.json_response({"error": "replaces names the entry of the question to replace"}, status=400)
-        entry = call.offer(text[:4000], typed=not spoken, answering=answering, replaces=replaces)
+        refine = isinstance(body, dict) and body.get("refine") is True  # the Refine button: the words go through the recipe
+        entry = call.offer(text[:4000], typed=not spoken, answering=answering, replaces=replaces, refine=refine)
         server.save_state(call)
         return web.json_response({"text": text, "entry": entry, **({"replaced": "replaces" in entry} if replaces is not None else {})})
 
@@ -4503,6 +4759,7 @@ def build_app(server: Server):
         web.get("/n/{id}", note_page),
         web.post("/api/start", start_call),
         web.post("/api/field", field),
+        web.post("/api/start-work", start_work),
         web.get("/api/calls", calls_list),
         web.post("/api/calls", register),
         web.get("/api/health", health),
@@ -4563,6 +4820,20 @@ class CallError(Exception):
     """A call could not be opened; the message says why, for the session to relay."""
 
 
+def make_stage(call_id: str, topic: str, folder: str) -> dict:
+    """A stage of its own for a call, in `folder`: the daemon's row. Blocks. Raises CallError when it cannot be made."""
+    slug = stage_mod.wc.slugify(f"{stage_mod.PRIVATE_SLUG_PREFIX}{call_id[:8]}")
+    try:
+        row = stage_mod.ensure_stage(folder, slug=slug, title=f"Talk · {topic}")
+    except stage_mod.wc.SlugMismatch as err:
+        raise CallError(f"talk could not open this call's stage: {err}")
+    except stage_mod.DAEMON_ERRORS + (ValueError,) as err:
+        raise CallError(f"talk needs the webcompanion daemon for its stage: {err}")
+    if row.get("slug", slug) != slug or not row.get("sid"):
+        raise CallError(f"the stage for this call came back as {row.get('slug')!r} (sid {row.get('sid')!r}), not {slug!r}")
+    return row
+
+
 def open_call(args, topic: str, out_dir: Path | None, cwd: Path, stage_base: str | None = None,
               kind: str = "talked", staged: bool = True, noted: bool = True) -> tuple[Call, list[str]]:
     """Make a call: its record, a stage of its own and its voice. Blocks, so a server runs it off the loop.
@@ -4579,16 +4850,7 @@ def open_call(args, topic: str, out_dir: Path | None, cwd: Path, stage_base: str
         # The same folder `stage.py show` falls back to (the git root), so both reach one stage.
         stage_cwd = str(args.code) if args.code else stage_mod.repo_root(Path(cwd))
         # A stage of its own for every call, so one call's boards never land among another's.
-        stage_slug = stage_mod.wc.slugify(f"{stage_mod.PRIVATE_SLUG_PREFIX}{call_id[:8]}")
-        try:
-            stage_row = stage_mod.ensure_stage(stage_cwd, slug=stage_slug, title=f"Talk · {topic}")
-        except stage_mod.wc.SlugMismatch as err:
-            raise CallError(f"talk could not open this call's stage: {err}")
-        except stage_mod.DAEMON_ERRORS + (ValueError,) as err:
-            raise CallError(f"talk needs the webcompanion daemon for its stage: {err}")
-        if stage_row.get("slug", stage_slug) != stage_slug or not stage_row.get("sid"):
-            raise CallError(f"the stage for this call came back as {stage_row.get('slug')!r} "
-                            f"(sid {stage_row.get('sid')!r}), not {stage_slug!r}")
+        stage_row = make_stage(call_id, topic, stage_cwd)
     call = Call(args, topic, out_dir)
     call.id = call_id
     call.note_dir = note_dir

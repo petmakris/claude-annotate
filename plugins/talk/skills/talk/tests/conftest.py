@@ -16,6 +16,13 @@ os.environ["TALK_SPEECH"] = "local"
 os.environ["TALK_REVIVE"] = "0"
 # The talker (talker.py) runs `claude -p`: off in the tests, which turn it on with a fake answer where they need it.
 os.environ["TALK_TALKER"] = "0"
+# Talk runs Claude itself for a note no session owns (talk_answerer.py): never the real one. A test that needs a run points
+# this at a fake program of its own.
+os.environ["TALK_CLAUDE_COMMAND"] = "/nonexistent/talk-test-no-claude"
+os.environ["TALK_PROJECT_ROOTS"] = "/nonexistent/talk-test-no-projects"
+# The machine's own addresses and lines are not the tests': a test that reads one sets it.
+for name in ("TALK_STAGE_BASE", "TALK_URL_BASE", "TALK_ATTACH_COMMAND", "TALK_OTHER_NOTES_URL", "TALK_HOME_DIR"):
+    os.environ.pop(name, None)
 
 # The tests import `helpers` and the skill's modules by bare name, as they do
 # when run from inside the skill directory.
