@@ -29,7 +29,8 @@ LABEL = "dev.talk"
 # the talker's `claude -p` finds its sign-in; without it every talker call fails "Not logged in".
 PASSED = ("HOME", "PATH", "XDG_DATA_HOME", "TALK_AZURE_KEY_COMMAND", "TALK_AZURE_REGION", "AZURE_SPEECH_REGION",
           "TALK_SPEECH", "TALK_VOICE", "TALK_LANGUAGE", "TALK_URL_BASE", "TALK_STAGE_BASE",
-          "TALK_TALKER", "CLAUDE_CONFIG_DIR")
+          "TALK_TALKER", "TALK_OWNER_LOGINS", "TALK_IDENTITY_KEY_FILE", "TALK_CLAUDE_COMMAND",
+          "TALK_ATTACH_COMMAND", "CLAUDE_CONFIG_DIR")
 
 
 class ServiceError(Exception):
