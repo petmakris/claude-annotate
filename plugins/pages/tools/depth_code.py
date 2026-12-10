@@ -8,7 +8,7 @@
 Run:  uv run tools/depth_code.py fill   MANIFEST.json [--force]
       uv run tools/depth_code.py verify MANIFEST.json
 
-A `code` block in a depth manifest may carry `from`, a reference to the real file:
+A `code` block in a depth manifest (in a node's `body`, or in the `plate.blocks` of a format 2 leaf) may carry `from`, a reference to the real file:
     {"repo": "<path to a checkout>", "ref": "<commit>", "path": "<file in the repo>",
      "start": 1, "end": 10, "hl": [5] or ["12-13"]}      (line numbers are the file's own)
 `fill` turns each `from` block that has no `lines` into the baked token lines the page draws: it reads
@@ -29,6 +29,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Iterator
+from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
 HIGHLIGHT = HERE / "depth_highlight.mjs"
@@ -41,7 +42,8 @@ class CodeError(Exception):
 
 def _git(repo: str, *args: str) -> str:
     repo_path = str(Path(repo).expanduser())
-    p = subprocess.run(["git", "-C", repo_path, *args], capture_output=True, text=True)
+    # A file that is not UTF-8 is read with a mark for each byte it cannot show; text=True alone would stop on it.
+    p = subprocess.run(["git", "-C", repo_path, *args], capture_output=True, encoding="utf-8", errors="replace")
     if p.returncode != 0:
         raise CodeError(f"git -C {repo} {' '.join(args)}: {p.stderr.strip() or 'failed'}")
     return p.stdout
@@ -53,9 +55,12 @@ def blocks(manifest: dict) -> Iterator[tuple[str, dict]]:
     stack = [root] if isinstance(root, dict) else []
     while stack:
         node = stack.pop()
-        for i, b in enumerate(node.get("body") or []):
-            if isinstance(b, dict) and b.get("kind") == "code":
-                yield f"{node.get('id')}.body[{i}]", b
+        plate = node.get("plate")
+        for where, found in (("body", node.get("body")),
+                             ("plate.blocks", plate.get("blocks") if isinstance(plate, dict) else None)):
+            for i, b in enumerate(found or []):
+                if isinstance(b, dict) and b.get("kind") == "code":
+                    yield f"{node.get('id')}.{where}[{i}]", b
         stack.extend(reversed(node.get("children") or []))
 
 
@@ -96,7 +101,7 @@ def hl_numbers(hl) -> set[int]:
 def https_url(remote: str) -> str:
     """https://github.com/org/repo from an ssh or https remote."""
     r = remote.strip()
-    m = re.fullmatch(r"git@([^:]+):(.+?)(?:\.git)?", r) or re.fullmatch(r"ssh://git@([^/]+)/(.+?)(?:\.git)?", r)
+    m = re.fullmatch(r"git@([^:]+):(.+?)(?:\.git)?", r) or re.fullmatch(r"ssh://git@([^/:]+)(?::\d+)?/(.+?)(?:\.git)?", r)
     if m:
         return f"https://{m[1]}/{m[2]}"
     m = re.fullmatch(r"https://(?:[^@/]+@)?(.+?)(?:\.git)?/?", r)
@@ -108,7 +113,7 @@ def https_url(remote: str) -> str:
 def blob_url(src: dict) -> str:
     remote = _git(src["repo"], "remote", "get-url", "origin")
     rng = f"L{src['start']}" if src["start"] == src["end"] else f"L{src['start']}-L{src['end']}"
-    return f"{https_url(remote)}/blob/{src['ref']}/{src['path']}#{rng}"
+    return f"{https_url(remote)}/blob/{quote(src['ref'])}/{quote(src['path'])}#{rng}"
 
 
 def paint(items: list[dict]) -> list[list[list[list[str]]]]:
