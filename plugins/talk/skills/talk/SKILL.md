@@ -19,7 +19,7 @@ How it works, in short:
 - Nothing reaches this session before Send.
 - One talk server on the machine holds the calls of every session, each at its own link. This session answers its own call by its call id.
 
-What the page looks like, its gear, its floor rules and live mode: `references/call-page.md`. The user picks how a turn ends in Settings (Send on pause with a countdown ring, Stop on pause, or Manual); only Send on pause ever sends by itself.
+What the page looks like, its gear, its floor rules and live mode: `references/call-page.md`. The user picks how a turn ends in Settings (Send on pause with a countdown ring, Stop on pause, or Manual); only Send on pause ever sends by itself. A Hands-free switch on the page (one call, off at load) is live mode with the screen kept awake and a dark cover; nothing in a session changes for it.
 
 ## 1. Preconditions (check silently; fix what you can)
 
