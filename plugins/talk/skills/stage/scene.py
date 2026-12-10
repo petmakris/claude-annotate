@@ -791,7 +791,9 @@ def map_model(spec: dict) -> SceneModel:
             up[key] = [f"box:{a['from']}", f"box:{a['to']}"]
             edges.setdefault((a["from"], a["to"]), []).append(key)
     steps = sorted(route, key=lambda k: int(k.split(":")[1]))
-    captions = (spec.get("captions") or {}).get("route") or []
+    captions = spec.get("captions")  # map_svg draws none of it and checks none of it, so any shape can come in here
+    captions = captions.get("route") if isinstance(captions, dict) else None
+    captions = captions if isinstance(captions, list) else []
     said_with: dict[str, list[str]] = {}
     for key in steps:
         arrows = route[key]

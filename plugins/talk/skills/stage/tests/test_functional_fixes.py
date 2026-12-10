@@ -68,6 +68,13 @@ def test_a_sub_two_nodes_of_a_graph_share_names_neither():
     assert "service" not in names and names["archive"] == "node:c" and names["cart"] == "node:a"
 
 
+@pytest.mark.parametrize("captions", ["asks", ["asks"], {"route": {"1": "asks"}}, {"route": "asks"}, {"route": ["asks"]}])
+def test_a_maps_captions_of_another_shape_are_left_out_never_a_crash(captions):
+    spec = {"columns": ["A", "B"], "boxes": [{"id": "a", "name": "Cart", "col": 0, "row": 0}, {"id": "b", "name": "Till", "col": 1, "row": 0}],
+            "arrows": [{"from": "a", "to": "b", "layer": "route", "r": 1}], "captions": captions}
+    assert scene.map_model(model.visual_source("map", json.dumps(spec))["spec"]).order == ["box:a", "box:b", "route:1"]
+
+
 # -- a change board and a step's source lines ---------------------------------------------------------
 
 def git(cwd, *args):
