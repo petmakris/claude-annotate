@@ -54,7 +54,7 @@ def read_key(env: Mapping[str, str] | None = None) -> bytes | None:
 
 
 def sign(key: bytes, identity: str, login: str, device: str, address: str) -> str:
-    msg = "\n".join(("v1", identity, login, device, address)).encode("utf-8")
+    msg = "\n".join(("v1", identity, login, device, address)).encode("utf-8", "surrogateescape")
     return "v1=" + hmac.new(key, msg, hashlib.sha256).hexdigest()
 
 
@@ -67,7 +67,9 @@ def proven_login(headers: Mapping[str, str], key: bytes | None) -> str:
     identity, login, device, address, proof = values
     if identity != "ok" or not login or not proof:
         return ""
-    if not hmac.compare_digest(proof, sign(key, identity, login, device, address)):
+    # As bytes, with what cannot be read kept: a spoofed header may hold any byte, and it must be refused, not raise.
+    if not hmac.compare_digest(proof.encode("utf-8", "surrogateescape"),
+                               sign(key, identity, login, device, address).encode()):
         return ""
     return login.lower()
 
