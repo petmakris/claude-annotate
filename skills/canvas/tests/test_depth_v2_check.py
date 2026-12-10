@@ -144,7 +144,7 @@ def test_heavy_and_light_parts_are_counted():
 def test_scene_kind_and_keys():
     assert has(errors(lambda m: node(m, "roaster")["scene"].update(kind="grid")), "scene.kind")
     assert has(errors(lambda m: node(m, "roaster")["scene"].update(x=1)), "scene.x")
-    assert has(errors(lambda m: node(m, "roaster")["scene"].update(caption="c" * 91)), "caption")
+    assert has(errors(lambda m: node(m, "roaster")["scene"].update(caption="c" * 161)), "caption")
 
 
 def test_links_name_children_and_known_kinds():
@@ -214,7 +214,7 @@ def test_a_field_is_the_last_resort():
     def tile_no_fact(m):
         t = node(m, "sale-3")
         t.pop("badge"); t.pop("pill", None)
-    assert has(errors(tile_no_fact), "badge or a pill")
+    assert has(errors(tile_no_fact), "a badge, a pill or a number")
     def at_level_one(m):
         ledger = node(m, "ledger")
         ledger["scene"] = {"kind": "field", "groups": [{"id": "a", "title": "a"}, {"id": "b", "title": "b"}], "rail": {"title": "r", "members": ["warehouse"]}, "links": []}
@@ -255,7 +255,7 @@ def test_capacity_and_text_fit_are_checked_by_the_layout():
             r["children"].append({"id": f"c{i}", "name": f"C{i}", "icon": "bean", "slot": {"col": "sourcing"}, "plate": {"blocks": [{"kind": "ref", "file": "a", "line": 1, "quote": "q"}]}})
             r["scene"]["links"].append({"from": f"c{i}", "to": "import", "kind": "ribbon"})
     assert has(errors(tall), "holds 8 parts")
-    assert has(errors(lambda m: node(m, "farms").update(name="Extraordinarily-long-compound-ident")), "name too long")
+    assert has(errors(lambda m: node(m, "farms").update(name="Mmmmmmmmmm Wwwwwwwwww Mmmmmm")), "name too long")
 
 
 def test_a_plate_needs_a_proof_and_at_most_sixty_words_of_prose():
@@ -278,10 +278,10 @@ def test_ref_and_tree_blocks_are_valid():
 def test_words_in_view_are_limited():
     def wordy(m):
         r = node(m, "roastery")
-        r["scene"]["caption"] = "w " * 45
+        r["scene"]["caption"] = "w " * 79
         for c in r["children"]:
             c["line"] = "one two three four five six seven eight nine ten"
-            c["pill"] = "alpha beta gamma delta"
+            c["pill"] = "a b c d e f g h i j k"
     assert has(errors(wordy), "words in view")
 
 

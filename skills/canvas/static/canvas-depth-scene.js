@@ -18,7 +18,8 @@ var SCENE = (function () {
     if (d.pill) return d.pill;
     if (d.state) return wordOf(d.state);
     var r = d.rollup;
-    return r && r.state && r.n ? r.n + ' ' + (LOW[r.state] || r.state) : '';
+    var w = r && r.state && words()[r.state] && words()[r.state].word;
+    return r && r.state && r.n ? r.n + ' ' + (w ? w.toLowerCase() : LOW[r.state] || r.state) : '';
   }
   function img(key, cls) {
     var src = key && ctx.icons[key];
@@ -34,17 +35,21 @@ var SCENE = (function () {
         return '<span class="pk">' + img(p.icon, 'pi') + '<i class="st-' + (p.state || 'none') + '"></i></span>';
       }).join('') + '</div>';
     }
-    var more = pk.length > 12 ? '<em>+' + (pk.length - 12) + '</em>' : '';
-    return '<span class="peek" aria-hidden="true">' + pk.slice(0, 12).map(function (p) { return '<i class="st-' + (p.state || 'none') + '"></i>'; }).join('') + more + '</span>';
+    // A standing card shows the first pictures of what is inside it, beside its own; a lying card and a medallion show the stack edge only (CSS).
+    if (!n.poster) return '';
+    return '<span class="peek" aria-hidden="true">' + pk.slice(0, 4).map(function (p) { return img(p.icon, 'pi'); }).join('') + '</span>';
   }
+  // An identifier may break after its own joints (_ - / .), never in the middle of a word while one of those is left.
+  function nameHtml(name) { return esc(name).replace(/([_\/.-])(?=[^\s])/g, '$1<wbr>'); }
   function cardHtml(n) {
-    var d = n.node, s = stateOf(n), pill = pillOf(n), shape = n.shape;
+    var d = n.node, s = stateOf(n), shape = n.shape;
+    var pill = shape === 'tile' && !d.pill ? '' : pillOf(n);      // a tile says its state by its colour; it carries a pill only when one is written on it
     var ico = img(d.icon) || (d.n != null ? '<span class="ord">' + esc(d.n) + '</span>' : '');
     var hero = shape === 'hero' && (d.peek || []).length;
     var h = '<i class="v2-strip"></i>';
     h += '<span class="disc">' + (hero ? '' : ico) + '</span>';
     if (hero) h += peekHtml(n);
-    h += '<span class="tx"><b class="dn-name">' + esc(d.name) + '</b>' +
+    h += '<span class="tx"><b class="dn-name">' + nameHtml(d.name) + '</b>' +
       (pill ? '<span class="dn-pill' + (d.state || (d.rollup && d.rollup.n) ? '' : ' fact') + '">' + esc(pill) + '</span>' : '') +
       (d.line ? '<span class="dn-line">' + esc(d.line) + '</span>' : '') + '</span>';
     if (d.badge) h += '<span class="badge">' + esc(d.badge) + '</span>';
@@ -77,7 +82,9 @@ var SCENE = (function () {
     return '<svg class="sc-links" viewBox="0 0 1600 1000" width="1600" height="1000" aria-hidden="true"><defs>' + defs + '</defs>' + body + '</svg>';
   }
   function rollDots(roll) {
-    var h = '';
+    var h = '', sum = 0, k;
+    for (k in roll || {}) sum += roll[k];
+    if (sum < 4) return '';      // a column of one or two parts shows their states on the parts themselves
     ['bad', 'warn', 'ready', 'ok', 'idle'].forEach(function (s) { if (roll && roll[s]) h += '<span class="rd"><i class="st-' + s + '"></i>' + roll[s] + '</span>'; });
     return h ? '<span class="roll">' + h + '</span>' : '';
   }
@@ -109,13 +116,13 @@ var SCENE = (function () {
       h += '<div class="sc-head" style="left:' + a.x + 'px;top:' + a.y + 'px;width:' + a.w + 'px">' + (a.count != null ? '<b>' + a.count + '</b> ' : '') + '<span>' + esc(a.text) + '</span>' + rollDots(a.roll) + '</div>';
     });
     (L.links || []).forEach(function (l) {
-      if (l.bead) h += '<span class="sc-bead st-' + (l.s0 || 'none') + (l.bead.glyph ? ' bolt' : '') + '" style="left:' + l.bead.x + 'px;top:' + l.bead.y + 'px">' +
+      if (l.bead) h += '<span class="sc-bead st-' + (l.s0 || 'none') + (l.bead.glyph ? ' bolt' : '') + '" style="left:' + l.bead.x + 'px;top:' + l.bead.y + 'px' + (l.bead.mw != null ? ';max-width:' + Math.max(26, l.bead.mw) + 'px' : '') + '">' +
         (l.bead.glyph ? glyph('dispatch', 'bg') : '') + (l.bead.text === 'bolt' ? '' : '<span>' + esc(l.bead.text) + '</span>') + '</span>';
     });
     (L.ports || []).forEach(function (p) {
       var left = p.side === 'left', o = p.other;
-      h += '<button type="button" class="sc-port ' + p.side + '" style="top:' + p.y + 'px"' + (o ? ' data-go="' + esc(o.id) + '" title="to ' + esc(o.name) + '"' : '') + '>' +
-        (o ? img(o.icon, 'pi') + '<span>' + esc(o.name) + '</span>' : '<span>+' + p.more + '</span>') + '</button><i class="sc-portline ' + p.side + '" style="top:' + p.y + 'px;width:' + Math.max(0, left ? p.px - 8 : 1592 - p.px) + 'px"></i>';
+      h += '<button type="button" class="sc-port ' + p.side + '" style="top:' + p.y + 'px"' + (o ? ' data-go="' + esc(o.id) + '" title="' + (left ? 'from ' : 'to ') + esc(o.name) + '" aria-label="' + (left ? 'from ' : 'to ') + esc(o.name) + '"' : '') + '>' +
+        (o ? (img(o.icon, 'pi') || '<span>' + esc(o.name.slice(0, 2)) + '</span>') : '<span>+' + p.more + '</span>') + '</button><i class="sc-portline ' + p.side + '" style="top:' + p.y + 'px;width:' + Math.max(0, left ? p.px - 8 : 1592 - p.px) + 'px"></i>';
     });
     if (L.legend) {
       var g = L.legend, rows = '';
@@ -128,7 +135,7 @@ var SCENE = (function () {
     return h;
   }
   function headerHtml(n) {
-    var d = n.node, pill = pillOf(n);
+    var d = n.node, pill = n.parent || d.state || d.pill ? pillOf(n) : '';      // the whole document's worst state is no headline
     return '<header class="sc-header">' + img(d.icon, 'hi') + '<div class="hx"><h3 class="dn-name">' + esc(d.name) + '</h3>' +
       (pill ? '<span class="dn-pill' + (d.state || (d.rollup && d.rollup.n) ? '' : ' fact') + '">' + esc(pill) + '</span>' : '') +
       ((d.scene && d.scene.caption) || (d.plate && d.plate.caption) ? '<p class="sc-caption">' + esc((d.scene && d.scene.caption) || d.plate.caption) + '</p>' : '') + '</div></header>';
@@ -159,9 +166,11 @@ var SCENE = (function () {
   // ── One element per frame ──
   function make(n) {
     var d = n.node, s = stateOf(n);
-    var e = el('section', 'dn v2 ' + n.shape + ' ' + (n.leaf ? 'leaf' : 'group') + ' st-' + s + (n.parent ? '' : ' isroot'), n.parent ? cardHtml(n) : '');
+    n.poster = !!(d.lay && d.lay.v && d.lay.v.indexOf('poster') === 0);
+    var big = n.poster && d.lay.v.indexOf('big') > 0;
+    var e = el('section', 'dn v2 ' + n.shape + (n.poster ? ' poster' : '') + (big ? ' big' : '') + (d.lay && d.lay.id ? ' ident' : '') + ' ' + (n.leaf ? 'leaf' : 'group') + (!n.leaf || d.opens ? ' deep' : '') + ' st-' + s + (n.parent ? '' : ' isroot'), n.parent ? cardHtml(n) : '');
     e.setAttribute('data-face', 'dot');
-    e.style.setProperty('--u', String(K_SCENE_W / (d.lay ? d.lay.w : K_SCENE_W)));
+    e.style.setProperty('--u', String(K_SCENE_W / (d.lay ? d.lay.w : K_SCENE_W) * ((d.lay && d.lay.k) || 1)));
     e.style.setProperty('--ch', String(n.cardH));
     e.style.setProperty('--open', n.parent ? '0' : '1');
     var pill = pillOf(n);

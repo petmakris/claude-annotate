@@ -231,7 +231,9 @@ var DepthMath = (function () {
         n.cardH = l.h / n.kin;     // the card's height in the node's own units
         n.lx = l.x; n.ly = l.y;
       }
-      n.k = n.kin; n.shape = (d.lay && d.lay.shape) || 'card'; n.f = K.SHAPE_F[n.shape] || 1;
+      n.k = n.kin; n.shape = (d.lay && d.lay.shape) || 'card';
+      // A card in a narrow column carries the same words as a full one, so it reaches each face at the same scale.
+      n.f = K.SHAPE_F[n.shape] || (n.parent && l && l.w < 320 ? 320 / l.w : 1);
       n.nlinks = d.scene && d.scene.lay ? d.scene.lay.links.length : 0;
       n.face = 'x'; n.fi = -1; n.tier = -2; n.openS = 0; n.readS = 0;
       maxDepth = Math.max(maxDepth, n.depth);
@@ -274,7 +276,7 @@ var DepthMath = (function () {
       var face = s <= big;
       n.fi = f.fi; n.face = f.face; n.tier = f.fi;
       out.push({ n: n, s: s, x: x, y: y, wpx: wpx, tier: f.fi, face: face, fa: f.face, open: f.open, opened: opened, anim: false,
-        fade: opened ? 1 - smoothstep(3 * W, 4.6 * W, wpx) : 1 });
+        fade: opened ? 1 - smoothstep(2.2 * W, 3.4 * W, wpx) : 1 });
       if (opened || !face) for (var i = 0; i < n.children.length; i++) q.push(n.children[i]);
     }
     // Only the frames nearest the centre animate their dots, and no more than MAX_ANIM paths in all.

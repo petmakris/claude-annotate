@@ -15,11 +15,11 @@ SCENE_W, SCENE_H = 1600, 1000
 MARGIN = 60
 HEAD_Y, HEAD_H = 150, 26
 CONTENT_Y, CONTENT_H = 180, 780          # 180..960
-CONTENT_H_RAIL = 600                     # 180..780, the rail takes 800..960
-RAIL_Y, RAIL_H = 800, 160
+CONTENT_H_RAIL = 585                     # 180..765, the rail takes 780..960
+RAIL_Y, RAIL_H = 780, 180
 LABEL_W = 200                            # the label column of a stack band or a lanes lane
 GUTTER = 64
-LEGEND_BOX = (1060, 22, 480)
+LEGEND_BOX = (960, 22, 580)
 HEADER_BOX = (60, 40, 900, 80)
 
 KINDS = ("flow", "hub", "stack", "loop", "lanes", "timeline", "field")
@@ -36,6 +36,7 @@ SLOT_KEYS = {
 STATE_ORDER = ("bad", "warn", "ready", "ok", "idle")     # worst first
 DOT_SECONDS = {"ok": 2.4, "ready": 5.6}                  # any other state: the dots stand still
 NAME_FS = {"card": 19.0, "card-compact": 18.0, "hero": 22.0, "medallion": 16.0, "step": 16.0, "tile": 16.0}
+POSTER_BELOW = 270                                       # a card narrower than this stands up
 EM = 0.54                                                # average glyph width in em, the estimator the page's maths uses
 MIN_FS = 11.6                                            # 9 px at the 0.774 px/su of a fit view of 1440 x 900
 MAX_TRUNK = 48.0
@@ -53,14 +54,64 @@ def shape_of(node: dict, kind: str) -> str:
     return node.get("shape") or DEFAULT_SHAPE[kind]
 
 
-def size_of(node: dict, kind: str, shape: str | None = None) -> tuple[str, float, float]:
+def has_pill(node: dict) -> bool:
+    return bool(node.get("pill") or node.get("state") or (node.get("rollup") or {}).get("n"))
+
+
+def poster(shape: str, w: float, node: dict | None = None) -> bool:
+    """A card in a narrow column stands up: the picture on top, the words under it at the card's whole width.
+    A compact card stands up only when its name would not fit beside its picture in two lines."""
+    if w >= POSTER_BELOW:
+        return False
+    if shape == "card":
+        return True
+    if shape == "card-compact" and node is not None:
+        return wrap_lines(node.get("name", ""), w - 80 - 14, name_fs(node, shape), True) > 2
+    return False
+
+
+def card_height(node: dict, shape: str, w: float, big: bool = False) -> float:
+    """A card is as tall as its words: one or two lines of name, the pill, and (not on a compact card) one or two lines of text."""
+    post = poster(shape, w, node) or (big and shape == "card")
+    room = w - 32 if post else name_room(shape, w, node)
+    fs = name_fs(node, shape)
+    if big and shape == "card" and fs >= 19:
+        fs = 20.0
+    nl = min(2, wrap_lines(node.get("name", ""), room, fs, True))
+    ll = 0
+    if shape == "card" and node.get("line"):
+        ll = min(2, wrap_lines(node["line"], room, 13.6))
+    text = nl * 22 + (26 if has_pill(node) else 0) + (ll * 17 + 4 if ll else 0)
+    if post:
+        return float(14 + 96 + 10 + text + 16) if big and shape == "card" else float(10 + 68 + 6 + text + 14)
+    return float(max(88 if shape == "card" else 76, text + 28))
+
+
+def medallion_height(node: dict, w: float) -> float:
+    nl = min(3, wrap_lines(node.get("name", ""), w + 16, 16, True))
+    return float(max(BOX["medallion"][1] - 24, 104 + nl * 18 + (24 if has_pill(node) else 0)))
+
+
+def size_of(node: dict, kind: str, shape: str | None = None, w: float | None = None, big: bool = False) -> tuple[str, float, float]:
     shape = shape or shape_of(node, kind)
     if shape == "tile":
         wt = int((node.get("slot") or {}).get("weight", 2))
         wt = min(5, max(1, wt))
         return shape, TILE_W[wt], TILE_H[wt]
-    w, h = BOX[shape]
+    bw, h = BOX[shape]
+    w = min(bw, w) if w else bw
+    if shape in ("card", "card-compact"):
+        h = card_height(node, shape, w, big)
+    elif shape == "medallion":
+        h = medallion_height(node, w)
     return shape, w, h
+
+
+def disc_of(box: dict) -> dict:
+    """Where a link meets a part: the white disc of a medallion or a step, the whole box of anything else."""
+    if box["shape"] in ("medallion", "step"):
+        return {"x": box["x"] + box["w"] / 2 - 44, "y": box["y"] + 6, "w": 88, "h": 88, "shape": box["shape"]}
+    return box
 
 
 def identifier(name: str) -> bool:
@@ -98,19 +149,60 @@ def wrap_count(text: str, per: int) -> int:
     return lines
 
 
-def name_room(shape: str, w: float) -> float:
+NARROW, WIDE = set("iljtfrI.,:;'|!()[]/ -"), set("mwMW@%")
+
+
+def text_width(text: str, fs: float, bold: bool = False) -> float:
+    """The width of a run of text in su, by classes of glyph: close to the page's sans-serif, and never under it."""
+    n = 0.0
+    for ch in text:
+        n += 0.34 if ch in NARROW else 0.9 if ch in WIDE else 0.7 if ch.isupper() or ch == "_" else 0.6 if ch.isdigit() else 0.56
+    return n * fs * (1.04 if bold else 1.0)
+
+
+def wrap_lines(text: str, room: float, fs: float, bold: bool = False) -> int:
+    """Lines a text takes in `room` su: words wrap at spaces, and a word too long for a line breaks anywhere (as the page does)."""
+    if room <= fs:
+        return 99
+    lines, cur = 1, 0.0
+    space = text_width(" ", fs, bold)
+    for word in text.split():
+        w = text_width(word, fs, bold)
+        if cur and cur + space + w > room:
+            lines += 1
+            cur = 0.0
+        while w > room:
+            # a long identifier breaks where the line ends
+            lines += 1
+            w -= room - cur
+            cur = 0.0
+        cur += (space if cur else 0.0) + w
+    return lines
+
+
+def name_room(shape: str, w: float, node: dict | None = None) -> float:
     """The width a name has beside or under the picture, in su."""
     if shape in ("card", "card-compact"):
-        return w - 22 - (60 if shape == "card" else 48) - 14 - 14
+        return w - 32 if poster(shape, w, node) else w - (94 if shape == "card" else 80) - 14
     if shape == "hero":
         return w - 40
-    return w - 8
+    if shape in ("medallion", "step"):
+        return w + 16
+    return w - 16
+
+
+def name_fs(node: dict, shape: str) -> float:
+    """A long identifier (a file, a command, a setting) is set smaller than a word, so it keeps to its card."""
+    fs = NAME_FS.get(shape, 16.0)
+    return min(fs, 13.5 if shape == "tile" else 15.5) if long_ident(node.get("name", "")) else fs
+
+
+def long_ident(name: str) -> bool:
+    return any(len(w) > 14 and identifier(w) for w in name.split())
 
 
 def name_lines(node: dict, shape: str, w: float) -> int:
-    fs = NAME_FS.get(shape, 16.0)
-    per = int(name_room(shape, w) // (max(MIN_FS, fs * 0.85) * EM))
-    return wrap_count(node.get("name", ""), per)
+    return wrap_lines(node.get("name", ""), name_room(shape, w, node), name_fs(node, shape), True)
 
 
 # ── Rollup and states ──────────────────────────────────────────────────────────────────────────────────────────
@@ -222,9 +314,15 @@ class Scene:
         self.fixed: dict[str, tuple[tuple[float, float], tuple[float, float]]] = {}   # timeline: anchors on the axis
 
     # -- helpers
-    def put(self, c: dict, x: float, y: float, shape: str | None = None) -> dict:
-        sh, w, h = size_of(c, self.kind, shape)
+    def put(self, c: dict, x: float, y: float, shape: str | None = None, w: float | None = None, big: bool = False) -> dict:
+        sh, w, h = size_of(c, self.kind, shape, w, big)
         box = {"x": r1(x), "y": r1(y), "w": w, "h": h, "shape": sh}
+        if big and sh == "card":
+            box["v"] = "poster big"
+        elif poster(sh, w, c):
+            box["v"] = "poster"
+        if long_ident(c.get("name", "")):
+            box["id"] = 1
         self.boxes[c["id"]] = box
         return box
 
@@ -251,7 +349,7 @@ class Scene:
         self.lay["rail"] = {"x": MARGIN, "y": RAIL_Y, "w": SCENE_W - 2 * MARGIN, "h": RAIL_H, "title": rail.get("title", ""), "icon": rail.get("icon"), "count": n}
         if not n:
             return
-        x0, x1 = MARGIN + LABEL_W + 20, SCENE_W - MARGIN - 20
+        x0, x1 = MARGIN + 20, SCENE_W - MARGIN - 20          # the title sits on the band's top edge, so the members have its whole width
         w = BOX["medallion"][0]
         if n * w + (n - 1) * 20 > x1 - x0:
             self.problem(f"rail: {n} members do not fit in {x1 - x0:.0f} su")
@@ -259,7 +357,7 @@ class Scene:
         total = n * w + (n - 1) * gap
         start = x0 + (x1 - x0 - total) / 2
         for i, c in enumerate(members):
-            self.put(c, start + i * (w + gap), RAIL_Y + (RAIL_H - BOX["medallion"][1]) / 2, "medallion")
+            self.put(c, start + i * (w + gap), RAIL_Y + 14, "medallion")
 
     # -- flow
     def ranks(self) -> list[list[dict]]:
@@ -304,7 +402,8 @@ class Scene:
         sub = sum(spans)
         if sub > 5:
             self.problem(f"flow: {sub} sub-columns; at most 5")
-        colw = int(min(320, (SCENE_W - 2 * MARGIN - (sub - 1) * GUTTER) // max(1, sub)) // 2 * 2)
+        want = 90 if sub >= 5 else 120                    # the room a labelled bead needs between two columns
+        colw = int(min(320, (SCENE_W - 2 * MARGIN - (sub - 1) * want) // max(1, sub)) // 2 * 2)
         gut = min(240.0, (SCENE_W - 2 * MARGIN - sub * colw) / (sub - 1)) if sub > 1 else 0.0
         total = sub * colw + (sub - 1) * gut
         left = MARGIN + (SCENE_W - 2 * MARGIN - total) / 2
@@ -333,26 +432,42 @@ class Scene:
                 keyed.sort(key=lambda t: (t[0], t[1]))
                 order[gi] = [t[2] for t in keyed]
         self.crossings_after = self.count_crossings(order, col_of)
+        # a scene with one or two parts a column has the room to draw them large: the picture first, the words under it
+        roomy = all(len(g) <= 2 for g in order) and all(sp == 1 for sp in spans)
         # place
         sx = 0
         for gi, g in enumerate(order):
             span = spans[gi]
             lanes_n = span
             buckets: list[list[dict]] = [[] for _ in range(lanes_n)]
+            per_lane = -(-len(g) // lanes_n)              # a spanning column fills its first sub-column, then the next: the order reads down, then across
             for i, c in enumerate(g):
-                buckets[i % lanes_n].append(c)
+                buckets[min(lanes_n - 1, i // max(1, per_lane))].append(c)
             for bi, bucket in enumerate(buckets):
                 x = left + (sx + bi) * (colw + gut)
-                sizes = [size_of(c, "flow", ("card" if c.get("shape") in (None, "card") else c.get("shape"))) for c in bucket]
-                gap = 12 if all(s[0] == "card-compact" for s in sizes) else 14
-                tot = sum(s[2] for s in sizes) + gap * max(0, len(sizes) - 1)
+                shapes = ["card" if c.get("shape") in (None, "card") else c.get("shape") for c in bucket]
+                sizes = [size_of(c, "flow", sh, colw, roomy) for c, sh in zip(bucket, shapes)]
+                n = len(sizes)
+                if sum(s[2] for s in sizes) + 12 * max(0, n - 1) > self.area_h:
+                    # too many for the column: its cards give up their line of text before anything is cut
+                    shapes = ["card-compact" if sh == "card" else sh for sh in shapes]
+                    sizes = [size_of(c, "flow", sh, colw) for c, sh in zip(bucket, shapes)]
+                ids = {c["id"] for c in bucket}
+                inner = [l for l in self.links() if l.get("from") in ids and l.get("to") in ids]
+                talk = any(l.get("bead") for l in inner)
+                free = self.area_h - sum(s[2] for s in sizes)
+                if inner and n > 1 and free / (n + 1) < (34 if talk else 26):
+                    # two parts of one column that are joined need room to show it: the cards give up their line first
+                    shapes = ["card-compact" if sh == "card" else sh for sh in shapes]
+                    sizes = [size_of(c, "flow", sh, colw) for c, sh in zip(bucket, shapes)]
+                    free = self.area_h - sum(s[2] for s in sizes)
+                gap = max(12.0, min(44.0 if talk else 30.0, free / (n + 1))) if n > 1 else 0.0
+                tot = sum(s[2] for s in sizes) + gap * max(0, n - 1)
                 if tot > self.area_h:
                     self.problem(f"column {gi + 1} holds {len(bucket)} parts, {tot:.0f} su tall in {self.area_h} su")
                 y = CONTENT_Y + (self.area_h - tot) / 2
                 for c, (sh, w, h) in zip(bucket, sizes):
-                    w2 = min(w, colw) if sh in ("card", "card-compact", "hero") else w
-                    self.put(c, x + (colw - w2) / 2, y, sh)
-                    self.boxes[c["id"]]["w"] = w2
+                    self.put(c, x + (colw - w) / 2, y, sh, colw, roomy and sh == "card")
                     y += h + gap
             if heads[gi]:
                 hd = heads[gi]
@@ -536,16 +651,15 @@ class Scene:
         for i, c in enumerate(parts):
             x = x0 + i * step
             above = i % 2 == 0
-            sh, bw, bh = size_of(c, "timeline")
-            bw = min(bw, w)
+            sh, bw, bh = size_of(c, "timeline", None, w)
             y = axis_y - 74 - bh if above else axis_y + 74
-            self.put(c, x - bw / 2, y, sh)
-            self.boxes[c["id"]]["w"] = bw
+            self.put(c, x - bw / 2, y, sh, w)
             self.lay["ticks"].append({"id": c["id"], "x": r1(x), "y": axis_y, "text": c.get("badge") or c.get("pill") or "", "above": above})
             self.fixed[c["id"]] = ((x, axis_y), (x, axis_y))
 
     # -- field
     def field(self) -> None:
+        """Clusters on shelves. The tiles shrink together (never one alone) until every cluster holds its own."""
         groups = self.sc.get("groups") or []
         gi = {g["id"]: i for i, g in enumerate(groups)}
         per: list[list[dict]] = [[] for _ in groups]
@@ -555,47 +669,106 @@ class Scene:
                 self.problem(f"{c['id']}: slot.group names no cluster")
             else:
                 per[i].append(c)
-        area = lambda lst: sum(size_of(c, "field")[1] * size_of(c, "field")[2] for c in lst)
-        order = sorted(range(len(groups)), key=lambda i: (-area(per[i]), i))
-        shelves: list[list[int]] = [[], []]
-        for i in order:
-            s = min((0, 1), key=lambda k: (sum(area(per[j]) for j in shelves[k]), k))
-            shelves[s].append(i)
-        shelves = [sorted(s) for s in shelves if s]
-        gap = 20
-        sh_h = (self.area_h - gap * (len(shelves) - 1)) / len(shelves)
+        for i, lst in enumerate(per):
+            per[i] = sorted(lst, key=lambda c: ((c.get("slot") or {}).get("order", 99), self.parts.index(c)))
         self.lay["clusters"] = []
-        for si, sh in enumerate(shelves):
-            tot = sum(area(per[i]) + 3000 for i in sh)
-            x = MARGIN
-            for i in sh:
-                cw = (SCENE_W - 2 * MARGIN - gap * (len(sh) - 1)) * (area(per[i]) + 3000) / tot
-                y = CONTENT_Y + si * (sh_h + gap)
-                self.lay["clusters"].append({"id": groups[i]["id"], "title": groups[i].get("title", ""), "x": r1(x), "y": r1(y), "w": r1(cw), "h": r1(sh_h), "count": len(per[i])})
-                lst = sorted(per[i], key=lambda c: ((c.get("slot") or {}).get("order", 99), self.parts.index(c)))
+        self.vertical_only = True
+        best = None
+        for f in (1.0, 0.9, 0.8, 0.72, 0.64, 0.56):
+            for shelves in (1, 2, 3, 4):
+                got = self.pack_field(groups, per, f, shelves)
+                if got and (best is None or got["waste"] < best["waste"]):
+                    best = got
+            if best:
+                break
+        if best is None:
+            self.problem(f"field: {len(self.parts)} tiles do not fit, even small; split the field")
+            best = self.pack_field(groups, per, 0.56, 4, force=True)
+        for cl in best["clusters"]:
+            self.lay["clusters"].append(cl)
+        for c, x, y, f in best["tiles"]:
+            b = self.put(c, x, y, "tile")
+            b["w"], b["h"] = r1(b["w"] * f), r1(b["h"] * f)
+            if f != 1.0:
+                b["k"] = f
+
+    def pack_field(self, groups, per, f: float, shelves: int, force: bool = False):
+        gap, head, pad, tg = 18.0, 40.0, 14.0, 12.0 * f
+        W = SCENE_W - 2 * MARGIN
+        size = lambda c: (size_of(c, "field")[1] * f, size_of(c, "field")[2] * f)
+        area = [sum((size(c)[0] + tg) * (size(c)[1] + tg) for c in lst) + 4000 for lst in per]
+        n = len(groups)
+        if shelves > n:
+            return None
+        # contiguous shelves of about equal area, in the declared order
+        cuts, acc, target, row = [], 0.0, sum(area) / shelves, []
+        for i in range(n):
+            row.append(i)
+            acc += area[i]
+            if len(cuts) < shelves - 1 and acc >= target * (len(cuts) + 1) - area[i] * 0.35 and n - i - 1 >= shelves - 1 - len(cuts):
+                cuts.append(row)
+                row = []
+        cuts.append(row)
+        cuts = [r for r in cuts if r]
+        placed, clusters, y, waste = [], [], 0.0, 0.0
+        for shelf in cuts:
+            tot = sum(area[i] for i in shelf)
+            x = float(MARGIN)
+            inner = W - gap * (len(shelf) - 1)
+            boxes = []
+            # every cluster is at least as wide as its title and its widest tile; the rest of the shelf is shared by area
+            least = {i: max(max((size(c)[0] for c in per[i]), default=100) + 2 * pad, text_width(str(groups[i].get("title", "")).upper(), 16.5, True) + 64) for i in shelf}
+            width = {i: inner * area[i] / tot for i in shelf}
+            for _ in range(len(shelf)):
+                short = [i for i in shelf if width[i] < least[i] - 0.01]
+                if not short:
+                    break
+                held = {i for i in shelf if width[i] <= least[i] + 0.01}
+                free = [i for i in shelf if i not in held]
+                rest = inner - sum(least[i] for i in held)
+                for i in held:
+                    width[i] = least[i]
+                fa = sum(area[i] for i in free) or 1.0
+                for i in free:
+                    width[i] = rest * area[i] / fa
+            for i in shelf:
+                cw = width[i]
                 rows: list[list[dict]] = [[]]
                 cur = 0.0
-                for c in lst:
-                    w = size_of(c, "field")[1]
-                    if rows[-1] and cur + w > cw - 24:
+                for c in per[i]:
+                    w = size(c)[0]
+                    if rows[-1] and cur + w > cw - 2 * pad:
                         rows.append([])
                         cur = 0.0
                     rows[-1].append(c)
-                    cur += w + 12
-                rh = [max(size_of(c, "field")[2] for c in r) if r else 0 for r in rows]
-                if sum(rh) + 12 * (len(rows) - 1) > sh_h - 52:
-                    self.problem(f"cluster {groups[i]['id']}: {len(lst)} tiles do not fit {cw:.0f} x {sh_h:.0f} su")
-                yy = y + 44
+                    cur += w + tg
+                rh = [max(size(c)[1] for c in r) if r else 0 for r in rows]
+                boxes.append((i, x, cw, rows, rh, head + sum(rh) + tg * (len(rows) - 1) + pad))
+                x += cw + gap
+            if x - gap > MARGIN + W + 0.5 and not force:
+                return None
+            sh = max(b[5] for b in boxes)
+            for i, x, cw, rows, rh, need in boxes:
+                waste += cw * (sh - need)
+                clusters.append({"id": groups[i]["id"], "title": groups[i].get("title", ""), "x": r1(x), "y": y, "w": r1(cw), "h": sh, "count": len(per[i])})
+                yy = y + head
                 for r, hh in zip(rows, rh):
-                    rw = sum(size_of(c, "field")[1] for c in r) + 12 * (len(r) - 1)
+                    rw = sum(size(c)[0] for c in r) + tg * (len(r) - 1)
                     xx = x + (cw - rw) / 2
                     for c in r:
-                        _, w, h = size_of(c, "field")
-                        self.put(c, xx, yy + (hh - h) / 2, "tile")
-                        xx += w + 12
-                    yy += hh + 12
-                x += cw + gap
-        self.vertical_only = True
+                        w, h = size(c)
+                        placed.append((c, xx, yy + (hh - h) / 2, f))
+                        xx += w + tg
+                    yy += hh + tg
+            y += sh + gap
+        total = y - gap
+        if total > self.area_h and not force:
+            return None
+        off = CONTENT_Y + max(0.0, (self.area_h - total) / 2)
+        for cl in clusters:
+            cl["y"] = r1(cl["y"] + off)
+            cl["h"] = r1(cl["h"])
+        return {"clusters": clusters, "tiles": [(c, x, y + off, f) for c, x, y, f in placed], "waste": waste + (self.area_h - total) * W}
 
     # ── links ──
     def route(self) -> None:
@@ -649,6 +822,8 @@ class Scene:
         for (pid, side), lst in sorted(ends.items()):
             box = self.boxes[pid]
             horiz = side in ("left", "right")
+            if horiz or side == "top":
+                box = disc_of(box)
             span = (box["h"] if horiz else box["w"]) - 12
             lst.sort(key=lambda t: self.other_pos(t[0], t[1], horiz) + (t[0]["i"] * 1e-6,))
             th = [thickness(t[0]["l"]) for t in lst]
@@ -675,8 +850,51 @@ class Scene:
                 continue
             pa, pb = anchor[(r["i"], "a")], anchor[(r["i"], "b")]
             horizontal = r["sa"] in ("left", "right")
-            pts, mid = curve_points(pa, pb, horizontal)
+            pts, mid = self.around(r, pa, pb) if horizontal and r["sa"] == "right" else curve_points(pa, pb, horizontal)
             out[r["i"]] = self.finish(r, pts, mid, thick[(r["i"], "a")], thick[(r["i"], "b")])
+
+    def around(self, r: dict, pa, pb):
+        """A link that skips a column never runs under a part it does not touch: where its curve would cross one, it takes
+        the nearest gap of that column, level, and curves on from there."""
+        straight, mid = curve_points(pa, pb, True)
+        ends = (r["l"]["from"], r["l"]["to"])
+        between = [(cid, b) for cid, b in self.boxes.items() if cid not in ends and cid not in self.rail_ids and b["x"] >= pa[0] + 8 and b["x"] + b["w"] <= pb[0] - 8]
+        if not between:
+            return straight, mid
+        cols: dict[float, list[dict]] = {}
+        for _, b in between:
+            key = next((k for k in cols if abs(k - (b["x"] + b["w"] / 2)) < 60), b["x"] + b["w"] / 2)
+            cols.setdefault(key, []).append(b)
+        def y_at(x: float) -> float:
+            for (x0, y0), (x1, y1) in zip(straight, straight[1:]):
+                if x0 <= x <= x1:
+                    return y0 + (y1 - y0) * (x - x0) / ((x1 - x0) or 1.0)
+            return straight[-1][1]
+        way: list[tuple[float, float, float]] = []            # (x0, x1, y) of each level run
+        for key in sorted(cols):
+            bs = sorted(cols[key], key=lambda b: b["y"])
+            x0, x1 = min(b["x"] for b in bs) - 10, max(b["x"] + b["w"] for b in bs) + 10
+            ys = [y_at(x0), y_at((x0 + x1) / 2), y_at(x1)]
+            if not any(b["y"] - 8 < y < b["y"] + b["h"] + 8 for y in ys for b in bs):
+                continue
+            want = ys[1]
+            gaps = [bs[0]["y"] - 20] + [(a["y"] + a["h"] + b["y"]) / 2 for a, b in zip(bs, bs[1:]) if b["y"] - a["y"] - a["h"] >= 10] + [bs[-1]["y"] + bs[-1]["h"] + 20]
+            gaps = [g for g in gaps if CONTENT_Y - 14 <= g <= CONTENT_Y + self.area_h + 14]
+            if not gaps:
+                continue
+            way.append((x0, x1, min(gaps, key=lambda g: (abs(g - want), g))))
+        if not way:
+            return straight, mid
+        pts: list[tuple[float, float]] = []
+        cur = pa
+        for x0, x1, y in way:
+            seg, _ = curve_points(cur, (x0, y), True)
+            pts += seg if not pts else seg[1:]
+            pts.append((x1, y))
+            cur = (x1, y)
+        seg, _ = curve_points(cur, pb, True)
+        pts += seg[1:]
+        return pts, pts[len(pts) // 2]
 
     def other_pos(self, r: dict, end: str, horiz: bool) -> tuple[float]:
         o = r["b"] if end == "a" else r["a"]
@@ -697,12 +915,52 @@ class Scene:
             o["w0"] = o["w1"] = 2.0
         text = l.get("bead") or ("bolt" if kind == "trigger" else None)
         if text:
+            # two beads never lie on each other: the later one slides along its own curve to the first free place
+            bw = 20 + (6.7 * len(text) if text != "bolt" else 0) + (16 if kind == "trigger" else 0)
+            taken = getattr(self, "beads", None)
+            if taken is None:
+                taken = self.beads = []
+            n = len(pts) - 1
+            for t in (0.5, 0.38, 0.62, 0.28, 0.72):
+                cand = pts[round(t * n)] if t != 0.5 else mid
+                if not any(abs(cand[0] - x) < (bw + w) / 2 + 4 and abs(cand[1] - y) < 26 for x, y, w in taken) and (t == 0.5 or (self.bead_room(r, cand) or 0) >= bw):
+                    mid = cand
+                    break
+            else:
+                # no free place along a short curve: the bead steps off it, above or below
+                clash = lambda q: any(abs(q[0] - x) < (bw + w) / 2 + 4 and abs(q[1] - y) < 26 for x, y, w in taken)
+                for dy in (26, -26, 52, -52):
+                    if not clash((mid[0], mid[1] + dy)):
+                        mid = (mid[0], mid[1] + dy)
+                        break
+            taken.append((mid[0], mid[1], bw))
             o["bead"] = {"x": r1(mid[0]), "y": r1(mid[1]), "text": text, "glyph": "bolt" if kind == "trigger" else None}
+            room = self.bead_room(r, mid)
+            if room is not None:
+                o["bead"]["mw"] = r1(room)
+                need = 20 + 6.7 * len(text) + (16 if kind == "trigger" else 0)
+                if text != "bolt" and need > room + 0.5:
+                    self.problem(f"bead {text!r} on {l['from']} -> {l['to']}: {need:.0f} su wide in {room:.0f} su; at most {max(0, int((room - 20 - (16 if kind == 'trigger' else 0)) // 6.7))} characters")
         if kind != "ribbon":
             ex, ey = pts[-1]
             px, py = pts[-2]
             o["arrow"] = {"x": r1(ex), "y": r1(ey), "a": r1(math.degrees(math.atan2(ey - py, ex - px)))}
         return o
+
+    def bead_room(self, r: dict, mid) -> float | None:
+        """The width a bead has before it would slide under a card: the free run around its point, between the boxes."""
+        if "a" not in r:
+            return None
+        left, right = MARGIN, SCENE_W - MARGIN
+        for b in self.boxes.values():
+            if b["y"] - 13 < mid[1] < b["y"] + b["h"] + 13:
+                if b["x"] + b["w"] <= mid[0]:
+                    left = max(left, b["x"] + b["w"])
+                elif b["x"] >= mid[0]:
+                    right = min(right, b["x"])
+                else:
+                    return 0.0
+        return max(0.0, 2 * min(mid[0] - left, right - mid[0]) - 8)
 
     def rail_link(self, l: dict) -> dict | None:
         rail = self.lay.get("rail")
@@ -765,8 +1023,9 @@ class Scene:
             self.problem("field: a rail is required")
             return
         have = {l["from"] for l in self.lay["links"] if l["kind"] == "rail"}
+        floor = max((c["y"] for c in self.lay.get("clusters", [])), default=0)
         for c in self.lay.get("clusters", []):
-            if c["id"] in have:
+            if c["id"] in have or c["y"] < floor:        # only the bottom shelf reaches the rail: a line from above would cross a cluster
                 continue
             x, top = c["x"] + c["w"] / 2, c["y"] + c["h"]
             pts = [(x, top), (x, RAIL_Y)]
@@ -807,7 +1066,7 @@ class Scene:
         for c in self.kids:
             b = self.boxes.get(c["id"])
             if b and b["shape"] in ("card", "card-compact", "hero", "medallion", "step", "tile"):
-                n = name_lines(c, b["shape"], b["w"])
+                n = name_lines(c, b["shape"], b["w"] / b.get("k", 1))
                 if n > (3 if b["shape"] in ("medallion", "step", "tile") else 2):
                     self.problem(f"{c['id']}: name too long for width {b['w']:.0f} su ({n} lines)")
 

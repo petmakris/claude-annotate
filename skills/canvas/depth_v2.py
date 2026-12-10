@@ -25,9 +25,10 @@ LAYOUT_KEYS = ("x", "y", "w", "h", "levels", "scale", "lay")
 STATES = ("ok", "ready", "warn", "bad", "idle")
 LINK_KINDS = ("ribbon", "call", "trigger", "rail")
 SCENE_KEYS = ("kind", "caption", "cols", "lanes", "steps", "bands", "groups", "rail", "links", "legend")
+FIELD_WORDS = 320
 DEPTH_KEYS = ("format", "root", "start", "icons", "states")
-LIMITS = {"name": 28, "identifier": 40, "line": 48, "pill": 22, "say": 200, "badge": 6, "caption": 90, "bead": 16, "legend": 200}
-MAX_CHILDREN, MAX_HEAVY, MAX_LIGHT, MAX_FIELD_TILES, MAX_LINKS, MAX_LAYERS, MAX_FIELDS = 28, 12, 16, 64, 18, 8, 4
+LIMITS = {"name": 28, "identifier": 40, "line": 48, "pill": 22, "say": 200, "badge": 6, "caption": 160, "bead": 16, "legend": 200}
+MAX_CHILDREN, MAX_HEAVY, MAX_LIGHT, MAX_FIELD_TILES, MAX_LINKS, MAX_LAYERS, MAX_FIELDS = 28, 12, 22, 64, 18, 8, 4
 SCENE_WORDS, SCENE_WORDS_WARN = 140, 120
 VERBS = {"is", "are", "was", "were", "has", "have"}
 BLOCK_KINDS_V2 = ("text", "bullets", "code", "chips", "status", "table", "figure", "quote", "svg", "ref", "tree")
@@ -52,10 +53,12 @@ def _walk(node: dict, at: str = "depth.root", depth: int = 0, parent: dict | Non
 
 def _words(node: dict) -> int:
     n = 0
-    for c in node.get("children") or []:
-        for k in ("name", "line", "pill", "badge"):
-            n += len(str(c.get(k) or "").split())
     sc = node.get("scene") or {}
+    for c in node.get("children") or []:
+        shape = c.get("shape") or SL.DEFAULT_SHAPE.get(sc.get("kind"), "card")
+        # only a card and a hero show their line; a tile shows its pill only when one is written on it
+        for k in ("name", "pill", "badge") + (("line",) if shape in ("card", "hero") else ()):
+            n += len(str(c.get(k) or "").split())
     n += len(str(sc.get("caption") or "").split())
     for col in (sc.get("cols") or []) + (sc.get("lanes") or []) + (sc.get("steps") or []) + (sc.get("bands") or []) + (sc.get("groups") or []):
         n += len(str(col.get("title") or "").split()) if isinstance(col, dict) else 0
@@ -158,7 +161,7 @@ def check_v2(m: dict, plate_errors=None) -> list[str]:
         container = sc is not None or kids is not None
         parent_kind = (parent or {}).get("scene", {}).get("kind") if parent else None
         eff_shape = shape or (SL.DEFAULT_SHAPE.get(parent_kind) if parent_kind else None)
-        if parent is not None and icon is None and eff_shape not in ("step", "bead"):
+        if parent is not None and icon is None and eff_shape not in ("step", "bead") and "n" not in node:      # a part with a number shows the number where its picture would be
             errs.append(f"{at}.icon: required (a key of depth.icons) except on a step or a bead.")
         if parent is None and icon is None:
             errs.append(f"{at}.icon: the root needs an icon.")
@@ -255,7 +258,7 @@ def _scene_errors(node: dict, at: str, byid: dict, depth: int, parent_kind: str 
         return errs + [f"{at}.scene.kind: one of {', '.join(SL.KINDS)}."]
     if "caption" in sc and not _s(sc["caption"], LIMITS["caption"]):
         errs.append(f"{at}.scene.caption: at most {LIMITS['caption']} characters.")
-    if not 2 <= len(kids) <= MAX_CHILDREN:
+    if not 2 <= len(kids) <= (MAX_FIELD_TILES if kind == "field" else MAX_CHILDREN):
         errs.append(f"{at}.children: {len(kids)} parts; 2 to {MAX_CHILDREN}.")
     kids = [c for c in kids if isinstance(c, dict)]
     kid_ids = [c.get("id") for c in kids]
@@ -275,7 +278,7 @@ def _scene_errors(node: dict, at: str, byid: dict, depth: int, parent_kind: str 
         sh = c.get("shape") or SL.DEFAULT_SHAPE[kind]
         if c.get("id") in rail_ids:
             sh = "medallion"
-        if sh in SL.HEAVY:
+        if sh in ("card", "hero"):      # a compact card is a light part: a name and a picture, no line
             heavy += 1
         elif kind != "field":
             light += 1
@@ -452,8 +455,8 @@ def _scene_errors(node: dict, at: str, byid: dict, depth: int, parent_kind: str 
                 continue
             if c.get("children") or c.get("scene"):
                 errs.append(f"{at}.children[{c.get('id')}]: the tiles of a field are leaves.")
-            if not (c.get("badge") or c.get("pill")):
-                errs.append(f"{at}.children[{c.get('id')}]: a tile carries a badge or a pill with a real value.")
+            if not (c.get("badge") or c.get("pill") or "n" in c):
+                errs.append(f"{at}.children[{c.get('id')}]: a tile carries a badge, a pill or a number with a real value.")
     # no loose cards
     if kind != "field":
         for c in kids:
@@ -467,8 +470,9 @@ def _scene_errors(node: dict, at: str, byid: dict, depth: int, parent_kind: str 
     if not errs:
         res = SL.layout(node)
         errs += [f"{at}: {p}" for p in res["problems"]]
-        if _words(node) > SCENE_WORDS:
-            errs.append(f"{at}.scene: {_words(node)} words in view; at most {SCENE_WORDS}.")
+        cap = FIELD_WORDS if kind == "field" else SCENE_WORDS      # a field is a catalogue: its tiles' names are what one zooms in for
+        if _words(node) > cap:
+            errs.append(f"{at}.scene: {_words(node)} words in view; at most {cap}.")
     return errs
 
 

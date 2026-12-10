@@ -236,3 +236,79 @@ def test_peek_is_one_entry_per_child_up_to_twelve():
 
 def test_a_name_wraps_at_dashes_and_slashes_for_an_identifier():
     assert SL.wrap_count("knowledge-funnel.yml", 10) == 2 and SL.wrap_count("a very long name here", 8) == 4 and SL.wrap_count("short", 10) == 1
+
+
+# ── A card is as tall as its words; a narrow column stands its cards up; links keep clear of what they do not touch ──
+
+def leaf(i, name, col, **kw):
+    return {"id": i, "name": name, "icon": "bean", "slot": {"col": col}, "plate": {"blocks": [{"kind": "ref", "file": "a", "line": 1, "quote": "q"}]}, **kw}
+
+
+def flow(cols, kids, links, **scene):
+    return {"id": "s", "name": "S", "scene": {"kind": "flow", "cols": [{"id": c, "title": c.upper()} for c in cols], "links": links, **scene}, "children": kids}
+
+
+def test_a_card_grows_with_its_words_and_a_compact_card_carries_no_line():
+    one = SL.card_height({"name": "Mill"}, "card", 320)
+    full = SL.card_height({"name": "The long-haul bean mill", "pill": "Live", "line": "grinds every bag to order, twice a day, for both shops"}, "card", 320)
+    assert one == 88 and full > one + 40
+    assert SL.card_height({"name": "Mill", "line": "never shown on a compact card"}, "card-compact", 320) == 76
+
+
+def test_a_card_in_a_narrow_column_stands_up_and_in_a_sparse_scene_it_is_drawn_large():
+    cols = ["a", "b", "c", "d", "e"]
+    kids = [leaf(f"p{i}{j}", f"Part {i}{j}", c, line="one short line") for i, c in enumerate(cols) for j in range(3)]
+    links = [{"from": f"p{i}0", "to": f"p{i + 1}0"} for i in range(4)] + [{"from": f"p{i}{j}", "to": f"p{i + 1}{j}"} for i in range(4) for j in (1, 2)]
+    boxes = SL.layout(flow(cols, kids, links))["boxes"]
+    assert all(b["w"] < SL.POSTER_BELOW and b["v"] == "poster" for b in boxes.values())
+    sparse = SL.layout(flow(["a", "b", "c"], [leaf("x", "Farm", "a"), leaf("y", "Mill", "b"), leaf("z", "Shop", "c")], [{"from": "x", "to": "y"}, {"from": "y", "to": "z"}]))["boxes"]
+    assert all(b["v"] == "poster big" and b["h"] > 150 for b in sparse.values())
+
+
+def test_a_column_too_full_gives_up_its_lines_before_it_reports_a_problem():
+    cols = ["a", "b"]
+    kids = [leaf(f"a{i}", f"Source {i}", "a", line="a line of words") for i in range(8)] + [leaf("b0", "Store", "b")]
+    res = SL.layout(flow(cols, kids, [{"from": f"a{i}", "to": "b0"} for i in range(8)]))
+    assert res["problems"] == [] and all(res["boxes"][f"a{i}"]["shape"] == "card-compact" for i in range(8))
+
+
+def test_a_link_that_skips_a_column_takes_a_gap_and_never_runs_under_a_part():
+    cols = ["a", "b", "c"]
+    kids = [leaf("a0", "From", "a")] + [leaf(f"b{i}", f"Mid {i}", "b") for i in range(3)] + [leaf("c0", "To", "c")]
+    links = [{"from": "a0", "to": "c0"}] + [{"from": "a0", "to": f"b{i}"} for i in range(3)]
+    res = SL.layout(flow(cols, kids, links))
+    skip = next(l for l in res["lay"]["links"] if l["to"] == "c0")
+    pts = [tuple(map(float, p.split())) for p in skip["c"][1:].split(" L")]
+    for i in range(3):
+        b = res["boxes"][f"b{i}"]
+        assert not any(b["x"] < x < b["x"] + b["w"] and b["y"] < y < b["y"] + b["h"] for x, y in pts), f"b{i}"
+
+
+def test_a_bead_too_wide_for_its_gap_is_a_problem_and_two_beads_never_lie_on_each_other():
+    cols = ["a", "b", "c", "d", "e"]
+    kids = [leaf(c + "0", c.upper() + " part", c) for c in cols]
+    links = [{"from": cols[i] + "0", "to": cols[i + 1] + "0", "bead": "a label far too long"[:16]} for i in range(4)]
+    assert any("bead" in p and "characters" in p for p in SL.layout(flow(cols, kids, links))["problems"])
+    two = flow(["a", "b"], [leaf("a0", "From", "a"), leaf("b0", "To", "b")], [{"from": "a0", "to": "b0", "bead": "writes"}, {"from": "a0", "to": "b0", "kind": "call", "bead": "reads"}])
+    b1, b2 = [l["bead"] for l in SL.layout(two)["lay"]["links"]]
+    assert abs(b1["x"] - b2["x"]) > 40 or abs(b1["y"] - b2["y"]) >= 26
+
+
+def test_a_field_shrinks_all_its_tiles_together_until_its_clusters_fit():
+    tiles = [{"id": f"t{i}", "name": f"Decision {i}", "n": i, "slot": {"group": "a" if i % 3 else "b", "weight": 1}, "plate": {"blocks": [{"kind": "ref", "file": "a", "line": 1, "quote": "q"}]}} for i in range(1, 53)]
+    rail = {"id": "r", "name": "Index", "icon": "bean", "plate": {"blocks": [{"kind": "ref", "file": "a", "line": 1, "quote": "q"}]}}
+    n = {"id": "f", "name": "F", "scene": {"kind": "field", "groups": [{"id": "a", "title": "A"}, {"id": "b", "title": "B"}], "rail": {"title": "R", "members": ["r"]}, "links": []}, "children": tiles + [rail]}
+    res = SL.layout(n)
+    ks = {b.get("k", 1.0) for cid, b in res["boxes"].items() if cid != "r"}
+    assert res["problems"] == [] and len(ks) == 1 and ks.pop() < 1.0
+    for cl in res["lay"]["clusters"]:
+        assert cl["y"] + cl["h"] <= SL.CONTENT_Y + SL.CONTENT_H_RAIL + 0.5
+
+
+def test_a_link_meets_a_medallion_on_its_disc_not_on_the_edge_of_its_label():
+    kids = [leaf("a0", "From", "a", shape="medallion"), leaf("b0", "A longer name under it", "b", shape="medallion")]
+    res = SL.layout(flow(["a", "b"], kids, [{"from": "a0", "to": "b0"}]))
+    l = res["lay"]["links"][0]
+    x0, y0 = map(float, l["c"][1:].split(" L")[0].split())
+    a = res["boxes"]["a0"]
+    assert abs(x0 - (a["x"] + a["w"] / 2 + 44)) < 1 and a["y"] < y0 < a["y"] + 96

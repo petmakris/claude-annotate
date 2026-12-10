@@ -134,7 +134,7 @@ if (DEPTH) (function () {
       e.stamp = stamp;
       if (lay.v2) {
         SCENE.apply(e, it);
-        if (!it.face) { if (e.shown) { e.el.classList.remove('on'); e.shown = false; } continue; }
+        if (!it.face) { if (e.shown) { e.el.classList.remove('on', 'anim'); e.shown = false; e.anim = false; } continue; }
         if (!e.shown) { e.el.classList.add('on'); e.shown = true; }
         if (!(Math.abs(it.x - e.x) <= 0.01 && Math.abs(it.y - e.y) <= 0.01 && Math.abs(it.s - e.s) <= e.s * 1e-6)) {
           e.el.style.transform = 'translate3d(' + it.x.toFixed(2) + 'px,' + it.y.toFixed(2) + 'px,0) scale(' + it.s.toPrecision(7) + ')';
@@ -166,7 +166,8 @@ if (DEPTH) (function () {
     }
     for (i = 0; i < drawn.length; i++) {
       e = drawn[i];
-      if (e.stamp !== stamp && e.shown) { e.el.classList.remove('on'); e.shown = false; e.n.tier = -2; }
+      // A frame that leaves the view stops its dots with it: nothing off screen keeps an animation.
+      if (e.stamp !== stamp && e.shown) { e.el.classList.remove('on', 'anim'); e.shown = false; e.anim = false; e.n.tier = -2; }
     }
     drawn = list.map(function (it) { return byEl[it.n.id]; });
     if (!host.classList.contains('moving')) host.classList.add('moving');
