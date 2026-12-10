@@ -91,7 +91,8 @@ END_GRACE_S = 120.0  # an ended call is kept this long for the open turn of its 
 PLAYER_TTL_S = 90.0  # the page that plays a call's answers is replaced when it has not polled for this long
 STAGE_TOUCH_S = 300.0  # a polling call page touches its stage this often, far inside the daemon's idle expiry
 STAGE_SETTLE_S = 5.0  # how long a reply waits for its stage shows, so their problems reach it
-MAX_RECORDING_BYTES = 16 * 1024 * 1024  # about eight minutes of 16 kHz speech
+MAX_RECORDING_BYTES = 20 * 1024 * 1024  # a little over ten minutes of 16 kHz speech: all a recording sent in pieces may hold (LISTENER_MAX_BYTES)
+MAX_TEXT_CHARS = 20000  # the words of one message, typed or kept in the field
 IDLE_EXIT_S = 5 * 60  # the server exits after this long with no call open
 HANDOVER_S = 8.0
 SERVER_START_S = 30.0  # how long a launch waits for a server it started to answer
@@ -2302,7 +2303,7 @@ def show_reviving(cwd: str, name: str, source: dict, **kw) -> dict:
 class Call:
     """Everything one call holds. The page reads it through /api/state; the session through the turns."""
 
-    def __init__(self, args, topic: str, out_dir: Path, fresh: bool = True):
+    def __init__(self, args, topic: str, out_dir: Path, fresh: bool = True, voice: str | None = None):
         self.args = args
         self.topic = topic
         self.out_dir = out_dir
@@ -2330,7 +2331,7 @@ class Call:
         self.turns = TurnQueue()
         self.turn_count = 0
         self.board = Board(args.code, self, on_add=self.show_on_stage)
-        self.voice = args.voice or speech.default_voice()  # resolved to the engine's own name by open_call()
+        self.voice = voice or args.voice or speech.default_voice()  # resolved to the engine's own name by open_call()
         self.activity: list[dict] = []
         self.owner_session = ""  # the session whose doorbell collects turns: only its tool calls are shown
         self.ended: str | None = None
@@ -2366,6 +2367,7 @@ class Call:
         self.stage_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="stage")
         self.reply_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="reply")
         self.saved_key = None
+        self.replying: set[str] = set()     # turns whose reply is being shown now: the same reply sent twice is shown once
         self._add_lock = threading.RLock()  # entries are added from the loop and from the reply thread
         self.answer_lock = asyncio.Lock()   # one reply is split and shown at a time
         # The page that plays this call's answers (/api/player claims it, /api/state?page=<id> keeps it); see claim_player.
@@ -2431,9 +2433,10 @@ class Call:
         args = argparse.Namespace(code=Path(given["code"]) if given.get("code") else None, voice=given.get("voice"),
                                   language=given.get("language") or "auto",
                                   idle_minutes=int(given.get("idle_minutes") or 60))
-        call = cls(args, state["topic"], Path(state["out"]), fresh=False)
+        # Its own voice is given: with none, the engine would be asked for its default, and an engine with no key this minute
+        # would stop the whole server from starting.
+        call = cls(args, state["topic"], Path(state["out"]), fresh=False, voice=state.get("voice"))
         call.id, call.token = state["call"], state["token"]
-        call.voice = state.get("voice") or call.voice
         call.entries = list(state["entries"])
         call.version = int(state.get("version") or 0) + 1
         call.turn_count = int(state.get("turn_count") or 0)
@@ -2476,15 +2479,21 @@ class Call:
         """A server that stopped while Claude was answering a turn of a self-answered note: the run went with it, so the
         turn is offered again under its own id and the next server runs it again (the session is a file and resumes)."""
         turns = self.turns
+        turns.stale_ids.clear()  # a run whose question was replaced or taken back has no one left to answer for it
+        turns.cancelled_ids.clear()
+        turns.notices.clear()
         ids = set(turns.open_ids) | set(turns.folded_ids)
         if not ids:
             return
         lines = [self.said_lines[e] for e, t in sorted(self.turn_of.items()) if turns.resolve(t) in ids and e in self.said_lines]
-        first = sorted(ids)[0]
+        # The turn being worked on keeps its id (its run is found by it), and what was said meanwhile stays after it.
+        first = max(turns.open_ids or turns.folded_ids, key=lambda t: int(re.sub(r"\D", "", t) or 0))
         turns.open_ids.clear()
         turns.folded_ids.clear()
+        for other in ids - {first}:
+            turns.alias[other] = first
         if lines:
-            turns.offer(first, lines)
+            turns.put_back({"type": "turn", "id": first, "said": lines})
 
     def unspoken(self) -> list[dict]:
         """Answers whose audio a previous server was still making when it went."""
@@ -2508,8 +2517,10 @@ class Call:
         return entry
 
     def record(self, label: str, text: str) -> None:
-        with self._add_lock, self.transcript.open("a") as f:
-            f.write(f"**{label}:** {text}\n\n")
+        with self._add_lock:
+            self.transcript.parent.mkdir(parents=True, exist_ok=True)  # removed by hand while the call is open: it goes on
+            with self.transcript.open("a") as f:
+                f.write(f"**{label}:** {text}\n\n")
 
     def changed(self) -> None:
         self.version += 1
@@ -2629,8 +2640,18 @@ class Call:
         for entry in self.entries:
             if entry["id"] == entry_id:
                 entry["withdrawn"] = True
+        self.refine_still()
         self.changed()
         return True
+
+    def refine_still(self) -> None:
+        """A Refine taken back or replaced is over: without this every later turn of the note would still run as one, with
+        tools that may only read."""
+        taken = {i for i, line in self.said_lines.items() if line.get("refine") and (e := self.you_entry(i))
+                 and (e.get("withdrawn") or e.get("cancelled") or e.get("superseded"))}
+        refines = [i for i, line in self.said_lines.items() if line.get("refine")]
+        if refines and refines[-1] in taken:
+            self.refining = False
 
     def withdraw_last(self) -> bool:
         """"Never mind": a thought still hanging, else the last thing said if Claude does not have it yet."""
@@ -2664,6 +2685,7 @@ class Call:
     def mark(self, entries: list[dict], **fields) -> None:
         for entry in entries:
             entry.update(fields)
+        self.refine_still()
         self.changed()
 
     def replace(self, entry_id) -> dict | None:
@@ -2840,6 +2862,7 @@ class Call:
             try:
                 made = await loop.run_in_executor(self.speech_pool, speech.speak, speakable(entry["text"]), self.voice)
                 path = self.audio_dir / f"{entry['id']:04d}.{made.ext}"
+                path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(made.audio)
                 entry.update(audio=f"audio/{path.name}", speech="ready")
             except Exception as err:  # noqa: BLE001
@@ -3411,6 +3434,7 @@ class Call:
         try:
             made = await loop.run_in_executor(self.speech_pool, make)
             path = self.audio_dir / (name if grow.data else f"{entry['id']:04d}.{made.ext}")
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(made.audio)
             entry.update(audio=f"audio/{path.name}", speech="ready",
                          words=align_words(text, 0, len(text), made.words, made.duration, 0.0))
@@ -3469,9 +3493,11 @@ class Call:
         self.changed()
         return True
 
-    async def answer_prompt(self, prompt: str, lead: str = "") -> dict:
+    async def answer_prompt(self, prompt: str, lead: str = "", shown=None) -> dict:
         """The refined prompt: an answer that is not spoken (its words are the prompt, bare, for Copy), kept as the
-        note's prompt, and a text board on the stage. `lead` is a plain sentence Claude put beside it, said as its own answer first."""
+        note's prompt, and a text board on the stage. `lead` is a plain sentence Claude put beside it, said as its own answer first.
+        `shown()` is called once the prompt is in the call, before its board: making a stage can take seconds, and a server
+        that stops meanwhile must not leave the turn to be answered again."""
         if lead.strip():
             await self.answer(lead.strip())
         async with self.answer_lock:
@@ -3481,13 +3507,15 @@ class Call:
             self.answer_no = count + 1
         self.refining = False
         self.set_prompt(prompt)
+        if shown is not None:
+            shown()
         if self.stage_now() != STAGE_NONE and await self.ensure_stage():   # voice-only: the prompt stays in the conversation, no board
             item = {"kind": "text", "title": "Refined prompt", "body": prompt}
             self.reply_items = []
             self.board.add(item)
             self.reply_shows = 0
-            for shown in self.reply_items:
-                self.put_on_stage(shown)
+            for board in self.reply_items:
+                self.put_on_stage(board)
             self.reply_items = []
             await self.stage_settled()
         return entry
@@ -3523,7 +3551,7 @@ class Call:
     def set_field(self, text: str) -> bool:
         """The words in the page's message field. Kept with the note, so words dictated or typed and never sent
         are not lost. Returns whether they changed."""
-        text = clean_text(str(text or ""))[:20000]
+        text = clean_text(str(text or ""))[:MAX_TEXT_CHARS]
         if text == self.field:
             return False
         self.field = text
@@ -3661,6 +3689,17 @@ class Call:
 # ---------------------------------------------------------------------------
 
 
+def script_json(config: dict) -> str:
+    """JSON to stand inside a page's <script>: no `<` is left, as `</script>` would close it and `<!--<script>` would
+    keep it from ever closing."""
+    return json.dumps(config).replace("<", "\\u003c")
+
+
+def same(given: str, kept: str) -> bool:
+    """Two secrets compared in constant time. What came from outside may hold any byte: it is then not the same, no error."""
+    return secrets.compare_digest(given.encode("utf-8", "surrogateescape"), kept.encode("utf-8", "surrogateescape"))
+
+
 def stage_preconnect(stage_url: str | None) -> str:
     """A preconnect hint to the stage's origin, so the embedded stage starts its handshake with the page."""
     if not stage_url:
@@ -3736,7 +3775,13 @@ class Server:
                     break
                 call.collected()
                 self.save_state(call)
-                if not await self.run_turn(call, event):
+                try:
+                    answered = await self.run_turn(call, event)
+                except Exception as err:  # noqa: BLE001 - said on the page, never a turn that is worked on for ever
+                    traceback.print_exc()
+                    answered = call.turns.reply_state(event["id"]) == "answered" or self.not_picked(
+                        call, event, f"answering failed: {type(err).__name__}: {err}")
+                if not answered:
                     break  # not picked up: the page offers Send again; nothing is retried by itself
         except asyncio.CancelledError:
             raise
@@ -3745,8 +3790,15 @@ class Server:
             say(f"talk: call {call.id}: answering failed: {type(err).__name__}: {err}")
 
     def not_picked(self, call: Call, event: dict, why: str) -> bool:
-        """The run gave no answer: the turn is waiting again and counts as not picked up at once, with the reason."""
+        """The run gave no answer: the turn is waiting again and counts as not picked up at once, with the reason. A turn
+        the user has since replaced or taken back is not offered again: True, so the one that stands is answered."""
         turns = call.turns
+        if turns.reply_state(event["id"]) in ("superseded", "cancelled"):
+            turns.accept_reply(event["id"], final=True)
+            say(f"talk: call {call.id}: a turn replaced meanwhile ended with no answer: {why}")
+            call.changed()
+            self.save_state(call)
+            return True
         turns.put_back(event)
         turns.offered_at = turns.clock() - STALLED_AFTER - 1
         turns.last_activity = float("-inf")
@@ -3785,7 +3837,9 @@ class Server:
         run_dir = (call.note_dir or call.out_dir) / "run"
         held = talk_answerer.held_run(run_dir)
         if held is not None and held.record.get("turn") != turn_id:
-            talk_answerer.clear(run_dir)  # a record the turn it belongs to has outlived
+            # A run whose turn is answered, taken back or replaced. One still going is ended: two runs must not work at once.
+            await asyncio.get_running_loop().run_in_executor(None, talk_answerer.stop, held)
+            talk_answerer.clear(run_dir)
             held = None
         said_texts = [str(line.get("text") or "").strip() for line in said if line.get("who") in (None, "you")]
         extra, restarted = [], False
@@ -3805,6 +3859,12 @@ class Server:
         else:  # words added after the run began: the run answers its own, the rest is the next turn
             known = [t.strip() for t in held.record.get("said") or []]
             extra = [line for line in said if line.get("who") in (None, "you") and str(line.get("text") or "").strip() not in known]
+            own = [line for line in said if line not in extra]
+            if own:  # what is run again when this run was cut off is its own words, never the ones that get a turn after it
+                words = talk_answerer.said_text(own)
+                message = talk_answerer.refine_message(words, folders) if any(line.get("refine") for line in own) else words
+            else:
+                extra = []
         follow = lambda: talk_answerer.follow(  # noqa: E731
             held, on_status=lambda w: call.add_status(w), on_alive=call.turns.note_activity,
             cancelled=lambda: turn_id in call.turns.cancelled_ids)
@@ -3847,7 +3907,12 @@ class Server:
         if superseded:
             entry = await call.answer(prompt or text, superseded=superseded)
         elif prompt:
-            entry = await call.answer_prompt(prompt, around)
+            def taken():
+                talk_answerer.clear(run_dir)
+                call.turns.accept_reply(turn_id, final=True)
+                self.save_state(call)
+
+            entry = await call.answer_prompt(prompt, around, taken)
         else:
             entry = await call.answer(text)
             if entry and call.kind == "dictated" and not call.refining:  # a question card of a refine is no conversation
@@ -3915,10 +3980,10 @@ class Server:
     def by_token(self, token: str) -> Call | None:
         if not token:
             return None
-        return next((c for c in self.calls.values() if secrets.compare_digest(token, c.token)), None)
+        return next((c for c in self.calls.values() if same(token, c.token)), None)
 
     def is_server(self, token: str) -> bool:
-        return bool(token) and secrets.compare_digest(token, self.token)
+        return bool(token) and same(token, self.token)
 
     def take_floor(self, call: Call, heard=None) -> int:
         """`call` is where the user talks now. `heard` is the answer whose playing took the floor."""
@@ -4057,6 +4122,12 @@ class Server:
                     await asyncio.wait_for(call.turns.end_collected.wait(), END_GRACE_S)
                 except asyncio.TimeoutError:
                     pass
+        answering = self.answerers.get(call.id)
+        if answering is not None and not answering.done():
+            # Claude is still on a turn sent before the end: its answer belongs in the note, so the call is let go after it.
+            await asyncio.wait({answering})
+            if self.handing_over:
+                return
         self.save_state(call, force=True)  # the note's last word: closing the call never removes its folder
         self.calls.pop(call.id, None)
         self.gone_tokens.add(call.token)
@@ -4123,7 +4194,7 @@ def build_app(server: Server):
 
     def may_list(request) -> bool:
         """The list of calls is for whoever has opened one of them: that page set the cookie."""
-        return (secrets.compare_digest(request.cookies.get(HOME_COOKIE, ""), server.home_key)
+        return (same(request.cookies.get(HOME_COOKIE, ""), server.home_key)
                 or call_of(request) is not None or server.is_server(token_of(request)))
 
     @web.middleware
@@ -4178,7 +4249,7 @@ def build_app(server: Server):
 
     def page_html(config: dict, stage_url: str | None = None) -> str:
         return PAGE.replace("__PRECONNECT__", stage_preconnect(stage_url)).replace(
-            "__CONFIG__", json.dumps(config).replace("</", "<\\/"))
+            "__CONFIG__", script_json(config))
 
     async def personas_config(chosen: str = "") -> dict:
         """The personas a new note may be answered by, each with its card as its service gives it now (asked when
@@ -4390,7 +4461,7 @@ def build_app(server: Server):
                   "selfAnswered": bool(call.self_answered),   # Talk's own Claude answers it: no stage until a board needs one
                   "personaOf": call.persona_view()}
         html = PAGE.replace("__PRECONNECT__", stage_preconnect(call.stage_url)).replace(
-            "__CONFIG__", json.dumps(config).replace("</", "<\\/"))
+            "__CONFIG__", script_json(config))
         resp = web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
         resp.set_cookie(HOME_COOKIE, server.home_key, max_age=30 * 86400, httponly=True, samesite="Lax", path="/")
         return resp
@@ -4532,7 +4603,7 @@ def build_app(server: Server):
             language = speech.LANGUAGES.get(lang, speech.LANGUAGES.get(call.args.language))
             try:
                 rec = await loop.run_in_executor(None, speech.listener, language)
-            except speech.SpeechError as err:
+            except Exception as err:  # noqa: BLE001 - Done sends the whole recording, whatever went wrong here
                 say(f"speech: no speech to text while speaking: {err}")
                 rec = None
             if rec is None:
@@ -4544,7 +4615,12 @@ def build_app(server: Server):
             return web.json_response({"stream": False})
         held["pieces"] += 1
         held["bytes"] += len(pcm)
-        held["rec"].write(pcm)
+        try:
+            held["rec"].write(pcm)
+        except Exception as err:  # noqa: BLE001 - as above: the whole recording is heard at Done
+            say(f"speech: a piece of a recording was not heard: {type(err).__name__}: {err}")
+            held["broken"] = True
+            return web.json_response({"stream": False})
         # The words heard so far, for the page to show in the user's bubble while they speak.
         so_far = getattr(held["rec"], "heard_so_far", None)
         return web.json_response({"ok": True, "partial": so_far()} if so_far else {"ok": True})
@@ -4558,7 +4634,7 @@ def build_app(server: Server):
             if not held["broken"] and str(held["pieces"]) == q.get("pieces"):
                 try:
                     return await loop.run_in_executor(None, held["rec"].finish)
-                except speech.SpeechError as err:
+                except Exception as err:  # noqa: BLE001 - whatever the engine raises, the whole recording is still here
                     say(f"speech: the words heard while speaking were lost, so the whole recording is heard again: {err}")
             else:
                 loop.run_in_executor(None, held["rec"].cancel)
@@ -4577,9 +4653,9 @@ def build_app(server: Server):
         wav = await request.read()
         try:
             text = await heard_meanwhile(call, request.query, wav, language)
-        except speech.SpeechError as err:
-            print(f"listen: {call.id} speech failed: {err}", flush=True)
-            return web.json_response({"error": str(err)}, status=502)
+        except Exception as err:  # noqa: BLE001 - whatever the engine raises reaches the page as words
+            print(f"listen: {call.id} speech failed: {type(err).__name__}: {err}", flush=True)
+            return web.json_response({"error": str(err) or type(err).__name__}, status=502)
         # Every utterance heard, with what was playing when it was said, so a voice cut short can be matched to the words that cut it.
         print(f"listen: {call.id} live={request.query.get('live')} interrupted={request.query.get('interrupted')} "
               f"at={request.query.get('at')} resting={request.query.get('resting')} gate={request.query.get('gate')} "
@@ -4697,7 +4773,10 @@ def build_app(server: Server):
         refine = isinstance(body, dict) and body.get("refine") is True  # the Refine button: the words go through the recipe
         if refine and call.persona:
             return web.json_response({"error": "a persona's note has no Refine: Refine is for a note Claude answers"}, status=409)
-        entry = call.offer(text[:4000], typed=not spoken, answering=answering, replaces=replaces, refine=refine)
+        if len(text) > MAX_TEXT_CHARS:  # refused, never cut without a word: the page keeps what was typed
+            return web.json_response({"error": f"too long to send at once: {len(text)} characters, the most is {MAX_TEXT_CHARS}"},
+                                     status=400)
+        entry = call.offer(text, typed=not spoken, answering=answering, replaces=replaces, refine=refine)
         server.save_state(call)
         return web.json_response({"text": text, "entry": entry, **({"replaced": "replaces" in entry} if replaces is not None else {})})
 
@@ -4975,7 +5054,15 @@ def build_app(server: Server):
                 if end:
                     call.end("wrapped up by Claude")
                 return web.json_response({"ok": True, "note": "the first sentence was the whole answer: nothing more was said"})
-        if not await call.answer(text, superseded=amended, **follows):
+        if turn_id in call.replying:
+            return web.json_response({"ok": True, "ignored": "a reply to this turn is being shown already; this one was not "
+                                                             "shown or said"})
+        call.replying.add(turn_id)
+        try:
+            shown = await call.answer(text, superseded=amended, **follows)
+        finally:
+            call.replying.discard(turn_id)
+        if not shown:
             return refused_reply(problems_from)  # no answer number is consumed, the turn is still open
         call.turns.accept_reply(turn_id, final=True)
         server.save_state(call)  # the answer is in the record: a crash now must not lose it
@@ -5283,12 +5370,14 @@ def adopt_calls(server: Server) -> list[Call]:
     """Carry on every open call a previous server on this port left behind; end the rest. Runs before
     the loop serves a request, so no page or doorbell is refused for a call that is about to be adopted."""
     drop_stale_calls(server.port)
-    adopted = []
+    adopted, waited = [], set()
     for call_id in talk_files.call_ids():
         data = talk_files.read(talk_files.call_file(call_id)) or {}
         if data.get("port") != server.port or call_id in server.calls:
             continue
-        wait_for_exit(data.get("pid"))
+        if data.get("pid") not in waited:  # once: after a reboot the pid may be another program's, the same for every call
+            waited.add(data.get("pid"))
+            wait_for_exit(data.get("pid"))
         data = talk_files.read(talk_files.call_file(call_id)) or {}
         state = talk_files.read(talk_files.state_file(call_id)) or {}
         try:
