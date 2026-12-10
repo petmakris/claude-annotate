@@ -1,0 +1,1161 @@
+{
+ "id": "roastery-demo",
+ "title": "A small roastery",
+ "depth": {
+  "format": 2,
+  "icons": {
+   "bean": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjgiIGZpbGw9IiM4YTVhMmIiLz48L3N2Zz4=",
+   "farm": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjgiIGZpbGw9IiM0YzlhMmEiLz48L3N2Zz4=",
+   "ship": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjgiIGZpbGw9IiMyZjZmZGUiLz48L3N2Zz4=",
+   "drum": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjgiIGZpbGw9IiNjODMyMmIiLz48L3N2Zz4=",
+   "flame": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjgiIGZpbGw9IiNlMDhhMDAiLz48L3N2Zz4=",
+   "lab": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjgiIGZpbGw9IiM3YTdhNzQiLz48L3N2Zz4=",
+   "book": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjgiIGZpbGw9IiM1YjRiYjciLz48L3N2Zz4=",
+   "box": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjgiIGZpbGw9IiNiMDdkNDgiLz48L3N2Zz4=",
+   "van": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjgiIGZpbGw9IiMxZjhhNGMiLz48L3N2Zz4=",
+   "clock": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjgiIGZpbGw9IiMyZjZmZGUiLz48L3N2Zz4=",
+   "scale": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMjAwLDcwJSw2MiUpIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSJoc2woMjI0LDcwJSw0MiUpIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjU4IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIxNyIgeT0iMzAiIHdpZHRoPSI3IiBoZWlnaHQ9IjE2IiBmaWxsPSIjZmZmIi8+PHJlY3QgeD0iMjgiIHk9IjIyIiB3aWR0aD0iNyIgaGVpZ2h0PSIyNCIgZmlsbD0iI2ZmZiIvPjxyZWN0IHg9IjM5IiB5PSIxNiIgd2lkdGg9IjciIGhlaWdodD0iMzAiIGZpbGw9IiNmZmYiLz48L3N2Zz4=",
+   "tray": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMzAsNzAlLDYyJSkiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9ImhzbCg1NCw3MCUsNDIlKSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSI1OCIgaGVpZ2h0PSI1OCIgcng9IjE2IiBmaWxsPSJ1cmwoI2cpIi8+PHJlY3QgeD0iMTkiIHk9IjE5IiB3aWR0aD0iMjYiIGhlaWdodD0iMjYiIHJ4PSI2IiBmaWxsPSIjZmZmIi8+PC9zdmc+",
+   "bag": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMzMwLDcwJSw2MiUpIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSJoc2woMzU0LDcwJSw0MiUpIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjU4IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIxMyIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg==",
+   "worker": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMTYwLDcwJSw2MiUpIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSJoc2woMTg0LDcwJSw0MiUpIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjU4IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIxNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiLz48L3N2Zz4=",
+   "machine": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMjYwLDcwJSw2MiUpIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSJoc2woMjg0LDcwJSw0MiUpIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjU4IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMzIgMTUgTDQ5IDMyIEwzMiA0OSBMMTUgMzIgWiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg==",
+   "label": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woOTAsNzAlLDYyJSkiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9ImhzbCgxMTQsNzAlLDQyJSkiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB4PSIzIiB5PSIzIiB3aWR0aD0iNTgiIGhlaWdodD0iNTgiIHJ4PSIxNiIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0zMiAxNyBMNDcgNDQgSDE3IFoiIGZpbGw9IiNmZmYiLz48L3N2Zz4=",
+   "route": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMTkwLDcwJSw2MiUpIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSJoc2woMjE0LDcwJSw0MiUpIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjU4IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMzIgMTUgTDQ5IDMyIEwzMiA0OSBMMTUgMzIgWiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg==",
+   "door": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMTAsNzAlLDYyJSkiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9ImhzbCgzNCw3MCUsNDIlKSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSI1OCIgaGVpZ2h0PSI1OCIgcng9IjE2IiBmaWxsPSJ1cmwoI2cpIi8+PHJlY3QgeD0iMTkiIHk9IjE5IiB3aWR0aD0iMjYiIGhlaWdodD0iMjYiIHJ4PSI2IiBmaWxsPSIjZmZmIi8+PC9zdmc+",
+   "shop": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMzAwLDcwJSw2MiUpIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSJoc2woMzI0LDcwJSw0MiUpIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjU4IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIxMyIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg==",
+   "web": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMjIwLDcwJSw2MiUpIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSJoc2woMjQ0LDcwJSw0MiUpIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjU4IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIxNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiLz48L3N2Zz4=",
+   "market": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woNTAsNzAlLDYyJSkiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9ImhzbCg3NCw3MCUsNDIlKSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSI1OCIgaGVpZ2h0PSI1OCIgcng9IjE2IiBmaWxsPSJ1cmwoI2cpIi8+PHBhdGggZD0iTTMyIDE3IEw0NyA0NCBIMTcgWiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg==",
+   "cup": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMjAsNzAlLDYyJSkiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9ImhzbCg0NCw3MCUsNDIlKSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSI1OCIgaGVpZ2h0PSI1OCIgcng9IjE2IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMTMiIGZpbGw9IiNmZmYiLz48L3N2Zz4=",
+   "score": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMTIwLDcwJSw2MiUpIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSJoc2woMTQ0LDcwJSw0MiUpIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjU4IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIxNyIgeT0iMzAiIHdpZHRoPSI3IiBoZWlnaHQ9IjE2IiBmaWxsPSIjZmZmIi8+PHJlY3QgeD0iMjgiIHk9IjIyIiB3aWR0aD0iNyIgaGVpZ2h0PSIyNCIgZmlsbD0iI2ZmZiIvPjxyZWN0IHg9IjM5IiB5PSIxNiIgd2lkdGg9IjciIGhlaWdodD0iMzAiIGZpbGw9IiNmZmYiLz48L3N2Zz4=",
+   "chaff-bin": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woNDAsNzAlLDYyJSkiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9ImhzbCg2NCw3MCUsNDIlKSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSI1OCIgaGVpZ2h0PSI1OCIgcng9IjE2IiBmaWxsPSJ1cmwoI2cpIi8+PHJlY3QgeD0iMTkiIHk9IjE5IiB3aWR0aD0iMjYiIGhlaWdodD0iMjYiIHJ4PSI2IiBmaWxsPSIjZmZmIi8+PC9zdmc+",
+   "cooling": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSJoc2woMjAwLDcwJSw2MiUpIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSJoc2woMjI0LDcwJSw0MiUpIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjU4IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIxNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiLz48L3N2Zz4="
+  },
+  "states": {
+   "ok": {
+    "word": "Live"
+   },
+   "ready": {
+    "word": "Built, not run"
+   },
+   "warn": {
+    "word": "Blocked"
+   },
+   "bad": {
+    "word": "Missing"
+   },
+   "idle": {
+    "word": "Not live"
+   }
+  },
+  "root": {
+   "id": "roastery",
+   "name": "The roastery",
+   "line": "from farm to doorstep",
+   "icon": "bean",
+   "scene": {
+    "kind": "flow",
+    "caption": "Beans travel left to right: sourced, roasted, shipped.",
+    "cols": [
+     {
+      "id": "sourcing",
+      "title": "sources"
+     },
+     {
+      "id": "roasting",
+      "title": "roaster"
+     },
+     {
+      "id": "shipping",
+      "title": "channels"
+     }
+    ],
+    "rail": {
+     "title": "around the roastery",
+     "members": [
+      "lab",
+      "ledger"
+     ]
+    },
+    "links": [
+     {
+      "from": "farms",
+      "to": "import",
+      "kind": "ribbon"
+     },
+     {
+      "from": "import",
+      "to": "roaster",
+      "kind": "ribbon",
+      "weight": 2
+     },
+     {
+      "from": "roaster",
+      "to": "packing",
+      "kind": "ribbon",
+      "weight": 2
+     },
+     {
+      "from": "packing",
+      "to": "couriers",
+      "kind": "trigger",
+      "bead": "order"
+     },
+     {
+      "from": "lab",
+      "to": "roaster",
+      "kind": "call",
+      "bead": "scores",
+      "via": {
+       "to": "roast-drum"
+      }
+     },
+     {
+      "kind": "rail",
+      "from": "roasting",
+      "to": "rail",
+      "bead": "tools"
+     }
+    ],
+    "legend": {
+     "read": "Beans move left to right. Ribbons carry beans, thin lines ask, a bolt starts something."
+    }
+   },
+   "children": [
+    {
+     "id": "farms",
+     "name": "Farms",
+     "line": "three co-ops, one harvest a year",
+     "icon": "farm",
+     "plate": {
+      "caption": "three co-ops, one harvest a year",
+      "blocks": [
+       {
+        "kind": "figure",
+        "value": "3",
+        "unit": "co-ops",
+        "line": "under contract",
+        "src": "sourcing file"
+       }
+      ]
+     },
+     "slot": {
+      "col": "sourcing"
+     },
+     "state": "ok",
+     "pill": "Contracted"
+    },
+    {
+     "id": "import",
+     "name": "Import",
+     "line": "green beans arrive by sea",
+     "icon": "ship",
+     "plate": {
+      "caption": "green beans arrive by sea",
+      "blocks": [
+       {
+        "kind": "table",
+        "cols": [
+         "Month",
+         "Tonnes"
+        ],
+        "rows": [
+         [
+          "March",
+          "12"
+         ],
+         [
+          "June",
+          "9"
+         ]
+        ],
+        "src": "import ledger"
+       }
+      ]
+     },
+     "slot": {
+      "col": "sourcing"
+     },
+     "state": "ready",
+     "pill": "In transit"
+    },
+    {
+     "id": "roaster",
+     "name": "Roaster",
+     "line": "green beans in, roasted beans out",
+     "icon": "drum",
+     "state": "ok",
+     "pill": "Running",
+     "slot": {
+      "col": "roasting"
+     },
+     "shape": "hero",
+     "scene": {
+      "kind": "hub",
+      "caption": "Beans and gas go in; roasted beans and chaff come out.",
+      "groups": [
+       {
+        "id": "in",
+        "title": "inputs",
+        "side": "left"
+       },
+       {
+        "id": "out",
+        "title": "outputs",
+        "side": "right"
+       }
+      ],
+      "links": [
+       {
+        "from": "green-beans",
+        "to": "roast-drum",
+        "kind": "ribbon",
+        "weight": 2
+       },
+       {
+        "from": "gas",
+        "to": "roast-drum",
+        "kind": "call",
+        "bead": "burner"
+       },
+       {
+        "from": "roast-drum",
+        "to": "roasted",
+        "kind": "ribbon",
+        "weight": 2
+       },
+       {
+        "from": "roast-drum",
+        "to": "chaff",
+        "kind": "ribbon",
+        "weight": 1
+       }
+      ]
+     },
+     "children": [
+      {
+       "id": "green-beans",
+       "name": "Green beans",
+       "line": "raw, 60 kg a batch",
+       "icon": "bean",
+       "plate": {
+        "caption": "raw, 60 kg a batch",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "60",
+          "unit": "kg",
+          "line": "green beans per batch",
+          "src": "stock sheet"
+         }
+        ]
+       },
+       "shape": "medallion",
+       "slot": {
+        "group": "in"
+       }
+      },
+      {
+       "id": "gas",
+       "name": "Gas supply",
+       "line": "feeds the burner",
+       "icon": "flame",
+       "plate": {
+        "caption": "feeds the burner",
+        "blocks": [
+         {
+          "kind": "ref",
+          "file": "roaster/manual.md",
+          "line": 12,
+          "quote": "Burner gas: 1.5 bar, 20 mbar at the drum."
+         }
+        ]
+       },
+       "shape": "medallion",
+       "slot": {
+        "group": "in"
+       },
+       "state": "ok"
+      },
+      {
+       "id": "roast-drum",
+       "name": "Roast drum",
+       "line": "one batch, four steps, then again",
+       "icon": "drum",
+       "shape": "hero",
+       "state": "ok",
+       "pill": "Running",
+       "slot": {
+        "side": "center"
+       },
+       "scene": {
+        "kind": "loop",
+        "caption": "A batch goes round the drum in four steps.",
+        "links": [
+         {
+          "from": "charge",
+          "to": "dry",
+          "kind": "ribbon"
+         },
+         {
+          "from": "dry",
+          "to": "crack",
+          "kind": "ribbon"
+         },
+         {
+          "from": "crack",
+          "to": "drop",
+          "kind": "ribbon"
+         },
+         {
+          "from": "drop",
+          "to": "cool",
+          "kind": "ribbon"
+         },
+         {
+          "from": "cool",
+          "to": "charge",
+          "kind": "trigger",
+          "bead": "next batch"
+         }
+        ]
+       },
+       "children": [
+        {
+         "id": "charge",
+         "name": "Charge",
+         "line": "beans drop into a hot drum",
+         "icon": "clock",
+         "plate": {
+          "caption": "beans drop into a hot drum",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "200",
+            "unit": "C",
+            "line": "drum temperature at charge",
+            "src": "roaster log, batch 41"
+           }
+          ]
+         },
+         "shape": "step",
+         "n": 1,
+         "slot": {
+          "order": 1
+         }
+        },
+        {
+         "id": "dry",
+         "name": "Dry",
+         "line": "moisture leaves the bean",
+         "icon": "clock",
+         "plate": {
+          "caption": "moisture leaves the bean",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "4",
+            "unit": "min",
+            "line": "typical drying phase",
+            "src": "roaster log, batch 41"
+           }
+          ]
+         },
+         "shape": "step",
+         "n": 2,
+         "slot": {
+          "order": 2
+         }
+        },
+        {
+         "id": "crack",
+         "name": "First crack",
+         "line": "the bean pops and swells",
+         "icon": "clock",
+         "plate": {
+          "caption": "the bean pops and swells",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "196",
+            "unit": "C",
+            "line": "first crack, batch 41",
+            "src": "roaster log, batch 41"
+           }
+          ]
+         },
+         "shape": "step",
+         "n": 3,
+         "slot": {
+          "order": 3
+         },
+         "state": "warn",
+         "pill": "Watch closely"
+        },
+        {
+         "id": "drop",
+         "name": "Drop",
+         "line": "beans leave for the cooling tray",
+         "icon": "clock",
+         "plate": {
+          "caption": "beans leave for the cooling tray",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "9",
+            "unit": "min",
+            "line": "total roast time",
+            "src": "roaster log, batch 41"
+           }
+          ]
+         },
+         "shape": "step",
+         "n": 4,
+         "slot": {
+          "order": 4
+         }
+        },
+        {
+         "id": "cool",
+         "name": "Cool",
+         "line": "air pulls the heat out",
+         "icon": "cooling",
+         "plate": {
+          "caption": "air pulls the heat out",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "1",
+            "unit": "",
+            "line": "air pulls the heat out",
+            "src": "invented sheet"
+           }
+          ]
+         },
+         "shape": "step",
+         "n": 5,
+         "slot": {
+          "order": 5
+         },
+         "state": "ok"
+        }
+       ]
+      },
+      {
+       "id": "roasted",
+       "name": "Roasted beans",
+       "line": "51 kg out, 15 % lighter",
+       "icon": "box",
+       "plate": {
+        "caption": "51 kg out, 15 % lighter",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "51",
+          "unit": "kg",
+          "line": "roasted beans per batch",
+          "src": "stock sheet"
+         }
+        ]
+       },
+       "shape": "medallion",
+       "slot": {
+        "group": "out"
+       }
+      },
+      {
+       "id": "chaff",
+       "name": "Chaff",
+       "line": "skin that flakes off",
+       "icon": "chaff-bin",
+       "plate": {
+        "caption": "skin that flakes off",
+        "blocks": [
+         {
+          "kind": "ref",
+          "file": "roaster/manual.md",
+          "line": 40,
+          "quote": "Empty the chaff tray after every batch."
+         }
+        ]
+       },
+       "shape": "medallion",
+       "slot": {
+        "group": "out"
+       },
+       "state": "warn",
+       "pill": "Fire risk"
+      }
+     ]
+    },
+    {
+     "id": "packing",
+     "name": "Packing",
+     "line": "250 g and 1 kg bags",
+     "icon": "box",
+     "slot": {
+      "col": "shipping"
+     },
+     "state": "ok",
+     "pill": "Live",
+     "scene": {
+      "kind": "lanes",
+      "caption": "Each bag is weighed, sealed and labelled by a person and a machine.",
+      "lanes": [
+       {
+        "id": "crew",
+        "title": "crew"
+       },
+       {
+        "id": "line",
+        "title": "packing line"
+       },
+       {
+        "id": "outside",
+        "title": "outside"
+       }
+      ],
+      "steps": [
+       {
+        "id": "s1",
+        "title": "weigh"
+       },
+       {
+        "id": "s2",
+        "title": "seal"
+       },
+       {
+        "id": "s3",
+        "title": "label"
+       },
+       {
+        "id": "s4",
+        "title": "ship"
+       }
+      ],
+      "links": [
+       {
+        "from": "scoop",
+        "to": "scales",
+        "kind": "ribbon"
+       },
+       {
+        "from": "scales",
+        "to": "sealer",
+        "kind": "ribbon"
+       },
+       {
+        "from": "sealer",
+        "to": "labeller",
+        "kind": "ribbon"
+       },
+       {
+        "from": "labeller",
+        "to": "pallet",
+        "kind": "ribbon",
+        "weight": 2
+       },
+       {
+        "from": "clerk",
+        "to": "labeller",
+        "kind": "call",
+        "bead": "order id"
+       }
+      ]
+     },
+     "children": [
+      {
+       "id": "scoop",
+       "name": "Scooper",
+       "line": "fills the hopper by hand",
+       "icon": "worker",
+       "plate": {
+        "caption": "fills the hopper by hand",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "fills the hopper by hand",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "shape": "step",
+       "slot": {
+        "lane": "crew",
+        "step": "s1"
+       },
+       "state": "ok"
+      },
+      {
+       "id": "scales",
+       "name": "Scales",
+       "line": "250 g or 1 kg",
+       "icon": "scale",
+       "plate": {
+        "caption": "250 g or 1 kg",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "250",
+          "unit": "g",
+          "line": "250 g or 1 kg",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "shape": "step",
+       "slot": {
+        "lane": "line",
+        "step": "s1"
+       },
+       "state": "ok"
+      },
+      {
+       "id": "sealer",
+       "name": "Heat sealer",
+       "line": "closes the bag",
+       "icon": "machine",
+       "plate": {
+        "caption": "closes the bag",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "closes the bag",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "shape": "step",
+       "slot": {
+        "lane": "line",
+        "step": "s2"
+       },
+       "state": "ok"
+      },
+      {
+       "id": "labeller",
+       "name": "Labeller",
+       "line": "prints the roast date",
+       "icon": "label",
+       "plate": {
+        "caption": "prints the roast date",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "prints the roast date",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "shape": "step",
+       "slot": {
+        "lane": "line",
+        "step": "s3"
+       },
+       "state": "warn",
+       "pill": "Jams"
+      },
+      {
+       "id": "clerk",
+       "name": "Order clerk",
+       "line": "sends the order id",
+       "icon": "shop",
+       "plate": {
+        "caption": "sends the order id",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "sends the order id",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "shape": "step",
+       "slot": {
+        "lane": "crew",
+        "step": "s3"
+       }
+      },
+      {
+       "id": "pallet",
+       "name": "Pallet",
+       "line": "bags leave in boxes of 12",
+       "icon": "tray",
+       "plate": {
+        "caption": "bags leave in boxes of 12",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "bags leave in boxes of 12",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "shape": "step",
+       "slot": {
+        "lane": "outside",
+        "step": "s4"
+       }
+      }
+     ]
+    },
+    {
+     "id": "couriers",
+     "name": "Couriers",
+     "line": "next-day delivery",
+     "icon": "van",
+     "slot": {
+      "col": "shipping"
+     },
+     "state": "idle",
+     "pill": "Not started",
+     "scene": {
+      "kind": "timeline",
+      "caption": "One delivery day, from pickup to the doorstep.",
+      "links": [
+       {
+        "from": "t5",
+        "to": "t9",
+        "kind": "ribbon"
+       },
+       {
+        "from": "t9",
+        "to": "t12",
+        "kind": "ribbon"
+       },
+       {
+        "from": "t12",
+        "to": "t16",
+        "kind": "trigger",
+        "bead": "signed"
+       }
+      ]
+     },
+     "children": [
+      {
+       "id": "t5",
+       "name": "Pickup",
+       "line": "van loads at the dock",
+       "icon": "van",
+       "plate": {
+        "caption": "van loads at the dock",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "van loads at the dock",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "shape": "card",
+       "slot": {
+        "order": 1
+       },
+       "badge": "05:00",
+       "state": "ok",
+       "pill": "On time"
+      },
+      {
+       "id": "t9",
+       "name": "Sorting hub",
+       "line": "bags are scanned and routed",
+       "icon": "route",
+       "plate": {
+        "caption": "bags are scanned and routed",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "bags are scanned and routed",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "shape": "card",
+       "slot": {
+        "order": 2
+       },
+       "badge": "09:00",
+       "state": "ok",
+       "pill": "Scanned"
+      },
+      {
+       "id": "t12",
+       "name": "Last mile",
+       "line": "bike and van to the door",
+       "icon": "door",
+       "plate": {
+        "caption": "bike and van to the door",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "bike and van to the door",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "shape": "card",
+       "slot": {
+        "order": 3
+       },
+       "badge": "12:00",
+       "state": "warn",
+       "pill": "Delays"
+      },
+      {
+       "id": "t16",
+       "name": "Doorstep",
+       "line": "customer signs or skips",
+       "icon": "bag",
+       "plate": {
+        "caption": "customer signs or skips",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "customer signs or skips",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "shape": "card",
+       "slot": {
+        "order": 4
+       },
+       "badge": "16:00",
+       "state": "idle",
+       "pill": "Not tracked"
+      }
+     ]
+    },
+    {
+     "id": "lab",
+     "name": "Cupping lab",
+     "line": "scores every lot",
+     "icon": "lab",
+     "plate": {
+      "caption": "scores every lot",
+      "blocks": [
+       {
+        "kind": "ref",
+        "file": "lab/protocol.md",
+        "line": 3,
+        "quote": "Score each lot on a 100-point scale."
+       }
+      ]
+     },
+     "shape": "medallion",
+     "state": "ok"
+    },
+    {
+     "id": "ledger",
+     "name": "Ledger",
+     "line": "what was sold",
+     "icon": "book",
+     "shape": "medallion",
+     "scene": {
+      "kind": "stack",
+      "caption": "Sales stand on stock; stock stands on the harvest.",
+      "bands": [
+       {
+        "id": "sell",
+        "title": "selling",
+        "icon": "shop"
+       },
+       {
+        "id": "stock",
+        "title": "stock",
+        "icon": "box"
+       },
+       {
+        "id": "ground",
+        "title": "harvest",
+        "icon": "farm"
+       }
+      ],
+      "links": [
+       {
+        "from": "channels",
+        "to": "warehouse",
+        "kind": "call",
+        "bead": "reserve"
+       },
+       {
+        "from": "warehouse",
+        "to": "lots",
+        "kind": "ribbon"
+       }
+      ]
+     },
+     "children": [
+      {
+       "id": "channels",
+       "name": "Sales channels",
+       "line": "web, market, wholesale",
+       "icon": "web",
+       "slot": {
+        "band": "sell",
+        "weight": 3
+       },
+       "state": "ok",
+       "pill": "Live",
+       "scene": {
+        "kind": "field",
+        "caption": "Every sale in March, grouped by where it was made.",
+        "groups": [
+         {
+          "id": "online",
+          "title": "online"
+         },
+         {
+          "id": "stall",
+          "title": "market stall"
+         }
+        ],
+        "rail": {
+         "title": "all stand on",
+         "members": [
+          "rail-ledger",
+          "rail-pos"
+         ]
+        },
+        "links": [
+         {
+          "kind": "rail",
+          "from": "online",
+          "to": "rail"
+         }
+        ]
+       },
+       "children": [
+        {
+         "id": "sale-1",
+         "name": "Order 1041",
+         "line": "two 250 g bags",
+         "icon": "bag",
+         "plate": {
+          "caption": "two 250 g bags",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "1",
+            "unit": "",
+            "line": "two 250 g bags",
+            "src": "invented sheet"
+           }
+          ]
+         },
+         "slot": {
+          "group": "online",
+          "weight": 2
+         },
+         "badge": "#1041",
+         "state": "ok"
+        },
+        {
+         "id": "sale-2",
+         "name": "Order 1042",
+         "line": "one 1 kg bag",
+         "icon": "bag",
+         "plate": {
+          "caption": "one 1 kg bag",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "1",
+            "unit": "",
+            "line": "one 1 kg bag",
+            "src": "invented sheet"
+           }
+          ]
+         },
+         "slot": {
+          "group": "online",
+          "weight": 3
+         },
+         "badge": "#1042",
+         "state": "ok"
+        },
+        {
+         "id": "sale-3",
+         "name": "Order 1043",
+         "line": "gift box",
+         "icon": "bag",
+         "plate": {
+          "caption": "gift box",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "1",
+            "unit": "",
+            "line": "gift box",
+            "src": "invented sheet"
+           }
+          ]
+         },
+         "slot": {
+          "group": "online",
+          "weight": 1
+         },
+         "badge": "#1043",
+         "pill": "Gift"
+        },
+        {
+         "id": "sale-4",
+         "name": "Stall day 1",
+         "line": "forty cups sold",
+         "icon": "cup",
+         "plate": {
+          "caption": "forty cups sold",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "1",
+            "unit": "",
+            "line": "forty cups sold",
+            "src": "invented sheet"
+           }
+          ]
+         },
+         "slot": {
+          "group": "stall",
+          "weight": 4
+         },
+         "badge": "D1",
+         "pill": "40 cups"
+        },
+        {
+         "id": "sale-5",
+         "name": "Stall day 2",
+         "line": "rain, twelve cups",
+         "icon": "cup",
+         "plate": {
+          "caption": "rain, twelve cups",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "1",
+            "unit": "",
+            "line": "rain, twelve cups",
+            "src": "invented sheet"
+           }
+          ]
+         },
+         "slot": {
+          "group": "stall",
+          "weight": 2
+         },
+         "badge": "D2",
+         "pill": "12 cups",
+         "state": "warn"
+        },
+        {
+         "id": "rail-ledger",
+         "name": "Ledger rules",
+         "line": "enter the same day",
+         "icon": "book",
+         "plate": {
+          "caption": "enter the same day",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "1",
+            "unit": "",
+            "line": "enter the same day",
+            "src": "invented sheet"
+           }
+          ]
+         },
+         "shape": "medallion"
+        },
+        {
+         "id": "rail-pos",
+         "name": "Till",
+         "line": "one till for all",
+         "icon": "market",
+         "plate": {
+          "caption": "one till for all",
+          "blocks": [
+           {
+            "kind": "figure",
+            "value": "1",
+            "unit": "",
+            "line": "one till for all",
+            "src": "invented sheet"
+           }
+          ]
+         },
+         "shape": "medallion"
+        }
+       ]
+      },
+      {
+       "id": "warehouse",
+       "name": "Warehouse",
+       "line": "green and roasted stock",
+       "icon": "box",
+       "plate": {
+        "caption": "green and roasted stock",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "green and roasted stock",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "slot": {
+        "band": "stock",
+        "weight": 2
+       },
+       "state": "ok",
+       "shape": "tile"
+      },
+      {
+       "id": "lots",
+       "name": "Lots",
+       "line": "scored coffees",
+       "icon": "score",
+       "plate": {
+        "caption": "scored coffees",
+        "blocks": [
+         {
+          "kind": "figure",
+          "value": "1",
+          "unit": "",
+          "line": "scored coffees",
+          "src": "invented sheet"
+         }
+        ]
+       },
+       "slot": {
+        "band": "ground",
+        "weight": 2
+       },
+       "shape": "tile",
+       "state": "ready",
+       "pill": "Scoring"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

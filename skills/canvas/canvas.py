@@ -143,7 +143,7 @@ DATA_MARK = "/*CANVAS:DATA*/"
 # Read in this order into the page's one script: maths, depth maths, store, chrome, then the closure: page, session,
 # comments, blocks (shared by the two modes below), depth, nodes. Nodes stays last.
 SCRIPTS = ["canvas-math.js", "canvas-depth-math.js", "canvas-store.js", "canvas-chrome.js"]
-CLOSURE = ["canvas-page.js", "canvas-session.js", "canvas-comments.js", "canvas-blocks.js", "canvas-depth.js", "canvas-nodes.js"]
+CLOSURE = ["canvas-page.js", "canvas-session.js", "canvas-comments.js", "canvas-depth-scene.js", "canvas-blocks.js", "canvas-depth.js", "canvas-nodes.js"]
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 BOARD_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9/._-]{0,159}$")
 SHOT_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,19}$")
@@ -168,7 +168,7 @@ HREF = re.compile(r"^(https://\S+|#[A-Za-z0-9][A-Za-z0-9_.-]*)$")
 
 def template() -> str:
     """The page with every script and style in it and DATA_MARK where the data goes."""
-    css = "\n".join((STATIC / f).read_text() for f in ("canvas.css", "canvas-comments.css", "canvas-nodes.css", "canvas-depth.css"))
+    css = "\n".join((STATIC / f).read_text() for f in ("canvas.css", "canvas-comments.css", "canvas-nodes.css", "canvas-depth.css", "canvas-depth-scene.css"))
     js = "\n".join((STATIC / f).read_text() for f in SCRIPTS)
     js += "\n(function () {\n" + "\n".join((STATIC / f).read_text() for f in CLOSURE) + "\n})();\n"
     page = (STATIC / "template.html").read_text()

@@ -24,10 +24,11 @@ if (DEPTH) (function () {
 
   function isPortrait() { return box.w < 600 || box.w / Math.max(1, box.h) < 0.8; }
   // The layout class: portrait, or the frame width the window's shape asks for. A resize that keeps it keeps the layout.
-  function layoutKey() { return isPortrait() ? 'p' : String(DM.frameWidth(box.w / Math.max(1, box.h - topRoom()))); }
+  function layoutKey() { if (DEPTH.format === 2) return 'v2'; return isPortrait() ? 'p' : String(DM.frameWidth(box.w / Math.max(1, box.h - topRoom()))); }
   function centreY() { var t = topRoom(); return t + (box.h - t) / 2; }
   function vp() { return { W: box.w, H: box.h, top: topRoom(), pad: box.w < 600 ? 12 : 24 }; }
-  function toneOf(n) { var d = n.node; return n.leaf ? (d.tone || 'neutral') : (d.rollup ? d.rollup.tone : 'neutral'); }
+  function titleOf(n) { return n.node.name || n.node.title; }
+  function toneOf(n) { var d = n.node; if (lay && lay.v2) { var st = d.state || (d.rollup && d.rollup.state); return { ok: 'ok', ready: 'ready', warn: 'open', bad: 'real', idle: 'withdrawn' }[st] || 'neutral'; } return n.leaf ? (d.tone || 'neutral') : (d.rollup ? d.rollup.tone : 'neutral'); }
 
   // ── One element per frame, made when it first comes into view ──
   function refsHtml(d) {
@@ -71,6 +72,20 @@ if (DEPTH) (function () {
   function ensure(n) {
     var e = byEl[n.id];
     if (e) return e;
+    if (lay.v2) {
+      var sn = SCENE.make(n);
+      sn.id = 'node-' + n.id;
+      sn.tabIndex = 0;
+      sn.setAttribute('role', 'group');
+      sn.setAttribute('data-id', n.id);
+      if (n.parent) sn.setAttribute('data-parent', n.parent.id);
+      if (n.node.opens) sn.setAttribute('data-opens', n.node.opens);
+      sn.style.zIndex = String(n.depth + 1);
+      host.appendChild(sn);
+      e = byEl[n.id] = { n: n, el: sn, region: null, tier: 'sil', built: false, x: NaN, y: NaN, s: NaN, shown: false, stamp: 0 };
+      sizeEl(e);
+      return e;
+    }
     var d = n.node, tone = toneOf(n), st = TONE_ST[tone];
     var count = n.leaf ? (d.body || []).length : n.children.length;
     var pips = n.leaf ? '' : '<div class="dn-pips" aria-hidden="true">' + n.children.map(function (c) { var t = toneOf(c); return '<i class="t-' + t + (TONE_ST[t] !== 'none' ? ' st-' + TONE_ST[t] : '') + '"></i>'; }).join('') + '</div>';
@@ -101,7 +116,7 @@ if (DEPTH) (function () {
   function sizeEl(e) {
     e.el.style.width = lay.W + 'px';
     e.el.style.height = e.n.H + 'px';
-    if (!e.n.leaf) e.region.style.top = e.n.headH + 'px';
+    if (e.region && !e.n.leaf) e.region.style.top = e.n.headH + 'px';
     e.x = e.y = e.s = NaN;
   }
 
@@ -117,6 +132,17 @@ if (DEPTH) (function () {
       it = list[i];
       e = ensure(it.n);
       e.stamp = stamp;
+      if (lay.v2) {
+        SCENE.apply(e, it);
+        if (!it.face) { if (e.shown) { e.el.classList.remove('on'); e.shown = false; } continue; }
+        if (!e.shown) { e.el.classList.add('on'); e.shown = true; }
+        if (!(Math.abs(it.x - e.x) <= 0.01 && Math.abs(it.y - e.y) <= 0.01 && Math.abs(it.s - e.s) <= e.s * 1e-6)) {
+          e.el.style.transform = 'translate3d(' + it.x.toFixed(2) + 'px,' + it.y.toFixed(2) + 'px,0) scale(' + it.s.toPrecision(7) + ')';
+          e.x = it.x; e.y = it.y; e.s = it.s;
+        }
+        e.tier = it.fa;
+        continue;
+      }
       var tier = it.face ? it.tier : 2;
       if (tier !== e.tier) { e.el.setAttribute('data-tier', String(tier)); e.tier = tier; }
       // A card's type boost (kept to steps of 2 %, so a slow zoom does not rewrite it every frame).
@@ -150,6 +176,7 @@ if (DEPTH) (function () {
     var rid = r ? r.id : null;
     if (rid !== readingId) { readingId = rid; crumbs(r); }
     var label = r ? 'Layer ' + (r.depth + 1) + ' of ' + (lay.maxDepth + 1) : 'Overview';
+    if (lay.v2) label = label.replace('Layer', 'Level');
     if (label !== lastLabel) { lastLabel = label; }
     zoomLabel.textContent = label;
   }
@@ -164,7 +191,7 @@ if (DEPTH) (function () {
     var html = path.map(function (n, i) {
       var last = i === path.length - 1;
       return (i ? '<span class="crumb-sep" aria-hidden="true">›</span>' : '') +
-        '<button type="button" class="crumb' + (last ? ' here' : '') + '" data-go="' + esc(n.id) + '"' + (last ? ' aria-current="true"' : '') + ' title="' + esc(n.node.title) + '">' + esc(n.node.title) + '</button>';
+        '<button type="button" class="crumb' + (last ? ' here' : '') + '" data-go="' + esc(n.id) + '"' + (last ? ' aria-current="true"' : '') + ' title="' + esc(titleOf(n)) + '">' + (lay.v2 && n.node.icon && DEPTH.icons && DEPTH.icons[n.node.icon] ? '<img class="crumb-ico" alt="" src="' + esc(DEPTH.icons[n.node.icon]) + '">' : '') + esc(titleOf(n)) + '</button>';
     }).join('');
     if (html !== lastCrumb) { crumbEl.innerHTML = html; lastCrumb = html; crumbEl.scrollLeft = crumbEl.scrollWidth; }
   }
@@ -199,7 +226,11 @@ if (DEPTH) (function () {
   function emit(ev, arg) { listeners[ev].forEach(function (fn) { try { fn(arg); } catch (e) {} }); }
   function resolveIds(target) {
     var ids = target === 'out' ? ['out'] : Array.isArray(target) ? target : [target];
-    return ids.map(function (id) { return id === 'all' ? lay.root.id : id; });
+    return ids.map(function (id) {
+      if (id === 'all') return lay.root.id;
+      var a = lay.byId[id];
+      return a && a.node.opens && lay.byId[a.node.opens] ? a.node.opens : id;   // an alias takes you to the part it stands for
+    });
   }
   // go(target, { framing, animate }) -> Promise: true on arrival, false for an id the page does not have; rejects when
   // a hand (or another go) takes the camera before it lands.
@@ -252,18 +283,20 @@ if (DEPTH) (function () {
   }
   hooks.user = userInput;
   host.addEventListener('click', function (e) {
-    var a = e.target.closest('a[data-go], a[data-node-link]');
+    var a = e.target.closest('a[data-go], a[data-node-link], .sc-port[data-go]');
     if (a) { e.preventDefault(); userInput(); go(a.getAttribute('data-go') || a.getAttribute('data-node-link')).catch(function () {}); return; }
     if (e.target.closest('a') || window.getSelection().toString()) return;
     var n = e.target.closest('.dn');
     if (!n) return;
     userInput();
-    go(n.getAttribute('data-id')).catch(function () {});
+    go(n.getAttribute('data-opens') || n.getAttribute('data-id')).catch(function () {});
   });
   host.addEventListener('keydown', function (e) {
     var n = e.target.closest && e.target.closest('.dn');
     if (n && e.target === n && e.key === 'Enter') { e.preventDefault(); userInput(); go(n.getAttribute('data-id')).catch(function () {}); }
   });
+  host.addEventListener('mouseover', function (e) { if (lay && lay.v2) { var p = e.target.closest && e.target.closest('.dn.v2'); SCENE.hot(host, p ? p.getAttribute('data-id') : null, !!p); } });
+  host.addEventListener('mouseleave', function () { if (lay && lay.v2) SCENE.hot(host, null, false); });
   host.addEventListener('focusin', function () { canvas.scrollLeft = 0; canvas.scrollTop = 0; });
   document.addEventListener('click', function (e) {
     var c = e.target.closest && e.target.closest('.crumb');
@@ -287,7 +320,7 @@ if (DEPTH) (function () {
     try { window.parent.postMessage(msg, location.origin); } catch (e) {}
   }
   function index() {
-    return lay.nodes.map(function (n) { return { id: n.id, parent: n.parent ? n.parent.id : null, title: n.node.title }; });
+    return lay.nodes.filter(function (n) { return !(lay.v2 && n.node.opens); }).map(function (n) { return { id: n.id, parent: n.parent ? n.parent.id : null, title: titleOf(n) }; });
   }
   if (embedded) {
     var newest = 0;
@@ -306,6 +339,7 @@ if (DEPTH) (function () {
   var laidAs = '';
   function build() {
     lay = DM.layoutOutline(DEPTH.root, { portrait: isPortrait(), vw: box.w, vh: box.h - topRoom() });
+    if (lay.v2) SCENE.init({ host: host, icons: DEPTH.icons || {}, states: DEPTH.states || {}, blockHtml: blockHtml });
     laidAs = layoutKey();
     VIEW_KEY = VKEY + ':' + laidAs;
   }
@@ -339,7 +373,7 @@ if (DEPTH) (function () {
   window.canvasDepth = {
     view: function () { var c = DM.camOf(curView, box.w, centreY()); return { cx: c.cx, cy: c.cy, Z: curView.z, x: curView.x, y: curView.y, z: curView.z }; },
     nodes: function () {
-      return lay.nodes.map(function (n) { return { id: n.id, parent: n.parent ? n.parent.id : null, title: n.node.title, depth: n.depth, tone: toneOf(n), leaf: n.leaf }; });
+      return lay.nodes.map(function (n) { return { id: n.id, parent: n.parent ? n.parent.id : null, title: titleOf(n), depth: n.depth, tone: toneOf(n), leaf: n.leaf, alias: !!n.node.opens }; });
     },
     reading: function () { return readingId; },
     focus: function () { var p = [], r = lay.byId[readingId]; for (; r; r = r.parent) p.unshift(r.id); return p; },
@@ -349,7 +383,7 @@ if (DEPTH) (function () {
     // The frames drawn now: id, tier and screen box (for the browser check).
     drawn: function () {
       return drawn.filter(function (e) { return e.shown; }).map(function (e) {
-        return { id: e.n.id, tier: e.tier, s: e.s, x: e.x, y: e.y, w: lay.W * e.s, h: e.n.H * e.s };
+        return { id: e.n.id, tier: e.tier, s: e.s, x: e.x, y: e.y, w: lay.W * e.s, h: e.n.H * e.s, face: e.fa };
       });
     },
     layout: function () { return { W: lay.W, rootH: lay.rootH, portrait: lay.portrait, maxDepth: lay.maxDepth, minS: lay.minS, range: range() }; },

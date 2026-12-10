@@ -28,7 +28,12 @@ var DepthMath = (function () {
     MAX_CSS_SCALE: 8,     // a frame wider than 6 windows (a CSS scale of about 8 to 10) draws no face of its own; its children still draw
     ASPECT: 0.6, ASPECT_PORTRAIT: 1.7,
     READ_FS: 12,          // the smallest text, in screen pixels, at the scale a frame is opened
-    FIT: 0.9, RHO: 1.414, ZOOM_OUT: 0.5, MAX_NATURAL: 4
+    FIT: 0.9, RHO: 1.414, ZOOM_OUT: 0.5, MAX_NATURAL: 4,
+    // Format 2 (scenes): every frame is SCENE_W x SCENE_H in its own units and a child of width w su holds its scene at w / SCENE_W.
+    SCENE_W: 1600, SCENE_H: 1000,
+    FACE: { dot: 28, token: 110, label: 180, glance: 520, opening: 900 }, // px of a card's width where each face starts: dot, token, label, glance, opening, scene
+    OPEN_FADE: [520, 760], MAX_ANIM: 40,
+    SHAPE_F: { hero: 1.3, tile: 1.3, medallion: 2.4, step: 2.4, bead: 3 } // a narrow shape reaches each face at a narrower width
   };
 
   // ── Text height estimators: conservative, so a frame is never shorter than what it holds. ──
@@ -210,7 +215,76 @@ var DepthMath = (function () {
   // type is smaller against it and the frame is as wide as the window. Rounded to 100, so a small resize keeps the layout.
   function frameWidth(aspect) { return Math.round(Math.max(K.FRAME_W, Math.min(K.FRAME_W_WIDE, K.FRAME_W * aspect * 0.92)) / 100) * 100; }
   // layoutOutline(root, { portrait, vw, vh }) -> the whole layout, deterministic: the same input gives the same numbers.
+  // Format 2: no size(), no reflow. A node's scale in its parent is lay.w / SCENE_W; its frame is SCENE_W x SCENE_H in its own units.
+  function layoutV2(root, opts) {
+    var byId = {}, order = [], top = build(root, null, 0, byId, order), maxDepth = 0, minS = 1;
+    top.S = 1; top.ox = 0; top.oy = 0; top.kin = 1; top.k = 1; top.H = K.SCENE_H; top.cardH = K.SCENE_H; top.lx = 0; top.ly = 0;
+    order.forEach(function (n) {
+      var d = n.node, l = d.lay;
+      if (n.parent) {
+        var p = n.parent;
+        n.kin = l.w / K.SCENE_W;
+        n.S = p.S * n.kin;
+        n.ox = p.ox + p.S * l.x;
+        n.oy = p.oy + p.S * l.y;
+        n.H = K.SCENE_H;
+        n.cardH = l.h / n.kin;     // the card's height in the node's own units
+        n.lx = l.x; n.ly = l.y;
+      }
+      n.k = n.kin; n.shape = (d.lay && d.lay.shape) || 'card'; n.f = K.SHAPE_F[n.shape] || 1;
+      n.nlinks = d.scene && d.scene.lay ? d.scene.lay.links.length : 0;
+      n.face = 'x'; n.fi = -1; n.tier = -2; n.openS = 0; n.readS = 0;
+      maxDepth = Math.max(maxDepth, n.depth);
+      minS = Math.min(minS, n.S);
+    });
+    return { nodes: order, byId: byId, root: top, W: K.SCENE_W, rootW: K.SCENE_W, rootH: K.SCENE_H, portrait: false, v2: true, target: 0.625, maxDepth: maxDepth, minS: minS };
+  }
+  var FACES = ['dot', 'token', 'label', 'glance', 'opening', 'scene'];
+  function smoothstep(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  // The face of a v2 frame whose card is wpx wide on screen, with the page's 6 % hysteresis on the way down.
+  function faceOfV2(n, wpx, prevFi) {
+    var w = wpx * (n.f || 1), F = K.FACE;
+    function idx(w) { return w < F.dot ? 0 : w < F.token ? 1 : w < F.label ? 2 : w < F.glance ? 3 : w < F.opening ? 4 : 5; }
+    var i = idx(w);
+    if (typeof prevFi === 'number' && prevFi > i && prevFi >= 0) { if (idx(w * K.HYST) >= prevFi) i = prevFi; }
+    return { fi: i, face: FACES[i], open: i >= 4 ? smoothstep(K.OPEN_FADE[0], K.OPEN_FADE[1], w) : 0 };
+  }
+  function cullV2(layout, view, W, H, centreY, opts) {
+    var out = [], q = [layout.root], budget = (opts && opts.max) || K.MAX_DRAWN, big = 6 * Math.max(W, H) / layout.W;
+    var c = camOf(view, W, centreY), Z = view.z, top = (opts && opts.top) || 0, claimed = {};
+    for (var qi = 0; qi < q.length && out.length < budget; qi++) {
+      var n = q[qi], s = n.S * Z, wpx = layout.W * s;
+      var x = (n.ox - c.cx) * Z + W / 2, y = (n.oy - c.cy) * Z + centreY;
+      if (wpx * (n.f || 1) < 8) continue;
+      var f = faceOfV2(n, wpx, n.fi), opened = f.fi >= 4;
+      var hpx = (opened || !n.parent ? n.H : n.cardH) * s;
+      // A part as big as the window is a scene, and its frame (1600 x 1000) is taller than its card, so it would lie over its
+      // neighbours: only the one under the centre of the view opens, and the others give way.
+      if (opened && n.parent) {
+        var cxs = W / 2, cys = centreY;
+        if (!(cxs >= x && cxs <= x + wpx && cys >= y && cys <= y + hpx) || claimed[n.parent.id] && claimed[n.parent.id] !== n.id) {
+          if (wpx * (n.f || 1) >= K.FACE.opening * 0.55) { n.fi = 3; n.face = 'glance'; continue; }
+          f = { fi: 3, face: 'glance', open: 0 }; opened = false; hpx = n.cardH * s;
+        } else claimed[n.parent.id] = n.id;
+      }
+      if (x > W || y > H || x + wpx < 0 || y + hpx < top) continue;
+      var face = s <= big;
+      n.fi = f.fi; n.face = f.face; n.tier = f.fi;
+      out.push({ n: n, s: s, x: x, y: y, wpx: wpx, tier: f.fi, face: face, fa: f.face, open: f.open, opened: opened, anim: false });
+      if (opened || !face) for (var i = 0; i < n.children.length; i++) q.push(n.children[i]);
+    }
+    // Only the frames nearest the centre animate their dots, and no more than MAX_ANIM paths in all.
+    var cand = out.filter(function (it) { return it.opened && it.n.nlinks; });
+    cand.sort(function (a, b) {
+      var da = Math.abs(a.x + a.wpx / 2 - W / 2) + Math.abs(a.y + a.wpx * 0.3125 - centreY), db = Math.abs(b.x + b.wpx / 2 - W / 2) + Math.abs(b.y + b.wpx * 0.3125 - centreY);
+      return da - db || (a.n.index - b.n.index);
+    });
+    var left = K.MAX_ANIM;
+    cand.forEach(function (it) { if (it.n.nlinks <= left) { it.anim = true; left -= it.n.nlinks; } });
+    return out;
+  }
   function layoutOutline(root, opts) {
+    if (root && root.lay === undefined && root.scene) return layoutV2(root, opts);
     var portrait = !!(opts && opts.portrait), o = opts || {};
     var vw = o.vw || 1440, vh = o.vh || 825, aspect = vw / vh;
     var W = portrait ? K.FRAME_W_PORTRAIT : frameWidth(aspect);
@@ -331,6 +405,7 @@ var DepthMath = (function () {
   // Returns [{ n, s, x, y, wpx, tier, bt, bs, face }] (x, y, wpx on screen; face false when the frame needs a CSS scale
   // too large to draw and so leaves its drawing to its children). A frame's children are drawn only once it is open.
   function cull(layout, view, W, H, centreY, opts) {
+    if (layout.v2) return cullV2(layout, view, W, H, centreY, opts);
     var out = [], q = [layout.root], budget = (opts && opts.max) || K.MAX_DRAWN, big = 6 * Math.max(W, H) / layout.W;
     var c = camOf(view, W, centreY), Z = view.z, top = (opts && opts.top) || 0;
     for (var qi = 0; qi < q.length && out.length < budget; qi++) {
@@ -368,11 +443,17 @@ var DepthMath = (function () {
     // 'start' reads even the root, for a window too small to read it whole.
     if (mode === 'start' && one) z = Math.max(zf, 1.1 * openS / S);
     if (mode === 'fit' || !one || (n === layout.root && mode !== 'start')) z = zf;
+    // Format 2: a frame fits itself; a leaf whose plate is small (a ref, a figure or a quote) is shown at half the window's width, its scene round it.
+    if (layout.v2 && one && smallPlate(n)) z = Math.min(zf, vp.W * 0.5 / (layout.W * n.S));
     // An axis that fits the window is centred, even when it leaves less than the padding; one that does not is anchored
     // at its start, a padding in.
     var vx = bw * z > vp.W ? vp.pad - x0 * z : vp.W / 2 - (x0 + bw / 2) * z;
     var vy = bh * z > vp.H - vp.top ? vp.top + vp.pad - y0 * z : vp.top + (vp.H - vp.top) / 2 - (y0 + bh / 2) * z;
     return { x: vx, y: vy, z: z };
+  }
+  function smallPlate(n) {
+    var p = n.node.plate;
+    return !!(n.leaf && p && p.blocks && p.blocks.every(function (b) { return b.kind === 'ref' || b.kind === 'figure' || b.kind === 'quote'; }));
   }
   // The zoom the whole outline needs to fit, and the one at which the deepest frame is 4 times its natural size.
   function range(layout, vp) {
@@ -385,6 +466,20 @@ var DepthMath = (function () {
     var c = camOf(view, W, centreY), best = null, n = layout.root;
     while (n) {
       var s = n.S * view.z;
+      if (layout.v2) {
+        // a node is read once it has opened into its own scene; its box is the card until then
+        if (layout.W * s * (n.f || 1) < K.FACE.glance * 0.9 && n !== layout.root) break;
+        var hh = n.parent && layout.W * s * (n.f || 1) < K.FACE.glance ? n.cardH : n.H;
+        if (c.cx < n.ox || c.cx > n.ox + layout.W * n.S || c.cy < n.oy || c.cy > n.oy + hh * n.S) break;
+        best = n;
+        var nx = null;
+        for (var j = 0; j < n.children.length; j++) {
+          var cj = n.children[j], cw = layout.W * cj.S, chh = cw * view.z * (cj.f || 1) >= K.FACE.glance * 0.9 ? cj.H : cj.cardH;
+          if (c.cx >= cj.ox && c.cx <= cj.ox + cw && c.cy >= cj.oy && c.cy <= cj.oy + chh * cj.S) { nx = cj; break; }
+        }
+        n = nx;
+        continue;
+      }
       if (s < K.TIER1) break;
       if (c.cx < n.ox || c.cx > n.ox + layout.W * n.S || c.cy < n.oy || c.cy > n.oy + n.H * n.S) break;
       best = n;
@@ -399,7 +494,7 @@ var DepthMath = (function () {
   }
 
   var api = { K: K, wrapLines: wrapLines, textH: textH, blockSize: blockSize, bodySize: bodySize, layoutOutline: layoutOutline,
-    flight: flight, camOf: camOf, viewOfCam: viewOfCam, toScreen: toScreen, toAbs: toAbs, cull: cull, faceOf: faceOf, cardOf: cardOf, frameWidth: frameWidth, viewFor: viewFor, range: range, readingAt: readingAt };
+    smoothstep: smoothstep, faceOfV2: faceOfV2, smallPlate: smallPlate, flight: flight, camOf: camOf, viewOfCam: viewOfCam, toScreen: toScreen, toAbs: toAbs, cull: cull, faceOf: faceOf, cardOf: cardOf, frameWidth: frameWidth, viewFor: viewFor, range: range, readingAt: readingAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();

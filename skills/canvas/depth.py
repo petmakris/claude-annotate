@@ -13,6 +13,11 @@ import copy
 import re
 from typing import Any, Iterator
 
+try:
+    from . import depth_v2 as V2
+except ImportError:  # run as a plain module by path
+    import depth_v2 as V2  # type: ignore[no-redef]
+
 DEPTH_TONES = ("real", "withdrawn", "ok", "ready", "open", "neutral")
 NODE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
@@ -29,6 +34,8 @@ def walk(root: dict) -> Iterator[tuple[dict, str | None, int]]:
 
 def outline_index(root: dict) -> list[dict]:
     """One row per authored node, preorder: id, title, summary, parent, depth, leaf, tone."""
+    if "name" in root and "title" not in root:  # format 2: the name is the title, the claim (`say`) the summary
+        return V2.outline_rows(root)
     rows = []
     for node, parent, depth in walk(root):
         rows.append({
@@ -225,11 +232,19 @@ def _collect_ids(root: Any) -> list[str]:
     return ids
 
 
+def _block_errors_v2(b: dict, at: str, ids: set[str]) -> list[str]:
+    return _block_errors(b, at, ids)
+
+
 def check_depth(m: dict) -> list[str]:
     """Errors for a manifest's `depth` key, one line each, as canvas.check words them ("depth.root.children[1].title: ...")."""
     d = m.get("depth")
     if d is None:
         return []
+    if V2.is_v2(d):
+        return V2.check_v2(m, _block_errors_v2)
+    if isinstance(d, dict) and "format" in d:
+        return [f"depth.format: 1 (leave it out) or 2, not {d['format']!r}."]
     errs: list[str] = []
     for other in ("groups", "nodes", "session", "comments"):
         if m.get(other):
@@ -331,6 +346,8 @@ def warnings(m: dict) -> list[str]:
     d = m.get("depth")
     if not (isinstance(d, dict) and isinstance(d.get("root"), dict)):
         return []
+    if V2.is_v2(d):
+        return V2.warnings_v2(m)
     out = []
     for node, _parent, _depth in walk(d["root"]):
         kids, body = node.get("children") or [], node.get("body") or []
@@ -353,6 +370,8 @@ def _worst(tones: list[str]) -> str:
 def prepare(depth: dict) -> dict:
     """The data the page gets (contract 3.5): a copy of the outline where each node has `parent`, `depth`, `leaf` and
     `rollup: {tone, open}`, and a code block's `from.repo` (a path on the author's machine) is dropped."""
+    if V2.is_v2(depth):
+        return V2.prepare_v2(depth)
     out = copy.deepcopy(depth)
 
     def visit(node: dict, parent: str | None, level: int) -> tuple[list[str], int]:
