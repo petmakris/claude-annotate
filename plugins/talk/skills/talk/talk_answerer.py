@@ -9,6 +9,13 @@ question card), Talk runs Claude itself, one run for each turn:
 in the note's working folder. Nothing runs between turns and nothing is written to a session's inbox: the session is
 a file, so a restart loses nothing and `claude --resume <id>` in a terminal shows every turn. What Claude says on
 stdout is the answer. This file builds the command and the prompt and reads the run; it knows nothing of the server.
+
+A run outlives the server that started it. Claude is started in a session of its own, writing to files in the note's
+`run/` folder, with a record of it (`run.json`: the turn, the session, the process) written at once. A server that
+stops (a restart to load new code) leaves the run going; the next server finds the record and follows the same run to
+its result, so the turn is never run again and its side effects never happen twice. Only a run that really died (no
+exit code was written: it went with the server, or with the machine) is run once more, with `--resume` and a message that
+says it was cut off, never from scratch; a run that dies twice is left to the person.
 """
 
 from __future__ import annotations
@@ -19,6 +26,10 @@ import os
 import re
 import shlex
 import shutil
+import signal
+import subprocess
+import tempfile
+import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -63,6 +74,7 @@ class Result:
     session: str | None = None
     error: str | None = None
     turns: int = 0
+    died: bool = False     # the process went away with no exit code and no result: it was cut off, it did not fail by itself
 
 
 @dataclass
@@ -73,6 +85,10 @@ class Plan:
     env: dict = field(default_factory=dict)
     session: str = ""
     first: bool = True
+    run_dir: Path | None = None   # where the run's files and record are kept; None: a folder made for the run and removed after
+    turn: str = ""                # the turn this run answers, and the words in it, written into the record
+    said: list = field(default_factory=list)
+    retried: bool = False         # the run before this one was cut off: this is the one more run it gets
 
 
 # ---- the command ------------------------------------------------------------------------------------------------
@@ -102,7 +118,24 @@ def home_dir(data_dir: Path) -> Path:
     """The folder a note works in when it names none: Talk's own, made on first use."""
     folder = Path(os.environ.get("TALK_HOME_DIR") or data_dir / "home").expanduser()
     folder.mkdir(parents=True, exist_ok=True)
+    keep_memory_off(folder)
     return folder
+
+
+def keep_memory_off(folder: Path) -> None:
+    """Talk's own folder says `autoMemoryEnabled: false` in its `.claude/settings.local.json`, so a terminal that continues a note
+    here (the attach line) keeps Claude's auto-memory off as the runs Talk starts do (they set CLAUDE_CODE_DISABLE_AUTO_MEMORY).
+    A value already in the file stays; a project folder is the person's own and gets nothing."""
+    path = folder / ".claude" / "settings.local.json"
+    try:
+        data = json.loads(path.read_text()) if path.exists() else {}
+        if not isinstance(data, dict) or "autoMemoryEnabled" in data:
+            return
+        data["autoMemoryEnabled"] = False
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=2) + "\n")
+    except (OSError, ValueError):
+        pass
 
 
 # ---- the project folders ------------------------------------------------------------------------------------------
@@ -214,6 +247,7 @@ def plan(call_id: str, session: str | None, text: str, cwd: Path, *, refine: boo
         argv += ["--tools=Read,Grep,Glob"] + [f"--add-dir={root}" for root in project_roots(environ)]
     argv += ["--", message if message is not None else text]  # after `--`: a note that starts with a dash is still the prompt
     env = dict(environ)
+    env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"   # what a person tells a note is for the note, never kept in Claude's memory files
     if account:
         env["CLAUDE_CONFIG_DIR"] = account
     return Plan(argv=argv, cwd=cwd, env=env, session=session, first=first)
@@ -256,36 +290,137 @@ def result_of(event: dict) -> Result:
     return Result(text=text, session=event.get("session_id") or None, error=error, turns=turns)
 
 
-async def run(p: Plan, on_status=None, on_alive=None, cancelled=None) -> Result:
-    """Run the plan to its end. `on_status(words)` hears each new tool status, `on_alive()` is called every
-    STATUS_EVERY_S while Claude works, and `cancelled()` returning true stops the run. Never raises for a run
-    that failed: the failure is the result's `error`."""
+# ---- the run, which outlives the server -------------------------------------------------------------------------------
+
+RECORD, OUT, ERR, EXIT = "run.json", "out.jsonl", "err.txt", "exit"
+POLL_S = 0.25
+STOP_GRACE_S = 3.0           # a run told to stop has this long before it is killed
+# `sh -c WRAPPER <run folder> <command...>`: the command writes its stdout and stderr to files in the run folder, and its
+# exit code is written there when it ends, whoever is watching (the server that started it may be gone by then).
+WRAPPER = ('"$@" >"$0/out.jsonl" 2>"$0/err.txt" </dev/null; code=$?; echo $code >"$0/exit.tmp" && mv "$0/exit.tmp" "$0/exit"')
+RESTARTED_NOTE = "Talk restarted while this was being worked on and Claude's run was cut off, so Claude picked it up again from where it stopped."
+CONTINUE_MESSAGE = (
+    "Talk restarted while you were answering the message below, and your run was cut off. Look at what you already did "
+    "in this session and in the working folder first, and do only what is still left: never repeat a step that already "
+    "took effect (a file written, a command run, a message sent). Then answer the person as usual.\n\n"
+    "The person's message was:\n\n")
+
+
+@dataclass
+class Held:
+    """A run that was started for a turn and whose result has not been taken: its folder, its record, and the process when this
+    server started it (a server that found it after a restart has only the record)."""
+    dir: Path
+    record: dict
+    proc: "subprocess.Popen | None" = None
+
+
+def read_record(folder: Path) -> dict | None:
     try:
-        proc = await asyncio.create_subprocess_exec(
-            *p.argv, cwd=str(p.cwd), env=p.env, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE, limit=1 << 24)
-    except OSError as err:
-        return Result(error=f"{p.argv[0]} did not start: {err.strerror or err}")
-    final: Result | None = None
-    last_status, last_alive = None, 0.0
-    stderr_task = asyncio.ensure_future(proc.stderr.read())
+        data = json.loads((folder / RECORD).read_text())
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def write_record(folder: Path, record: dict) -> None:
+    tmp = folder / (RECORD + ".tmp")
+    tmp.write_text(json.dumps(record))
+    os.replace(tmp, folder / RECORD)
+
+
+def clear(folder: Path) -> None:
+    """The result of the run was taken: its files are of no use."""
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def held_run(folder: Path | None) -> Held | None:
+    record = read_record(folder) if folder else None
+    return Held(folder, record) if record and folder else None
+
+
+def process_alive(record: dict, folder: Path) -> bool:
+    """The run's process is still going: its pid answers and its command line names the run's folder, so a pid that was given to
+    another program since is not taken for it."""
     try:
-        while True:
-            try:
-                raw = await asyncio.wait_for(proc.stdout.readline(), 1.0)
-            except asyncio.TimeoutError:
-                raw = None
-            now = asyncio.get_running_loop().time()
-            if on_alive and now - last_alive >= STATUS_EVERY_S:
-                last_alive = now
-                on_alive()
-            if cancelled and cancelled():
-                proc.terminate()
-                break
-            if raw is None:
-                continue
-            if not raw:
-                break
+        pid = int(record.get("pid"))
+        os.kill(pid, 0)
+    except PermissionError:
+        pass
+    except (OSError, ValueError, TypeError):
+        return False
+    try:
+        line = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return str(folder) in line
+
+
+def begin(p: Plan, folder: Path) -> Held:
+    """Start the run in a session of its own, writing to files in `folder`, and record it. Raises OSError when it cannot start."""
+    clear(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.Popen(["sh", "-c", WRAPPER, str(folder), *p.argv], cwd=str(p.cwd), env=p.env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    record = {"turn": p.turn, "said": p.said, "session": p.session, "first": p.first, "pid": proc.pid, "argv0": p.argv[0],
+              "cwd": str(p.cwd), "started": time.time(), "retried": p.retried}
+    write_record(folder, record)
+    return Held(folder, record, proc)
+
+
+def ended(h: Held) -> bool:
+    if (h.dir / EXIT).exists():
+        return True
+    if h.proc is not None:
+        return h.proc.poll() is not None
+    return not process_alive(h.record, h.dir)
+
+
+def stop(h: Held) -> None:
+    """End the run and everything it started (it has a process group of its own)."""
+    pid = h.record.get("pid")
+    if not pid or ended(h):
+        return
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(int(pid), sig)
+        except OSError:
+            return
+        deadline = time.time() + (STOP_GRACE_S if sig == signal.SIGTERM else 1.0)
+        while time.time() < deadline:
+            if h.proc is not None:
+                h.proc.poll()
+            if ended(h):
+                return
+            time.sleep(0.05)
+
+
+def _last_line(path: Path) -> str:
+    try:
+        lines = path.read_text(errors="replace").strip().splitlines()
+    except OSError:
+        return ""
+    return lines[-1] if lines else ""
+
+
+async def follow(h: Held, on_status=None, on_alive=None, cancelled=None) -> Result:
+    """Read the run until it ends. `on_status(words)` hears each new tool status, `on_alive()` is called every STATUS_EVERY_S while
+    Claude works, and `cancelled()` returning true stops the run. Never raises for a run that failed: the failure is the result's
+    `error`. A server that is stopped while it follows (the task is cancelled) leaves the run going."""
+    offset, pending, final, last_status, last_alive = 0, b"", None, None, 0.0
+    replay = True   # the first read may hold a whole run's lines: only the last status is told
+
+    def read() -> None:
+        nonlocal offset, pending, final, last_status
+        try:
+            with open(h.dir / OUT, "rb") as f:
+                f.seek(offset)
+                chunk = f.read()
+        except OSError:
+            return
+        offset += len(chunk)
+        *lines, pending = (pending + chunk).split(b"\n")
+        for raw in lines:
             event = read_event(raw.decode(errors="replace"))
             if not event:
                 continue
@@ -295,19 +430,93 @@ async def run(p: Plan, on_status=None, on_alive=None, cancelled=None) -> Result:
                 words = status_of(event)
                 if words and words != last_status:
                     last_status = words
-                    on_status(words)
-        await proc.wait()
-    except asyncio.CancelledError:
-        if proc.returncode is None:
-            proc.terminate()
-        raise
+                    if not replay:
+                        on_status(words)
+
+    while True:
+        read()
+        if replay:
+            replay = False
+            if last_status and on_status:
+                on_status(last_status)
+        done = ended(h)
+        if done:
+            read()
+            if pending.strip():
+                pending += b"\n"
+                read()
+            break
+        now = asyncio.get_running_loop().time()
+        if on_alive and now - last_alive >= STATUS_EVERY_S:
+            last_alive = now
+            on_alive()
+        if cancelled and cancelled():
+            await asyncio.get_running_loop().run_in_executor(None, stop, h)
+            return Result()
+        await asyncio.sleep(POLL_S)
+    if final is not None:
+        if final.session is None:
+            final.session = h.record.get("session") or None
+        return final
+    argv0 = h.record.get("argv0") or "claude"
+    err = _last_line(h.dir / ERR)
+    try:
+        code = int((h.dir / EXIT).read_text().strip())
+    except (OSError, ValueError):
+        # No exit code was written: the run did not end by itself, it was cut off (it went with the server, or with the machine)
+        return Result(error=err or f"{argv0} was cut off before it finished", died=True)
+    if code in (126, 127):
+        return Result(error=f"{argv0} did not start: {err or 'not found'}")
+    return Result(error=err or f"{argv0} ended with code {code} and no result")
+
+
+async def run(p: Plan, on_status=None, on_alive=None, cancelled=None) -> Result:
+    """Run the plan to its end (`begin`, then `follow`). With no `p.run_dir` the run's files are kept in a folder made for it and
+    removed after; with one, the caller takes the result and then `clear`s the folder."""
+    folder = p.run_dir or Path(tempfile.mkdtemp(prefix="talk-run-"))
+    try:
+        try:
+            held = begin(p, folder)
+        except OSError as err:
+            return Result(error=f"{p.argv[0]} did not start: {err.strerror or err}")
+        return await follow(held, on_status, on_alive, cancelled)
     finally:
-        if proc.returncode is None:
-            proc.kill()
-    err = (await stderr_task).decode(errors="replace").strip()
-    if final is None:
-        why = err.splitlines()[-1] if err else f"{p.argv[0]} ended with code {proc.returncode} and no result"
-        return Result(error=why)
-    if final.session is None:
-        final.session = p.session
-    return final
+        if p.run_dir is None:
+            clear(folder)
+
+
+# ---- what Talk asks of a folder before Claude first runs in it ------------------------------------------------------------
+
+FOLDER_COMMAND_S = 20.0
+
+
+def folder_command(environ=None) -> list[str]:
+    """`$TALK_FOLDER_COMMAND` split like a shell line: a command a machine's setup names, run with a note's folder as its last
+    argument before Claude first runs there (the owner's setup marks the folder trusted, so a terminal that continues the note
+    does not ask). Empty when none is set."""
+    environ = os.environ if environ is None else environ
+    raw = (environ.get("TALK_FOLDER_COMMAND") or "").strip()
+    return shlex.split(raw) if raw else []
+
+
+def folder_offered(folder: Path, home: Path, environ=None) -> bool:
+    """A folder Talk itself chose for a note: its own home folder, or a project folder it offers (a child of a project root).
+    Never a folder a request named."""
+    here = folder.resolve()
+    return here == home.resolve() or any(here.parent == root.resolve() for root in project_roots(environ))
+
+
+def prepare_folder(folder: Path, env: dict, environ=None) -> str | None:
+    """Run the machine's folder command for `folder`; None when it ran (or none is set), else why it did not. Blocking: call it off
+    the event loop. The note is never held up by it: a failure is only reported."""
+    argv = folder_command(environ)
+    if not argv:
+        return None
+    try:
+        done = subprocess.run([*argv, str(folder)], cwd=str(folder), env=env, capture_output=True, text=True, timeout=FOLDER_COMMAND_S,
+                              stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as err:
+        return f"{argv[0]} did not run: {err}"
+    if done.returncode:
+        return f"{argv[0]} ended with code {done.returncode}: {(done.stderr or done.stdout).strip()[-200:]}"
+    return None

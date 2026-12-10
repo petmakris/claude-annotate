@@ -3775,31 +3775,74 @@ class Server:
         call.work_dir = cwd
         account = call.account or os.environ.get("CLAUDE_CONFIG_DIR") or None
         argv = talk_answerer.claude_command()
-        if not talk_answerer.command_found(argv):
-            return self.not_picked(call, event, f"{argv[0]} was not found: set TALK_CLAUDE_COMMAND to the command that starts Claude")
         stage, stage_changed = call.tell_stage("answerer_told")
-        plan = talk_answerer.plan(call.id, call.session_id, words, cwd, refine=refine, message=message, account=account,
-                                  voice_only=stage == STAGE_NONE, stage_back=stage_changed and stage == STAGE_AVAILABLE)
+
+        def plan_for(session, text):
+            return talk_answerer.plan(call.id, session, words, cwd, refine=refine, message=text, account=account,
+                                      voice_only=stage == STAGE_NONE, stage_back=stage_changed and stage == STAGE_AVAILABLE)
+
+        # A run an earlier server started for this very turn and did not finish is followed, never started again (talk_answerer.py).
+        run_dir = (call.note_dir or call.out_dir) / "run"
+        held = talk_answerer.held_run(run_dir)
+        if held is not None and held.record.get("turn") != turn_id:
+            talk_answerer.clear(run_dir)  # a record the turn it belongs to has outlived
+            held = None
+        said_texts = [str(line.get("text") or "").strip() for line in said if line.get("who") in (None, "you")]
+        extra, restarted = [], False
         call.not_picked = None
         call.changed()
-        result = await talk_answerer.run(
-            plan, on_status=lambda w: call.add_status(w), on_alive=call.turns.note_activity,
+        if held is None:
+            if not talk_answerer.command_found(argv):
+                return self.not_picked(call, event, f"{argv[0]} was not found: set TALK_CLAUDE_COMMAND to the command that starts Claude")
+            plan = plan_for(call.session_id, message)
+            plan.run_dir, plan.turn, plan.said = run_dir, turn_id, said_texts
+            if plan.first:
+                await self.prepare_folder(call, cwd, plan.env)
+            try:
+                held = talk_answerer.begin(plan, run_dir)
+            except OSError as err:
+                return self.not_picked(call, event, f"{argv[0]} did not start: {err.strerror or err}")
+        else:  # words added after the run began: the run answers its own, the rest is the next turn
+            known = [t.strip() for t in held.record.get("said") or []]
+            extra = [line for line in said if line.get("who") in (None, "you") and str(line.get("text") or "").strip() not in known]
+        follow = lambda: talk_answerer.follow(  # noqa: E731
+            held, on_status=lambda w: call.add_status(w), on_alive=call.turns.note_activity,
             cancelled=lambda: turn_id in call.turns.cancelled_ids)
+        result = await follow()
+        if result.died and turn_id not in call.turns.cancelled_ids:  # cut off: one more run of the same session, never from scratch
+            if held.record.get("retried"):
+                talk_answerer.clear(run_dir)
+                return self.not_picked(call, event, "Claude's run was cut off twice by a restart and is not run again by itself: "
+                                                    "open the note's session to see what it did, then send again")
+            if not held.record.get("session"):
+                talk_answerer.clear(run_dir)
+                return self.not_picked(call, event, "Claude's run was cut off before it had a session to continue")
+            again = plan_for(held.record["session"], talk_answerer.CONTINUE_MESSAGE + message)
+            again.run_dir, again.turn, again.said, again.retried = run_dir, turn_id, said_texts, True
+            say(f"talk: call {call.id}: Claude's run was cut off; running it once more with --resume {again.session}")
+            try:
+                held = talk_answerer.begin(again, run_dir)
+            except OSError as err:
+                return self.not_picked(call, event, f"{argv[0]} did not start: {err.strerror or err}")
+            restarted = True
+            result = await follow()
         if result.session and not result.error:  # a run that failed leaves no session worth resuming
             call.session_id, call.account = result.session, account
         if turn_id in call.turns.cancelled_ids:  # the user took the turn back while Claude worked: the answer is dropped
+            talk_answerer.clear(run_dir)
             call.turns.accept_reply(turn_id, final=True)
             self.save_state(call)
             return True
         if result.error:
+            talk_answerer.clear(run_dir)
             return self.not_picked(call, event, result.error)
         state = call.turns.reply_state(turn_id)
-        text = result.text
+        text = (talk_answerer.RESTARTED_NOTE + " " if restarted else "") + result.text
         prompt, around = talk_answerer.split_prompt(text)
         superseded = None
         if state == "superseded":
             superseded = "correction"
-        elif (call.turns.pending_id and call.turns.pending_id != turn_id) or call.added_to_since(turn_id):
+        elif (call.turns.pending_id and call.turns.pending_id != turn_id) or call.added_to_since(turn_id) or extra:
             superseded = "addition"  # the person said more meanwhile: this answer is kept, the next covers the addition
         if superseded:
             entry = await call.answer(prompt or text, superseded=superseded)
@@ -3809,12 +3852,28 @@ class Server:
             entry = await call.answer(text)
             if entry and call.kind == "dictated" and not call.refining:  # a question card of a refine is no conversation
                 call.kind = "talked"
+        talk_answerer.clear(run_dir)  # the answer is in the call: the run's files are of no use
         if not entry:
             return self.not_picked(call, event, "Claude's answer had no words to show")
         call.turns.accept_reply(turn_id, final=True)
+        if extra:  # said while the run was cut over by a restart: a turn of its own, answered next
+            rest_id = f"{turn_id}r"
+            for e, line in call.said_lines.items():
+                if line in extra:
+                    call.turn_of[e] = rest_id
+            call.turns.offer(rest_id, extra)
         self.save_state(call)
         await call.stage_settled()
         return True
+
+    async def prepare_folder(self, call: Call, cwd: Path, env: dict) -> None:
+        """Before Claude first runs in a note's folder: the machine's folder command (TALK_FOLDER_COMMAND) is run for it, when
+        the folder is Talk's own home or a project folder Talk offers. It never holds a note up: a failure is only said."""
+        if not talk_answerer.folder_command() or not talk_answerer.folder_offered(cwd, talk_answerer.home_dir(DATA_DIR)):
+            return
+        why = await asyncio.get_running_loop().run_in_executor(None, talk_answerer.prepare_folder, cwd, env)
+        if why:
+            say(f"talk: call {call.id}: the folder command did not finish for {cwd}: {why}")
 
     async def run_persona_turn(self, call: Call, event: dict, words: str) -> bool:
         """One turn of a note a persona answers: its words are posted to the persona's service (talk_personas.py) and the

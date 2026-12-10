@@ -11,7 +11,9 @@ install time, and a launch never starts a server itself: it asks launchd to.
 
 On Linux the unit is made by the machine's own installer, which writes every setting into the unit (a unit gets
 nothing from the login shell). This module only finds it and asks systemd for the server: `installed()` is true while
-`~/.config/systemd/user/talk.service` is there, and `kickstart` is `systemctl --user start|restart talk`.
+`~/.config/systemd/user/talk.service` is there, and `kickstart` is `systemctl --user start|restart talk`. The unit says
+`KillMode=process`: a run of Claude for a note outlives the server that started it, so stopping the unit stops the server
+only (a unit that kills its whole group ends a run in the middle, and the next server runs it once more with `--resume`).
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ LABEL = "dev.talk"
 PASSED = ("HOME", "PATH", "XDG_DATA_HOME", "TALK_AZURE_KEY_COMMAND", "TALK_AZURE_REGION", "AZURE_SPEECH_REGION",
           "TALK_SPEECH", "TALK_VOICE", "TALK_LANGUAGE", "TALK_URL_BASE", "TALK_STAGE_BASE",
           "TALK_TALKER", "TALK_OWNER_LOGINS", "TALK_IDENTITY_KEY_FILE", "TALK_CLAUDE_COMMAND",
-          "TALK_ATTACH_COMMAND", "TALK_PERSONAS", "CLAUDE_CONFIG_DIR")
+          "TALK_ATTACH_COMMAND", "TALK_FOLDER_COMMAND", "TALK_PERSONAS", "CLAUDE_CONFIG_DIR")
 # A persona's token command (talk_personas.py): one variable for each persona, so they are kept by their shape.
 PASSED_SHAPE = re.compile(r"^TALK_PERSONA_[A-Z0-9_]+_TOKEN_COMMAND$")
 
@@ -100,6 +102,8 @@ def build(script: Path, port: int, uv: str, env: dict, log: Path) -> dict:
         "RunAtLoad": True,
         "KeepAlive": True,
         "ThrottleInterval": 10,
+        # A run of Claude for a note outlives the server that started it (talk_answerer.py): a restart stops the server only
+        "AbandonProcessGroup": True,
         "StandardOutPath": str(log),
         "StandardErrorPath": str(log),
     }

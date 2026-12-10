@@ -3,6 +3,8 @@ what it reads back, the attach line, a question card whose press is a turn, a re
 work. The real Claude is never run: a small program written by the test stands in for it and logs how it was started."""
 import asyncio
 import json
+import os
+import signal
 import stat
 import sys
 import time
@@ -19,7 +21,8 @@ PAGE = {"X-Talk-Page": "1"}
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys, time
 args = sys.argv[1:]
-open(os.environ["FAKE_CLAUDE_LOG"], "a").write(json.dumps({"argv": args, "cwd": os.getcwd()}) + "\n")
+open(os.environ["FAKE_CLAUDE_LOG"], "a").write(json.dumps({"argv": args, "cwd": os.getcwd(), "memory": os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY"),
+                                                          "account": os.environ.get("CLAUDE_CONFIG_DIR")}) + "\n")
 if os.environ.get("FAKE_CLAUDE_MODE") == "fail":
     sys.stderr.write("boom: not logged in\n"); sys.exit(1)
 sid = args[args.index("--session-id") + 1] if "--session-id" in args else args[args.index("--resume") + 1]
@@ -31,6 +34,8 @@ def out(o): print(json.dumps(o), flush=True)
 out({"type": "system", "subtype": "init", "session_id": sid})
 out({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {}}]}})
 time.sleep(float(os.environ.get("FAKE_CLAUDE_SLEEP", "0")))
+if os.environ.get("FAKE_CLAUDE_APPEND"):  # the work a turn does that must not happen twice
+    open(os.environ["FAKE_CLAUDE_APPEND"], "a").write("one line of work\n")
 reply = os.environ.get("FAKE_CLAUDE_REPLY") or "echo: " + prompt[-50:]
 out({"type": "result", "subtype": "success", "is_error": False, "num_turns": int(os.environ.get("FAKE_CLAUDE_TURNS", "1")),
      "result": reply, "session_id": sid})

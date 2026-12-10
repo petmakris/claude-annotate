@@ -32,6 +32,13 @@ def test_the_plist_carries_the_claude_config_dir_so_the_talker_is_signed_in():
     assert spec["EnvironmentVariables"]["TALK_TALKER"] == "0"
 
 
+def test_the_plist_carries_the_folder_command_and_leaves_a_run_of_claude_going_when_the_server_stops():
+    env = dict(KEYED, TALK_FOLDER_COMMAND="/h/env/trust")
+    spec = talk_service.build(Path("/p/skills/talk/talk.py"), 8766, "/bin/uv", env, Path("/l/server.log"))
+    assert spec["EnvironmentVariables"]["TALK_FOLDER_COMMAND"] == "/h/env/trust"
+    assert spec["AbandonProcessGroup"] is True   # a restart stops the server only; a run of Claude for a note finishes (talk_answerer.py)
+
+
 def test_a_shell_without_the_key_command_cannot_install_a_server_that_would_have_no_key():
     with pytest.raises(talk_service.ServiceError, match="TALK_AZURE_KEY_COMMAND is not set"):
         talk_service.service_env({"PATH": "/usr/bin"})
