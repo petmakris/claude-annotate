@@ -90,6 +90,12 @@ def _voice_files(voice: str) -> Path:
     return model
 
 
+def _short(err: Exception, limit: int = 110) -> str:
+    """A library's own words for what went wrong, on one line and short enough for a line above a field."""
+    words = " ".join(str(err).split())
+    return words if len(words) <= limit else words[:limit].rstrip() + "…"
+
+
 def _piper(voice: str):
     with _lock:
         if voice not in _voices:
@@ -102,7 +108,7 @@ def _piper(voice: str):
             except SpeechError:
                 raise
             except Exception as err:  # noqa: BLE001 - a voice file that will not load must reach the page as a speech error
-                raise SpeechError(f"the Piper voice {voice} could not be loaded ({err})") from None
+                raise SpeechError(f"the Piper voice {voice} could not be loaded ({_short(err)})") from None
         return _voices[voice]
 
 
@@ -117,7 +123,7 @@ def _model():
             try:
                 _whisper = WhisperModel(stt_model(), device="cpu", compute_type="int8", cpu_threads=_threads())
             except Exception as err:  # noqa: BLE001 - the model download or load raises whatever its library raises (offline, no disk)
-                raise SpeechError(f"the Whisper model {stt_model()} could not be loaded ({err})") from None
+                raise SpeechError(f"the Whisper model {stt_model()} could not be loaded ({_short(err)})") from None
         return _whisper
 
 
