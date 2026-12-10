@@ -9,6 +9,7 @@ Named azure_speech, not azure, so it never shadows the SDK's own `azure` package
 from __future__ import annotations
 
 import io
+import re
 import threading
 import time
 import wave
@@ -83,7 +84,12 @@ def resolve_voice(voice: str | None) -> tuple[str, str | None]:
     return DEFAULT_VOICE, None
 
 
+# What XML 1.0 cannot hold: one escape character pasted from a terminal makes Azure refuse the whole answer.
+NOT_XML = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
 def ssml(text: str, voice: str) -> str:
+    text = NOT_XML.sub(" ", text)
     return f"<speak version='1.0' xml:lang='en-US'><voice name='{escape(voice)}'>{escape(text)}</voice></speak>"
 
 
