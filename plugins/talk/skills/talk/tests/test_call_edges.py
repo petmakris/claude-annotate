@@ -348,7 +348,7 @@ await advance(100); const out = [];
 const rows = () => document.querySelectorAll("#list li"), where = () => { const e = document.activeElement, li = e && e.closest && e.closest("li"); return [li ? li.dataset.id : null, e ? e.className : ""]; };
 rows()[1].querySelector(".open").focus(); up++; await page.refresh(); out.push(where());
 rows()[1].querySelector(".more").focus(); up++; await page.refresh(); out.push(where());
-let go; late = new Promise(r => { go = r; }); up++; const running = page.refresh(); rows()[0].querySelector(".more").click(); go(); await running; out.push(!!page.menu());
+let go; late = new Promise(r => { go = r; }); up++; const running = page.refresh(); rows()[0].querySelector(".more").click(); go(); await running; out.push(document.querySelectorAll("#list .menu").length === 1);
 late = null; asked = 0; document.dispatchEvent(new ShimEvent("visibilitychange")); out.push(asked);
 document.dispatchEvent(new ShimEvent("keydown", {key: "Escape"})); document.dispatchEvent(new ShimEvent("visibilitychange")); out.push(asked);
 await settle(); const clock0 = rows()[0].querySelector(".when").textContent; const D = Date, shift = 86400000 * 3;
@@ -369,3 +369,11 @@ def test_a_narrow_panel_gives_the_player_its_own_row_and_a_long_card_scrolls():
     assert "flex-wrap:wrap" in rule(".strip")
     assert re.search(r"min-width:calc\(\d{3}px", rule(".strip .player"))
     assert "max-height" in rule(".stopcard") and "overflow:auto" in rule(".stopcard")
+
+
+def test_a_play_asked_for_in_words_takes_the_voice(tmp_path):
+    html, states = served(tmp_path, ["One answer."])
+    for words in ("repeat", "say that again slower"):
+        page = CallPage(html, states, autoplay=False).js(f"await serve(1); load(view.entries[0], false); claims.length = 0; typedCommand('{words}'); await advance(300);")
+        page.check("[audio.paused, claims.filter(c => c.take).length]")
+        assert page.run() == [[False, 1]], words
