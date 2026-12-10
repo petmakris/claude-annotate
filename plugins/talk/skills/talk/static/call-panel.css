@@ -108,7 +108,9 @@
 .rectime{font-size:.85em;color:var(--rec);font-variant-numeric:tabular-nums}
 
 /* a stop of an answer with no board: its question and its answers, above the player */
-.stopcard{display:grid;gap:10px;padding:12px 14px;border-radius:14px;background:var(--bubble)}
+/* a long question scrolls in its card: the field under it never leaves the screen */
+.stopcard{max-height:34dvh;overflow:auto;display:grid;gap:10px;padding:12px 14px;border-radius:14px;background:var(--bubble)}
+@media (max-height:430px){.stopcard{max-height:25dvh}}
 .stopcard .sq{margin:0;font-weight:600;line-height:1.4}
 .stopcard .sbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .stopcard .btn{font:500 .87em var(--sans);padding:7px 12px;border-radius:999px;border:0;background:var(--panel);color:var(--ink)}
@@ -133,6 +135,7 @@
 .group>*+*{box-shadow:inset 0 1px 0 var(--sep)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:calc(46px * var(--tv));padding:6px 16px;text-align:left}
 .row>span:first-child{min-width:0}
+.row:has(>.segc){flex-wrap:wrap}
 .row.sub>span:first-child{color:var(--muted);font-size:.93em}
 button.row:hover:not(:disabled){background:var(--shade)}
 .row .chev{color:var(--faint)}
@@ -212,8 +215,9 @@ a.callrow:hover{background:var(--shade)}
 /* With the talker on: one large button starts the conversation, shows that it listens, and mutes it. */
 /* The strip: the player on the left, the microphone and the camera as one two-part switch on the right. Each control is
    32 px: they switch a mode, so they need no more room than that. */
-.strip{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 2px}
-.strip .player{flex:1;min-width:0;padding:0}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:34px;padding:0 2px}
+/* A panel too narrow for all of it (a 320 px phone, a panel dragged thin) gives the player a row of its own, never under the switch. */
+.strip .player{flex:1 1 calc(132px * var(--tv));min-width:calc(132px * var(--tv));padding:0}
 .seg{display:flex;gap:2px;padding:2px;margin-left:auto;border-radius:17px;background:var(--bubble);flex:none}
 .seg button{position:relative;width:34px;height:30px;padding:0;margin:0;border:0;border-radius:15px;display:grid;place-items:center;
   background:transparent;color:var(--muted);cursor:pointer;transition:background .15s,color .15s,box-shadow .08s}
