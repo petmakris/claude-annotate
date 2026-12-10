@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk</title>
+<script>/* the theme before the first paint: talk.theme is "light" (the default), "dark" or "system" (Auto: the page follows the system) */
+try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
+  document.documentElement.dataset.theme = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light"; } catch {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">__PRECONNECT__
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/backdrop.min.css">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="icon" id="favicon" href="data:,"><!-- R: call-return.js draws the call's state on it -->
+<link rel="stylesheet" href="/static/call.css">
+<link rel="stylesheet" href="/static/call-panel.css">
+</head>
+<body class="bd bd-themed">
+<div class="app" id="app" data-state="idle">
+  <nav class="skip" id="skip" aria-label="Skip links" data-t-aria="skip.links"><a href="#text" id="skipmsg" data-t="skip.message">Skip to the message</a><a href="#playpause" id="skipplay" data-t="skip.player">Skip to the player</a><a href="#boardtext" id="skipboardtext" data-t="skip.boardtext">Read the board as text</a></nav>
+  <div class="frame"><div class="stage">
+    <div class="stagewrap" id="stagewrap" role="region" aria-label="Stage" data-t-aria="stage.title"><iframe id="stage" title="Stage" data-t-title="stage.title" allow="clipboard-read; clipboard-write"></iframe>
+      <div class="veil" id="veil"><div class="loading" id="veilwait"><span class="spin"></span><span data-t="stage.loading">Loading the stage…</span></div>
+        <div class="failed" id="veilfail" hidden><p data-t="stage.failed">The stage did not load.</p><div><button class="btn" id="reloadstage" type="button" data-t="stage.reload">Reload stage</button><a class="btn" id="openstage" target="_blank" rel="noopener" data-t="stage.open">Open in a new tab</a></div></div></div></div>
+    <section class="sr-only" id="boardtext" tabindex="-1" aria-label="The board as text" data-t-aria="boardtext.name"><h2 id="boardtexttitle"></h2><ul id="boardtextlist"></ul></section><!-- the front board's text outline, asked of the stage by the skip link above -->
+    <p class="nostage" id="nostage" hidden data-t="stage.none">The stage is not available for this call.</p>
+    <div class="reader" id="reader" aria-hidden="true"><div class="rtext" id="rtext"></div></div>
+  </div></div>
+
+
+  <aside class="panel" id="panel" aria-label="The call" data-t-aria="panel.name">
+    <div class="grip" id="grip" role="separator" aria-orientation="vertical" aria-label="Resize the panel" data-t-aria="panel.resize" title="Drag to resize" data-t-title="panel.drag"></div>
+    <header class="phead">
+      <h1 class="topic" id="topic"></h1>
+      <button class="ib callsbtn" id="callsbtn" type="button" aria-label="Calls" data-t-aria="head.calls" data-tip="Calls" data-t-tip="head.calls" aria-expanded="false" aria-controls="pCalls" hidden><span class="cglyph" id="callsglyph"></span><span class="dot" id="callsdot" hidden aria-hidden="true"></span></button>
+      <button class="ib" id="gear" type="button" aria-label="Settings" data-t-aria="head.settings" data-tip="Settings" data-t-tip="head.settings" aria-expanded="false" aria-controls="pGear"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </header>
+    <section class="convo" id="convo" aria-label="Conversation" data-t-aria="list.conversation">
+      <div class="turns" id="turns" role="list"></div><!-- the conversation: each question, each answer -->
+      <div class="q heardnow" id="heardnow" aria-live="polite" hidden><div class="qt"></div></div><!-- the words heard while the user speaks -->
+      <div class="thinking" id="thinking" role="group" aria-label="Your question is being answered" data-t-aria="wait.name" hidden></div><!-- from Send until the answer lands -->
+      <p class="empty" id="empty">Nothing has been said yet.</p>
+    </section>
+    <div class="foot" id="foot">
+      <button class="jump" id="jump" type="button" aria-label="Back to the voice" data-t-aria="foot.jump" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
+      <div class="stopcard" id="stopcard" role="group" aria-label="The answer asks" data-t-aria="foot.stop" hidden></div>
+      <p class="note" id="note" hidden></p><!-- one quiet line: what just happened, or why the voice or the mic is not on -->
+      <div class="lockchip" id="lockchip" aria-hidden="true" hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="lock.hint">Slide up to lock</span></div>
+      <div class="strip" id="strip"><!-- one slim row: the player on the left, the microphone and the camera on the right -->
+        <div class="player" id="player" hidden>
+          <button class="pp" id="playpause" type="button" aria-label="Play" data-t-aria="player.play"><svg class="i-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg><svg class="i-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span class="spin" aria-hidden="true"></span></button>
+          <input type="range" id="seek" min="0" max="0" step="0.1" value="0" aria-label="Position in the answer" data-t-aria="player.seek">
+          <span class="time" id="time"></span>
+        </div>
+        <div class="seg" role="group" aria-label="Microphone and camera" data-t-aria="foot.seg">
+          <button class="converse" id="converse" type="button" hidden><svg class="i-mic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg><svg class="i-stop" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.5"/></svg><svg class="i-micoff" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7M5 10a7 7 0 0 0 11.9 5M19 10a7 7 0 0 1-.4 2.3M12 17v5M2 2l20 20"/></svg><span class="vh"><span class="cv-label" id="cvlabel"></span> <span class="cv-sub" id="cvsub"></span></span></button>
+          <button class="camopen" id="camopen" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="camdlg" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span class="cbadge" id="cbadge" hidden></span></button>
+        </div>
+      </div>
+      <div class="compose" id="pill" role="toolbar" aria-label="Talk or type" data-t-aria="foot.compose">
+        <button class="ib" id="cancel" type="button" aria-label="Cancel" data-t-aria="foot.cancel" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <textarea id="text" rows="1" placeholder="Message" data-t-ph="ph.talk" aria-label="Type a message" data-t-aria="foot.type"></textarea>
+        <div class="wave" id="wave" hidden><span class="bars" id="bars"></span><span class="rectime" id="rectime">0:00</span></div>
+        <button class="ib ringbtn" id="ring" type="button" aria-label="Keep going" data-t-aria="ring.aria" hidden><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle class="rt" cx="18" cy="18" r="15"/><circle class="rp" id="ringp" cx="18" cy="18" r="15" pathLength="100"/></svg><span class="rn" id="ringn"></span></button>
+        <button class="ib go" id="sendtext" type="button" aria-label="Send" data-t-aria="foot.send" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        <button class="ib go" id="send" type="button" aria-label="Done" data-t-aria="foot.done" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></button>
+        <button class="ib mic" id="talk" type="button" aria-label="Talk" data-t-aria="foot.talk"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg><span class="spin" aria-hidden="true"></span></button>
+      </div>
+    </div>
+
+    <div class="pop sheet" id="pGear" role="dialog" aria-label="Settings" data-t-aria="head.settings" hidden><!-- every setting, and nothing else -->
+      <div class="sheethead"><h2 data-t="head.settings">Settings</h2><button class="done" id="geardone" type="button" data-t="set.done">Done</button></div>
+      <div class="sheetbody" id="gearbody">
+        <h3 data-t="set.voice">Voice</h3>
+        <div class="group">
+          <div class="voices" id="voices" role="radiogroup" aria-label="Voice" data-t-aria="set.voice" hidden></div>
+          <p class="engine" id="engine" hidden></p>
+          <div class="row"><span data-t="set.speed">Speed</span><div class="segc" id="speeds" role="group" aria-label="Voice speed" data-t-aria="set.speed"></div></div>
+          <div class="row"><span data-t="set.lang">Language</span><div class="segc" id="lang" role="group" aria-label="Language I speak" data-t-aria="set.lang.aria"></div></div>
+        </div>
+        <h3 data-t="set.listen">Listening</h3>
+        <div class="group">
+          <button class="row" id="autoplay" type="button" aria-pressed="true"><span data-t="set.autoplay">Play new answers by themselves</span><span class="sw" aria-hidden="true"></span></button>
+          <button class="row" id="follow" type="button" aria-pressed="true"><span data-t="set.follow">Stage follows the voice</span><span class="sw" aria-hidden="true"></span></button>
+          <div class="row stack" id="endrow"><span data-t="set.end.title">When I stop talking</span><div class="segc wide" id="endmode" role="group" aria-label="When I stop talking" data-t-aria="set.end.title"><button type="button" data-choice="send" data-t="set.end.send">Send on pause</button><button type="button" data-choice="stop" data-t="set.end.stop">Stop on pause</button><button type="button" data-choice="manual" data-t="set.end.manual">Manual</button></div></div>
+          <div class="row stack sub" id="delayrow"><div class="rl"><span id="delaylabel" data-t="set.delay.send">Pause before sending</span><b class="val"><span id="delayval">5</span> s</b></div><input class="rng" id="delay" type="range" min="1" max="10" step="1" value="5" aria-label="Pause" data-t-aria="set.delay"><div class="tks"><span>1 s</span><span data-t="set.delay.def">5 s · default</span><span>10 s</span></div></div>
+          <div class="row stack sub" id="howrow" hidden><span data-t="set.how">To talk</span><div class="segc wide" id="talkhow" role="group" aria-label="To talk" data-t-aria="set.how"><button type="button" data-choice="tap" data-t="set.how.tap">Tap to start and stop</button><button type="button" data-choice="space" data-t="set.how.space">Hold Space</button><button type="button" data-choice="mic" data-t="set.how.mic">Hold the mic</button></div></div>
+          <p class="engine" id="endhelp"></p>
+          <button class="row" id="focusonly" type="button" aria-pressed="true"><span data-t="set.focusonly">Listen only while this tab is in front</span><span class="sw" aria-hidden="true"></span></button>
+          <div class="row sub" id="bargerow"><span data-t="set.barge">Interrupt the voice</span><div class="segc" id="barge" role="group" aria-label="Interrupt the voice" data-t-aria="set.barge"><button type="button" data-choice="talk" data-t="set.barge.talk">When I talk</button><button type="button" data-choice="keyword" data-t="set.barge.keyword">On a cue word</button></div></div>
+          <div class="microw" id="microw" hidden><span data-t="set.mic">Microphone</span><div class="mics" id="mics" role="group" aria-label="Microphone" data-t-aria="set.mic"></div></div>
+        </div>
+        <h3 data-t="set.display">Display</h3>
+        <div class="group">
+          <div class="row"><span data-t="set.theme">Appearance</span><div class="segc" id="theme" role="group" aria-label="Theme" data-t-aria="set.theme"><button type="button" data-choice="light" data-t="set.light">Light</button><button type="button" data-choice="dark" data-t="set.dark">Dark</button><button type="button" data-choice="system" data-t="set.system">Auto</button></div></div>
+          <button class="row" id="bdrow" type="button" aria-expanded="false" aria-controls="bdlist"><span data-t="set.bg">Background</span><span class="bdcur"><span class="pswatch" id="bdcursw" aria-hidden="true"></span><span id="bdcurname"></span></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          <div class="bdlist" id="bdlist" role="radiogroup" aria-label="Background" data-t-aria="set.bg" hidden></div><!-- the backdrop presets (call-input.js), each a light and a dark ground -->
+          <div class="row"><span data-t="set.panel">Panel</span><div class="segc" id="side" role="group" aria-label="Where the panel sits" data-t-aria="set.panel.where"><button type="button" data-choice="left" data-t="set.left">Left</button><button type="button" data-choice="right" data-t="set.right">Right</button></div></div>
+          <div class="row"><span data-t="set.screen">Text size</span><div class="segc" id="screen" role="group" aria-label="Text size" data-t-aria="set.screen"><button type="button" data-choice="desk" data-t="set.desk">Desk</button><button type="button" data-choice="tv" data-t="set.tv">TV</button></div></div>
+        </div>
+        <div class="group">
+          <button class="row" id="keysrow" type="button" aria-haspopup="dialog" aria-controls="pKeys"><span data-t="set.keys">Keyboard shortcuts</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button class="row" id="demo" type="button"><span data-t="set.demo">Stage demo</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="group"><button class="row endrow" id="end" type="button"><span id="endlbl" data-t="set.end">End call</span></button></div>
+      </div>
+    </div>
+    <div class="pop sheet" id="pKeys" role="dialog" aria-label="Keyboard shortcuts" data-t-aria="hint.keys.aria" hidden></div>
+    <div class="pop callspop" id="pCalls" role="dialog" aria-label="Calls" data-t-aria="head.calls" hidden>
+      <div class="pophead"><h4 data-t="head.calls">Calls</h4><button class="ib" id="callsclose" type="button" aria-label="Close" data-t-aria="close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <nav id="calls" aria-label="Calls" data-t-aria="head.calls"></nav><div class="callsfoot" id="nextwait"></div></div>
+  </aside>
+
+  <div class="rest" id="rest" hidden><p class="rest-t" data-t="rest.title">Resting</p><p class="rest-s" data-t="rest.say">Say “start listening”.</p></div>
+  <div class="toast" id="toast" role="status" hidden><span id="toasttext"></span><button class="tbtn" id="retry" type="button" hidden data-t="retry">Retry</button></div>
+  <div class="sr-only" id="announcer" role="status" aria-live="polite"></div>
+  <audio id="audio" preload="auto"></audio>
+</div>
+<div class="camdlg" id="camdlg" hidden><!-- the camera window: over the page, sized by its corner, closed by ×, Escape or a click outside (call-lip.js) -->
+  <div class="camwin" id="camwin" role="dialog" aria-modal="true" aria-labelledby="camtitle">
+    <div class="camtb" id="camtb"><h2 id="camtitle" data-t="cam.title">Camera</h2><button class="ib" id="camclose" type="button" aria-label="Close" data-t-aria="cam.close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="camvid"><video class="liptile" id="lipvideo" muted playsinline aria-hidden="true"></video><p class="camoff" id="camoff" data-t="cam.off">The camera is off. Press the switch below to turn it on.</p></div>
+    <div class="gaugecol" id="gaugecol" hidden><!-- the camera check: its switch and what it sees, as five bars -->
+      <button class="gauge" id="camera" type="button" aria-pressed="false" data-state="off"><svg viewBox="0 0 66 66" width="66" height="66" aria-hidden="true">
+            <circle class="gdisc" cx="33" cy="33" r="30"/><circle class="gring" cx="33" cy="33" r="31"/>
+            <g class="gcam" transform="translate(21 21)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></g>
+            <g class="gbars"><rect class="gbar" x="18" y="30.5" width="4" height="5" rx="2"/><rect class="gbar" x="24.6" y="30.5" width="4" height="5" rx="2"/><rect class="gbar" x="31.2" y="30.5" width="4" height="5" rx="2"/><rect class="gbar" x="37.8" y="30.5" width="4" height="5" rx="2"/><rect class="gbar" x="44.4" y="30.5" width="4" height="5" rx="2"/></g>
+            <g class="gbadge" id="gbadge" style="display:none"><circle cx="55" cy="11" r="9"/><text id="gbadget" x="55" y="14.5">1</text></g>
+          </svg><span class="gcap" id="gcap" aria-hidden="true"></span></button>
+      <span class="camhint" data-t="cam.hint">Only your moving mouth counts while the camera sees your face.</span>
+    </div>
+  </div>
+</div>
+<script>window.CFG = __CONFIG__;</script>
+<script src="/static/call.js"></script>
+<script src="/static/call-i18n.js"></script>
+<script src="/static/call-calls.js"></script>
+<script src="/static/call-wait.js"></script>
+<script src="/static/call-player.js"></script>
+<script src="/static/call-stage.js"></script>
+<script src="/static/call-shell.js"></script>
+<script src="/static/call-announce.js"></script>
+<script src="/static/call-input.js"></script>
+<script src="/static/call-live.js"></script>
+<script src="/static/call-lip.js"></script>
+<script src="/static/call-boot.js"></script>
+</body></html>

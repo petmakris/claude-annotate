@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Component gallery — the shared building blocks of the slides framework</title>
+<!-- Shared harness and theme. Empty in the skeleton on purpose: `python3 <slides skill>/framework/inline.py THIS_FILE`
+     fills the framework, theme and logo blocks, and the deck owns those copies from then on. -->
+<!-- framework:css -->
+<!-- /framework:css -->
+<!-- theme:css -->
+<!-- /theme:css -->
+
+<!-- Per-deck components go in their own <style> block here, never inside deck.css. -->
+
+<style>
+/* pdf-export print rules */
+@media print{
+  @page{size:1280px 720px;margin:0}
+  html,body{background:#fff!important;margin:0!important;padding:0!important;
+            -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  /* The body stack ends in system-ui, which on macOS resolves to San Francisco.
+     Chrome cannot embed SF as a real font — it writes each glyph as an unhinted
+     Type 3 procedure, which most PDF viewers render badly. Helvetica embeds
+     properly as TrueType. Georgia (--head) and Menlo (--mono) already do. */
+  :root{--body:Helvetica,Arial,sans-serif!important}
+  body,.deck,.slide{font-family:Helvetica,Arial,sans-serif}
+  /* every on-screen control is appended to <body>; only .deck is content */
+  body>*:not(.deck){display:none!important}
+  /* the deck JS sets an inline zoom to fit the browser window; undo it for print */
+  .deck{display:block!important;gap:0!important;zoom:1!important}
+  .slide{box-shadow:none!important;margin:0!important;border-radius:0!important;
+         break-inside:avoid;page-break-inside:avoid;
+         break-after:page;page-break-after:always}
+  .slide:last-child{break-after:auto;page-break-after:auto}
+}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<section class="slide tslide" id="top"><span class="num">1</span>
+  <div class="bar"></div>
+  <div class="wmk"><!-- theme:logo --><!-- /theme:logo --></div>
+  <div style="position:absolute;left:86px;top:150px;color:var(--accent);font-weight:bold;font-size:14px;letter-spacing:5px">SLIDES FRAMEWORK · COMPONENTS</div>
+  <div style="position:absolute;left:82px;top:200px;font-family:var(--head);font-weight:bold;font-size:54px;line-height:1.15;color:#fff;max-width:1080px">Component gallery —<br>the building blocks</div>
+  <div style="position:absolute;left:86px;top:330px;font-size:20px;color:var(--on-dark-mute);max-width:900px">Terminal windows, tab bar, copyable commands, a skill board, a stamp, diagram blocks. Every colour comes from the theme.</div>
+  <div class="home-toc" style="position:absolute;left:84px;top:404px;right:84px">
+    <a href="#tabbar"><span class="n">01</span> Navigation</a>
+    <a href="#panels"><span class="n">02</span> Panels and badges</a>
+    <a href="#terminal"><span class="n">03</span> Terminal</a>
+    <a href="#versus"><span class="n">04</span> Versus</a>
+    <a href="#cmdgrid"><span class="n">05</span> Command cards</a>
+    <a href="#copy"><span class="n">06</span> Copy on click</a>
+    <a href="#cardrow"><span class="n">07</span> Step cards</a>
+    <a href="#board"><span class="n">08</span> Board and legend</a>
+    <a href="#stamp"><span class="n">09</span> Stamp</a>
+    <a href="#diagram"><span class="n">10</span> Diagram blocks</a>
+    <a href="#links"><span class="n">11</span> Link cards</a>
+  </div>
+</section>
+
+<section class="slide" id="tabbar"><span class="num">2</span>
+<div class="tabbar"><div class="tabs"><a class="tab k1 past" href="#top"><i></i>Overview</a><a class="tab k1 past" href="#panels"><i></i>Panels</a><a class="tab k2 cur" href="#tabbar"><i></i>Navigation</a><a class="tab k2 " href="#terminal"><i></i>Terminal</a><a class="tab k3 " href="#board"><i></i>Board</a><a class="tab k4 " href="#diagram"><i></i>Diagram</a></div></div>
+  <div class="kick">NAVIGATION</div>
+  <div class="title">Tab bar, definition strip, top link</div>
+  <a class="toplink" href="#top">Open the overview</a>
+  <div class="place" style="left:67px;right:67px;top:172px"><div class="defstrip frag" data-frag="1"><code>Definition</code><span>A pill-shaped strip: one chip for the label, one sentence that says what the thing is.</span></div></div>
+  <div class="place" style="left:67px;right:67px;top:252px"><div class="defstrip k3 frag" data-frag="2"><code>Settled</code><span>The chip takes the next token colour (k2, k3, k4) when the strip means something else.</span></div></div>
+  <div class="place" style="left:67px;right:67px;top:332px"><div class="defstrip k4 frag" data-frag="3"><code>Evidence</code><span>Use it once per slide, under the title, before the detail.</span></div></div>
+  <div class="place" style="left:67px;right:67px;top:452px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px"><div class="callout box k1 frag" data-frag="4" style="min-height:190px"><b style="font:700 20px var(--head);display:block;margin-bottom:6px">Lit tab</b><b>cur</b> fills the pill with its colour. The slide it sits on belongs to that tab.</div><div class="callout box k3 frag" data-frag="5" style="min-height:190px"><b style="font:700 20px var(--head);display:block;margin-bottom:6px">Seen tabs</b><b>past</b> keeps the label darker and the square brighter, so the way back is visible.</div><div class="callout box k4 frag" data-frag="6" style="min-height:190px"><b style="font:700 20px var(--head);display:block;margin-bottom:6px">Next tabs</b>Plain tabs stay quiet. A link to a slide id jumps there, in present mode too.</div></div>
+
+</section>
+
+<section class="slide" id="panels"><span class="num">3</span>
+  <div class="kick">PANELS</div>
+  <div class="title">Question, try-it, callouts and timing badges</div>
+  <div class="place" style="left:67px;width:600px;top:162px"><div class="askline frag" data-frag="1"><small>The same question, asked twice</small>Which step of the pipeline is slowest?</div></div>
+  <div class="place" style="left:67px;width:600px;top:262px"><div class="tryit frag" data-frag="2"><small>Try it</small><code>build --explain &lt;your question&gt;</code></div></div>
+  <div class="place" style="left:67px;width:600px;top:402px;display:flex;flex-direction:column;gap:22px"><div class="callout k1 frag" data-frag="3"><b>Accent rule.</b> the default note: one idea that belongs next to the main one.</div><div class="callout k2 frag" data-frag="4"><b>Rejected.</b> a rule in the rejected colour for a warning or a path not taken.</div><div class="callout k3 frag" data-frag="5"><b>Settled.</b> what was agreed, with the evidence underneath.</div><div class="callout k4 frag" data-frag="6"><b>Evidence.</b> neutral facts that back the claim.</div></div>
+  <div class="place" style="left:720px;right:67px;top:162px;height:480px;box-sizing:border-box;background:var(--panel);border-radius:14px;padding:28px 30px"><div style="font:600 12px var(--body);letter-spacing:3px;text-transform:uppercase;color:var(--mute);margin-bottom:26px">Timing badges</div><div class="frag" data-frag="3" style="display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;margin-top:0px"><div><span class="time">16.8 s</span></div><div style="font-size:15px;color:var(--mute);line-height:1.4">default: a measured time, in the accent colour</div></div><div class="frag" data-frag="4" style="display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;margin-top:26px"><div><span class="time soft">2 min</span></div><div style="font-size:15px;color:var(--mute);line-height:1.4">soft: on paper, for a quieter list</div></div><div class="frag" data-frag="5" style="display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;margin-top:26px"><div><span class="time pill">20 seconds</span></div><div style="font-size:15px;color:var(--mute);line-height:1.4">pill: a larger badge for a card heading</div></div><div class="callout box frag" data-frag="6" style="margin-top:34px"><b>Put a number on the claim.</b> The badge sits in a terminal bar, a card heading or a table cell.</div></div>
+
+</section>
+
+<section class="slide" id="terminal"><span class="num">4</span>
+  <div class="kick">TERMINAL</div>
+  <div class="title">A terminal window that fills line by line</div>
+  <div class="place" style="left:67px;width:700px;top:162px;height:450px"><div class="termwin hl" style="height:100%"><div class="bar"><i></i><i></i><i></i><span>shell · release build</span><em class="time">3.2 s</em></div><div class="body"><pre style="font-size:17px;line-height:1.85"><span class="ln frag" data-frag="1"><span class="prompt">$</span> build --release --verbose</span><span class="ln frag" data-frag="1"><span class="dim">resolving 42 packages</span></span><span class="ln frag" data-frag="2"><span class="head">Plan</span>   6 steps</span><span class="ln frag" data-frag="2">  ├─ compile        <span class="ok">ok</span>    1.4 s</span><span class="ln frag" data-frag="3">  ├─ test           <span class="ok">ok</span>    0.9 s</span><span class="ln frag" data-frag="3">  ├─ lint           <span class="warn">warn</span>  2 notices</span><span class="ln frag" data-frag="4">  └─ package        <span class="ok">ok</span>    0.4 s</span><span class="ln frag" data-frag="5"><span class="dim">publishing to registry</span></span><span class="ln frag" data-frag="5"><span class="err">error</span> signing key not found, <span class="dim">skipping publish</span></span><span class="ln frag" data-frag="5"></span><span class="ln frag" data-frag="6"><span class="head">Summary</span>   5 of 6 steps passed</span><span class="ln frag" data-frag="6">  <span class="ok">ok</span> compile  <span class="ok">ok</span> test  <span class="warn">warn</span> lint  <span class="ok">ok</span> package  <span class="err">err</span> publish</span></pre></div></div></div>
+  <div class="place" style="left:800px;right:67px;top:162px;height:210px"><div class="termwin light frag" data-frag="7" style="height:100%"><div class="bar"><i></i><i></i><i></i><span>.light · paper window</span><em class="time">0.8 s</em></div><div class="body"><p class="ans">Four of six steps are done in under two seconds.</p><div class="srcs"><span>Read</span><code>build.log</code><code>report.md</code></div></div></div></div>
+  <div class="place" style="left:800px;right:67px;top:402px;height:220px"><div class="termwin frag" data-frag="8" style="height:100%"><div class="bar"><i></i><i></i><i></i><span>plain · no badge</span></div><div class="body"><pre><span class="ln"><span class="ok">ok</span>   output span classes:</span><span class="ln"><span class="warn">warn</span> .ok .warn .err</span><span class="ln"><span class="err">err</span>  .head .dim .prompt</span><span class="ln"><span class="dim">dim  a muted line</span></span></pre></div></div></div>
+
+</section>
+
+<section class="slide" id="versus"><span class="num">5</span>
+  <div class="kick">VERSUS</div>
+  <div class="title">Two windows and the measure between them</div>
+  <div class="place" style="left:67px;right:67px;top:166px"><div class="askline frag" data-frag="1"><small>The same question, asked twice, one run each</small>Who has to act before the release can go out?</div></div>
+  <div class="place" style="left:67px;right:67px;top:268px;height:280px"><div class="versus" style="height:100%"><div class="frag" data-frag="2" style="height:100%"><div class="termwin light " style="height:100%"><div class="bar"><i></i><i></i><i></i><span>assistant, on its own</span><em class="time">38.4 s</em></div><div class="body"><p class="ans">The release is blocked by the signing step, which needs a key.</p><div class="srcs"><span>Read</span><code>sign.sh</code><code>release.yml</code><code>keys.md</code></div></div></div></div><div class="mid frag" data-frag="4"><span class="mult">2.3×</span>faster</div><div class="frag" data-frag="3" style="height:100%"><div class="termwin light hl" style="height:100%"><div class="bar"><i></i><i></i><i></i><span>assistant, with the index</span><em class="time">16.8 s</em></div><div class="body"><p class="ans">The release waits on a signing key held by the platform team.</p><p class="quote">The runbook says it directly: “keys are issued per release by the platform team.”</p><div class="srcs"><span>Read</span><b>Release runbook</b><b>Key policy</b></div></div></div></div></div></div>
+  <div class="place" style="left:67px;right:67px;top:572px;display:flex;align-items:center;justify-content:space-between"><div class="frag" data-frag="5" style="font-size:18px;color:var(--mute)"><b style="color:var(--ink)">The same index feeds every skill.</b> Ask once, read the page it cites.</div><div class="tryit frag" data-frag="5" style="min-width:330px"><small>Try it</small><code>ask &lt;your question&gt;</code></div></div>
+
+</section>
+
+<section class="slide" id="cmdgrid"><span class="num">6</span>
+  <div class="kick">COMMAND CARDS</div>
+  <div class="title">Commands with their real output</div>
+  <div class="place" style="left:67px;right:67px;top:166px"><div class="cmdgrid"><div class="cmdcard more frag" data-frag="1" style="height:236px"><div class="hd"><code>ops deployments</code><span>Where each service is deployed</span></div><pre><span class="head">Deployments</span>   7 services
+  ├─ api            <span class="ok">up</span>       last deploy 2d ago
+  ├─ web            <span class="ok">up</span>       last deploy 19h ago
+  ├─ worker         <span class="ok">up</span>       last deploy 6d ago
+  ├─ search         <span class="dim">unknown</span>  never deployed
+  ├─ mailer         <span class="ok">up</span>       last deploy 1d ago
+  └─ reports        <span class="dim">unknown</span>  never deployed</pre></div><div class="cmdcard frag" data-frag="2" style="height:236px"><div class="hd"><code>ops queues</code><span>Every queue and its age</span></div><pre><span class="head">Queues</span>   4 queues
+  ├─ default        running        3d old
+  ├─ billing        running        4h old
+  ├─ imports        <span class="warn">running · stale</span>  58d old
+  └─ exports        running        22h old
+<span class="dim">  note: one queue has not moved in 58 days</span></pre></div><div class="cmdcard frag" data-frag="3" style="height:236px"><div class="hd"><code>ops checkouts</code><span>The code behind each service</span></div><pre><span class="head">Checkouts</span>   /work/projects
+  ├─ service-a      main        <span class="warn">uncommitted changes</span>
+  ├─ service-b      main        clean
+  ├─ docs           feature-x   clean
+  └─ tools          main        clean
+
+<span class="dim">  4 checkouts, 1 with changes</span></pre></div><div class="cmdcard more frag" data-frag="4" style="height:236px"><div class="hd"><code>ops doctor</code><span>Is this machine healthy?</span></div><pre><span class="head">Preflight</span>   1 of 12 failed
+  ├─ <span class="ok">ok</span>   database reachable
+  ├─ <span class="ok">ok</span>   ports 8000-8003 free
+  ├─ <span class="ok">ok</span>   disk 41% used
+  ├─ <span class="err">no</span>   token expires in 2 days
+  ├─ <span class="ok">ok</span>   cache warm
+  └─ <span class="ok">ok</span>   queue empty</pre></div></div></div>
+
+</section>
+
+<section class="slide" id="copy"><span class="num">7</span>
+  <div class="kick">COPY ON CLICK</div>
+  <div class="title">A command that copies itself</div>
+  <div class="place" style="left:67px;width:660px;top:162px;height:420px"><div class="termwin light" style="height:100%"><div class="bar"><i></i><i></i><i></i><span>assistant</span></div><div class="body" style="padding:24px 28px;font:500 17px/1.5 var(--mono);gap:14px"><p>Install the toolkit from the team repository, so I can ask questions from any folder.</p><p>Follow step 1 of its README. The repository is private, so read it with the CLI.</p><p>If something is missing, explain it simply and ask before you install it.</p><p>At the end, check that it works and give me one question to try.</p><button class="copycmd pill" style="align-self:flex-end;margin-top:auto" data-copy="Install the toolkit from the team repository."><span>Copy the prompt</span></button></div></div></div>
+  <div class="place" style="left:780px;right:67px;top:162px"><div style="font:600 12px var(--body);letter-spacing:3px;text-transform:uppercase;color:var(--mute);margin:0 0 8px">.copycmd</div><button class="copycmd frag" data-frag="1" data-copy="ops up --dry-run"><code>ops up --dry-run</code><span>copy</span></button><div style="height:22px"></div><div style="font:600 12px var(--body);letter-spacing:3px;text-transform:uppercase;color:var(--mute);margin:0 0 8px">.copycmd.light</div><button class="copycmd light frag" data-frag="2" data-copy="ops trace --last"><code>ops trace --last</code><span>copy</span></button><div style="height:22px"></div><div style="font:600 12px var(--body);letter-spacing:3px;text-transform:uppercase;color:var(--mute);margin:0 0 8px">.screen</div><div class="screen frag" data-frag="3"><div class="face"><em>Terminal</em><button class="copycmd" data-copy="ops probe target demo-1"><code>ops probe target demo-1</code><span>copy</span></button></div><div class="base"></div></div></div>
+  <div class="place" style="left:67px;width:660px;top:612px"><div class="callout">Click any of them: the text goes to the clipboard and the label says <b>copied</b>.</div></div>
+
+</section>
+
+<section class="slide" id="cardrow"><span class="num">8</span>
+  <div class="kick">STEP CARDS</div>
+  <div class="title">Three ways to ask, and what each costs</div>
+  <div class="place" style="left:67px;right:67px;top:166px;height:470px"><div class="cardrow" style="height:100%"><div class="cardcol frag" data-frag="1"><b>How is it done?<span class="time pill">20 seconds</span></b><button class="copycmd" data-copy="/ask How do I create a draft with no items?" style="min-height:84px;flex:none"><code>/ask How do I create a draft with no items?</code><span>copy</span></button><div class="res frag" data-frag="2"><ol style="padding-left:22px;color:var(--ink);font-size:16px;display:flex;flex-direction:column;gap:9px"><li>Open the project and leave it as it is.</li><li>Press the create button.</li><li>At the warning, press <b>Continue</b>.</li><li>Name it and save.</li></ol></div><small class="frag" data-frag="2">The steps in words, with nothing running.</small></div><div class="cardcol frag" data-frag="3"><b>Show me<span class="time pill">4 minutes</span></b><button class="copycmd" data-copy="/ask Show me how to mute a notification, with screenshots" style="min-height:84px;flex:none"><code>/ask Show me how to mute a notification, with screenshots</code><span>copy</span></button><div class="res frag" data-frag="4"><p>A walkthrough with real screens, from your machine or a shared one.</p><ul><li>every step captured</li><li>the last screen shows the result</li></ul></div><small class="frag" data-frag="4">Real screens, step by step.<a href="#top">Open the report</a></small></div><div class="cardcol frag" data-frag="5"><b>Does it work?<span class="time pill">minutes to hours</span></b><button class="copycmd" data-copy="/ask verify TICKET-12: the limit applies per account" style="min-height:84px;flex:none"><code>/ask verify TICKET-12: the limit applies per account</code><span>copy</span></button><div class="res frag" data-frag="6"><p>Yes. The limit applies per account, nothing is stored before Save, and the edge cases behave as the ticket asks.</p></div><small class="frag" data-frag="6">Runs on the ticket's own environment.<a href="#top">Open the report</a></small></div></div></div>
+
+</section>
+
+<section class="slide" id="board"><span class="num">9</span>
+  <div class="kick">BOARD AND LEGEND</div>
+  <div class="title">A catalogue as sections, columns and small cards</div>
+  <div class="place" style="left:67px;right:67px;top:152px"><div class="board"><div class="b-main"><div class="b-sec"><div class="b-lab">Delivery</div><div class="b-cols"><div class="b-col  frag" data-frag="1"><div class="b-hd"><span class="ic">T</span>Ticket</div><div class="b-cards"><div class="b-card"><b>analyze</b><span class="b-dots"><i class="dot k1"></i><i class="dot k2 round"></i><i class="dot k3"></i></span></div><div class="b-card"><b>groom</b><span class="b-dots"><i class="dot k2"></i></span></div></div></div><div class="b-col  frag" data-frag="1"><div class="b-hd"><span class="ic">D</span>Design</div><div class="b-cards"><div class="b-card"><b>blueprint</b><span class="b-dots"><i class="dot k1"></i><i class="dot k4 round"></i></span></div><div class="b-card"><b>plan</b><span class="b-dots"><i class="dot k1"></i><i class="dot k2 round"></i><i class="dot k4"></i><i class="dot k5 round"></i></span></div></div></div><div class="b-col  frag" data-frag="2"><div class="b-hd"><span class="ic">B</span>Build</div><div class="b-cards"><div class="b-card"><b>scaffold</b><span class="b-dots"><i class="dot k2"></i><i class="dot k3 round"></i></span></div><div class="b-card"><b>contract-change</b><span class="b-dots"><i class="dot k2"></i><i class="dot k4 round"></i></span></div><div class="b-card"><b>publish</b><span class="b-dots"><i class="dot k2"></i><i class="dot k5 round"></i></span></div></div></div><div class="b-col  frag" data-frag="2"><div class="b-hd"><span class="ic">C</span>Check</div><div class="b-cards"><div class="b-card"><b>conventions</b><span class="b-dots"><i class="dot k1"></i><i class="dot k5 round"></i></span></div><div class="b-card"><b>review-tests</b><span class="b-dots"><i class="dot k2"></i><i class="dot k5 round"></i></span></div><div class="b-card"><b>status</b><span class="b-dots"><i class="dot k5"></i><i class="dot k4 round"></i></span></div></div></div><div class="b-col  frag" data-frag="3"><div class="b-hd"><span class="ic">R</span>Review</div><div class="b-cards"><div class="b-card"><b>describe</b><span class="b-dots"><i class="dot k1"></i><i class="dot k5 round"></i></span></div><div class="b-card"><b>open</b><span class="b-dots"><i class="dot k5"></i><i class="dot k4 round"></i></span></div><div class="b-card"><b>preview</b><span class="b-dots"><i class="dot k1"></i><i class="dot k2 round"></i><i class="dot k5"></i></span></div></div></div><div class="b-col  frag" data-frag="3"><div class="b-hd"><span class="ic">H</span>Hand over</div><div class="b-cards"><div class="b-card"><b>handover</b><span class="b-dots"><i class="dot k5"></i><i class="dot k4 round"></i><i class="dot k3"></i></span></div></div></div></div></div><div class="b-sec t2"><div class="b-lab">Upkeep</div><div class="b-cols" style="--cols:4"><div class="b-col  frag" data-frag="4"><div class="b-hd"><span class="ic">K</span>Knowledge</div><div class="b-cards"><div class="b-card"><b>search</b><span class="b-dots"><i class="dot k1"></i></span></div><div class="b-card"><b>sync</b><span class="b-dots"><i class="dot k1"></i></span></div></div></div><div class="b-col  frag" data-frag="4"><div class="b-hd"><span class="ic">V</span>Code and values</div><div class="b-cards"><div class="b-card"><b>trace</b><span class="b-dots"><i class="dot k2"></i></span></div><div class="b-card"><b>find-config</b><span class="b-dots"></span></div></div></div><div class="b-col  frag" data-frag="4"><div class="b-hd"><span class="ic">Q</span>Tests</div><div class="b-cards"><div class="b-card"><b>smoke</b><span class="b-dots"><i class="dot k3"></i><i class="dot k5 round"></i></span></div><div class="b-card"><b>e2e</b><span class="b-dots"><i class="dot k3"></i><i class="dot k4 round"></i></span></div></div></div><div class="b-col  frag" data-frag="4"><div class="b-hd"><span class="ic">U</span>Care</div><div class="b-cards"><div class="b-card"><b>doctor</b><span class="b-dots"><i class="dot k1"></i><i class="dot k5 round"></i></span></div><div class="b-card"><b>audit</b><span class="b-dots"><i class="dot k1"></i></span></div></div></div></div></div></div><aside class="legend frag" data-frag="5"><span class="row"><i class="dot k1"></i>Documents</span><span class="row"><i class="dot k2 round"></i>Interfaces</span><span class="row"><i class="dot k3"></i>Tests</span><span class="row"><i class="dot k4 round"></i>Principles</span><span class="row"><i class="dot k5"></i>Tracker</span></aside></div></div>
+
+</section>
+
+<section class="slide" id="stamp"><span class="num">10</span>
+  <div class="kick">STAMP</div>
+  <div class="title">A seal that says what changed since last time</div>
+  <div class="place" style="left:67px;width:520px;top:162px"><ul class="introb compact" style="position:static"><li><b>A word and a date.</b><span class="sub">The word runs across the seal, the date follows its lower arc. Both come from two attributes.</span></li><li><b>Drawn by the page.</b><span class="sub">deck.js builds the SVG, so the markup is one line and the colours follow the theme.</span></li><li><b>Lands with a thump.</b><span class="sub">On a reveal it scales down onto the slide and settles at its tilt.</span></li></ul></div>
+  <div class="place" style="left:67px;width:520px;top:470px"><div class="callout box"><b>Which slide gets one.</b> Stamp what differs from the version people saw last, so a returning reader knows where to look.</div></div>
+  <div class="place" style="left:640px;right:67px;top:162px;height:440px;background:var(--panel);border-radius:14px"></div>
+  <div class="stamp big frag" data-frag="1" data-word="UPDATED" data-date="7 DECEMBER 2026" style="left:730px;top:215px;right:auto;bottom:auto"></div>
+  <div class="stamp big frag" data-frag="2" data-word="NEW" data-date="7 DECEMBER 2026" style="left:940px;top:215px;right:auto;bottom:auto;--tilt:8deg"></div>
+  <div class="stamp frag" data-frag="3" data-word="DRAFT" data-date="Q4 REVIEW" style="left:790px;top:420px;right:auto;bottom:auto;width:130px;height:130px;--tilt:-4deg"></div>
+  <div class="stamp frag" data-frag="3" data-word="FINAL" data-date="SIGNED OFF" style="left:960px;top:430px;right:auto;bottom:auto;width:110px;height:110px;--tilt:14deg"></div>
+
+</section>
+
+<section class="slide" id="diagram"><span class="num">11</span>
+  <div class="kick">DIAGRAM BLOCKS</div>
+  <div class="title">Zones, nodes and wires that build up</div>
+  <div class="zonebox dashed frag" data-frag="1" style="left:67px;top:162px;width:230px;height:420px"><span class="zl">Outside sources</span></div>
+  <div class="zonebox fill" style="left:330px;top:162px;width:883px;height:420px"><span class="zl">The platform</span></div>
+  <div class="nodebox src frag" data-frag="1" style="left:87px;top:205px;width:190px;height:58px"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></svg></div><div class="tx"><b>Handbook</b><span>How the team works</span></div></div>
+  <div class="nodebox src frag" data-frag="1" style="left:87px;top:297px;width:190px;height:58px"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></svg></div><div class="tx"><b>Product docs</b><span>Reference pages</span></div></div>
+  <div class="nodebox src frag" data-frag="1" style="left:87px;top:389px;width:190px;height:58px"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></svg></div><div class="tx"><b>Test suite</b><span>The e2e repository</span></div></div>
+  <svg class="wire-svg" viewBox="0 0 1280 720" aria-hidden="true">
+    <path class="wire draw frag" data-frag="2" pathLength="1" d="M277,234 C 417,234 427,381 520,381"/>
+    <path class="wire draw frag" data-frag="2" pathLength="1" d="M277,326 C 417,326 427,381 520,381"/>
+    <path class="wire draw frag" data-frag="2" pathLength="1" d="M277,418 C 417,418 427,381 520,381"/>
+    <path class="wire draw frag" data-frag="4" pathLength="1" d="M780,381 C 850,381 860,262 905,262"/>
+    <path class="wire draw frag" data-frag="4" pathLength="1" d="M780,381 C 850,381 860,352 905,352"/>
+    <path class="wire draw frag" data-frag="4" pathLength="1" d="M780,381 C 850,381 860,442 905,442"/>
+    <path class="wire soft dash frag" data-frag="5" d="M650,415 C 650,470 600,500 520,500 L 380,500"/>
+  </svg>
+  <div class="nodebox dark frag" data-frag="3" style="left:520px;top:350px;width:260px;height:62px"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></div><div class="tx"><b>Index</b><span>Built once, read by all</span><code>kb-sync</code></div></div>
+  <div class="nodebox k1 frag" data-frag="5" style="left:905px;top:234px;width:285px;height:56px"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M6 6l12 12M18 6L6 18"/></svg></div><div class="tx"><b>Answers</b><span>With the page it cites</span></div></div>
+  <div class="nodebox k2 frag" data-frag="5" style="left:905px;top:324px;width:285px;height:56px"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg></div><div class="tx"><b>Reports</b><span>Real screens, step by step</span></div></div>
+  <div class="nodebox k3 frag" data-frag="5" style="left:905px;top:414px;width:285px;height:56px"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 4-5 4M12 17h7"/></svg></div><div class="tx"><b>Checks</b><span>Is it review-ready?</span></div></div>
+  <div class="nodebox src k4 ring frag" data-frag="5" style="left:380px;top:474px;width:230px;height:52px"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg></div><div class="tx"><b>Cache</b><span>Warm copy of the index</span></div></div>
+  <div class="swkey place frag" data-frag="5" style="left:330px;top:622px"><span><i class="k1"></i>A skill</span><span><i class="k2"></i>Has a web page</span><span><i class="k3"></i>Part of the command</span><span><i class="k4"></i>A cache</span><span><i class="src"></i>Outside source</span></div>
+
+</section>
+
+<section class="slide" id="links"><span class="num">12</span>
+  <div class="kick">LINK CARDS</div>
+  <div class="title">A cheat sheet: links and commands by tool</div>
+  <div class="place" style="left:67px;right:67px;top:152px"><div class="linkgrid" style="grid-template-rows:repeat(2,minmax(0,1fr));height:480px"><div class="linkcard frag" data-frag="1"><div class="lc-h"><i class="k1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M6 6l12 12M18 6L6 18"/></svg></i><div><b>skills</b><span>Ticket to hand over</span></div></div><button class="copycmd light" data-copy="/groom TICKET-12"><code>/groom TICKET-12</code><span>copy</span></button><a class="lc-a" href="#top"><span>The ticket and its fields</span></a><a class="lc-a" href="#top"><span>Every skill</span></a><a class="lc-a" href="#top"><span>How to install</span></a></div><div class="linkcard frag" data-frag="1"><div class="lc-h"><i class="k1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></svg></i><div><b>ask</b><span>Ask the docs</span></div></div><button class="copycmd light" data-copy="/ask what is a rebalancing rule?"><code>/ask what is a rebalancing rule?</code><span>copy</span></button><button class="copycmd light" data-copy="/sync"><code>/sync</code><span>copy</span></button><a class="lc-a" href="#top"><span>The code behind it</span></a></div><div class="linkcard frag" data-frag="1"><div class="lc-h"><i class="k2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg></i><div><b>web</b><span>Every stack, every tool</span></div></div><a class="lc-a" href="#top"><span>The home page</span></a><button class="copycmd light" data-copy="ops up"><code>ops up</code><span>copy</span></button><a class="lc-a" href="#top"><span>The stack for TICKET-12</span></a></div><div class="linkcard frag" data-frag="1"><div class="lc-h"><i class="k2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg></i><div><b>api</b><span>Every endpoint</span></div></div><a class="lc-a" href="#top"><span>The endpoints page</span></a><a class="lc-a" href="#top"><span>POST /drafts/{id}/report</span></a><a class="lc-a" href="#top"><span>What rule types mean</span></a></div><div class="linkcard frag" data-frag="2"><div class="lc-h"><i class="k6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 4-5 4M12 17h7"/></svg></i><div><b>trace</b><span>Follow a value</span></div></div><a class="lc-a" href="#top"><span>Screen to file</span></a><a class="lc-a" href="#top"><span>Every saved trace</span></a><button class="copycmd light" data-copy="/trace"><code>/trace</code><span>copy</span></button></div><div class="linkcard frag" data-frag="2"><div class="lc-h"><i class="k6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 4-5 4M12 17h7"/></svg></i><div><b>probe</b><span>Prove the API</span></div></div><a class="lc-a" href="#top"><span>Banner check</span></a><a class="lc-a" href="#top"><span>Flow, press Run</span></a><a class="lc-a" href="#top"><span>Every recorded run</span></a><button class="copycmd light" data-copy="ops probe target demo-1"><code>ops probe target demo-1</code><span>copy</span></button></div><div class="linkcard frag" data-frag="2"><div class="lc-h"><i class="k4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M6 6l12 12M18 6L6 18"/></svg></i><div><b>report</b><span>See it done</span></div></div><a class="lc-a" href="#top"><span>The report for TICKET-12</span></a><a class="lc-a" href="#top"><span>Every report</span></a><button class="copycmd light" data-copy="/report buy an asset"><code>/report buy an asset</code><span>copy</span></button></div><div class="linkcard frag" data-frag="2"><div class="lc-h"><i class="k4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg></i><div><b>source</b><span>The code</span></div></div><a class="lc-a" href="#top"><span>skills</span></a><a class="lc-a" href="#top"><span>index</span></a><a class="lc-a" href="#top"><span>service-a</span></a><a class="lc-a" href="#top"><span>service-b</span></a></div></div></div>
+
+</section>
+
+</div>
+<nav class="floatnav" aria-label="Jump to slide">
+  <div class="fn-menu">
+    <span class="fn-head">JUMP TO</span>
+    <a href="#tabbar">Navigation</a><a href="#panels">Panels</a><a href="#terminal">Terminal</a><a href="#versus">Versus</a>
+    <a href="#cmdgrid">Command cards</a><a href="#copy">Copy on click</a><a href="#cardrow">Step cards</a><a href="#board">Board</a>
+    <a href="#stamp">Stamp</a><a href="#diagram">Diagram blocks</a><a href="#links">Link cards</a>
+  </div>
+  <div class="fn-tab">☰ JUMP</div>
+</nav>
+
+<!-- framework:js -->
+<!-- /framework:js -->
+</body>
+</html>

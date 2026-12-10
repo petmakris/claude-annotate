@@ -1,0 +1,119 @@
+# The call page: what the user sees and does
+
+Read this to explain the page to the user or to debug it. Nothing here is needed to answer a turn.
+
+## How a turn travels
+
+- The page records the user while they hold the floor, one turn at a time.
+- They press **Talk**, speak and press **Done**, or type instead.
+- While they speak, the page sends the recording to `talk.py` in pieces every 0.3 s (`/api/listen/piece`), and Azure recognises it as it comes. When they press **Done** the words are nearly all heard already, so they land in the text field, added to anything already typed, in a fraction of a second. Without Azure, or when a piece is lost, the whole recording is heard after Done, as before.
+- The user checks or changes the words and presses **Send**, which queues them as a turn. Nothing reaches this session before Send.
+- The page says nothing when a turn is sent. Each message the user sent shows ticks under it, as messaging apps do: one grey tick once the server has it (`sent`), two ticks in the accent colour once Claude has read it (its session collected the turn, or answered it). The spoken acknowledgements ("Got it.") were removed on 6 December 2026: they claimed an understanding nobody had.
+- With the talker on (off by default; `TALK_TALKER=1` turns it on), the turn goes first to the talker: a lean Claude with no tools that answers from the call's transcript in about 2 s. Its words are said at once. When the turn needs real work it hands the turn on to this session, with its words beside it; a turn it answered alone reaches this session with the next one it hands on.
+- A background "doorbell" command in this session exits with the turn, which wakes this session.
+- This session answers with `talk_client.py reply`.
+- When the session sends its first sentence first (`reply --first`), the page says that sentence at once, and the rest plays after it when it comes.
+- The page shows the answer at once in its side panel. With Azure it starts playing within about half a second: the whole answer is still one request, but its audio is served while Azure makes it (`streaming`), and the words light up as their timings arrive. Without Azure the play button turns while the whole reading is made, then it plays.
+- It plays the answer without a pause between sentences, lighting each word as it is said. A seek, a jump or a tap on a later word waits until the audio is whole; then it goes to the finished file.
+- A tap on a word plays from there, and the panel keeps that word in view until the user scrolls away.
+
+### Claude thinking
+
+- From Send until the answer lands, the end of the conversation shows three dots, the step in a few words and a clock: **Sent** (no doorbell has collected it), Claude's own status line (`reply --status`), else what Claude reports it is doing, else **Claude is working**, **Taking longer than usual** (90 seconds on), **Not picked up** and **Claude has gone quiet** (amber).
+- The clock counts from the question's own time, so a reload keeps it.
+- Claude's status line is also said aloud, once, in the call's voice, while its turn is in flight: never over an answer, while the user records or speaks, on a page that does not hold the voice, or when the page opened after it came. One that comes while the acknowledgement plays is said after it.
+- While a question is in flight or an answer is being made, the page asks the server for news every 0.2 s instead of every 0.8 s.
+- One way out sits on that line: **Cancel** puts the words back in the field; when nothing moves it is **Send again**, which sends the question once more and replaces the first.
+- Words typed meanwhile and sent are added to the question in flight.
+- An answer to a question the user has since replaced is kept in the conversation, dimmed, with "Replaced by your correction" and **Play**; it is never read aloud by itself.
+- An answer that arrives while another plays starts when that one ends.
+
+## The floor
+
+- One talk server on the machine holds the calls of every session, each at its own link.
+- Pressing Talk, sending text or playing an answer in a call gives it the floor: every other call's page pauses its voice at once.
+- An answer that arrives in another call is shown but not played.
+- When another call takes the voice, this call pauses and the line above the field says which call took it. Play takes it back.
+- Nothing changes for this session: it answers its own call by its call id.
+
+## Other calls
+
+- Every call is said in one set of words, on the Calls popover and on the list of calls at the root of the talk address: **Stalled**, **New answer** (or "N new answers"), **Answering**, **Talking now**, **Waiting for you**, **Ended**. A glyph and a colour go with each word, never the colour alone.
+- The Calls button shows in the panel's title only while another call needs the user (a stalled one or one with answers not heard), with how many. The popover lists this call first, then the others by need; **Next waiting** opens the one that needs the user most, **All calls** opens the list at the root.
+- The tab's title and icon say what the call is doing, state word first: `Playing · topic`, `Answering · topic`, `Stalled · topic`, `Ended · topic`, `(2) New · topic`, plain `Talk · topic` otherwise.
+- One polite live region (`#announcer`) says what happens while nobody watches the panel: Claude starts working, a call stalls or ends, an answer arrives, a board changes while the voice is silent, another call has a new answer. Each sentence is said once, never while the user is typing.
+
+## The panel
+
+The panel holds four things and nothing else. Every part must earn its place; anything that is a setting lives in Settings.
+
+- **The title**: the call's topic, the Calls button when another call needs the user, and the gear.
+- **The conversation**: one list, oldest first, like a chat. Each question is a bubble on the right; each answer is plain text under it. The answer being said lights the word being said, the words before it in full ink. A tap on any word of any answer plays from there; selecting text does not. The list keeps the word being said in view until the user scrolls away; then a small round arrow brings it back. Long questions fold at six lines with Show all.
+- **The player**: one round play button, the position and the time (the time left while playing, else the length). It acts on the answer that plays, else the newest. Space plays and pauses; the left and right arrows move a sentence.
+- **The field**: "Message", with the mic inside it. Once words are typed, Send takes the mic's place. While recording, the field gives way to the level and the time, with Cancel and Done. One quiet line above it says the one thing worth saying now: what happened to a send, why a recording gave no words, why the voice or the open microphone is not on, that the call ended.
+
+What is typed and not sent is kept per call in the tab's session storage (`talk.draft.<call>`). A typed command ("slower", "repeat that") is never sent to Claude. The field takes the focus on load on a screen wider than 700 px.
+
+## Settings
+
+The gear opens one sheet over the panel, grouped like a phone's settings:
+
+- **Voice**: the voice (with Azure, each with a sample), the speed, the language.
+- **Listening**: play new answers by themselves, the stage follows the voice, **When I stop talking** (three toggle buttons: Send on pause, Stop on pause, Manual; see "How a turn ends" below), the delay (1 to 10 s, default 5) for the first two, **To talk** (Tap to start and stop, Hold Space, Hold the mic) for Manual, and in Send on pause how speech interrupts the voice.
+- **Display**: Light, Dark or Auto; the **Background**, one of the backdrop library's ten presets (each a ground for the light theme and its partner for the dark, class `bd-preset-<id>`), listed with a half-light, half-dark swatch; Mist until changed. The library is Petros's, copied as `static/backdrop.min.css` because npm is not available; the panel on the left or the right; text size Desk or TV (`?screen=tv` in the address does the same).
+- **Keyboard shortcuts** (also `?`), **Stage demo**, and **End call** at the bottom.
+
+The panel is as wide as it is dragged. Keys: Space (play and pause; with Manual and Hold Space chosen it holds to talk instead), ← →, Alt+S next speed, Alt+M the field, Alt+P the player, Alt+V follow the voice again, Alt+T Talk or Done, ? the keys, Esc closes a sheet (else keeps a counting-down turn open, else discards a recording), Return sends what is waiting from anywhere on the page (see "Keys for every mode"). Two skip links, the first stops of the page, go to the field and the player; a third reads the board in front as text.
+
+## How a turn ends
+
+One Settings row, **When I stop talking**, with three toggle buttons (never a `<select>`); the choice is kept as `talk.endMode` (`send`, `stop`, `manual`) and the delay as `talk.endDelay` (seconds). Choosing a mode never opens the microphone.
+
+- **Send on pause** (default). The microphone stays open (Live mode below). Once the quiet after speech has lasted a moment (0.6 s, a quarter of a very short delay) a **countdown ring** appears on the field beside Send, draining over the chosen delay with the seconds left in it; the line above the field says "Sending in N s · speak or tap the ring to keep going · Return sends now". Any speech, a tap on the ring or Esc cancels it and keeps listening: a kept turn is not sent by quiet any more, only by more speech and then a pause, Return, or the 7 minute cap. The whole wait is the delay: the page sends `settled=1` and the server then adds no hold of its own for a sentence ending on "and", "um", "the" (`DANGLING`, `LIVE_JOIN_S` in `talk.py`); a page that does not send it (an older one) still gets the 4 s hold. A thought an older page left hanging is still joined to the next turn.
+- **Stop on pause**. A recording (the Talk / Done flow) that closes by itself after the delay of quiet that follows speech; nothing is sent, the words wait in the field for Send or Return. Before any speech the wait is at least 8 s, and a click is not speech. The line above the field says "Listening · I stop after N s of quiet", then "Stopped listening · your words wait. Tap the mic to add more."
+- **Manual**. No pause ever matters. The mic in the strip becomes a red stop button while recording: tap to start, tap (or Done) to stop, and the words land in the field to check, then Send. **To talk** adds a gesture: **Hold Space** (anywhere nothing is typed: the body, an empty field, a button of the panel; Space then no longer plays or pauses, the player's button, Alt+P and the arrows still do; letting go stops the microphone and never sends), or **Hold the mic** (press and hold; let go to stop; slide up 48 px to lock it open and tap to stop; a press under 0.3 s is a tap and leaves it open). A key or button let go before the microphone was ready still stops it when it is.
+
+An old page's two settings are read once: Live kept on is Send on pause, Live switched off by hand is Manual; the old pause 0.8 or 1.2 s becomes 1 s and 2 s stays 2 s; with nothing kept, Send on pause and 5 s.
+
+### Keys for every mode
+
+Return sends from anywhere on the page while words wait (a button or link keeps its own Return): the speech that is counting down, else a recording stops (Done), else the words in the field. Shift+Return is a new line. Keyboard shortcuts > **Send with** switches the send key to ⌘ Return (or Ctrl+Return), and Return is then a new line. Esc keeps a counting-down turn open, else discards a recording. Alt+T starts or stops the microphone.
+
+## Live mode
+
+- Above the message field, one slim strip holds the player on the left and a two-part switch on the right: the **microphone** and the **camera**, 34 by 30 px each. With Send on pause, one press on the microphone turns on live mode, so the microphone stays open and each pause (the chosen delay) sends what was said. It turns green with the voice level, the field says **Listening · pause to send, or type** and the ring counts the pause down, and a press mutes it (a crossed-out red microphone).
+- The camera button opens the **camera window** over the whole page, never inside the panel (`#camdlg`, `call-lip.js`). It is modal: its title bar moves it, its corner sizes it, and ×, Escape or a press outside closes it. It shows the mirrored picture while the camera runs, and at its foot the **camera gauge**, the camera check's switch and its display: a 40 px disc with a ring, five bars inside and a one-word caption beside it. The camera button in the strip takes the gauge's colour (green while it sees a face, amber after a drop) and its badge. Google's MediaPipe face tracker runs in the page about 15 times a second and gives, for each video frame, whether a face is there, how far the jaw is open (`jawOpen`) and how far the head is turned (from the facial transformation matrix). No picture leaves the browser; only the library and its model are downloaded, once.
+- The rule: with no face in the picture, or a head turned more than 35 degrees away, the camera is not used and live speech works exactly as without it. Only while a face is there does the mouth decide: speech with the mouth shut is dropped and does not interrupt an answer, and speech held back that way interrupts as soon as the mouth moves or the face goes. An utterance is judged by the mouth only when a face was there for at least half of its voiced time; then it is kept when the mouth moved for at least a quarter of that time.
+- The gauge shows seven states: **Camera off** (a camera icon), **Paused** (the user turned it on, but the microphone is muted or Live is off, so the camera stream is stopped and nothing is tracked), **Starting** (a turning ring), **Not used** (no face: dashed ring, grey dots), **Quiet** (a face, mouth still: green ring, flat green dots), **Talking** (green ring, the bars move with the jaw) and **Dropped** (amber ring and dots for 2.5 s after a sound is dropped, with a badge counting the sounds dropped in this call).
+- A press turns the check on or off; off stops the camera stream, so the camera light goes out. It starts off in every call and the page never starts the camera by itself: "on last time" is only kept to say so in the gauge's tooltip.
+- A line the talker answered alone while this session worked never sets this session's reply aside: the reply is still read, after the talker's line. Only a line the talker handed on is an addition that makes the reply `superseded`. Without the talker, every line said while the session works is an addition.
+- Nothing listens between turns, so nothing is said by accident, unless the user presses the microphone. The microphone never opens when the page loads or a mode is chosen: one press starts it.
+- **Listen only while this tab is in front** (Settings > Listening, on by default): while the page is hidden or another window has the focus, the open microphone is muted, and it is unmuted on return unless the user muted it. A press inside the stage still counts as this tab.
+- Then the microphone stays open, and what they say is sent after the pause the user chose (1 to 10 s, default 5), shown by the ring.
+- Speaking over an answer interrupts it by talking. "mm-hm", "yeah" and coughs let it go on.
+- **Interrupt the voice** in Settings can limit interruptions to words that start with a cue such as "wait", "hold on", "sorry" or "listen". The pause is set by the delay slider.
+- The mic button mutes and unmutes, and so does a headset's play/pause button while the microphone is open. A microphone that delivers only silence for ten seconds shows **No sound heard**.
+- **Resting**: "stop listening", "pause listening" or "take a break" (Greek "σταμάτα να ακούς") stops the answer and covers the page with a large "Resting. Say “start listening”." The microphone stays open: each utterance is still sent, with `resting=1`, and the server transcribes it and drops it, so nothing reaches Claude and resting uses no Claude turns. Only "start listening", "listen", "I'm back", "back to work" or "wake up" (Greek "άκου", "ξεκίνα να ακούς"), with "Claude", "please" or "ok" around them, wake the page. A click on the resting screen or the mic button wake it too; the mute button still closes the microphone fully. Resting never falls asleep after ten minutes of quiet.
+- **Microphone** in Settings > Listening lists the inputs once the page may use the microphone. The one picked is kept; while none is picked, an input whose name holds "USB" or "Wireless" (a clip-on receiver) is used before the system's choice. A kept input that is unplugged falls back to the system's choice.
+- "slower", "faster" and "say that again slower" are spoken commands for the voice speed, acted on by the page.
+
+## Speech engines
+
+- Azure is used when its key is found: `AZURE_SPEECH_KEY`, else the output of `TALK_AZURE_KEY_COMMAND`.
+- The region comes from `AZURE_SPEECH_REGION` or `TALK_AZURE_REGION` (the plugin's `talk_azure_region` setting is handed over as `TALK_AZURE_REGION`).
+- Azure starts an answer in about half a second and is billed per character. Only Azure streams the answer's audio and hears a recording while the user speaks.
+- Without a key, and without `TALK_SPEECH=local`, a call is refused at once with one line that says to set `AZURE_SPEECH_KEY` or `TALK_AZURE_KEY_COMMAND`. Talk never falls back to the browser's or the machine's own voice.
+- `TALK_SPEECH=azure` asks for Azure by hand.
+- `TALK_SPEECH=local` runs speech inside the talk server, on the CPU: faster-whisper hears and Piper speaks. Nothing leaves the machine and nothing is billed. It is installed on Linux only, and is never chosen by itself.
+  - On a 16-core server, Whisper `small` hears 11 s of speech in about 5 s and Piper makes 11 s of speech in under a second.
+  - `TALK_LOCAL_STT_MODEL` picks the Whisper model (the plugin's `talk_local_stt_model` setting, default `small`; `base` is about three times faster with more mistakes). `TALK_LOCAL_THREADS` sets its CPU threads (the `talk_local_threads` setting, default 8). `TALK_LOCAL_PROMPT` lists names Whisper should expect.
+  - Piper voices are downloaded once into `~/.cache/talk-local/`. Greek text is read by Piper's one Greek voice.
+
+## The stage beside the panel
+
+- An answer with no board of its own is read on the stage in large type when the stage has no board in front; with a board in front the board stays and the sentence being said goes on the strip under it. The panel holds the full text either way.
+- When the voice reaches a board's tag, the board takes the stage and the sentence being said stays under it on one line.
+- At rest an answer with a board shows the board, and one with none leaves the board that was in front.
+- A board the reader picked by hand stays in front until **Back to the voice**, which returns to the board the voice showed last (Key points, which no cue fronts, never keeps the stage). While it stays, the strip under it names its answer ("Answer 2:") and dims when that answer did not put the board up.
+- The stage's own words (its toolbar, board counter, Copy, step control, Key points) follow the page's language, English or Greek.
+- A tap on a part of a board offers Ask about this and Play from here.

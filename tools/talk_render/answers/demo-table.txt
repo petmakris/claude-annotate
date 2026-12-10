@@ -1,0 +1,10 @@
+[[show table | Two speech engines]]
+| | Azure | Local |
+|---|---|---|
+| Speed | a second or two per answer | under a second on a big CPU |
+| Cost | billed per character | free |
+| Runs on | Microsoft's servers | this machine |
+| Needs | `TALK_AZURE_KEY_COMMAND` | `TALK_SPEECH=local` on Linux |
+| Picked | when a key is found | only by hand |
+[[/show]]
+A table comes in a row at a time. [[next]] [[point: cell "Speed" / "Azure"]] Azure answers in a second or two. [[point: cell "Speed" / "Local"]] The local engine makes an answer in under a second on a big CPU. [[next]] Azure is billed per character, and the local engine is free. [[next]] Azure runs on Microsoft's servers, the local engine on this machine. [[next]] Azure needs a key command, and the local engine needs TALK_SPEECH set to local. [[next]] [[point: cell "Picked" / "Azure"]] And talk picks Azure whenever it finds a key. [[key: a table can light one cell, not only a row]] Next is a diagram.

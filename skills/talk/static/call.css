@@ -1,0 +1,124 @@
+/* The call page: the stage on one side, the call's panel on the other (call-panel.css). A side panel costs
+   width, which a board can spare; the stage keeps the window's full height, which code needs.
+   The shared tokens are in tokens.css. These are the page's own, set for both themes; <html>
+   always carries data-theme, so they need no media query. */
+:root{--page:#E9EBEE;--glass:rgba(255,255,255,.74);--glass-line:rgba(15,23,42,.09);--ring-idle:rgba(15,23,42,.08);
+  --shade:rgba(15,23,42,.06);--lift:0 18px 50px -18px rgba(15,23,42,.45);--rec:#D93025;--glow:rgba(26,115,232,.08);--pw:380px}
+:root[data-theme="dark"]{--page:#121212;--glass:rgba(22,28,38,.66);--glass-line:rgba(255,255,255,.08);--ring-idle:rgba(255,255,255,.07);
+  --shade:rgba(255,255,255,.07);--lift:0 30px 80px -20px rgba(0,0,0,.7);--rec:#F28B82;--glow:rgba(138,180,248,.10)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{color:var(--ink);font:400 14px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg{display:block;flex:none}
+[hidden]{display:none!important}
+.app{position:relative;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) var(--pw)}
+.app[data-side="left"]{grid-template-columns:var(--pw) minmax(0,1fr)}
+.app[data-side="left"] .panel{order:-1;border-left:0;border-right:1px solid var(--line)}
+
+/* Owners (the feature batches of the panel's rebuild): each region below says whose it is. New rules go in the owner's own
+   file (call-shell.css C, call-wait.css W, call-calls.css R, call-input.css I, loaded after this one); a rule that already
+   lives here is changed here, in its owner's region only. "shared" regions are changed only at the hooks the design names. */
+/* [shared] the stage's frame and the page grid */
+/* ---- the stage, in a frame whose ring shows who is talking ---- */
+@property --a{syntax:"<angle>";initial-value:0deg;inherits:false}
+@keyframes orbit{to{--a:360deg}}
+/* the ring is a 2px edge drawn over the stage, with a glow inside it */
+.frame{position:relative;min-height:0;display:grid}
+.frame::before,.frame::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .5s}
+.frame::before{padding:2px;
+  background:conic-gradient(from var(--a),transparent 0 15%,var(--ring) 30%,transparent 45% 65%,var(--ring) 80%,transparent 95%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.frame::after{box-shadow:inset 0 0 calc(40px + var(--lvl,0) * 50px) -14px color-mix(in srgb,var(--ring) 55%,transparent)}
+.app[data-state="speaking"] .frame{--ring:var(--claude)}
+.app[data-state="listening"] .frame{--ring:var(--good)}  /* hearing you is normal, so green like the Listening button, never the red of an error */
+.app[data-state="working"] .frame{--ring:var(--acc)}
+.app:not([data-state="idle"]) .frame::before{opacity:1;animation:orbit 4s linear infinite}
+.app:not([data-state="idle"]) .frame::after{opacity:1}
+.app[data-state="working"] .frame::before{animation-duration:1.6s}
+/* live and listening, nobody talking: a steady green edge, so the open microphone shows from across the room */
+.app[data-live][data-state="idle"] .frame{--ring:var(--good)}
+.app[data-live][data-state="idle"] .frame::before{opacity:.7;animation:none;background:var(--ring)}
+.stage{position:relative;height:100%;overflow:hidden;background:transparent;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.stage>.stagewrap,.stage>.nostage{grid-row:1;grid-column:1}
+/* [C] the reader: the answer being said on the stage */
+/* The answer being said, in large type: each sentence appears as it is said and the word being said is lit.
+   When the voice reaches a board, the board takes the stage and the sentence stays under it on one strip. */
+.reader{display:none;position:absolute;inset:0;z-index:2;overflow:auto;scrollbar-gutter:stable}
+/* The reader and the veil cover the stage with the page's own backdrop (body.bd sets the --bd-* values); fixed, so the grain lines up. */
+.reader,.veil{background-color:var(--bd-base,var(--bg));background-image:var(--bd-grain,var(--bd-grain-default,none)),linear-gradient(var(--bd-base,var(--bg)),var(--bd-base,var(--bg)));
+  background-size:220px 220px,auto;background-blend-mode:soft-light,normal;background-attachment:fixed}
+.reader.text{display:block}
+.reader .rtext{box-sizing:border-box;max-width:36em;margin:0 auto;padding:max(48px,10vh) 32px 45vh;white-space:pre-line;
+  font:500 clamp(20px,.9vw + 12px,32px)/1.6 var(--sans);color:var(--ink);text-wrap:pretty;overflow-wrap:anywhere}
+.reader .rhead{margin-bottom:14px;font:600 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.reader .w{cursor:pointer;border-radius:.2em;transition:color .2s}
+.reader .rs.future{visibility:hidden}
+.reader .rs.past{color:var(--muted)}
+.reader .rs.cur .w{color:var(--faint)}
+.reader .rs.cur .w.said{color:var(--ink)}
+.reader .w.now-word{color:var(--ink)!important;background:var(--word);box-shadow:0 0 0 .1em var(--word)}
+.reader.strip{--sf:clamp(17px,.5vw + 12px,24px);display:flex;align-items:stretch;position:relative;inset:auto;grid-row:2;grid-column:1;z-index:2;overflow:hidden;
+  height:calc(3 * 1.45 * var(--sf) + 24px);max-height:40vh;background:var(--panel);border-top:1px solid var(--line)}
+.reader.strip .rtext{max-width:none;width:100%;margin:auto 0;padding:12px 28px;white-space:normal;font-size:var(--sf);line-height:1.45}
+/* a sentence longer than its three lines: the half line under them fades out and an ellipsis ends the last one */
+.reader.strip.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 12px),transparent calc(100% - 2px));mask-image:linear-gradient(to bottom,#000 calc(100% - 12px),transparent calc(100% - 2px))}
+.reader.strip.more::after{content:"…";position:absolute;right:0;bottom:12px;padding:0 28px 0 36px;font-size:var(--sf);line-height:1.45;color:var(--muted);background:linear-gradient(to right,transparent,var(--panel) 55%)}
+.reader.strip .rs:not(.cur){display:none}
+.reader.strip .rtext>:not(.rs){display:none}
+@media (prefers-reduced-motion:reduce){.reader .w{transition:none}}
+/* [shared] the stage frame, the veil, plain buttons */
+.stagewrap{position:relative;min-height:0;display:grid}
+#stage{width:100%;height:100%;border:0;display:block;background:var(--bg)}
+.veil{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:16px}
+.veil .loading{display:flex;gap:10px;align-items:center}
+.veil .spin{color:var(--acc)}
+.veil .failed{display:flex;flex-direction:column;gap:12px;align-items:center}
+.veil .failed p{margin:0;color:var(--ink);font-weight:500}
+.veil .failed div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.btn{font:500 13px var(--sans);padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);
+  display:inline-flex;align-items:center;min-height:36px;text-decoration:none}
+.btn:hover{background:var(--bg)}
+.nostage{margin:auto;color:var(--faint);font-size:14px}
+
+/* ---- the panel ---- */
+
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* the toast: an error or a lost connection, over the stage */
+.toast{position:absolute;z-index:11;top:16px;left:calc((100% - var(--pw)) / 2);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  max-width:calc(100% - var(--pw) - 40px);padding:8px 16px;border-radius:999px;font-size:13px;background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--lift);
+  -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5)}
+.app[data-side="left"] .toast{left:calc(var(--pw) + (100% - var(--pw)) / 2)}
+.toast:has(#retry:not([hidden])){padding-right:8px}
+.tbtn{padding:4px 12px;border-radius:999px;background:var(--shade);font:500 12.5px var(--sans)}
+/* skip links: the first stops of the page, seen only while they hold the focus */
+.skip{position:absolute;left:8px;top:8px;z-index:30;display:flex;gap:8px}
+.skip a:not(:focus){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.skip a:focus{padding:8px 14px;border-radius:9px;background:var(--ink);color:var(--panel);font:500 13px var(--sans);text-decoration:none;box-shadow:var(--lift)}
+/* TV: the stage's reader grows; the panel grows in call-panel.css */
+.app{--tv:1}
+.app[data-tv]{--tv:1.35}
+.app[data-tv] .reader:not(.strip) .rtext{font-size:clamp(26px,1.2vw + 14px,40px)}
+.app[data-tv] .reader.strip{--sf:clamp(26px,1.2vw + 14px,40px)}
+.app[data-tv] .frame::before{padding:5px}
+/* a phone: the stage on top, the panel under it */
+@media (max-width:760px){
+  .app{--ph:58%}
+  .app[data-board]{--ph:52%}
+  .app,.app[data-side="left"]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--ph)}
+  .toast,.app[data-side="left"] .toast{left:50%;max-width:calc(100vw - 40px)}
+}
+@media (prefers-reduced-motion:reduce){
+  .app:not([data-state="idle"]) .frame::before,.spin{animation:none!important}
+}
+/* visible to a screen reader only: the live region (#announcer) and the board as text */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+/* [I] resting: the microphone is open but nothing reaches Claude, said large enough to read from a treadmill */
+.rest{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;padding:5vw;
+  background:var(--page);text-align:center;cursor:pointer}
+.rest p{margin:0}
+.rest-t{font:600 clamp(48px,8vw,120px)/1.1 var(--sans);color:var(--ink)}
+.rest-s{font:500 clamp(24px,3.4vw,52px)/1.3 var(--sans);color:var(--muted)}

@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+.idea/
+.vscode/
+*.iml
+.claude/*
+!.claude/skills/
+!.claude/workflows/
+
+# superpowers brainstorming companion (mockups, ephemeral state)
+.superpowers/
+.playwright-mcp/
+
+# isolated workspaces for superpowers:using-git-worktrees
+.worktrees/
+
+# build outputs and logs
+*.vsix
+*.log
+
+# a depth board's built page, written beside its manifest by the stage
+*.built/

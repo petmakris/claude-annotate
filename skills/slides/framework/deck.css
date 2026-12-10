@@ -1,0 +1,572 @@
+  /* Structure only. Every colour and face this file uses by name comes from the
+     theme block inlined after it (themes/<name>/theme.css). */
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--stage);font-family:var(--body);color:var(--ink);padding:32px 0}
+  .deck{display:flex;flex-direction:column;align-items:center;gap:28px}
+
+  /* 16:9 slide canvas — 1280x720 logical px */
+  .slide{
+    position:relative;width:1280px;height:720px;background:var(--paper);
+    overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.35);
+    flex:none;
+  }
+  .num{position:absolute;left:-46px;top:6px;color:#cfcec6;font-family:var(--mono);font-size:13px}
+  .wm{position:absolute;left:67px;bottom:30px;font-family:var(--head);font-style:italic;color:var(--faint);font-size:13px}
+  .pg{position:absolute;right:80px;bottom:14px;color:var(--faint);font-size:12px}
+
+  /* A five-colour strip along the slide's bottom edge. Opt-in — add the markup below to a
+     slide that wants it, nothing renders it automatically.
+     <div class="footbar"><i></i><i></i><i></i><i></i><i></i></div> */
+  .footbar{position:absolute;left:0;bottom:0;width:100%;height:13px;display:flex}
+  .footbar i{flex:1}
+  .footbar i:nth-child(1){background:var(--bar1)}
+  .footbar i:nth-child(2){background:var(--bar2)}
+  .footbar i:nth-child(3){background:var(--bar3)}
+  .footbar i:nth-child(4){background:var(--bar4)}
+  .footbar i:nth-child(5){background:var(--bar5)}
+
+  /* content slide scaffolding */
+  .kick{position:absolute;left:67px;top:50px;color:var(--accent);font-weight:bold;font-size:13px;letter-spacing:3px}
+  .title{position:absolute;left:67px;top:84px;font-family:var(--head);font-weight:bold;font-size:40px;color:var(--ink)}
+  .lead{position:absolute;left:67px;right:67px;font-size:18px;color:var(--mute)}
+
+  .card{position:absolute;background:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.10)}
+  .card.warm{background:var(--panel2)}
+  .pad{padding:22px 26px}
+  h3.ch{font-family:var(--head);font-weight:bold;color:var(--ink)}
+  .mono{font-family:var(--mono)}
+  .muted{color:var(--mute)}
+  .faint{color:var(--faint)}
+  .ital{font-style:italic}
+  .ctr{text-align:center}
+
+  /* title slide */
+  .tslide{background:var(--dark);color:#fff}
+  .tslide .bar{position:absolute;left:0;top:0;width:18px;height:100%;background:var(--accent)}
+  .tslide .wmk{position:absolute;right:80px;top:48px;font-family:var(--head);font-style:italic;color:var(--on-dark-mute);font-size:14px}
+
+  /* section divider */
+  .divider{background:var(--dark);color:#fff}
+  .divider .ghost{position:absolute;right:54px;top:-66px;font-family:var(--head);font-weight:bold;font-size:430px;line-height:1;color:var(--dark-ghost);user-select:none;pointer-events:none}
+  .divider .dkick{position:absolute;left:88px;top:250px;color:var(--accent);font-weight:bold;font-size:15px;letter-spacing:6px}
+  .divider .dname{position:absolute;left:83px;top:292px;font-family:var(--head);font-weight:bold;font-size:80px;line-height:1.05;color:#fff;max-width:1080px}
+  .divider .drule{position:absolute;left:90px;top:424px;width:64px;height:9px;background:var(--accent)}
+  .divider .dtag{position:absolute;left:90px;top:460px;width:980px;font-size:22px;color:var(--on-dark);line-height:1.5}
+
+  /* larger, fuller bullet list */
+  ul.introb{position:absolute;left:67px;right:67px;list-style:none}
+  ul.introb li{position:relative;padding-left:32px;font-size:23px;line-height:1.5;color:var(--ink)}
+  ul.introb li + li{margin-top:28px}
+  ul.introb li:before{content:"";position:absolute;left:3px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+  ul.introb.compact li{font-size:21px}
+  ul.introb.compact li + li{margin-top:20px}
+  ul.introb.compact li:before{top:12px}
+  ul.introb li b{color:var(--ink)}
+  ul.introb li .sub{display:block;font-size:16.5px;color:var(--mute);margin-top:4px;line-height:1.45}
+
+  /* question slides: the big open question + supporting asks */
+  .bigq{position:absolute;left:67px;right:67px;top:170px;font-family:var(--head);font-style:italic;font-size:31px;line-height:1.35;color:var(--ink)}
+  .bigq b{color:var(--accent);font-style:normal}
+  ul.asks{position:absolute;left:67px;right:67px;list-style:none}
+  ul.asks li{position:relative;padding-left:30px;font-size:20px;line-height:1.45;color:var(--ink)}
+  ul.asks li + li{margin-top:22px}
+  ul.asks li:before{content:"?";position:absolute;left:0;top:0;font-family:var(--head);font-weight:bold;font-size:21px;color:var(--accent)}
+  ul.asks li .sub{display:block;font-size:15.5px;color:var(--mute);margin-top:3px;line-height:1.45}
+  .dtake{position:absolute;left:67px;right:67px;bottom:46px;font-family:var(--head);font-style:italic;font-size:19px;color:var(--ink);text-align:center}
+
+  /* example strip — evidence panel pinned right */
+  .expanel{position:absolute;background:var(--panel);border-left:5px solid var(--neutral);border-radius:0 10px 10px 0;padding:18px 22px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+  .expanel .eh{font-family:var(--mono);font-size:11px;letter-spacing:2px;font-weight:bold;color:var(--neutral);margin-bottom:11px}
+  .expanel ul{list-style:none}
+  .expanel li{position:relative;padding-left:16px;margin-bottom:10px;font-size:14px;line-height:1.45;color:var(--ink)}
+  .expanel li:last-child{margin-bottom:0}
+  .expanel li:before{content:"";position:absolute;left:0;top:7px;width:5px;height:5px;border-radius:50%;background:var(--neutral)}
+  .expanel li b{color:var(--ink)}
+  .expanel.warm{border-left-color:var(--accent)}
+  .expanel.warm .eh{color:var(--accent)}
+  .expanel.warm li:before{background:var(--accent)}
+
+  /* controlled-context comparison panels */
+  .ctxp{position:absolute;top:250px;width:545px;background:var(--panel);border-radius:11px;box-shadow:0 4px 14px rgba(0,0,0,.09);overflow:hidden}
+  .ctxp .top{height:7px;width:100%}
+  .ctxp .body{padding:20px 26px}
+  .ctxp .nm{font-family:var(--head);font-weight:bold;font-size:24px;color:var(--ink)}
+  .ctxp .st{font-size:13px;color:var(--faint);font-style:italic;margin-bottom:14px}
+  .ctxp ul{list-style:none}
+  .ctxp li{position:relative;padding-left:24px;margin-bottom:10px;font-size:15.5px;line-height:1.45;color:var(--ink)}
+  .ctxp li.y:before{content:"✓";position:absolute;left:0;top:0;color:var(--settled);font-weight:bold}
+  .ctxp li.q:before{content:"?";position:absolute;left:0;top:0;color:var(--accent);font-family:var(--head);font-weight:bold}
+
+  /* guardrail rows */
+  .grail{position:absolute;left:67px;right:67px;top:218px;display:flex;flex-direction:column;gap:30px}
+  .grail .gr{display:grid;grid-template-columns:62px 1fr;align-items:baseline;column-gap:26px}
+  .grail .gr .n{font-family:var(--head);font-weight:bold;font-size:38px;line-height:.9}
+  .grail .gr:nth-child(1) .n{color:var(--accent)}
+  .grail .gr:nth-child(2) .n{color:var(--settled)}
+  .grail .gr:nth-child(3) .n{color:var(--neutral)}
+  .grail .gr:nth-child(4) .n{color:var(--wrong)}
+  .grail .gr .tt{font-size:25px;font-weight:bold;color:var(--ink);line-height:1.2}
+  .grail .gr .ds{font-size:16.5px;color:var(--mute);margin-top:4px;line-height:1.45}
+
+  /* toc + nav + present (same harness as the 06-06 deck) */
+  html{scroll-behavior:auto}
+  .slide{scroll-margin-top:28px}
+  .tslide .home-toc{display:flex;flex-wrap:wrap;gap:14px}
+  .tslide .home-toc a{display:inline-flex;align-items:baseline;gap:11px;border:1px solid var(--dark-rule);border-radius:10px;padding:13px 20px;background:var(--dark-raised);color:var(--on-dark);text-decoration:none;transition:border-color .15s ease,color .15s ease,background .15s ease}
+  .tslide .home-toc a:hover{border-color:var(--accent);color:#fff;background:var(--dark-hover)}
+  .tslide .home-toc a .n{font-family:var(--head);font-weight:bold;font-size:17px;color:var(--accent);line-height:1}
+
+  .present-bar{position:fixed;right:16px;bottom:16px;z-index:1001;display:flex;gap:8px}
+  .present-btn{background:var(--dark);color:var(--on-dark);
+    border:1px solid var(--accent);border-radius:6px;padding:8px 14px;font-family:var(--mono);
+    font-size:13px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+  .present-btn:hover{color:var(--accent)}
+  body.present{overflow:hidden;background:#000;padding:0}
+  body.present .deck{gap:0}
+  body.present .slide{display:none}
+  body.present .slide.current{display:block;position:fixed;left:50%;top:50%;
+    transform:translate(-50%,-50%) scale(var(--present-scale,1));transform-origin:center center;box-shadow:none;
+    transition:left .28s ease}
+  body.present .present-bar{display:none}
+  /* progressive reveal: hidden only while presenting; deck.js steps .frag-on */
+  body.present .frag{opacity:0;visibility:hidden;transition:opacity .25s ease,visibility .25s ease}
+  body.present .frag.frag-on{opacity:1;visibility:visible}
+  /* focus: under .focus (on .deck or one .slide) earlier steps fade right back once a later one
+     shows, unless the .frag has data-keep; [data-dim="n"] fades any part once step n shows */
+  body.present [data-dim]{transition:opacity .3s ease,filter .3s ease}
+  body.present .frag{transition:opacity .3s ease,visibility .3s ease,filter .3s ease}
+  body.present .focus .frag.frag-on.frag-past,body.present .frag-dim{opacity:.12;filter:grayscale(1)}
+  body.present .frag.frag-on.frag-out,body.present .frag-out{opacity:0;visibility:hidden}
+  /* outside present mode (scrolling view, PDF) a slide shows its finished state: data-out parts are gone */
+  body:not(.present) [data-out]{display:none}
+  @media print{.present-bar{display:none}}
+  /* Step through: plays one slide's reveals in the scrolling view (deck.js) */
+  .step-ctl{position:absolute;left:120px;bottom:12px;z-index:40;display:flex;align-items:center;gap:6px;font:600 13px/1 var(--mono,ui-monospace,monospace)}
+  .step-ctl button{border:0;cursor:pointer;background:var(--dark,#1a1a1a);color:var(--on-dark,#fff);font:inherit;border-radius:999px;padding:7px 12px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .step-ctl button:hover,.step-ctl button:focus-visible{color:var(--accent,#8ab4ff)}
+  .step-ctl .sc-n{color:var(--ink,#1a1a1a);padding:0 4px;white-space:nowrap}
+  .step-ctl .sc-prev,.step-ctl .sc-n,.step-ctl .sc-next,.step-ctl .sc-stop{display:none}
+  .step-ctl.on .sc-play{display:none}
+  .step-ctl.on .sc-prev,.step-ctl.on .sc-n,.step-ctl.on .sc-next,.step-ctl.on .sc-stop{display:inline-block}
+  body.present .step-ctl{display:none}
+  @media print{.step-ctl{display:none}}
+  /* Reveal on scroll (deck.js): a slide with reveals is pinned while its reveals play */
+  .pin-wrap{position:relative}
+  .slide.pinned{position:sticky}
+  .slide.scrubbing,.slide.scrubbing *{transition:none!important}
+  /* progress rail of a pinned slide (Reveal on scroll): one thin line that fills as the reader scrolls.
+     It lives in the slide's .pin-wrap, beside the slide, and deck.js keeps it level with the slide. */
+  .sr-railbox{position:sticky;z-index:41;pointer-events:none}
+  .sr-rail{position:absolute;top:0;left:0;width:2px;pointer-events:none;opacity:.5;transition:opacity .3s ease}
+  .sr-rail.live{opacity:1}
+  .sr-rail i{position:absolute;inset:0;border-radius:1px;background:rgba(255,255,255,.10)}
+  .sr-rail b{position:absolute;inset:0;border-radius:1px;transform-origin:top;transform:scaleY(var(--t,0));
+    background:linear-gradient(rgba(255,255,255,.35),#fff);box-shadow:0 0 6px rgba(255,255,255,.45)}
+  .sr-rail em{position:absolute;left:50%;top:calc(var(--t,0) * 100%);width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;
+    background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.18),0 0 10px 2px rgba(255,255,255,.55);opacity:0;transition:opacity .3s ease}
+  .sr-rail.live em{opacity:1}
+  body[data-rail-place="edge"] .sr-rail{width:3px}
+  body[data-rail-place="edge"] .sr-rail i{background:rgba(0,0,0,.06);border-radius:0}
+  body[data-rail-place="edge"] .sr-rail b{background:var(--accent,#8ab4ff);border-radius:0}
+  body[data-rail-place="edge"] .sr-rail b{box-shadow:none}
+  body[data-rail-place="edge"] .sr-rail em{display:none}
+  body.present .sr-rail{display:none}
+  @media print{.sr-rail{display:none}}
+  .reveal-scroll .step-ctl button{display:none!important}
+  /* the progress rail beside the slide shows where the reader is, so the step control stays hidden */
+  .reveal-scroll .step-ctl{display:none!important}
+  .reveal-switch[aria-pressed="true"]{color:var(--accent,#8ab4ff)}
+  @media print{.pin-wrap{height:auto!important}.slide.pinned{position:relative!important;top:auto!important}}
+
+  /* persistent floating nav — hover the left-edge tab to reveal jump links */
+  .floatnav{position:fixed;top:50%;left:0;transform:translateY(-50%);z-index:999;display:flex;flex-direction:row-reverse;align-items:stretch}
+  .fn-menu{background:var(--dark);box-shadow:0 6px 24px rgba(0,0,0,.45);border-radius:0 8px 8px 0;
+    max-width:0;opacity:0;overflow:hidden;white-space:nowrap;
+    transition:max-width .25s ease,opacity .2s ease,padding .25s ease;padding:16px 0}
+  .floatnav:hover .fn-menu{max-width:240px;opacity:1;padding:16px 20px}
+  .fn-menu .fn-head{color:var(--accent);font-weight:bold;font-size:10px;letter-spacing:3px;display:block;margin-bottom:8px}
+  .fn-menu a{display:block;color:var(--on-dark);text-decoration:none;font-family:var(--mono);font-size:13.5px;padding:6px 0;border-bottom:1px solid var(--dark-rule);transition:color .15s ease}
+  .fn-menu a:last-child{border-bottom:none}
+  .fn-menu a:hover{color:var(--accent)}
+  .fn-tab{background:var(--dark);color:var(--on-dark);writing-mode:vertical-rl;text-orientation:mixed;
+    font-family:var(--mono);font-size:11px;letter-spacing:3px;font-weight:bold;
+    display:flex;align-items:center;justify-content:center;padding:0 8px;
+    border-right:3px solid var(--accent);border-radius:0 8px 8px 0;
+    box-shadow:0 4px 16px rgba(0,0,0,.4);user-select:none;cursor:pointer}
+  .floatnav:hover .fn-tab{border-radius:0}
+  body.present .floatnav{display:none}
+  @media print{.floatnav{display:none}}
+
+
+  /* feature intro: prose (added for the 798 rebuild) */
+  .pro{position:absolute;left:67px;right:120px;font-size:21px;line-height:1.62;color:#333330}
+  .pro p{margin:0 0 20px 0}
+  .pro b{color:var(--ink)}
+  .conseq{position:absolute;left:67px;right:120px;font-size:19px;line-height:1.55;color:var(--mute)}
+  .conseq b{color:var(--ink)}
+  .fnote{position:absolute;left:67px;right:120px;font-size:16px;line-height:1.55;color:var(--mute);border-top:1px solid var(--rule);padding-top:13px}
+  .fnote b{color:var(--ink)}
+
+  /* platform divider: a word rather than a numeral behind the title */
+  .divider .ghost.word{font-size:300px;top:52px;right:70px;letter-spacing:-14px}
+
+  /* ── step chain ───────────────────────────────────────────────────────
+     equal-width steps + arrows */
+  .flow{position:absolute;left:67px;right:67px;display:flex;align-items:stretch}
+  .flow .fs{flex:1;background:var(--panel);border-radius:10px;padding:18px 20px 17px;
+            box-shadow:0 3px 12px rgba(0,0,0,.08)}
+  .flow .fs .fn{font-family:var(--mono);font-size:10.5px;letter-spacing:1.8px;font-weight:bold;
+                color:var(--accent);margin-bottom:9px}
+  .flow .fs .ft{font-size:18px;font-weight:bold;line-height:1.25;color:var(--ink)}
+  .flow .fs .fd{font-size:14px;color:var(--mute);line-height:1.45;margin-top:8px}
+  .flow .fs.term{background:var(--panel2)}
+  .flow .arw{flex:none;width:34px;display:flex;align-items:center;justify-content:center;
+             color:#C9C7BC;font-size:21px;font-family:var(--mono)}
+
+  /* ── status table ─────────────────────────────────────────────────────
+     label + value chip + description rows */
+  .stab{position:absolute;left:67px;width:672px;font-size:16px}
+  .stab .sr{display:grid;grid-template-columns:126px 1fr;align-items:baseline;column-gap:20px;
+            padding:13px 0;border-bottom:1px solid #EFEEE7}
+  .stab .sr:last-child{border-bottom:none}
+  .stab .sv{font-family:var(--mono);font-size:12.5px;font-weight:bold;padding:4px 10px;
+            border-radius:5px;text-align:center}
+  .stab .sv.ok  {background:#F0EFEA;color:#8A897F}
+  .stab .sv.info{background:#EEF1FB;color:#3B4FA8}
+  .stab .sv.warn{background:#FFF0DF;color:#A8631B}
+  .stab .sv.err {background:#FBECF3;color:#B3357A}
+  .stab .sd{color:var(--ink);line-height:1.42}
+  .stab .sd em{display:block;color:var(--mute);font-style:normal;font-size:14px;margin-top:3px}
+  .stab.tight{font-size:15.5px}
+  .stab.tight .sr{padding:10px 0}
+  .stab.tight .sd em{font-size:13.5px}
+  .stab.wide{width:auto;right:67px}
+  .stab.wide .sr{grid-template-columns:132px 1fr;padding:11px 0}
+
+  /* ── side panel ───────────────────────────────────────────────────────
+     Same shape as .expanel above
+     (neutral border, eyebrow heading, bullet list) but settled-coloured and bold-first-line —
+     the two are near-duplicates; consolidating them is a later cleanup, not this one. */
+  .rails{position:absolute;right:67px;width:404px;background:var(--panel);
+         border-left:5px solid var(--settled);border-radius:0 10px 10px 0;padding:20px 24px;
+         box-shadow:0 4px 14px rgba(0,0,0,.08)}
+  .rails .rh{font-family:var(--mono);font-size:10.5px;letter-spacing:1.8px;font-weight:bold;
+             color:var(--settled);margin-bottom:14px}
+  .rails ul{list-style:none}
+  .rails li{position:relative;padding-left:18px;margin-bottom:15px;font-size:15px;
+            line-height:1.4;color:var(--ink);font-weight:bold}
+  .rails li:last-child{margin-bottom:0}
+  .rails li:before{content:"";position:absolute;left:0;top:7px;width:6px;height:6px;
+                   border-radius:50%;background:var(--settled)}
+  .rails li .sub{display:block;font-size:13.5px;color:var(--mute);margin-top:4px;
+                 line-height:1.42;font-weight:normal}
+  .rails.tight li{margin-bottom:11px;font-size:14.5px;line-height:1.38}
+  .rails.tight li .sub{font-size:13px;margin-top:3px;line-height:1.4}
+
+  /* ── external link chip ──────────────────────────────────────────────
+     link out to a captured demo/walkthrough */
+  .evlink{position:absolute;right:67px;top:88px;display:inline-flex;align-items:center;gap:9px;
+          padding:9px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--panel2);
+          font-family:var(--mono);font-size:12.5px;letter-spacing:.4px;color:var(--accent);
+          text-decoration:none;font-weight:bold}
+  .evlink:hover{background:var(--accent);color:#fff}
+  .evlink .sub{font-family:var(--body);font-weight:normal;letter-spacing:0;color:var(--mute);font-size:12px}
+  .evlink:hover .sub{color:#FCEDE2}
+  @media print{.evlink{background:var(--panel2);color:var(--accent)}}
+
+  /* ── footer band ──────────────────────────────────────────────────────
+  Pins at bottom:36px — a .strip
+     shrinks the usable band above it to y=640, not 720; see SKILL.md layout discipline.
+     .demo is the same idea with a dashed border, for a live-demo call-out. */
+  .strip{position:absolute;left:67px;right:67px;bottom:36px;padding:14px 22px;border-radius:9px;
+         background:var(--panel2);font-size:15.5px;color:var(--ink);line-height:1.45}
+  .strip b{font-family:var(--mono);font-size:10.5px;letter-spacing:1.8px;color:var(--accent);
+           display:block;margin-bottom:6px;font-weight:bold}
+  .strip .mono{font-family:var(--mono);font-size:14px;color:var(--neutral)}
+  .demo{position:absolute;left:67px;right:67px;bottom:34px;padding:13px 20px;border-radius:9px;
+        background:var(--panel2);border:1px dashed #E7C8AC;font-size:15px;color:var(--mute)}
+  .demo b{color:var(--accent);font-family:var(--mono);font-size:12px;letter-spacing:2px}
+
+  /* ── alignment tree ───────────────────────────────────────────────────
+     an epic-and-children issue tree as
+     flat rows. .st is reserved by the tree's status pill — a .ctxp subtitle must
+     use .stt, never bare .st, or it inherits the pill's bold/padding/min-width. */
+  .chd{position:absolute;left:67px;right:67px;top:118px;display:flex;align-items:center;gap:14px;
+       padding-bottom:12px;border-bottom:2px solid var(--accent)}
+  .chd .ck{font-family:var(--mono);font-size:15px;font-weight:bold;color:var(--mute)}
+  .chd .cn{font-family:var(--head);font-weight:bold;font-size:27px;color:var(--ink)}
+  .chd .pill{font-size:12.5px;font-weight:bold;padding:3px 11px;border-radius:5px;
+             background:#E6F2E9;color:#3F7A52}
+  .chd .rel{font-size:12.5px;font-weight:bold;padding:3px 11px;border-radius:5px;
+            background:#EEF1FB;color:#3B4FA8;font-family:var(--mono)}
+  .chd .cl{margin-left:auto;font-family:var(--head);font-style:italic;font-size:17px;color:var(--mute)}
+  .tree{position:absolute;left:67px;right:67px;top:186px;font-size:16px}
+  .tr{display:grid;grid-template-columns:1fr auto auto;align-items:center;
+      column-gap:14px;padding:7px 0;border-bottom:1px solid #EFEEE7}
+  .tr:last-child{border-bottom:none}
+  .tr .lbl{display:flex;align-items:center;gap:11px;min-width:0}
+  .tr .txt{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tr.epic .txt{font-weight:bold}
+  .tr .ind{display:inline-block;flex:none;color:#C9C7BC;font-family:var(--mono);font-size:15px}
+  .k{flex:none;font-family:var(--mono);font-size:13px;font-weight:bold;letter-spacing:.3px;
+     padding:3px 9px;border-radius:5px;border:1px solid;white-space:nowrap}
+  .ep{flex:none;font-family:var(--mono);font-size:11.5px;color:#5A6BB5;background:#EEF1FB;
+      border-radius:4px;padding:2px 7px}
+  .cmps{display:flex;gap:6px;flex:none}
+  .cmp{font-size:12px;padding:2px 9px;border-radius:5px;border:1px dashed;white-space:nowrap}
+  .st{flex:none;font-size:12.5px;font-weight:bold;padding:3px 11px;border-radius:5px;
+      white-space:nowrap;min-width:88px;text-align:center}
+  .st.done{background:#2F52D9;color:#fff}
+  .st.wip {background:#E7EBFA;color:#3B4FA8}
+  .st.todo{background:#F0EFEA;color:#8A897F}
+  .st.note{background:none;color:var(--faint);font-style:italic;font-weight:normal;font-family:var(--head)}
+
+  /* ── data table ───────────────────────────────────────────────────────
+     a real multi-column table.
+     Distinct from .stab, which is a two-column status list, not a table.
+
+     The first column is styled automatically as the label column — do NOT
+     put class="k" on it. .k is the alignment tree's ticket-key chip and
+     carries border:1px solid, which draws stray rules through table cells.
+     Cell borders are zeroed explicitly because border-collapse:collapse
+     otherwise lets adjacent edges paint where no rule asked for them. */
+  .dtable{position:absolute;left:67px;right:67px}
+  .dtable .cap{font-family:var(--mono);font-size:10.5px;letter-spacing:1.8px;font-weight:bold;
+               color:var(--accent);margin-bottom:12px}
+  .dtable .cap span{color:var(--faint);letter-spacing:1.2px;font-weight:normal}
+  .dtable table{width:100%;border-collapse:collapse}
+  .dtable th,.dtable td{border:0;text-align:left;background:none}
+  .dtable th{font-family:var(--mono);font-size:10px;letter-spacing:1.6px;color:var(--faint);
+             font-weight:bold;padding:0 18px 9px 0;border-bottom:2px solid var(--accent)}
+  .dtable td{font-size:16px;color:var(--ink);padding:12px 18px 12px 0;
+             border-bottom:1px solid var(--rule);vertical-align:top;line-height:1.35}
+  .dtable tr:last-child td{border-bottom:0}
+  .dtable td:first-child{font-family:var(--mono);font-size:13px;color:var(--mute);
+                         line-height:1.5;padding-right:28px}
+  .dtable td:last-child{padding-right:0}
+  .dtable td.ok{color:var(--settled);font-weight:bold}
+  .dtable td.no{color:var(--wrong);font-weight:bold}
+  .dtable td.hi{color:var(--settled);font-weight:bold;background:#F2F5EC}
+  .dtable td .sub{display:block;font-family:var(--body);font-size:13px;font-weight:normal;
+                  color:var(--mute);margin-top:4px;line-height:1.4}
+  .dtable td .note{font-weight:normal;color:var(--mute)}
+  .dtable.compact td{font-size:15px;padding:8px 18px 8px 0}
+  .dtable.compact td .sub{font-size:12.5px}
+  .dtable.zebra td{border-bottom:0}
+  .dtable.zebra tbody tr:nth-child(odd) td{background:var(--panel)}
+  .dtable.zebra td:first-child{padding-left:12px}
+/* a map or lane sequence from tools/vz.py deck: as wide as the content area, never taller than the slide */
+.vz-slide{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.vz-slide svg.vz{width:auto;max-width:100%;height:auto;max-height:100%}
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════
+   COMPONENTS (framework 3.9.0): shared, theme-neutral building blocks. Every colour and face is a
+   theme token; nothing here names a product or a company. Markup and tokens per component are in
+   references/components.md. Reveals (.frag, data-frag, data-out, data-dim) work on all of them.
+   Tint recipe: color-mix(in srgb, <token> N%, <paper|white|dark>), so a theme needs no extra tokens.
+   ═══════════════════════════════════════════════════════════════════════════════════════════ */
+  .place{position:absolute}
+  /* colour kinds shared by tabs, dots, icon tiles and node icons: k1 accent (default) … k6 ink */
+  .k1{--k:var(--accent)} .k2{--k:var(--wrong)} .k3{--k:var(--settled)} .k4{--k:var(--neutral)} .k5{--k:var(--positive)} .k6{--k:var(--ink)}
+
+  /* .tabbar — a row of pills along the slide's top edge, one lit: where this slide sits in a set */
+  .tabbar{position:absolute;left:50%;translate:-50% 0;top:10px;display:flex;justify-content:center;z-index:4}
+  .tabbar .tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--panel);border:1px solid var(--rule)}
+  .tabbar .tab{border:0;background:none;display:flex;align-items:center;gap:8px;height:30px;padding:0 14px 0 8px;border-radius:8px;
+    font:500 14px var(--mono);color:var(--faint);white-space:nowrap;text-decoration:none;cursor:pointer;transition:background .2s ease,color .2s ease}
+  .tabbar .tab i{width:14px;height:14px;border-radius:4px;opacity:.4;background:var(--k,var(--accent))}
+  .tabbar .tab:not(.cur):hover{background:var(--paper);color:var(--ink)}
+  .tabbar .tab.past{color:var(--mute)}
+  .tabbar .tab.past i{opacity:.75}
+  .tabbar .tab.cur{color:#fff;font-weight:600;background:var(--k,var(--accent));box-shadow:0 4px 12px rgba(0,0,0,.16)}
+  .tabbar .tab.cur i{opacity:1;background:rgba(255,255,255,.35)}
+
+  /* .toplink — a short underlined link in the top-right corner: where to go and look */
+  .toplink{position:absolute;right:56px;top:28px;z-index:5;text-decoration:none;font:600 16px var(--head);color:var(--ink);border-bottom:2px solid var(--accent);padding-bottom:2px}
+  .toplink:hover{color:var(--accent)}
+
+  /* .defstrip — a pill-shaped strip: a label chip, then the sentence that defines the thing */
+  .defstrip{display:flex;align-items:center;gap:16px;min-height:62px;box-sizing:border-box;border:1.5px solid var(--rule);background:var(--panel);border-radius:999px;padding:0 26px 0 11px}
+  .defstrip code{flex:none;font:700 15px var(--mono);color:#fff;background:var(--accent);border-radius:999px;padding:9px 18px}
+  .defstrip span{font:600 18px/1.3 var(--head);color:var(--ink)}
+  .defstrip.k2 code{background:var(--wrong)} .defstrip.k3 code{background:var(--settled)} .defstrip.k4 code{background:var(--neutral)}
+
+  /* .time — a timing badge: "16.8 s", "2 min". Free-standing, inside a .termwin bar or a card head */
+  .time{display:inline-block;flex:none;font:700 12px/1.5 var(--mono);color:#fff;background:var(--accent);border-radius:5px;padding:1px 7px;white-space:nowrap;font-style:normal}
+  .time.soft{color:var(--ink);background:var(--panel);border:1px solid var(--rule)}
+  .time.pill{font:600 15px/1 var(--head);border-radius:999px;padding:7px 13px}
+
+  /* .termwin — a terminal window: a title bar with dots, a title and an optional .time, then the output.
+     .hl lights it (the one to look at), .light paints it as a paper window. Output spans:
+     .ok .warn .err .head .dim .prompt */
+  .termwin,.cmdcard{--t-ok:color-mix(in srgb,var(--positive) 50%,#fff);--t-warn:color-mix(in srgb,var(--accent) 45%,#fff);--t-err:color-mix(in srgb,var(--wrong) 45%,#fff);
+    --t-dim:color-mix(in srgb,var(--on-dark) 50%,transparent)}
+  .termwin{background:var(--dark);color:var(--on-dark);border-radius:10px;overflow:hidden;box-shadow:0 14px 30px -16px rgba(0,0,0,.6);font-size:14px;line-height:1.45;display:flex;flex-direction:column;min-width:0}
+  .termwin .bar{height:30px;flex:none;display:flex;align-items:center;gap:7px;padding:0 12px;background:color-mix(in srgb,var(--dark) 82%,#fff)}
+  .termwin .bar i{width:11px;height:11px;border-radius:50%;display:block;background:color-mix(in srgb,var(--on-dark) 38%,transparent)}
+  .termwin .bar span{margin-left:8px;font:12px var(--mono);color:var(--on-dark-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .termwin .bar .time{margin-left:auto;font-size:12px;background:color-mix(in srgb,var(--on-dark) 16%,transparent);color:var(--on-dark)}
+  .termwin .body{padding:12px 16px;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+  .termwin pre{margin:0;font:400 12.5px/1.5 var(--mono);white-space:pre;overflow:hidden}
+  .termwin p{margin:0}
+  .termwin .ln{display:block;white-space:pre}
+  .termwin.hl{box-shadow:0 0 0 2px var(--accent),0 18px 34px -16px color-mix(in srgb,var(--accent) 70%,transparent)}
+  .termwin.hl .bar .time{background:var(--accent);color:#fff}
+  .termwin.light{background:var(--panel);color:var(--ink);border:1px solid var(--rule);box-shadow:0 1px 2px rgba(0,0,0,.08),0 10px 22px rgba(0,0,0,.10)}
+  .termwin.light .bar{background:var(--dark)}
+  .termwin.light.hl{border-color:var(--accent)}
+  .termwin .ok,.cmdcard .ok{color:var(--t-ok);font-weight:700} .termwin .warn,.cmdcard .warn{color:var(--t-warn)}
+  .termwin .err,.cmdcard .err{color:var(--t-err);font-weight:700} .termwin .head,.cmdcard .head{color:var(--t-warn);font-weight:700}
+  .termwin .dim,.cmdcard .dim{color:var(--t-dim)} .termwin .prompt,.cmdcard .prompt{color:var(--t-warn)}
+  /* an answer inside a window: .ans the line, .quote the evidence, .srcs the sources read */
+  .ans{margin:0;font:600 20px/1.3 var(--head)}
+  .quote{margin:0;font-size:15px;line-height:1.4;border-left:3px solid var(--accent);padding-left:12px;color:var(--settled)}
+  .termwin:not(.light) .quote{color:color-mix(in srgb,var(--accent) 45%,#fff)}
+  .srcs{margin-top:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;opacity:.9}
+  .srcs code,.srcs b{font:500 11.5px var(--mono);border-radius:5px;padding:2px 7px;background:color-mix(in srgb,currentColor 12%,transparent)}
+  .srcs b{font-family:var(--body);font-weight:600;font-size:12.5px;background:color-mix(in srgb,var(--neutral) 16%,transparent)}
+
+  /* .versus — two windows with a measure between them: A | 2.3× faster | B */
+  .versus{display:grid;grid-template-columns:1fr 92px 1fr;align-items:stretch}
+  .versus .mid{align-self:center;justify-self:center;display:flex;flex-direction:column;align-items:center;font-size:15px;color:var(--mute)}
+  .mult{font:600 34px/1 var(--head);color:var(--accent)}
+
+  /* .askline — a question shown as a panel, a small caps label above it */
+  .askline{background:var(--panel);border-radius:14px;padding:12px 18px;font:600 21px/1.3 var(--head);color:var(--ink)}
+  .askline small{display:block;font:400 12px var(--body);letter-spacing:3px;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+  /* .tryit — a small panel holding the one thing to type or click */
+  .tryit{background:var(--panel);border-radius:10px;padding:9px 14px}
+  .tryit small{display:block;font:11px var(--body);letter-spacing:3px;text-transform:uppercase;color:var(--mute);margin-bottom:3px}
+  .tryit code{font:14px var(--mono);color:var(--settled)}
+  /* .callout — a note with a rule on its left. k2 … k4 change the rule; .box adds a tinted panel */
+  .callout{border-left:3px solid var(--k,var(--accent));padding:4px 0 4px 14px;font-size:14.5px;line-height:1.4;color:var(--mute)}
+  .callout b{color:var(--ink)}
+  .callout.box{background:color-mix(in srgb,var(--k,var(--accent)) 9%,var(--paper));border-radius:0 10px 10px 0;padding:12px 16px 12px 16px}
+
+  /* .copycmd — a command that copies itself when clicked (deck.js). The last <span> is the label and
+     reads "copied" for a moment. .light sits on paper; .pill is a big call to action */
+  .copycmd{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;background:var(--dark);color:var(--on-dark);border:0;border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left;font:inherit}
+  .copycmd code{font:500 13px/1.45 var(--mono);color:inherit}
+  .copycmd span{flex:none;font:500 10px var(--mono);color:var(--on-dark-mute);text-transform:uppercase;letter-spacing:.08em}
+  .copycmd:hover,.copycmd:focus-visible{box-shadow:0 0 0 2px var(--accent);outline:0}
+  .copycmd.light{background:var(--panel);color:var(--ink);border:1px solid var(--rule)}
+  .copycmd.light span{color:var(--faint)}
+  .copycmd.pill{width:auto;display:inline-flex;border-radius:999px;background:var(--accent);padding:12px 24px;color:#fff}
+  .copycmd.pill span{font:600 17px var(--head);color:#fff;text-transform:none;letter-spacing:0}
+
+  /* .cmdgrid + .cmdcard — dark cards, each a command pill, a caption and its real output; .more fades the foot */
+  .cmdgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .cmdcard{background:var(--dark);color:var(--on-dark);border-radius:14px;padding:14px 16px;box-sizing:border-box;overflow:hidden;position:relative;min-width:0}
+  .cmdcard .hd{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .cmdcard .hd code{font:600 14px/1 var(--mono);color:#fff;background:var(--accent);border-radius:99px;padding:8px 14px;white-space:nowrap}
+  .cmdcard .hd span{font:600 14px/1 var(--body);color:var(--ink);background:var(--panel);border-radius:99px;padding:8px 14px;white-space:nowrap}
+  .cmdcard pre{margin:0;font:400 12px/1.5 var(--mono);white-space:pre;overflow:hidden}
+  .cmdcard.more::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(color-mix(in srgb,var(--dark) 0%,transparent),var(--dark))}
+
+  /* .cardrow + .cardcol — columns of a step card: a heading with its .time, a command, a result, a note */
+  .cardrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .cardcol{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+  .cardcol>b{display:flex;justify-content:space-between;align-items:center;font:700 25px/1.1 var(--head);color:var(--ink)}
+  .cardcol>b .time{font:600 17px/1 var(--head)}
+  .cardcol .res{flex:1;min-height:0;background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;justify-content:center;font:400 16px/1.4 var(--body);color:var(--ink)}
+  .cardcol .res p{margin:0 0 10px;font:600 18px/1.35 var(--head)} .cardcol .res ul,.cardcol .res ol{margin:0;padding-left:20px;color:var(--mute);font-size:15px}
+  .cardcol .res li+li{margin-top:6px} .cardcol .res li::marker{color:var(--accent);font-weight:700}
+  .cardcol small{font:400 14px/1.3 var(--body);color:var(--mute)}
+  .cardcol small a{display:block;width:max-content;margin-top:5px;font:600 16px var(--head);color:var(--settled);text-underline-offset:3px}
+
+  /* .screen — a monitor: a dark face with a caption, a base under it. Holds a .copycmd or any text */
+  .screen .face{margin:0 18px;box-sizing:border-box;padding:14px 16px;background:var(--dark);color:var(--on-dark);border-radius:12px 12px 0 0;min-height:104px}
+  .screen .face em{display:block;font:500 12px var(--body);font-style:normal;color:var(--on-dark-mute);margin-bottom:8px}
+  .screen .face code{font:500 14.5px/1.6 var(--mono)}
+  .screen .face .copycmd{padding:0;background:none;border-radius:0;align-items:center}
+  .screen .face .copycmd:hover,.screen .face .copycmd:focus-visible{box-shadow:none}
+  .screen .base{height:12px;background:color-mix(in srgb,var(--faint) 45%,var(--paper));border-radius:2px 2px 12px 12px}
+
+  /* .board — sections of columns of small cards, with .legend on its right. Built for a catalogue:
+     .b-sec a tinted section (.t2 a second tint), .b-lab its name, .b-cols the column grid (--cols),
+     .b-col one column, .b-hd its header (.ic a tile), .b-cards the cards, .b-card one (name + .b-dots) */
+  .board{display:flex;gap:22px}
+  .board .b-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+  .b-sec{border-radius:16px;padding:8px 8px 9px;display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,var(--accent) 7%,var(--paper))}
+  .b-sec.t2{background:color-mix(in srgb,var(--faint) 8%,var(--paper))}
+  .b-lab{font:700 15px var(--head);color:var(--ink);padding-left:2px}
+  .b-cols{--cols:6;display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:9px;align-items:start}
+  .b-col{--k:var(--accent);background:var(--paper);border-radius:12px;padding:6px 7px 7px;box-shadow:0 1px 2px rgba(0,0,0,.06);display:flex;flex-direction:column;gap:5px}
+  .b-sec.t2 .b-col{--k:var(--neutral)}
+  .b-col.k1{--k:var(--accent)} .b-col.k2{--k:var(--wrong)} .b-col.k3{--k:var(--settled)} .b-col.k4{--k:var(--neutral)} .b-col.k5{--k:var(--positive)} .b-col.k6{--k:var(--ink)}
+  .b-hd{display:flex;align-items:center;gap:8px;height:34px;padding:0 8px;border-radius:8px;font:600 15.5px var(--head);color:color-mix(in srgb,var(--k,var(--accent)) 78%,var(--ink));
+    background:color-mix(in srgb,var(--k,var(--accent)) 12%,var(--paper));border:1px solid color-mix(in srgb,var(--k,var(--accent)) 30%,var(--paper))}
+  .b-hd .ic{flex:none;width:20px;height:20px;border-radius:6px;background:var(--k,var(--accent));color:#fff;display:inline-flex;align-items:center;justify-content:center;font:700 12px var(--mono)}
+  .b-hd .ic svg{width:13px;height:13px}
+  .b-cards{display:grid;gap:5px}
+  .b-cards.two{grid-template-columns:1fr 1fr}
+  .b-card{background:color-mix(in srgb,var(--faint) 12%,var(--paper));border-radius:10px;padding:6px 10px 7px;display:flex;flex-direction:column;gap:3px;min-height:46px;box-sizing:border-box}
+  .b-card b{font:600 13.5px/1.2 var(--head);color:var(--ink)}
+  .b-dots{display:flex;gap:6px;min-height:13px}
+  /* .dot — a small mark: a coloured square (.round for a circle), or hold an inline icon; k1 … k6 pick the colour */
+  .dot{display:inline-flex;align-items:center;justify-content:center;flex:none;width:13px;height:13px;border-radius:3px;background:var(--k,var(--accent));color:#fff}
+  .dot.round{border-radius:50%} .dot svg{width:100%;height:100%}
+  .dot.bare{background:none;color:var(--k,var(--accent))}
+  /* .legend — a side legend: a rule on its left, one icon row per meaning */
+  .legend{flex:none;width:150px;align-self:stretch;display:flex;flex-direction:column;gap:9px;padding:6px 0 0 16px;border-left:1px solid var(--rule);font:500 12px var(--body);color:var(--mute)}
+  .legend .row{display:flex;gap:8px;align-items:flex-start;line-height:1.25}
+  .legend .dot{margin-top:1px}
+
+  /* .stamp — a round seal: a word across the middle, a date on an arc below. deck.js draws it from
+     data-word and data-date. It lands with a thump when it is a reveal (.frag) */
+  .stamp{position:absolute;right:120px;bottom:60px;width:96px;height:96px;--tilt:-12deg;transform:rotate(var(--tilt));z-index:30;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.18))}
+  .stamp.big{width:150px;height:150px}
+  .stamp svg{width:100%;height:100%;display:block;overflow:visible}
+  .stamp .edge{fill:var(--paper)} .stamp .ring{fill:none;stroke-width:3} .stamp .ring2{fill:none;stroke-width:1.5}
+  .stamp .word{font:700 25px var(--body);letter-spacing:1px;fill:var(--ink);text-anchor:middle}
+  .stamp .date{font:700 13.5px var(--body);letter-spacing:2.4px;fill:var(--ink)}
+  body.present .stamp.frag{transform:rotate(var(--tilt)) scale(1.7);transition:opacity .25s ease,visibility .25s ease,transform .5s cubic-bezier(.3,1.5,.5,1)}
+  body.present .stamp.frag.frag-on{transform:rotate(var(--tilt)) scale(1)}
+
+  /* diagram blocks: .zonebox a framed region with its name on the border (.dashed, .fill), .nodebox a
+     box with an icon tile (k1 … k6, .dark, .src), .wire a curve between them (.soft, .dash, .draw
+     paints itself in as a reveal), .swkey the colour key under the diagram */
+  .zonebox{position:absolute;box-sizing:border-box;border:1px solid var(--rule);border-radius:16px;background:var(--paper)}
+  .zonebox.dashed{border:1.5px dashed color-mix(in srgb,var(--faint) 70%,var(--paper))}
+  .zonebox.fill{background:var(--panel)}
+  .zonebox>.zl{position:absolute;left:16px;top:-9px;padding:0 8px;background:var(--paper);font:600 12px/18px var(--mono);color:var(--mute)}
+  .zonebox.fill>.zl{background:var(--panel);color:var(--ink)}
+  .nodebox{position:absolute;z-index:3;box-sizing:border-box;display:flex;align-items:stretch;background:var(--paper);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+  .nodebox .ic{flex:none;width:36px;display:flex;align-items:center;justify-content:center;background:var(--k,var(--accent));color:#fff;font:700 14px var(--mono)}
+  .nodebox .ic svg{width:19px;height:19px}
+  .nodebox .tx{display:flex;flex-direction:column;justify-content:center;padding:0 10px;min-width:0;gap:1px}
+  .nodebox b{font:600 14.5px/1.15 var(--head);color:var(--ink);white-space:nowrap}
+  .nodebox span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nodebox code{font:500 11px var(--mono);color:var(--faint)}
+  .nodebox.src .ic{background:var(--panel);color:var(--mute)}
+  .nodebox.ring{border:1.5px solid var(--k,var(--accent))}
+  .nodebox.dark{background:var(--dark);border-color:var(--dark)}
+  .nodebox.dark .ic{background:color-mix(in srgb,var(--dark) 78%,#fff)}
+  .nodebox.dark b{color:#fff} .nodebox.dark span{color:var(--on-dark)} .nodebox.dark code{color:var(--on-dark-mute)}
+  .wire-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible}
+  .wire{fill:none;stroke:var(--accent);stroke-width:2}
+  .wire.soft{stroke:color-mix(in srgb,var(--accent) 45%,var(--paper));stroke-width:1.6}
+  .wire.dash{stroke-dasharray:6 4}
+  .wire-head{fill:var(--accent)}
+  body.present .wire.draw.frag{opacity:1;visibility:visible;stroke-dashoffset:1;transition:stroke-dashoffset .8s ease}
+  body.present .wire.draw.frag.frag-on{stroke-dashoffset:0}
+  .wire.draw{stroke-dasharray:1}
+  .wire.draw.dash{stroke-dasharray:1}
+  .swkey{display:flex;gap:26px;align-items:center;font:500 13px var(--body);color:var(--mute)}
+  .swkey span{display:flex;gap:8px;align-items:center}
+  .swkey i{width:20px;height:20px;border-radius:5px;background:var(--k,var(--accent));border:1px solid transparent}
+  .swkey i.src{background:var(--panel);border-color:var(--rule)}
+
+  /* .linkgrid + .linkcard — a cheat sheet: cards of links (.lc-a) and copyable commands (.copycmd.light) */
+  .linkgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .linkcard{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:7px;box-sizing:border-box;min-width:0}
+  .lc-h{display:flex;gap:10px;align-items:center;margin-bottom:4px}
+  .lc-h i{flex:none;width:30px;height:30px;border-radius:8px;background:var(--k,var(--accent));color:#fff;display:inline-flex;align-items:center;justify-content:center;font:700 14px var(--mono);font-style:normal}
+  .lc-h i svg{width:17px;height:17px}
+  .lc-h b{display:block;font:600 17px var(--mono);color:var(--ink)}
+  .lc-h span{display:block;font:13px var(--body);color:var(--faint)}
+  .lc-a{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:7px 10px;text-decoration:none;color:var(--ink);font:500 13px var(--body);transition:border-color .15s}
+  .lc-a::after{content:"\2197";flex:none;color:var(--accent);font-size:15px;line-height:1}
+  .lc-a:hover{border-color:var(--accent)}
+  .linkcard .copycmd{padding:7px 10px;border-radius:8px}
+  .linkcard .copycmd code{font-size:12px}

@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>__BACKDROP_CSS__</style>
+<style>
+/* The spotlight: one screen at a time, as large as the page allows. Each part the slide is about is ringed,
+   and a small dark balloon beside the ring says what it is. A balloon sits in the empty space around the screen
+   when there is room, joined to its ring by a dashed line, and on the screen only when there is none.
+   A balloon or a card can ask a question; every answer collects in one block to paste back. */
+:root {
+  --ink: #14202e; --dim: #3f4d5e; --faint: #5b6b80; --line: rgba(20, 32, 46, .10);
+  --navy: #13233a; --navy-edge: #2c4363; --navy-text: #d5d8de; --navy-faint: #9fb4cb;
+  --ring: #f59e0b; --ring-soft: rgba(245, 158, 11, .10);
+  --yes: #2fa36b; --no: #d9534a; --accent: #3b5ba5;
+  --today: #1f7a45; --today-soft: #e3f3ea; --design: #9a5b00; --design-soft: #fbf0dc;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { font: 15px/1.5 var(--body); color: var(--ink); -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; }
+button { font: inherit; cursor: pointer; }
+a { color: var(--accent); }
+code { font: .92em/1.4 var(--mono); }
+button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Top bar: the deck's name and the part's own title and line, in one band. */
+.top { flex: none; display: flex; align-items: center; gap: 16px; padding: 10px 20px; border-bottom: 1px solid var(--line); min-height: 64px; }
+.count { flex: none; font: 600 12px/1 var(--mono); color: var(--accent); background: rgba(59, 91, 165, .10); padding: 6px 8px; border-radius: 6px; }
+.heads { min-width: 0; flex: 1; }
+.kicker { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--faint); display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kicker a { color: inherit; text-decoration: none; }
+.chip { font-size: 10px; letter-spacing: .08em; border-radius: 4px; padding: 2px 6px; }
+.chip.today { background: var(--today-soft); color: var(--today); }
+.chip.design { background: var(--design-soft); color: var(--design); }
+.heads h1 { margin: 2px 0 0; font-size: 20px; line-height: 1.25; font-weight: 700; }
+.heads p { margin: 2px 0 0; font-size: 14px; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.screen-title { font-weight: 700; color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.answers-btn { flex: none; display: flex; align-items: center; gap: 8px; border: 1px solid var(--navy); background: var(--navy); color: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 13px; }
+.answers-btn b { background: var(--ring); color: var(--navy); border-radius: 999px; min-width: 22px; height: 22px; display: inline-grid; place-items: center; font-size: 12px; padding: 0 6px; }
+
+/* The stage: everything left over. The screen fills it; balloons float on it. */
+.stage { flex: 1; min-height: 0; position: relative; }
+.shot { position: absolute; border-radius: 8px; box-shadow: 0 10px 40px rgba(20, 32, 46, .18), 0 0 0 1px rgba(20, 32, 46, .08); background: #fff; overflow: hidden; }
+.shot img { display: block; width: 100%; height: 100%; }
+.shot .html { transform-origin: 0 0; padding: 18px; background: #fff; }
+.source { position: absolute; font-size: 12px; color: var(--faint); }
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.leader { fill: none; stroke: var(--navy); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .7; }
+.leader-dot { fill: var(--navy); }
+.ring { position: absolute; outline: 3px dashed var(--ring); outline-offset: 3px; border-radius: 6px; background: var(--ring-soft); }
+.pin { position: absolute; transform: translate(-50%, -50%); }
+.bal { position: absolute; width: 300px; background: var(--navy); color: var(--navy-text); border: 1px solid var(--navy-edge); border-radius: 12px; padding: 11px 13px;
+  box-shadow: 0 18px 40px rgba(10, 20, 35, .35); font-size: 13.5px; line-height: 1.45; pointer-events: auto; visibility: hidden; }
+.bal.on { visibility: visible; }
+.bal a { color: #bcd0ff; }
+.bal code { color: #fff; }
+.caret { position: absolute; width: 12px; height: 12px; background: var(--navy); border: 1px solid var(--navy-edge); transform: rotate(45deg); }
+.c-up { top: -7px; border-right: 0; border-bottom: 0; } .c-down { bottom: -7px; border-left: 0; border-top: 0; }
+.c-left { left: -7px; border-right: 0; border-top: 0; } .c-right { right: -7px; border-left: 0; border-bottom: 0; }
+.bt { display: flex; gap: 8px; align-items: flex-start; }
+.num { flex: none; min-width: 22px; height: 22px; border-radius: 999px; background: #e5e7eb; color: #111827; font-weight: 700; font-size: 11.5px; display: inline-grid; place-items: center; padding: 0 5px; margin-top: 1px; }
+.bal .tt { color: #fff; font-weight: 600; }
+.bal .tx { margin: 4px 0 0 30px; }
+.bal.panel .tx { margin-left: 0; max-height: 60vh; overflow: auto; }
+.bal.panel .tx p { margin: 0 0 8px; } .bal.panel .tx p:last-child { margin: 0; }
+.bal.panel { pointer-events: auto; }
+.facts { display: flex; gap: 10px; margin: 10px 0 2px; flex-wrap: wrap; }
+.fact { flex: 1; min-width: 90px; }
+.fact b { display: block; font-size: 26px; line-height: 1.1; }
+.fact span { font-size: 12.5px; }
+.bal .fact b { color: #fff; }
+.ex { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin-top: 10px; font-size: 13px; align-items: baseline; }
+.ex .seen { grid-column: 2; font-size: 11.5px; opacity: .75; margin-top: -4px; }
+
+/* A question: toggle buttons, and a note that opens on its own button. */
+.ask { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 0 30px; align-items: center; }
+.panel .ask, .card .ask { margin-left: 0; }
+.opt { border: 1px solid #4a5f7e; background: transparent; color: #e6eaf0; border-radius: 7px; padding: 4px 11px; font-size: 12.5px; font-weight: 600; }
+.opt:hover { background: #1e324f; }
+.opt.sel { background: #fff; color: var(--navy); border-color: #fff; }
+.opt.sel.yes { background: var(--yes); border-color: var(--yes); color: #fff; }
+.opt.sel.no { background: var(--no); border-color: var(--no); color: #fff; }
+.note-btn { border: 0; background: transparent; color: var(--navy-faint); font-size: 12px; padding: 4px 2px; text-decoration: underline; text-underline-offset: 2px; }
+.note { display: none; width: calc(100% - 30px); margin: 8px 0 0 30px; background: #0c1828; border: 1px solid var(--navy-edge); color: #fff; border-radius: 7px; padding: 6px 8px; font: 13px/1.4 var(--body); resize: vertical; min-height: 34px; }
+.panel .note, .card .note { width: 100%; margin-left: 0; }
+.note.open { display: block; }
+.q { font-weight: 600; margin-top: 14px; }
+.bal .q { color: #fff; margin-top: 10px; }
+
+/* A part with no screen: one card, centred. */
+.card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(760px, calc(100% - 40px)); max-height: calc(100% - 32px); overflow: auto;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 26px 28px; box-shadow: 0 10px 40px rgba(20, 32, 46, .10); }
+.card h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.3; }
+.card p { margin: 0 0 10px; color: var(--dim); font-size: 15px; line-height: 1.5; }
+.card .fact { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.card .fact b { color: var(--navy); font-size: 30px; }
+.card .fact span { color: #4a5868; }
+.card table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 4px 0 12px; }
+.card th { text-align: left; font-size: 12px; color: var(--faint); border-bottom: 1px solid #dce2ea; padding: 6px 8px; }
+.card td { border-bottom: 1px solid #eef1f5; padding: 8px; vertical-align: top; color: #26323f; }
+.card .opt { border-color: #b9c3d0; color: var(--navy); }
+.card .opt:hover { background: #eef2f7; }
+.card .opt.sel { background: var(--navy); color: #fff; border-color: var(--navy); }
+.card .opt.sel.yes { background: var(--yes); border-color: var(--yes); }
+.card .opt.sel.no { background: var(--no); border-color: var(--no); }
+.card .note { background: #f6f8fb; color: var(--ink); border-color: #c9d2de; }
+.card .note-btn { color: var(--accent); }
+.copybox { margin-top: 14px; background: #0f1b2b; color: #e6eaf0; border-radius: 10px; padding: 14px 16px; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; user-select: all; max-height: 44vh; overflow: auto; }
+.copyrow { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.copy { border: 0; background: var(--navy); color: #fff; border-radius: 8px; padding: 9px 16px; font-weight: 600; font-size: 13px; }
+.copied { color: #1e7a4f; font-size: 13px; font-weight: 600; }
+
+/* Bottom bar: Previous, one dot per part (a gap between screens; orange while a question waits), Next. */
+.bot { flex: none; display: flex; align-items: center; gap: 14px; padding: 8px 20px; border-top: 1px solid var(--line); }
+.nav { border: 1px solid #c9d2de; background: #fff; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 13px; color: var(--navy); }
+.nav.next { background: var(--navy); color: #fff; border-color: var(--navy); }
+.dots { flex: 1; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.dot { width: 22px; height: 6px; border-radius: 3px; border: 0; background: #c9d2de; padding: 0; }
+.dot.gap { margin-left: 8px; }
+.dot.pending { background: transparent; outline: 1.5px solid var(--ring); outline-offset: -1.5px; }
+.dot.done { background: var(--ring); outline: 0; }
+.dot.cur { background: var(--navy); outline: 0; }
+.hint { font-size: 12px; color: var(--faint); }
+
+/* The drawer: every answer so far, ready to paste back. */
+.drawer { position: fixed; right: 16px; top: 72px; width: 440px; max-width: calc(100% - 32px); background: #fff; border: 1px solid rgba(20, 32, 46, .12); border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(20, 32, 46, .25); padding: 18px 18px 16px; z-index: 10; }
+.drawer h3 { margin: 0 0 4px; font-size: 16px; }
+.drawer p { margin: 0; font-size: 13px; color: #4a5868; }
+.drawer .x { position: absolute; right: 10px; top: 8px; border: 0; background: transparent; font-size: 20px; color: var(--faint); }
+
+/* Narrow screens: the screen on top, numbered pins on it, the notes listed under it. */
+.stage.narrow { overflow-y: auto; }
+.stage.narrow .shot, .stage.narrow .layer { position: relative; inset: auto; }
+.stage.narrow .list { padding: 12px 14px 20px; display: grid; gap: 10px; }
+.stage.narrow .bal { position: relative; width: auto; visibility: visible; }
+.stage.narrow .card { position: relative; left: auto; top: auto; transform: none; margin: 14px auto; }
+@media (max-width: 700px) {
+  .top { flex-wrap: wrap; padding: 8px 12px; } .heads h1 { font-size: 17px; } .hint { display: none; }
+  .bot { padding: 8px 12px; } .dots { display: none; }
+}
+</style>
+__EXTRA_CSS__
+</head>
+<body class="bd bd-__BACKDROP__">
+<header class="top bd-on">
+  <span class="count" id="count"></span>
+  <div class="heads">
+    <div class="kicker" id="kicker"></div>
+    <h1 id="title"></h1>
+    <p id="line"></p>
+  </div>
+  <button class="answers-btn" id="answersBtn" hidden>Answers <b id="ansCount">0</b></button>
+</header>
+<main class="stage" id="stage"></main>
+<footer class="bot bd-on">
+  <button class="nav" id="prev">← Previous</button>
+  <div class="dots" id="dots"></div>
+  <span class="hint">← → to move</span>
+  <button class="nav next" id="next">Next →</button>
+</footer>
+<aside class="drawer" id="drawer" hidden>
+  <button class="x" id="drawerX" aria-label="Close">×</button>
+  <h3>Your answers</h3>
+  <p>Copy this and paste it into the chat. Claude reads it as is.</p>
+  <div class="copybox" id="copybox"></div>
+  <div class="copyrow"><button class="copy" data-copy>Copy answers</button><span class="copied"></span></div>
+</aside>
+<script id="spec" type="application/json">__SPEC__</script>
+<script>
+(function () {
+  const SPEC = JSON.parse(document.getElementById('spec').textContent);
+  const $ = id => document.getElementById(id);
+  const stage = $('stage');
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const html = t => Array.isArray(t) ? t.map(x => `<p>${x}</p>`).join('') : (t ? `<p>${t}</p>` : '');
+  const line = t => Array.isArray(t) ? t.join(' ') : (t || '');
+  // A short text is the top bar's line; a long one (old specs carry paragraphs) goes into a panel beside the screen.
+  const plain = t => line(t).replace(/<[^>]+>/g, '');
+  const longText = st => plain(st.text).length > 170;
+
+  // One part per step, in the spec's order across every screen. The page ends with the answers when anything asks.
+  const parts = [];
+  SPEC.screens.forEach((s, si) => s.steps.forEach((st, k) => parts.push({ s, st, si, first: k === 0 })));
+  const asksOf = p => p.answers ? [] : (p.st.notes || []).filter(n => n.ask).map(n => n.ask).concat(p.st.asks || []);
+  const allAsks = () => parts.flatMap((p, i) => asksOf(p).map(a => ({ ...a, part: i })));
+  if (allAsks().length) parts.push({ answers: true });
+
+  const KEY = 'spotlight-answers:' + (SPEC.id || SPEC.title);
+  let ans = {};
+  try { ans = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  const answered = a => ans[a.id] && ((ans[a.id].v || []).length || ans[a.id].note);
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ans)); } catch (e) {} refresh(); };
+  let cur = 0;
+
+  function answerText() {
+    const lines = [`Answers · ${SPEC.tag ? SPEC.tag + ' · ' : ''}${SPEC.title}${SPEC.id ? ' (' + SPEC.id + ')' : ''}`], open = [];
+    allAsks().forEach(a => {
+      const r = ans[a.id];
+      if (!answered(a)) { open.push(a.id); return; }
+      let l = `${a.id} · ${a.label || a.q || a.id}: ${(r.v || []).length ? r.v.join(', ').toLowerCase() : 'no pick'}`;
+      if (r.note) l += ` · note: "${r.note}"`;
+      lines.push(l);
+    });
+    if (open.length) lines.push(`Not answered: ${open.join(', ')}`);
+    return lines.join('\n');
+  }
+
+  function askHTML(a) {
+    const r = ans[a.id] || {};
+    const opts = a.options || (a.kind === 'yesno' || !a.kind ? ['Yes', 'No'] : []);
+    const btns = opts.map(o => {
+      const tone = o === 'Yes' ? ' yes' : o === 'No' ? ' no' : '';
+      return `<button class="opt${tone}${(r.v || []).includes(o) ? ' sel' : ''}" data-ask="${esc(a.id)}" data-kind="${esc(a.kind || 'yesno')}" data-opt="${esc(o)}">${esc(o)}</button>`;
+    }).join('');
+    return (a.q ? `<div class="q">${a.q}</div>` : '') +
+      `<div class="ask">${btns}<button class="note-btn" data-note="${esc(a.id)}">${r.note ? 'Edit note' : 'Add a note'}</button></div>` +
+      `<textarea class="note${r.note ? ' open' : ''}" data-noteof="${esc(a.id)}" rows="1" placeholder="Your note">${esc(r.note || '')}</textarea>`;
+  }
+
+  function factsHTML(st) {
+    let h = '';
+    if (st.facts && st.facts.length) h += `<div class="facts">${st.facts.map(f => `<div class="fact"><b>${f.big}</b><span>${f.small || ''}</span></div>`).join('')}</div>`;
+    if (st.examples && st.examples.length) h += `<div class="ex">${st.examples.map(e => `<div>${e.draw || ''}</div><div>${e.means || ''}</div>${e.seen ? `<div class="seen">${e.seen}</div>` : ''}`).join('')}</div>`;
+    return h;
+  }
+
+  function header(p) {
+    $('count').textContent = `${cur + 1} / ${parts.length}`;
+    if (p.answers) {
+      $('kicker').textContent = SPEC.tag || SPEC.title;
+      $('title').textContent = 'Paste your answers back to Claude';
+      $('line').textContent = 'Every answer from every part, in one block.';
+      return;
+    }
+    const s = p.s, bits = [];
+    const tag = SPEC.tag || SPEC.title;
+    bits.push(SPEC.link ? `<a href="${esc(SPEC.link)}" target="_blank" rel="noopener">${esc(tag)}</a>` : esc(tag));
+    if (s.label) bits.push(esc(s.label));
+    let k = bits.join(' · ');
+    if (s.phase) k += ` <span class="chip ${s.phase}">${s.phase === 'design' ? 'Design' : 'Today'}</span>`;
+    if (s.title) k += ` <span class="screen-title">${s.title}</span>`;
+    $('kicker').innerHTML = k;
+    $('title').innerHTML = p.st.title;
+    $('line').innerHTML = longText(p.st) ? '' : line(p.st.text);
+  }
+
+  function render() {
+    const p = parts[cur];
+    header(p);
+    if (history.replaceState) history.replaceState(null, '', '#part-' + (cur + 1));
+    stage.innerHTML = '';
+    stage.classList.toggle('narrow', stage.clientWidth < 700);
+    if (p.answers) renderCard({ answers: true });
+    else if (p.s.card || (!p.s.src && !p.s.html && !p.s.image)) renderCard(p.st);
+    else renderScreen(p);
+    refresh();
+  }
+
+  function renderCard(st) {
+    const c = document.createElement('div'); c.className = 'card';
+    let h = '';
+    if (st.answers) h = `<h2>Your answers</h2><p>Copy them and paste them into the chat.</p><div class="copybox" data-copybox></div><div class="copyrow"><button class="copy" data-copy>Copy answers</button><span class="copied"></span></div>`;
+    else {
+      h = `<h2>${st.title}</h2>` + html(st.body || st.text) + factsHTML(st);
+      (st.asks || []).forEach(a => { h += askHTML(a); });
+    }
+    c.innerHTML = h; stage.appendChild(c);
+  }
+
+  // Where each ring sits on the stage: a box in the image's pixels, or the element a focus selector finds.
+  function screenRects(p, frame, k) {
+    const st = p.st, out = [];
+    const fromBox = b => ({ x: frame.x + b[0] * k, y: frame.y + b[1] * k, w: b[2] * k, h: b[3] * k });
+    const fromSel = sel => {
+      const host = stage.querySelector('.shot .html'); if (!host) return [];
+      const sr = stage.getBoundingClientRect();
+      return [...host.querySelectorAll(sel)].map(e => { const r = e.getBoundingClientRect(); return { x: r.left - sr.left, y: r.top - sr.top, w: r.width, h: r.height }; });
+    };
+    const anchors = [].concat(st.boxes || []).map(fromBox);
+    [].concat(st.focus || []).forEach(sel => anchors.push(...fromSel(sel)));
+    const notes = (st.notes || []).map(n => {
+      const rs = n.box ? [fromBox(n.box)].concat((n.also || []).map(fromBox)) : [].concat(n.focus || []).flatMap(fromSel);
+      return { n, rs };
+    });
+    notes.forEach(x => anchors.push(...x.rs));
+    return { anchors, notes };
+  }
+
+  function renderScreen(p) {
+    const s = p.s, narrow = stage.classList.contains('narrow');
+    const W0 = stage.clientWidth, H = stage.clientHeight, pad = narrow ? 12 : 28;
+    // a part with a panel (long text, facts, examples, questions) keeps a column for it right of the screen
+    const panelNeeded = longText(p.st) || (p.st.facts && p.st.facts.length) || (p.st.examples && p.st.examples.length) || (p.st.asks && p.st.asks.length);
+    const reserve = !narrow && panelNeeded ? Math.min(360, W0 * 0.3) : 0, W = W0 - reserve;
+    const shot = document.createElement('div'); shot.className = 'shot';
+    let iw, ih, k;
+    if (s.src || s.image) {
+      const w = s.w, h = s.h;
+      k = narrow ? (W - 2 * pad) / w : Math.min((W - 2 * pad) / w, (H - 2 * pad - (s.source ? 18 : 0)) / h, 1.6);
+      iw = w * k; ih = h * k;
+      shot.innerHTML = `<img alt="" src="${s.src || s.image}">`;
+    } else {
+      const box = document.createElement('div'); box.className = 'html'; box.innerHTML = s.html;
+      box.style.width = (s.width || 1100) + 'px';
+      shot.appendChild(box); stage.appendChild(shot);
+      const nw = box.offsetWidth, nh = box.offsetHeight;
+      k = narrow ? (W - 2 * pad) / nw : Math.min((W - 2 * pad) / nw, (H - 2 * pad - (s.source ? 18 : 0)) / nh, 1.4);
+      box.style.transform = `scale(${k})`;
+      iw = nw * k; ih = nh * k;
+    }
+    const fx = narrow ? pad : (W - iw) / 2, fy = narrow ? pad : (H - ih - (s.source ? 18 : 0)) / 2;
+    Object.assign(shot.style, { left: fx + 'px', top: fy + 'px', width: iw + 'px', height: ih + 'px' });
+    if (narrow) Object.assign(shot.style, { left: 'auto', top: 'auto', margin: `${pad}px` });
+    stage.appendChild(shot);
+    if (s.source && !narrow) {
+      const src = document.createElement('div'); src.className = 'source'; src.innerHTML = s.source;
+      Object.assign(src.style, { left: fx + 'px', top: fy + ih + 6 + 'px' }); stage.appendChild(src);
+    }
+    const frame = narrow ? { x: shot.offsetLeft, y: shot.offsetTop } : { x: fx, y: fy };
+    const { anchors, notes } = screenRects(p, frame, k);
+    const layer = document.createElement('div'); layer.className = 'layer';
+    if (narrow) Object.assign(layer.style, { position: 'absolute', inset: '0' });
+    layer.innerHTML = '<svg aria-hidden="true"></svg>';
+    stage.appendChild(layer);
+    const svg = layer.querySelector('svg');
+    anchors.forEach(r => {
+      const d = document.createElement('div'); d.className = 'ring';
+      Object.assign(d.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); layer.appendChild(d);
+    });
+    const img = { x: fx, y: fy, w: iw, h: ih };
+
+    if (narrow) {
+      notes.forEach((x, i) => { if (!x.rs[0]) return; const pin = document.createElement('span'); pin.className = 'num pin';
+        pin.textContent = x.n.n || i + 1; Object.assign(pin.style, { left: x.rs[0].x + 'px', top: x.rs[0].y + 'px', pointerEvents: 'none' }); layer.appendChild(pin); });
+      const list = document.createElement('div'); list.className = 'list';
+      notes.forEach((x, i) => list.appendChild(balloon(x.n, i)));
+      if (panelNeeded) list.appendChild(panel(p.st));
+      stage.appendChild(list);
+      return;
+    }
+    const placed = [];
+    notes.forEach((x, i) => {
+      const el = balloon(x.n, i); layer.appendChild(el);
+      if (x.rs[0]) place(el, x.rs[0], placed, anchors, img, W0, H, svg);
+      else { el.style.left = '12px'; el.style.top = 12 + i * 10 + 'px'; el.classList.add('on'); }
+    });
+    if (panelNeeded) {
+      const el = panel(p.st); layer.appendChild(el);
+      if (reserve) { el.style.width = (reserve - 24) + 'px'; el.style.left = (W0 - reserve + 8) + 'px';
+        el.style.top = Math.max(8, Math.min(fy, H - el.offsetHeight - 8)) + 'px'; el.classList.add('on'); }
+      else place(el, null, placed, anchors, img, W0, H, svg);
+    }
+  }
+
+  function balloon(n, i) {
+    const el = document.createElement('div'); el.className = 'bal';
+    el.innerHTML = `<div class="bt"><span class="num">${esc(n.n || i + 1)}</span><span class="tt">${n.title}</span></div>` +
+      (n.text ? `<div class="tx">${line(n.text)}</div>` : '') + (n.ask ? askHTML(n.ask) : '');
+    return el;
+  }
+  function panel(st) {
+    const el = document.createElement('div'); el.className = 'bal panel';
+    el.innerHTML = (longText(st) ? `<div class="tx">${html(st.text)}</div>` : '') + factsHTML(st) + (st.asks || []).map(askHTML).join('');
+    return el;
+  }
+
+  // Place a balloon: beside its ring, or in the empty space around the screen with a dashed line to the ring.
+  // Each spot is scored: off the stage is out, covering another balloon or a ring costs most, covering the
+  // screen costs a little, and distance from the ring costs least.
+  function place(el, r, placed, rings, img, W, H, svg) {
+    const w = el.offsetWidth, h = el.offsetHeight, g = 12, m = 8;
+    const cx = r ? r.x + r.w / 2 : img.x + img.w, cy = r ? r.y + r.h / 2 : img.y;
+    const cX = x => Math.max(m, Math.min(W - w - m, x)), cY = y => Math.max(m, Math.min(H - h - m, y));
+    const c = [];
+    if (r) {
+      c.push({ side: 'below', x: cX(cx - w / 2), y: r.y + r.h + g, adj: true });
+      c.push({ side: 'above', x: cX(cx - w / 2), y: r.y - g - h, adj: true });
+      c.push({ side: 'right', x: r.x + r.w + g, y: cY(cy - h / 2), adj: true });
+      c.push({ side: 'left', x: r.x - g - w, y: cY(cy - h / 2), adj: true });
+    }
+    // the empty space around the screen
+    for (const dx of [0, -w * 0.6, w * 0.6]) {
+      c.push({ side: 'gut-top', x: cX(cx - w / 2 + dx), y: img.y - g - h });
+      c.push({ side: 'gut-bottom', x: cX(cx - w / 2 + dx), y: img.y + img.h + g + 14 });
+    }
+    // a side gap narrower than the balloon still takes it, the balloon narrowed to fit (down to 190 px)
+    const sideW = gap => gap >= w ? w : (gap >= 190 ? Math.floor(gap) : 0);
+    const measure = nw => { if (nw === w) return h; el.style.width = nw + 'px'; const nh = el.offsetHeight; el.style.width = ''; return nh; };
+    const lw = sideW(img.x - g - m), rw = sideW(W - img.x - img.w - g - m);
+    const lh = lw ? measure(lw) : 0, rh = rw ? measure(rw) : 0;
+    for (const f of [0, -0.7, 0.7]) {
+      if (lw) c.push({ side: 'gut-left', x: img.x - g - lw, y: Math.max(m, Math.min(H - lh - m, cy - lh / 2 + f * lh)), w: lw, h: lh });
+      if (rw) c.push({ side: 'gut-right', x: img.x + img.w + g, y: Math.max(m, Math.min(H - rh - m, cy - rh / 2 + f * rh)), w: rw, h: rh });
+    }
+    if (!r) c.push({ side: 'corner', x: W - w - m, y: m });
+    const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    let best = null;
+    c.forEach((o, i) => {
+      const bw = o.w || w, bh = o.h || h, box = { x: o.x, y: o.y, w: bw, h: bh };
+      if (o.x < m - 0.5 || o.y < m - 0.5 || o.x + bw > W - m + 0.5 || o.y + bh > H - m + 0.5) return;
+      const ex = Math.max(0, Math.max(o.x - (cx), (cx) - (o.x + bw)));
+      const ey = Math.max(0, Math.max(o.y - (cy), (cy) - (o.y + bh)));
+      const score = placed.reduce((s, q) => s + ov(box, q) * 8, 0) + rings.reduce((s, q) => s + ov(box, q) * 4, 0)
+        + ov(box, img) * 0.6 + Math.hypot(ex, ey) * 2 + i * 0.01;
+      if (!best || score < best.score) best = { ...o, score };
+    });
+    if (!best) best = { side: 'over', x: cX(cx - w / 2), y: cY(cy + 14) };
+    if (best.w && best.w !== w) el.style.width = best.w + 'px';
+    const fw = best.w || w, fh = best.h || h;
+    el.style.left = best.x + 'px'; el.style.top = best.y + 'px';
+    placed.push({ x: best.x, y: best.y, w: fw, h: fh });
+    if (r && best.adj) {
+      const caret = document.createElement('div');
+      caret.className = 'caret ' + ({ below: 'c-up', above: 'c-down', right: 'c-left', left: 'c-right' })[best.side];
+      if (best.side === 'below' || best.side === 'above') caret.style.left = Math.max(12, Math.min(w - 24, cx - best.x - 6)) + 'px';
+      else caret.style.top = Math.max(12, Math.min(h - 24, cy - best.y - 6)) + 'px';
+      el.appendChild(caret);
+    } else if (r) {
+      // a dashed line from the nearest point of the balloon to the ring's edge
+      const bx = Math.max(best.x, Math.min(best.x + fw, cx)), by = Math.max(best.y, Math.min(best.y + fh, cy));
+      const tx = Math.max(r.x, Math.min(r.x + r.w, bx)), ty = Math.max(r.y, Math.min(r.y + r.h, by));
+      svg.insertAdjacentHTML('beforeend', `<path class="leader" d="M${bx},${by} L${tx},${ty}"/><circle class="leader-dot" cx="${tx}" cy="${ty}" r="3"/>`);
+    }
+    el.classList.add('on');
+  }
+
+  function refresh() {
+    const asks = allAsks();
+    $('answersBtn').hidden = !asks.length;
+    $('ansCount').textContent = `${asks.filter(answered).length} / ${asks.length}`;
+    const t = answerText();
+    document.querySelectorAll('#copybox,[data-copybox]').forEach(e => { e.textContent = t; });
+    const dots = $('dots'); dots.innerHTML = '';
+    parts.forEach((p, i) => {
+      const mine = asks.filter(a => a.part === i);
+      const d = document.createElement('button');
+      d.className = 'dot' + (mine.length ? (mine.every(answered) ? ' done' : ' pending') : '') + (i === cur ? ' cur' : '')
+        + (i && !p.answers && p.first ? ' gap' : '');
+      d.title = p.answers ? 'Answers' : p.st.title.replace(/<[^>]+>/g, '');
+      d.setAttribute('aria-label', `Part ${i + 1}`);
+      d.onclick = () => go(i); dots.appendChild(d);
+    });
+  }
+
+  document.addEventListener('click', e => {
+    const o = e.target.closest('.opt');
+    if (o) {
+      const id = o.dataset.ask, kind = o.dataset.kind, v = o.dataset.opt;
+      const r = ans[id] || (ans[id] = { v: [], note: '' });
+      if (kind === 'multi') r.v = r.v.includes(v) ? r.v.filter(x => x !== v) : r.v.concat(v);
+      else r.v = r.v[0] === v ? [] : [v];
+      o.parentElement.querySelectorAll('.opt').forEach(b => b.classList.toggle('sel', r.v.includes(b.dataset.opt)));
+      save(); return;
+    }
+    const n = e.target.closest('.note-btn');
+    if (n) { const ta = n.parentElement.parentElement.querySelector(`[data-noteof="${CSS.escape(n.dataset.note)}"]`); if (ta) { ta.classList.add('open'); ta.focus(); } return; }
+    const c = e.target.closest('[data-copy]');
+    if (c) {
+      const done = () => { const s = c.nextElementSibling; s.textContent = 'Copied'; setTimeout(() => { s.textContent = ''; }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(answerText()).then(done, () => {}); return;
+    }
+  });
+  document.addEventListener('input', e => {
+    const id = e.target.dataset && e.target.dataset.noteof; if (!id) return;
+    (ans[id] || (ans[id] = { v: [], note: '' })).note = e.target.value.trim(); save();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') go(cur + 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(cur - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(parts.length - 1);
+    else if (e.key === 'Escape') $('drawer').hidden = true;
+  });
+  const go = i => { cur = Math.max(0, Math.min(parts.length - 1, i)); render(); };
+  $('prev').onclick = () => go(cur - 1); $('next').onclick = () => go(cur + 1);
+  $('answersBtn').onclick = () => { $('drawer').hidden = !$('drawer').hidden; };
+  $('drawerX').onclick = () => { $('drawer').hidden = true; };
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 80); });
+  const m = location.hash.match(/part-(\d+)/); if (m) cur = Math.min(parts.length - 1, Math.max(0, +m[1] - 1));
+  window.spotlightPage = { go, count: parts.length, current: () => cur };
+  const start = () => render();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(start, start); else start();
+})();
+</script>
+</body>
+</html>

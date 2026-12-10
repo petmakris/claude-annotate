@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>depth stub</title>
+<style>body{font:14px system-ui;margin:0;padding:12px}#log{white-space:pre-wrap}</style>
+<button id="user">wheel</button>
+<div id="log"></div>
+<script>
+// A stand-in for the canvas depth page: same message protocol (depth-contract.md, 5.1), no layout.
+const NODES = [
+ {
+  "id": "tour",
+  "parent": null,
+  "title": "The house is sound except for one oven fan that is not yet decided"
+ },
+ {
+  "id": "kitchen",
+  "parent": "tour",
+  "title": "The kitchen works, with the oven fan still open"
+ },
+ {
+  "id": "oven",
+  "parent": "kitchen",
+  "title": "The oven heats, but one part is unverified"
+ },
+ {
+  "id": "oven-door",
+  "parent": "oven",
+  "title": "The oven door seals at 200 degrees"
+ },
+ {
+  "id": "oven-fan",
+  "parent": "oven",
+  "title": "Open: nobody has recorded a test of the oven fan"
+ },
+ {
+  "id": "sink",
+  "parent": "kitchen",
+  "title": "The sink drains in under ten seconds"
+ },
+ {
+  "id": "pantry",
+  "parent": "tour",
+  "title": "The pantry holds the spare fan, which the oven fan is waiting on"
+ },
+ {
+  "id": "garden",
+  "parent": "tour",
+  "title": "The garden lawn drains within an hour"
+ },
+ {
+  "id": "shed",
+  "parent": "tour",
+  "title": "The shed roof holds 40 mm of rain"
+ }
+];
+const out = (m) => parent.postMessage(m, location.origin), log = document.getElementById("log");
+let at = null;
+window.stubCameras = [];
+addEventListener("message", (e) => {
+  if (e.source !== parent || e.origin !== location.origin || !e.data || e.data.type !== "depth:camera") return;
+  window.stubCameras.push(e.data);
+  const known = e.data.nodes.filter((id) => NODES.some((n) => n.id === id));
+  at = known; log.textContent += (e.data.animate ? "fly " : "cut ") + e.data.nodes.join(",") + "\n";
+  if (known.length < e.data.nodes.length) out({type:"depth:missing", seq:e.data.seq, id:e.data.nodes.find((id) => !known.includes(id))});
+  setTimeout(() => out({type:"depth:arrived", seq:e.data.seq, nodes:known}), e.data.animate ? 40 : 0);
+});
+document.getElementById("user").onclick = () => out({type:"depth:user"});
+out({type:"depth:ready", nodes:NODES});
+</script>

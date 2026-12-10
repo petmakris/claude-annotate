@@ -1,0 +1,171 @@
+{
+  "id": "house-tour",
+  "title": "A house tour: what is sound and what is not",
+  "depth": {
+    "start": "tour",
+    "root": {
+      "id": "tour",
+      "title": "The house is sound except for one oven fan that is not yet decided",
+      "summary": "Four areas were looked at; three are fine and one has an open question.",
+      "children": [
+        {
+          "id": "kitchen",
+          "title": "The kitchen works, with the oven fan still open",
+          "summary": "The oven door and sink were checked; the oven fan was not.",
+          "children": [
+            {
+              "id": "oven",
+              "title": "The oven heats, but one part is unverified",
+              "summary": "The door seals; the fan has no recorded test.",
+              "children": [
+                {
+                  "id": "oven-door",
+                  "title": "The oven door seals at 200 degrees",
+                  "summary": "A strip of paper held in the closed door did not slide out.",
+                  "tone": "ok",
+                  "body": [
+                    {
+                      "kind": "code",
+                      "title": "checks/oven_door.py",
+                      "lang": "python",
+                      "start": 1,
+                      "href": "https://example.com/house/checks/oven_door.py",
+                      "lines": [
+                        [
+                          [
+                            "def ",
+                            "#ff7b72"
+                          ],
+                          [
+                            "door_seals",
+                            "#d2a8ff"
+                          ],
+                          [
+                            "(temp):",
+                            "#e6edf3"
+                          ]
+                        ],
+                        {
+                          "t": [
+                            [
+                              "    return ",
+                              "#ff7b72"
+                            ],
+                            [
+                              "paper_stays(temp)",
+                              "#e6edf3"
+                            ]
+                          ],
+                          "hl": true
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "oven-fan",
+                  "title": "Open: nobody has recorded a test of the oven fan",
+                  "summary": "No test of the fan is on record; the speed at 200 degrees is missing.",
+                  "tone": "open",
+                  "refs": [
+                    "pantry"
+                  ],
+                  "body": [
+                    {
+                      "kind": "status",
+                      "rows": [
+                        {
+                          "label": "fan speed at 200 degrees",
+                          "tone": "warn",
+                          "note": "not measured"
+                        }
+                      ],
+                      "src": "the walk-through notes of the day"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "sink",
+              "title": "The sink drains in under ten seconds",
+              "summary": "Two taps and a plug were tried, and the basin emptied each time.",
+              "body": [
+                {
+                  "kind": "table",
+                  "cols": [
+                    "Tap",
+                    "Seconds to empty"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "t": "Hot",
+                        "to": "pantry"
+                      },
+                      "8"
+                    ],
+                    [
+                      "Cold",
+                      "9"
+                    ]
+                  ],
+                  "src": "the walk-through notes of the day"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pantry",
+          "title": "The pantry holds the spare fan, which the oven fan is waiting on",
+          "summary": "One spare fan is shelved, and the supplier page lists its model.",
+          "tone": "ready",
+          "body": [
+            {
+              "kind": "chips",
+              "items": [
+                {
+                  "kind": "link",
+                  "label": "Supplier page",
+                  "href": "https://example.com/supplier/fan-2",
+                  "sub": "model F2"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "garden",
+          "title": "The garden lawn drains within an hour",
+          "summary": "Puddles were gone an hour after the shower stopped.",
+          "tone": "withdrawn",
+          "body": [
+            {
+              "kind": "quote",
+              "text": "Not an issue; the lawn is fine.",
+              "who": "The owner",
+              "date": "3 March 2026",
+              "href": "https://example.com/notes/lawn"
+            }
+          ]
+        },
+        {
+          "id": "shed",
+          "title": "The shed roof holds 40 mm of rain",
+          "summary": "A gauge under the roof stayed dry through the shower.",
+          "tone": "ok",
+          "body": [
+            {
+              "kind": "figure",
+              "value": "40",
+              "unit": "mm of rain",
+              "line": "the gauge stayed dry",
+              "src": "the rain gauge reading of the day"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

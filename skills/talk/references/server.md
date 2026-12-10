@@ -1,0 +1,59 @@
+# The server, its service and the activity hook
+
+## A call stays open while this session listens
+
+- A call has no time limit while its doorbell is armed.
+- The user can stay silent for hours, or close the page, and open the same link later to carry on.
+- Closing the page never ends the call. Only End call, `--end`, or an hour with no turn and no doorbell does.
+- So always re-arm the doorbell after an answer.
+
+## Restarting the server
+
+- A call outlives the server process that holds it.
+- When the server stops (a crash, a `kill`, a restart to load new code), its open calls are not ended.
+- The next server on the port carries each one on with the same link, call id, conversation and stage.
+- The page shows "Reconnecting to the call..." and then "Reconnected."
+- `talk_client.py` waits up to 90 seconds for that server, starting one itself after a few seconds if nobody else has.
+- So a doorbell or reply keeps its `--call` id through a restart, and you do not open a new call.
+
+## The launchd service
+
+- On a Mac the server can run as a launchd agent, `dev.talk`: `uv run --script "$SKILL_DIR/talk.py" --install-service`, run from a shell that has the speech settings.
+- The plist keeps `TALK_AZURE_KEY_COMMAND`, the region and the addresses.
+- It refuses to install without a key command unless `TALK_SPEECH=local`.
+- From then on no launch or doorbell starts a server itself: each asks launchd.
+- So a session opened before the speech settings changed cannot start a server without them.
+- Install it again after those settings change. `--uninstall-service` goes back to servers started by launches.
+
+## Loading new code
+
+- `uv run --script "$SKILL_DIR/talk.py" --restart` loads new code into a server that holds calls.
+- With the service installed, `--restart` and a launch that finds older code restart it through launchd and hand the calls over.
+- A server on code from before the hand-over cannot hand its calls over, so `--restart` leaves it running while it holds an open call and says so.
+
+## The activity hook
+
+- `hooks/talk-activity.sh` lists this session's tool calls on the call page while it works.
+- The plugin registers it through its `hooks/hooks.json`, so nothing needs installing.
+- Remove any older copy registered in `~/.claude/settings.json`, or every event shows twice.
+- It exits at once when no call is running and never fails a tool call.
+- Each session shows only on the call its doorbell names, so other sessions on the machine never appear.
+
+## The fast layer
+
+- The talker (`talker.py`) answers each turn first, only with `TALK_TALKER=1` (off by default since 6 December 2026: its quick answers often had nothing real to say). It runs `claude -p` with no tools, no MCP servers and no settings (`TALK_TALKER_MODEL`, the plugin's `talk_talker_model` setting, default Sonnet), reads the last 40 entries of the call, and ends its answer with `[[worker]]` when the turn needs this session. `Call.talk_first` says its words as an answer with `talker: true`, then offers the turn to this session with a `talker` line (`handed_on`), or keeps it in `talker_backlog` to send with the next turn it hands on. When the talker fails, the turn goes to this session as without a talker.
+- A line the talker answered alone, or has not answered yet, is in `talker_held` (and its entry carries `talker_held: true`): `added_to_since` skips it, so it never makes the reply to an earlier turn `superseded`, and the page still plays an answer that came before it (`userMovedOn` in `call-player.js`).
+- Azure speech tries again after a 429 when no audio was sent yet.
+- Apart from the talker, only this session says facts. The server only fills the silence: the session's own status line made into audio, and the session's first sentence (`reply --first`, kept per turn in `leads`, so a hand-over keeps it).
+- An answer made by Azure is `streaming` from its first piece of audio: its `audio` ends `?live=1`, and the audio route serves the file as it grows (`GrowingAudio`), with no length and no ranges. When it is whole the entry is `ready` and its `audio` is the plain file.
+- `/api/listen/piece?rid=<id>&seq=<n>` takes a recording in pieces while the user speaks (`speech.listener`, Azure's push stream); `/api/listen?draft=1&rid=<id>&pieces=<n>` returns what it heard, else hears the whole recording. A recording whose pieces stop for a minute is closed.
+
+## Finding why a voice stopped early
+
+Three records explain an answer whose voice stopped before its end. All three live in `~/.local/share/talk/run/`:
+
+- `server.log`, `listen:` lines: every utterance the microphone sent during a call, with the answer playing (`interrupted`), how far in (`at`), and the words recognised.
+- `server.log`, `trace:` lines: one for each answer that stopped more than 0.15 s before its end. `by` names who called `pause()` (a short stack), or `browser` when no code did (the headset, the system, the media keys).
+- `trace.jsonl`: the same stop with the page's flight recorder, the last 80 events of the voice and the microphone (`call-player.js`, `tl()`): sources set, play, waiting, stalled, volume (ducking), seeks, each `pause()` with its caller, speech starting and ending, the server's reply to each utterance, commands, mute and settle.
+
+Read the last one with `tail -1 ~/.local/share/talk/run/trace.jsonl | python3 -m json.tool`.
