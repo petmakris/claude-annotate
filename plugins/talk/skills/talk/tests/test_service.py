@@ -140,3 +140,42 @@ def test_serve_runs_the_server_and_a_plain_launch_does_not(monkeypatch):
     monkeypatch.setattr(talk, "restart_server", lambda port: 0)
     talk.main()
     assert served == [(9, True)]  # --restart is not --serve
+
+
+# ---- systemd (Linux): the unit is made by the machine's installer; talk only finds it and asks for the server ----
+
+
+def test_on_linux_the_service_is_the_systemd_unit_when_its_file_is_there(monkeypatch, tmp_path):
+    monkeypatch.setattr(talk_service.sys, "platform", "linux")
+    monkeypatch.setattr(talk_service.shutil, "which", lambda name: "/usr/bin/systemctl")
+    assert not talk_service.installed()
+    talk_service.unit_path().parent.mkdir(parents=True)
+    talk_service.unit_path().write_text("[Service]\n")
+    assert talk_service.installed() and talk_service.name() == "talk.service"
+
+
+def test_on_linux_without_systemctl_there_is_no_service(monkeypatch):
+    monkeypatch.setattr(talk_service.sys, "platform", "linux")
+    monkeypatch.setattr(talk_service.shutil, "which", lambda name: None)
+    talk_service.unit_path().parent.mkdir(parents=True)
+    talk_service.unit_path().write_text("[Service]\n")
+    assert not talk_service.installed()
+
+
+def test_on_linux_kickstart_starts_or_restarts_the_unit_and_says_why_when_systemd_refuses(monkeypatch):
+    ran = []
+    monkeypatch.setattr(talk_service.sys, "platform", "linux")
+    monkeypatch.setattr(talk_service.shutil, "which", lambda name: "/usr/bin/systemctl")
+    monkeypatch.setattr(talk_service, "systemctl", lambda *a: ran.append(a) or subprocess.CompletedProcess(a, 0, "", ""))
+    talk_service.kickstart()
+    talk_service.kickstart(restart=True)
+    assert ran == [("start", "talk.service"), ("restart", "talk.service")]
+    monkeypatch.setattr(talk_service, "systemctl", lambda *a: subprocess.CompletedProcess(a, 5, "", "Unit not found."))
+    with pytest.raises(talk_service.ServiceError, match="Unit not found"):
+        talk_service.kickstart()
+
+
+def test_install_service_on_linux_points_at_the_machines_installer(monkeypatch, tmp_path):
+    monkeypatch.setattr(talk_service.sys, "platform", "linux")
+    with pytest.raises(talk_service.ServiceError, match="installer makes the systemd unit"):
+        talk_service.install(Path("/p/talk.py"), 8766, tmp_path / "server.log", env=KEYED)

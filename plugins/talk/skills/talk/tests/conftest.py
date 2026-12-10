@@ -74,3 +74,5 @@ if not collect_ignore_glob:
 
         monkeypatch.setattr(talk_service, "plist_path", lambda: tmp_path / "LaunchAgents" / "dev.talk.plist")
         monkeypatch.setattr(talk_service, "launchctl", refuse)
+        monkeypatch.setattr(talk_service, "unit_path", lambda: tmp_path / "systemd" / "talk.service")
+        monkeypatch.setattr(talk_service, "systemctl", lambda *a: refuse(*a))

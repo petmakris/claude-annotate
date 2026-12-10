@@ -1,5 +1,5 @@
-"""The talk server as a launchd agent, so its settings come from one place and not from whichever
-session happened to start it.
+"""The talk server as a launchd agent (macOS) or a systemd user unit (Linux), so its settings come from one
+place and not from whichever session happened to start it.
 
 A server a session starts inherits that session's environment. A session opened before the launcher
 learned TALK_AZURE_KEY_COMMAND starts a server without it, and that server refuses every call
@@ -8,6 +8,10 @@ install time, and a launch never starts a server itself: it asks launchd to.
 
     uv run --script talk.py --install-service     # from a shell that has the speech settings
     uv run --script talk.py --uninstall-service
+
+On Linux the unit is made by the machine's own installer, which writes every setting into the unit (a unit gets
+nothing from the login shell). This module only finds it and asks systemd for the server: `installed()` is true while
+`~/.config/systemd/user/talk.service` is there, and `kickstart` is `systemctl --user start|restart talk`.
 """
 
 from __future__ import annotations
@@ -44,8 +48,26 @@ def supported() -> bool:
     return sys.platform == "darwin" and shutil.which("launchctl") is not None
 
 
+UNIT = "talk.service"
+
+
+def unit_path() -> Path:
+    return Path.home() / ".config" / "systemd" / "user" / UNIT
+
+
+def systemd_supported() -> bool:
+    return sys.platform.startswith("linux") and shutil.which("systemctl") is not None
+
+
+def name() -> str:
+    """What the service is called where this runs: the unit on Linux, the launchd label on a Mac."""
+    return UNIT if systemd_supported() else LABEL
+
+
 def installed() -> bool:
-    """A launch asks launchd for the server only while the plist is there."""
+    """A launch asks launchd (a Mac) or systemd (Linux) for the server only while the plist or the unit is there."""
+    if systemd_supported():
+        return unit_path().is_file()
     return supported() and plist_path().is_file()
 
 
@@ -83,7 +105,8 @@ def launchctl(*args: str) -> subprocess.CompletedProcess:
 def install(script: Path, port: int, log: Path, env: dict | None = None) -> dict:
     """Write the plist and load it, replacing one loaded before. Returns what it wrote."""
     if not supported():
-        raise ServiceError("the service needs launchd, so it is macOS only; elsewhere a launch starts the server")
+        raise ServiceError("--install-service is for launchd, so it is macOS only; on Linux the machine's installer makes "
+                           "the systemd unit, and without one a launch starts the server")
     uv = shutil.which("uv")
     if not uv:
         raise ServiceError("uv is not on PATH; the service runs talk.py with uv")
@@ -109,8 +132,18 @@ def uninstall() -> bool:
     return True
 
 
+def systemctl(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=60)
+
+
 def kickstart(restart: bool = False) -> None:
     """Start the server now; with restart, stop the running one first (it hands its calls over)."""
+    if systemd_supported():
+        done = systemctl("restart" if restart else "start", UNIT)
+        if done.returncode:
+            raise ServiceError(f"systemctl {'restart' if restart else 'start'} {UNIT} failed: "
+                               f"{(done.stderr or done.stdout).strip() or done.returncode}")
+        return
     done = launchctl("kickstart", *(["-k"] if restart else []), target())
     if done.returncode:
         raise ServiceError(f"launchctl kickstart failed: {(done.stderr or done.stdout).strip() or done.returncode}")
