@@ -114,3 +114,14 @@ def test_a_bare_name_outside_annotate_is_not_a_command(tmp_path):
 def test_dot_dot_cannot_walk_out_of_skills(tmp_path):
     r = _run("..bin.pages-run", cwd=tmp_path)
     assert r.returncode == 2
+
+
+def test_every_skill_asks_for_the_webcompanion_the_runner_asks_for():
+    """A lower floor lets uv start a script with a package that lacks what it imports."""
+    import re
+    root = Path(__file__).resolve().parents[3]
+    floor = re.search(r"webcompanion>=([\d.]+)", (root / "bin" / "pages-run").read_text()).group(1)
+    for f in sorted((root / "skills").rglob("*")):
+        if f.is_file() and f.suffix in ("", ".py", ".sh", ".md") and "__pycache__" not in f.parts:
+            found = set(re.findall(r"webcompanion>=([\d.]+)", f.read_text(encoding="utf-8", errors="replace")))
+            assert found <= {floor}, f

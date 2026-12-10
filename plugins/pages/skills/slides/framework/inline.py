@@ -123,7 +123,7 @@ def vz_css() -> str:
         from webcompanion import shared
     except ImportError:
         sys.exit("inline.py: a deck with a map or lane sequence takes its look from the webcompanion package; run it as "
-                 "uv run -q --with 'webcompanion>=1.2' python inline.py DECK.html")
+                 "uv run -q --with 'webcompanion>=1.4' python inline.py DECK.html")
     return shared.read_static("vz.css")
 
 
