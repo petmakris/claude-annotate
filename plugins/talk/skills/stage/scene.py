@@ -287,7 +287,7 @@ _HEADER = re.compile(r"\A\s*(?:graph|flowchart)\b(?:[ \t]+(?:TB|TD|BT|RL|LR)\b)?
 _ID = re.compile(r"\w+(?:[-.]\w+)*")
 _AMP = re.compile(r"\s*&\s*")
 _CLASS = re.compile(r":::[\w-]+")
-_LINK = re.compile(r"\s*(?:(?P<open><?(?:--|==|-\.))\s+(?P<text>[^\n]+?)\s+(?P<close>-{2,}>|-{3,}|={2,}>|={3,}|\.-+>|\.-+)"
+_LINK = re.compile(r"\s*(?:(?P<open><?(?:--|==|-\.))(?:\s+|(?=[^\W_ox]))(?P<text>[^\n]+?)\s*(?P<close>-{2,}>|-{3,}|={2,}>|={3,}|\.-+>|\.-+)"
                    r"|(?P<arrow><?(?:-{2,}|={2,}|-\.+-|~{3,})[->ox]?))\s*(?:\|(?P<label>[^|]*)\|)?\s*")
 
 
@@ -300,7 +300,8 @@ def _link_style(link: re.Match) -> dict | None:
     head = token[-1] in ">xo"
     return {**({"line": "dashed"} if "." in token else {}),
             **({"heads": "both"} if head and token.startswith("<") else {} if head else {"heads": "none"})}
-_SKIP = re.compile(r"(?:direction|classDef|class|style|linkStyle|click|accTitle|accDescr)\b", re.IGNORECASE)
+# a Mermaid directive, never a part named like one: Mermaid writes them in this case, and no link or shape follows one
+_SKIP = re.compile(r"(?:direction|classDef|class|style|linkStyle|click)\s+(?![-=.<~&])|acc(?:Title|Descr)\b")
 _CLOSE = {"[": "]", "(": ")", "{": "}", ">": "]"}
 
 
@@ -431,7 +432,7 @@ def mermaid_spec(body: str) -> dict | None:
         starts, ends, kinds = set(), set(), {}
         for raw in text.splitlines()[1:]:
             st = raw.strip()
-            if not st or _SKIP.match(st) or st in ("{", "}") or st.lower().startswith(("note", "end note")):
+            if not st or _SKIP.match(st) or st in ("{", "}") or re.match(r"(?:end\s+)?note\b", st, re.IGNORECASE):
                 continue
             if m := _STATE_AS.match(st):
                 node(m["id"], _text(m["label"]))
@@ -472,7 +473,7 @@ def mermaid_spec(body: str) -> dict | None:
                 if stack:
                     stack.pop()
                 continue
-            if low.startswith("subgraph"):
+            if re.match(r"subgraph\b", low):
                 ident, label = _subgraph(st[len("subgraph"):].strip())
                 groups.setdefault(ident, label)
                 if stack and ident not in member:
@@ -561,7 +562,7 @@ def mermaid_sequence_spec(body: str) -> dict | None:
         low = st.lower()
         if _SEQ_SKIP.match(st):
             continue
-        if low.startswith("title"):
+        if re.match(r"title\b", low) and not _SEQ_MSG.match(st):
             spec["title"] = _text(st[5:].lstrip(" :"))
         elif m := _SEQ_ACTOR.match(st):
             actor(m["id"], _text(m["label"] or ""))
@@ -679,7 +680,9 @@ def sequence_model(spec: dict) -> SceneModel:
     """A sequence spec: its actors, then its steps, which come in order and each bring their actors."""
     actors = [f"actor:{a['id']}" for a in spec["actors"]]
     steps = [f"step:{s['id']}" for s in spec["steps"]]
-    up = {f"step:{s['id']}": list(dict.fromkeys([f"actor:{s['from']}", f"actor:{s['to']}"])) for s in spec["steps"]}
+    # a compare board's row brings the actors of both its steps: the before one may join an actor the after one replaced
+    up = {f"step:{s['id']}": list(dict.fromkeys(f"actor:{side[end]}" for side in (s, s.get("before"), s.get("after")) if side
+                                                for end in ("from", "to"))) for s in spec["steps"]}
     # a compare board's moved step brings its before row, which no sentence names on its own
     gone = {f"step:{s['replaces']}" for s in spec["steps"] if s.get("replaces")}
     alias: dict[str, list[str]] = {}
@@ -850,9 +853,12 @@ def graph_model(spec: dict) -> SceneModel:
         edges.setdefault((e["from"], e["to"]), []).append(key)
     names: dict[str, str] = {}
     for n in nodes:
-        for text in (n.get("label"), n.get("sub")):
-            if text:
-                names.setdefault(fold(str(text)), f"node:{n['id']}")
+        if n.get("label"):
+            names.setdefault(fold(str(n["label"])), f"node:{n['id']}")
+    subs = [fold(str(n.get("sub") or "")) for n in nodes]
+    for n, sub in zip(nodes, subs):
+        if sub and subs.count(sub) == 1:  # a sub two nodes share names neither
+            names.setdefault(sub, f"node:{n['id']}")
     modes = list(MODES) if graph_svg.has_frames(spec) else []
     return SceneModel("graph", keys + [k for pair in edges.values() for k in pair] + modes, order=keys, up=up, names=names,
                       edges=edges, can_hide=True)
@@ -1064,6 +1070,8 @@ def resolve(model: SceneModel, raw: str, title: str) -> tuple[list[str], str | N
     if model.kind in ("sequence", "graph") and f"mode:{side}" in model.keys:  # before, after or both
         return [f"mode:{side}"], None
     m = re.fullmatch(r"(?:nodes?|steps?|parts?|bars?|box(?:es)?)\s+(.+)", raw, re.IGNORECASE)
+    if m and fold(raw) in model.names:
+        m = None  # a label that starts with one of those words ("Step Functions", "Node pool") is the part's whole name
     if m is None and model.kind == "sequence":
         actor = re.fullmatch(r"actors?\s+(.+)", raw, re.IGNORECASE)
         if actor and f"actor:{actor[1].strip()}" in model.keys:
@@ -1140,7 +1148,10 @@ def _said(model: SceneModel, keys: list[str], before: set, shown: set, pointed: 
 _STOP = frozenset("""a an and are as at be but by can did does for from had has have her his how into its just not now
 off once one only our out over she than that the their them then there these they this those too two very was way
 were what when where which who why will with you your yours it's is it of on or so to in up we us he if do no all
-any each few more most other some such own same both here first finally""".split())
+any each few more most other some such own same both here first finally
+απο για δια εως κατα μετα μεχρι παρα πριν προς σαν στη στην στο στον στους στις στα της την τον του τους των τις τοτε
+και ειτε ουτε οτι οταν οπως οπου αλλα ομως επειδη αφου γιατι μονο πολυ ολα ολο ολη ολες ολοι ειναι ηταν εχει εχουν
+ενα ενας μια μιας ενος αυτο αυτη αυτος αυτα αυτες αυτην αυτον δεν μην θα να ως το τα τη οι με σε αν πως που τι""".split())
 
 
 def _words(text: str, short: bool = False) -> list[str]:
