@@ -70,7 +70,7 @@ def _column_read(model: "SceneModel", raw: str, table: int = 0) -> tuple[int | N
     """A column by its number or its header (see _by_text), quoted or not, in the table `table` (counted from 0);
     the flag says it was read loosely, by a word or a prefix."""
     text = raw.strip().strip("\"'“”‘’").strip()
-    if text.isdigit():
+    if text.isdecimal():
         return int(text), False
     heads = model.headers[table] if table < len(model.headers) else []
     if heads:
@@ -918,7 +918,7 @@ def _column_key(model: SceneModel, raw: str) -> tuple[str | None, bool]:
     key, loose = None, False
     if pair and many:
         key = f"col#{pair[1]}.{pair[2]}"
-    elif text.isdigit():
+    elif text.isdecimal():
         key = f"col#1.{text}" if many else f"col#{text}"
     else:
         for step in (False, True):  # a whole header first in every table, a loose word or prefix after
@@ -952,7 +952,7 @@ def _resolve_row(model: SceneModel, text: str, raw: str, title: str, dropped: st
     together), a quoted text first. Text that names more than one row is refused, never guessed."""
     quoted = re.fullmatch(r"(?:\"(.+)\"|“(.+)”|'(.+)')", text.strip())
     word = next((g for g in quoted.groups() if g), None) if quoted else text.strip()
-    if not quoted and word.isdigit() and not (int(word) > len(model.order) and fold(word) in model.names):
+    if not quoted and word.isdecimal() and not (int(word) > len(model.order) and fold(word) in model.names):
         key = f"row#{int(word)}"
         if key in model.keys:
             return [key], None

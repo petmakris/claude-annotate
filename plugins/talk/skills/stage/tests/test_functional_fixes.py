@@ -24,6 +24,13 @@ def test_a_label_that_starts_with_the_word_for_a_part_is_that_parts_name(label):
     assert scene.resolve(flow("Queue", label), "node n0", "T") == (["node:n0"], None)
 
 
+@pytest.mark.parametrize("target", ["cell ² / 1", "cell 1 / ²", "column ²", "row ²"])
+def test_a_superscript_is_text_not_a_row_number(target):
+    m = scene.tables_model([{"header": ["Unit", "²"], "rows": [["²", "x"], ["m", "y"]]}])
+    keys, _ = scene.resolve(m, target, "T")
+    assert keys == {"cell ² / 1": ["cell#1.1"], "cell 1 / ²": ["cell#1.2"], "column ²": ["col#2"], "row ²": ["row#1"]}[target]
+
+
 def test_a_mermaid_part_named_like_a_directive_keeps_its_arrows():
     ends = lambda body: [(e["from"], e["to"]) for e in scene.mermaid_spec(body)["edges"]]  # noqa: E731
     assert ends("stateDiagram-v2\n  [*] --> NotEmpty\n  NotEmpty --> Notes\n  note right of Notes : kept out\n"
