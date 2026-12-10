@@ -25,7 +25,7 @@ function floorWords(note) { return t("floor.words", {who: note.topic ? "“" + n
 function yieldFloor(id) {
   const busyHere = !audio.paused || !!recorder || listening();
   if (!audio.paused) audio.pause();
-  if (recorder) { dropPieces(stopRecording()); setMode("idle"); }
+  if (recorder) sendRecording();   // stopped, never lost: the words said so far go to the field
   if (live) parkLive("floor");
   if (busyHere) {
     floorNote = {id, topic: topicOf(id)};
