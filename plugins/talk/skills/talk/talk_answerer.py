@@ -148,6 +148,13 @@ def project_roots(environ=None) -> list[Path]:
     return [r for r in roots if r.is_dir()]
 
 
+def _changed_at(folder: Path) -> float:
+    try:
+        return folder.stat().st_mtime
+    except OSError:  # removed since it was listed
+        return 0.0
+
+
 def project_folders(environ=None) -> list[Folder]:
     """Every project folder, newest change first. A name taken by two roots keeps the first."""
     found, seen = [], set()
@@ -156,7 +163,7 @@ def project_folders(environ=None) -> list[Folder]:
             children = [p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".")]
         except OSError:
             continue
-        for p in sorted(children, key=lambda q: -q.stat().st_mtime):
+        for p in sorted(children, key=_changed_at, reverse=True):
             if p.name not in seen:
                 seen.add(p.name)
                 found.append(Folder(p.name, p))
@@ -350,7 +357,9 @@ def process_alive(record: dict, folder: Path) -> bool:
     except (OSError, ValueError, TypeError):
         return False
     try:
-        line = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=5).stdout
+        # -ww: the whole line. Cut at a screen's width (macOS with no terminal, or COLUMNS set) it loses the folder, and a run
+        # that is going would be taken for dead and started a second time.
+        line = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=5).stdout
     except (OSError, subprocess.SubprocessError):
         return False
     return str(folder) in line
