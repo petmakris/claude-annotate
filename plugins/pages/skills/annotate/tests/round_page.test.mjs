@@ -3,7 +3,8 @@
  * a mark made while a round is in flight survives the ack (subunits.js), a change made while the
  * connection was down reaches the page (compat.js), a part Claude moved moves (script-reconcile.js),
  * a first load that failed is tried again (script.js), and "/" typed in the editor stays there
- * (search.js). Run: node skills/annotate/tests/round_page.test.mjs */
+ * (search.js), and no picture or word is lost while a comment is sent (script-cards.js, script-chrome.js).
+ * Run: node skills/annotate/tests/round_page.test.mjs */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -179,6 +180,72 @@ await test("a slash typed in the editor stays in the editor", () => {
   eq([document.activeElement === editor, slash(), document.activeElement === editor], [true, false, true]);
   editor.blur();
   eq([slash(), document.activeElement === box], [true, true]);
+});
+
+// ---- script-cards.js and script-chrome.js: pictures and the whole-response composer --------------
+// The composer, with each upload and each send waiting to be let through.
+const uploads = [], posts = [];
+const input = document.createElement("textarea"); input.id = "general-input";
+input.selectionStart = input.selectionEnd = 0;
+input.setSelectionRange = function (a, b) { this.selectionStart = a; this.selectionEnd = b; };
+const sendBtn = document.createElement("button"); sendBtn.id = "general-send";
+{
+  const wrap = document.createElement("div"), bar = document.createElement("div"), status = document.createElement("span");
+  status.id = "general-status";
+  bar.append(sendBtn); wrap.append(input, bar, status); document.body.append(wrap);
+}
+WebCompanion.api.pasteImage = () => new Promise((ok, no) => uploads.push({ ok, no }));
+WebCompanion.api.submit = (p) => new Promise((ok, no) => posts.push({ p, ok, no }));
+window.AnnotateStorage = { touch() {} };
+globalThis.pendingEvents = new Map();
+URL.createObjectURL = () => "blob:x";
+run(slice("script-cards.js", "const DRAWING_STROKES", "function buildCard("));
+run(slice("script-chrome.js", "(function initGeneralComposer()", "// ── Top-bar panels"));
+const type = (t) => { input.value = t; input.setSelectionRange(t.length, t.length); input.dispatchEvent(new ShimEvent("input")); };
+const paste = () => {
+  const ev = new ShimEvent("paste");
+  ev.clipboardData = { items: [{ kind: "file", type: "image/png", getAsFile: () => ({}) }] };
+  input.dispatchEvent(ev);
+};
+const commandEnter = () => input.dispatchEvent(new ShimEvent("keydown", { key: "Enter", metaKey: true }));
+
+await test("a comment waits for the picture pasted into it", async () => {
+  type("look: "); paste();
+  commandEnter(); sendBtn.click(); await micro();
+  eq(posts.length, 0, "sent before the picture arrived");
+  uploads.shift().ok({ path: "p1" }); await micro();
+  eq(posts.map((x) => [x.p.text, x.p.images]), [["look: ![paste-1]", [{ token: "paste-1", path: "p1" }]]]);
+  posts.shift().ok({ event_id: "g1" }); await micro();
+  eq(input.value, "");
+});
+
+await test("a picture that failed to upload stops the send", async () => {
+  type("see "); paste(); commandEnter();
+  uploads.shift().no(new Error("413")); await micro();
+  eq([posts.length, input.value.startsWith("see ")], [0, true]);
+});
+
+await test("after a send, a pasted picture is attached once, without the one before", async () => {
+  type("again "); paste(); await micro();
+  eq(uploads.length, 1, "uploads");
+  uploads.shift().ok({ path: "p2" }); await micro();
+  commandEnter(); await micro();
+  eq(posts.map((x) => x.p.images.map((i) => i.path)), [["p2"]]);
+  posts.shift().ok({ event_id: "g2" }); await micro();
+});
+
+await test("words written while a comment is being sent stay, and it is sent once", async () => {
+  type("first"); commandEnter(); commandEnter(); await micro();
+  type("first and then second"); commandEnter(); await micro();
+  eq(posts.length, 1);
+  posts.shift().ok({ event_id: "g3" }); await micro();
+  eq([input.value, localStorage.getItem("annotate.general." + location.pathname)], ["and then second", "and then second"]);
+  commandEnter(); await micro();
+  eq(posts.map((x) => x.p.text), ["and then second"]);
+  posts.shift().no(new Error("502")); await micro();
+  eq(input.value, "and then second");
+  commandEnter(); await micro();
+  eq(posts.length, 1, "a failed send can be tried again");
 });
 
 process.stdout.write(`${ran - failures}/${ran} passed\n`);

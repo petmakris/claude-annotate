@@ -83,6 +83,28 @@ function startUpdatingOverlay(section) {
 // the picture is kept, only re-editing it is not.
 const DRAWING_STROKES = new Map();
 
+// The uploads still on their way, by text box. A comment added before its
+// picture has arrived would keep the picture's token and lose the picture.
+const UPLOADS = new WeakMap();   // text box -> Set of promises of true (attached) or false
+function trackUpload(ta, job) {
+  if (!UPLOADS.has(ta)) UPLOADS.set(ta, new Set());
+  const jobs = UPLOADS.get(ta);
+  jobs.add(job);
+  job.then(() => jobs.delete(job));
+}
+// Run `go` when every picture of this text box has arrived: at once when
+// none is on its way, and not at all when one failed or the box has closed.
+function afterUploads(ta, go) {
+  const jobs = UPLOADS.get(ta);
+  if (!jobs || !jobs.size) { go(); return; }
+  if (jobs.waiting) return;                      // pressed twice
+  jobs.waiting = true;
+  Promise.all([...jobs]).then((arrived) => {
+    jobs.waiting = false;
+    if (arrived.every(Boolean) && ta.isConnected) afterUploads(ta, go);
+  });
+}
+
 function attachPaste(ta, images, onImages, placeDraw) {
   let pastes = (images || []).map(img => ({ token: img.token, path: img.path, thumbUrl: null }));
   const used = pastes.map(p => Number(String(p.token).split("-").pop()) || 0);
@@ -125,13 +147,13 @@ function attachPaste(ta, images, onImages, placeDraw) {
       doneLabel: existing ? "Update drawing" : "Attach drawing",
       strokes: existing ? DRAWING_STROKES.get(existing.path) : null,
       returnFocus: ta,
-      onDone: async (blob, strokes) => {
+      onDone: (blob, strokes) => trackUpload(ta, (async () => {
         let result;
         try {
           result = await WebCompanion.api.pasteImage(blob);
         } catch (_) {
           showPasteError("upload failed");
-          return;
+          return false;
         }
         DRAWING_STROKES.set(result.path, strokes);
         if (existing) {
@@ -145,7 +167,8 @@ function attachPaste(ta, images, onImages, placeDraw) {
         changed();
         render();
         ta.focus({ preventScroll: true });
-      },
+        return true;
+      })()),
     });
   }
 
@@ -208,7 +231,10 @@ function attachPaste(ta, images, onImages, placeDraw) {
     errorChipTimer = setTimeout(() => { chip.remove(); errorChipTimer = null; }, 4000);
   }
 
-  ta.addEventListener("paste", async (ev) => {
+  ta.addEventListener("paste", (ev) => {
+    // The whole-response composer takes a fresh strip after each send, on the
+    // same text box: the strip it replaced must not attach the picture too.
+    if (!strip.isConnected) return;
     const items = ev.clipboardData?.items;
     if (!items) return;
     let imageItem = null;
@@ -221,14 +247,18 @@ function attachPaste(ta, images, onImages, placeDraw) {
     if (!blob) return;
     const token = `paste-${nextIndex++}`;
     insertToken(token, null);
-    try {
-      const result = await WebCompanion.api.pasteImage(blob);
-      pastes.push({ token, path: result.path, thumbUrl: URL.createObjectURL(blob) });
-      changed();
-      render();
-    } catch (_) {
-      showPasteError("upload failed");
-    }
+    trackUpload(ta, (async () => {
+      try {
+        const result = await WebCompanion.api.pasteImage(blob);
+        pastes.push({ token, path: result.path, thumbUrl: URL.createObjectURL(blob) });
+        changed();
+        render();
+        return true;
+      } catch (_) {
+        showPasteError("upload failed");
+        return false;
+      }
+    })());
   });
 
   if (placeDraw) placeDraw(drawBtn);
@@ -358,7 +388,7 @@ function buildCard(id, a, onSubmitCb) {
       if (!submitBtn.disabled) submitBtn.click();
     }
   });
-  submitBtn.addEventListener("click", () => {
+  submitBtn.addEventListener("click", () => afterUploads(ta, () => {
     const text = annotations[id]?.comment || "";
     const images = annotations[id]?.images || [];
     if (!text.trim()) return;
@@ -394,7 +424,7 @@ function buildCard(id, a, onSubmitCb) {
     applyEngagedStyling();
     focusHome(home);
     window.AnnotateA11y?.announce("Comment added to the round");
-  });
+  }));
   // Cancel is the window's ×: the draft goes, and focus goes back to the
   // part (comment-window.js close()).
   const cancelBtn = document.createElement("button");

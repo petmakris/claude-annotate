@@ -423,9 +423,9 @@
     };
     const dismiss = () => { closeComposer(); focusHome(homeFor((anchor.spans || [anchor])[0])); };
     cancel.addEventListener("click", (e) => { e.stopPropagation(); dismiss(); });
-    add.addEventListener("click", (e) => { e.stopPropagation(); commit(); });
+    add.addEventListener("click", (e) => { e.stopPropagation(); afterUploads(ta, commit); });
     ta.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commit(); }
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); afterUploads(ta, commit); }
     });
     row.append(drawButton, cancel, add);
     box.append(wrap, strip, row);
