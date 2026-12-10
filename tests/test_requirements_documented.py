@@ -40,3 +40,22 @@ def test_the_test_tools_install_ready_made_on_every_python():
     numpy = [r for r in map(Requirement, lines) if r.name == "numpy"]
     for python, want in (("3.9", "==2.0.2"), ("3.12", "==2.0.2"), ("3.13", "==2.3.5"), ("3.14", "==2.3.5")):
         assert [str(r.specifier) for r in numpy if not r.marker or r.marker.evaluate({"python_version": python})] == [want]
+
+
+def test_every_file_asks_for_one_webcompanion():
+    """A lower floor lets uv start a script with a package that lacks what it imports."""
+    import re
+    import subprocess
+    asks = re.compile(r"webcompanion>=([\d.]+)")
+    floor = asks.search((ROOT / "requirements-test.txt").read_text()).group(1)
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+    other = {}
+    for name in tracked:
+        f = ROOT / name
+        # docs/superpowers holds the dated designs and plans: what was true on their day.
+        if name.startswith("docs/superpowers/") or f.suffix not in ("", ".md", ".py", ".sh", ".txt") or not f.is_file():
+            continue
+        found = set(asks.findall(f.read_text(encoding="utf-8", errors="replace"))) - {floor}
+        if found:
+            other[name] = sorted(found)
+    assert other == {}

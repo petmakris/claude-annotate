@@ -77,7 +77,7 @@ def build_canvas(d: Daemon, http_port: int) -> Path:
     }
     (canvas / "canvas.json").write_text(json.dumps(manifest, indent=1))
     env = {"JOURNEY_APPS": str(FIX / "apps.json")}
-    d.run(["uv", "run", "-q", "--with", "webcompanion>=1.3", "webcompanion-canvas", "build",
+    d.run(["uv", "run", "-q", "--with", "webcompanion>=1.4", "webcompanion-canvas", "build",
            str(canvas / "canvas.json"), "--out", str(canvas)], env=env)
     d.run(["uv", "run", "-q", "--with", "webcompanion>=1.4", "webcompanion-journey", "register", "shop",
            "--name", "checkout-dana", "--checkout", str(work), "--canvas", str(canvas)], env=env)

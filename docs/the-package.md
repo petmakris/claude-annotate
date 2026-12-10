@@ -17,7 +17,7 @@ A skill's page keeps its relative links (`vz.css`, `fonts/Inter-Variable.woff2`)
 `webcompanion.shared` under a session's `assets/` when the session's own static folder has none, so a skill carries no
 copy. A skill that builds a page in Python reads a file with `webcompanion.shared.read_static(name)`. talk's own server
 serves the one file its call page needs (the backdrop looks) the same way. A missing function or file is added to the
-package and released, then the floor in every skill moves up (one number, `webcompanion>=1.2` at the time of writing,
+package and released, then the floor in every skill moves up (one number, `webcompanion>=1.4`,
 in the wrapper, the PEP 723 headers and `requirements-test.txt`).
 
 ## The daemon rule
@@ -35,10 +35,10 @@ starts with one. The three kinds of entry point:
 
 | Entry point | Starts as |
 |---|---|
-| `bin/claude-annotate` and everything run through it (annotate, ask_diff, dataflow, walkthrough, specimen, `glasshouse python -c`) | `uv run -q --no-project --with 'webcompanion>=1.2' python -m <module>`, set in the wrapper |
-| A script run by path (`stage.py`, `draw.py`, `icons.py`, `slides/bin/deck-canvas`, talk's `talk.py`) | `uv run -q --script <file>`, with `dependencies = ["webcompanion>=1.2"]` in the file's PEP 723 `# /// script` header |
+| `bin/claude-annotate` and everything run through it (annotate, ask_diff, dataflow, walkthrough, specimen, `glasshouse python -c`) | `uv run -q --no-project --with 'webcompanion>=1.4' python -m <module>`, set in the wrapper |
+| A script run by path (`stage.py`, `draw.py`, `icons.py`, `slides/bin/deck-canvas`, talk's `talk.py`) | `uv run -q --script <file>`, with `dependencies = ["webcompanion>=1.4"]` in the file's PEP 723 `# /// script` header |
 | The canvas engine's command line | `webcompanion-canvas` (a console script of the package; `uv run --with webcompanion webcompanion-canvas ...`) |
-| A tool that is itself run with extra packages (`plugins/talk/tools/talk_render`) | `uv run --with playwright --with 'webcompanion>=1.2' python ...` |
+| A tool that is itself run with extra packages (`plugins/talk/tools/talk_render`) | `uv run --with playwright --with 'webcompanion>=1.4' python ...` |
 
 The floor is `>=1.2` in all of them and in `requirements-test.txt`, which is
 how the suite imports the package too. Raise it everywhere at once.
