@@ -5,11 +5,24 @@
 let noteNow = null;         // {text, warn, until}: what just happened, for a few seconds
 function noteSend(text, tone, fades) { noteNow = {text, warn: tone === "warn", until: Date.now() + 7000}; paintNote(); setTimeout(paintNote, 7100); }
 function showMicNote(text) { micNote = text || ""; paintNote(); if (text) announce(text); }
+// A trouble: something failed (a recording the server could not turn into words, the microphone that would not open, the voice that
+// was not made). The note line says what happened, amber, with the one button that puts it right; the page never tries the fix
+// by itself. It stays until the fix is pressed or the next try of the same thing succeeds (clearTrouble).
+let trouble = null;         // {text, label, run}
+function setTrouble(text, label, run) { trouble = text ? {text, label, run} : null; paintNote(); if (text) announce(text); }
+function clearTrouble() { if (trouble) { trouble = null; paintNote(); } }
+// The newest answer's voice was not made: its words are shown, and one press makes the voice again (the server's /api/speak).
+function voiceTrouble() {
+  const e = lastAnswer();
+  if (!e || e.speech !== "failed" || e.superseded || view.ended || CFG.readonly) return null;
+  return {text: tr("trouble.voice", {why: e.speech_error || tr("s.speechfailed")}), warn: true, fix: {label: tr("trouble.voice.fix"), run: () => playAnyway(e)}};
+}
 let micNote = "";           // why the last recording gave no words, until the next press or the next words typed
 // What the line says: the first that applies.
 function noteText() {
   if (CFG.readonly) return {text: tr("note.past")};
   if (recorder) return {text: recNote()};
+  if (trouble) return {text: trouble.text, warn: true, fix: {label: trouble.label, run: trouble.run}};
   if (noteNow && Date.now() < noteNow.until) return noteNow;
   if (micNote) return {text: micNote, warn: true};
   if (live && live.speech) {
@@ -23,6 +36,7 @@ function noteText() {
   if (held && held.armed && !busy) return {text: tr("w.listening")};
   if (liveFlash && Date.now() < liveFlash.until && !busy) return {text: liveFlash.text};
   if (busy) return {text: tr("w.busy")};
+  const voice = voiceTrouble(); if (voice) return voice;
   if (view.ended) return {text: closed ? tr("w.closed") : tr("w.ended", {why: view.ended})};
   if (floorNote) return {text: floorWords(floorNote)};
   if (elsewhere && audio.paused && current) return {text: tr("w.elsewhere")};
@@ -32,8 +46,11 @@ function noteText() {
 function paintNote() {
   const n = noteText(), el = $("note");
   el.hidden = !n;
-  if (!n) return;
-  if (el.textContent !== n.text) el.textContent = n.text;
+  if (!n) { $("notefix").hidden = true; $("notefix").onclick = null; return; }
+  if ($("notetext").textContent !== n.text) $("notetext").textContent = n.text;
+  const fix = $("notefix"), label = n.fix ? n.fix.label : "";
+  fix.hidden = !n.fix; if (fix.textContent !== label) fix.textContent = label;
+  fix.onclick = n.fix ? () => { const run = n.fix.run; if (trouble && trouble.run === run) trouble = null; paintNote(); run(); } : null;
   el.classList.toggle("warn", !!n.warn);
   $("wave").hidden = !recorder;
 }

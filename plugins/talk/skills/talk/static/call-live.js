@@ -17,13 +17,16 @@ const listening = () => !!live && !live.suspended && !live.parked && !live.muted
 const userBusy = () => !!held || !!(live && live.speech) || liveQueue.length > 0 || liveSending;
 const later = ms => new Promise(ok => setTimeout(ok, ms));
 
+// Opens the microphone and listens. Resolves true when it listens. A microphone that would not open is a trouble: the line above the
+// field says why and its button tries again (never by itself).
 async function startLive() {
-  if (live || view.ended) return;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showError(t("mic.unavailable")); return; }
+  if (live || view.ended) return !!live;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showError(t("mic.unavailable")); return false; }
   let stream;
   try { stream = await openMic(); }
-  catch (err) { showError(t("mic.none", {why: err.message})); return; }
-  if (live || talkMode !== "live" || view.ended) { stream.getTracks().forEach(track => track.stop()); return; }
+  catch (err) { setTrouble(t("mic.none", {why: err.message}), t("trouble.again"), startLive); return false; }
+  if (live || talkMode !== "live" || view.ended) { stream.getTracks().forEach(track => track.stop()); return !!live; }
+  clearTrouble();
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const source = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(LIVE.chunk, 1, 1);
   live = {stream, ctx, source, node, rate: ctx.sampleRate, recent: [], pre: [], loud: 0, quiet: 0, voiced: 0, ms: 0,
@@ -41,6 +44,7 @@ async function startLive() {
   liveNote = "";
   claimLive();
   listMics();   // the labels come with the permission: the picker can name each microphone now
+  return true;
 }
 // Mute keeps the stream, the floor and this page's claim, and sends nothing: what is being said is dropped, a held answer goes on.
 function setMuted(on) {
@@ -71,6 +75,7 @@ function stopLive(note = "") {
   liveNote = note;
   if (held) held.armed = false;
   settle();                       // an answer the speech was holding goes on
+  hfLiveStopped(note);            // hands-free ends with its microphone, unless the microphone is only moving to another input
   paintAll();
 }
 // Chrome starts audio only after a click or key on the page. A click in the stage lands in its frame,
@@ -181,6 +186,7 @@ let ringShown = null;   // the whole seconds left that the note and the ring las
 function paintRing() {
   const left = ringLeftMs(), el = $("ring");
   if (el.hidden !== (left === null)) el.hidden = left === null;
+  paintHfRing();
   if (left === null) { if (ringShown !== null) { ringShown = null; paintNote(); } return; }
   const n = Math.ceil(left / 1000);
   $("ringp").style.strokeDashoffset = String(Math.round(100 * (1 - left / (endDelay * 1000))));
@@ -300,10 +306,11 @@ async function sendLive(u) {
       if (resp.status === 503 && tries < 5) { await later(1000 * 2 ** tries); continue; }
       const got = await resp.json().catch(() => ({}));
       if (resp.ok) body = got;
-      else { showError(got.error || t("send.http", {code: resp.status})); if (![410, 413].includes(resp.status) && !u.gate && !u.resting) unsent = wav; }
+      else if (![410, 413].includes(resp.status) && !u.gate && !u.resting) keepRecording(wav, got.error || t("send.http", {code: resp.status}));
+      else showError(got.error || t("send.http", {code: resp.status}));
     } catch (err) {
       if (tries < 3) { await later(1000 * 2 ** tries); continue; }
-      showError(t("send.failed", {why: err.message})); if (!u.gate && !u.resting) unsent = wav;
+      if (!u.gate && !u.resting) keepRecording(wav, t("send.failed", {why: err.message})); else showError(t("send.failed", {why: err.message}));
     }
     break;
   }
@@ -394,7 +401,7 @@ async function openMic() {
 }
 function pickMic(id) {
   store.set("mic", id); paintMics();
-  if (live) { stopLive(); startLive(); }   // the open microphone moves to the one picked
+  if (live) { hfMoving = true; stopLive(); hfMoving = false; startLive(); }   // the open microphone moves to the one picked
 }
 // Settings > Listening: System default, then each input by name; the one that will open is pressed.
 function paintMics() {

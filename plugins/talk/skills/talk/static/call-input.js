@@ -130,8 +130,9 @@ function paintSettings() {
   for (const b of $("speeds").children) b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === speed));
   for (const b of $("lang").children) b.setAttribute("aria-pressed", String(b.dataset.lang === language));
   $("autoplay").setAttribute("aria-pressed", String(autoplay));
+  for (const id of ["autoplay", "focusonly"]) $(id).disabled = !!hf;   // hands-free sets both for its call; they are the user's again when it ends
   $("follow").setAttribute("aria-pressed", String(follow)); $("follow").disabled = !CFG.stageUrl;
-  on("endmode", endMode); for (const b of $("endmode").children) b.disabled = !!recorder;   // a recording ends first
+  on("endmode", endMode); for (const b of $("endmode").children) b.disabled = !!recorder || !!hf;   // a recording ends first; hands-free holds it for its call
   $("bargerow").hidden = endMode !== "send";
   $("delayrow").hidden = endMode === "manual"; $("howrow").hidden = endMode !== "manual";
   $("delaylabel").dataset.t = endMode === "stop" ? "set.delay.stop" : "set.delay.send"; $("delaylabel").textContent = t($("delaylabel").dataset.t);
@@ -333,8 +334,9 @@ async function startRecording(how = "tap") {
   let stream;
   starting = true;
   try { stream = await openMic(); }
-  catch (err) { showError(t("mic.none", {why: err.message})); return; }
+  catch (err) { setTrouble(t("mic.none", {why: err.message}), t("trouble.again"), () => startRecording(how)); return; }
   finally { starting = false; }
+  clearTrouble();
   if (recorder) { stream.getTracks().forEach(track => track.stop()); return; }
   takeFloor(null);
   audio.pause();
@@ -473,12 +475,17 @@ function micNoteText(heard) {
   return t(heard && heard.peak < NEAR_ZERO_PEAK ? "heard.dead" : "heard.faint", {how});
 }
 
+// A recording the server did not turn into words is kept, so it is never said twice: the line above the field says why, with the
+// button that sends it again (call-wait.js setTrouble).
+function keepRecording(wav, why) {
+  setTrouble(t("trouble.hear", {why}), t("trouble.again"), () => sendWav(wav));
+}
 // A recording comes back as words in the text field, to be checked and changed before Send; nothing
 // reaches Claude until then. While the server restarts (503, or no answer at all) the recording is sent
 // again until the next server takes it, for up to three minutes. One still not taken is kept for Send again.
 // `heard`: {rid, pieces}, the recording's pieces the server heard while the user spoke; its words come from there.
 async function sendWav(wav, heard = null, stoppedNote = "") {
-  unsent = null; showMicNote("");
+  showMicNote(""); clearTrouble();
   setMode("busy");
   const until = Date.now() + 180000;
   const extra = heard ? "&" + new URLSearchParams({rid: heard.rid, pieces: String(heard.pieces)}) : "";
@@ -489,12 +496,12 @@ async function sendWav(wav, heard = null, stoppedNote = "") {
     if (resp && resp.status !== 503) {
       hideHeard();
       const body = await resp.json().catch(() => ({}));
-      if (!resp.ok) { if (![410, 413].includes(resp.status)) unsent = wav; showError(body.error || t("send.http", {code: resp.status})); }
+      if (!resp.ok) { if (![410, 413].includes(resp.status)) keepRecording(wav, body.error || t("send.http", {code: resp.status})); else showError(body.error || t("send.http", {code: resp.status})); }
       else if (!body.text) { if (DICTATE && wav.base !== undefined) restoreField(wav.base); showMicNote(micNoteText(wav.heard)); }
       else { writeOut(body.text, DICTATE ? wav.base : undefined); if (stoppedNote) noteSend(t(stoppedNote)); }
       break;
     }
-    if (Date.now() > until) { unsent = wav; showError(t("send.failed", {why: failed || t("send.restarting")})); break; }
+    if (Date.now() > until) { keepRecording(wav, t("send.failed", {why: failed || t("send.restarting")})); break; }
     errText = t("send.reconnect"); paintToast();
     await new Promise(ok => setTimeout(ok, wait));
   }

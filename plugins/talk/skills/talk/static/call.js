@@ -13,6 +13,7 @@
 //   call-return.js  R: the welcome-back card, the since-you-left divider, the state strip, the live region
 //   call-input.js   I: settings, the theme, the panel, keys, the Type / Talk / Live switch, recording
 //   call-live.js    I: live mode (the open microphone)
+//   call-handsfree.js  H: the hands-free switch for one call: the wake lock, the dark cover (after call-lip.js)
 //   call-boot.js    core: starts the page
 // A file declares its own state with let/const at its top, adds its markup to the slots call.html names, and reaches
 // another file's part only through the hook functions listed under "hooks" in the design: a hook is an empty or tiny
@@ -54,12 +55,11 @@ document.addEventListener("click", ev => {
 // ---- the toast: an error for a while, or a lost connection until it is back ----
 let errText = "", errTimer = null, connText = "", connDown = false;
 let spoken = false;         // the text field holds words said with Talk: sent as spoken, not typed
-let unsent = null;          // a recording the server did not take: kept, so the user never says it twice
 function paintToast() {
-  const text = connText || errText || (unsent ? "Your recording was not sent." : "");
+  const text = connText || errText;   // a recording kept for Send again is told in the line above the field, not here
   $("toast").hidden = !text; $("toasttext").textContent = text;
   const audioBad = audioFailed !== null;   // an entry id can be 0
-  $("retry").hidden = !connDown && !unsent && !audioBad; $("retry").textContent = connDown || (!unsent && audioBad) ? "Retry" : "Send again";
+  $("retry").hidden = !connDown && !audioBad; $("retry").textContent = "Retry";
 }
 let audioFailed = null;     // the answer whose audio file would not load: the toast offers Retry
 function showError(text) {
@@ -119,7 +119,7 @@ function appState() {
 // The foot's and the rail's controls, each part painted by its owner: the mic and the text field (call-input.js), the
 // player (call-shell.js), the Calls button (call-calls.js).
 function paintPill() {
-  paintMic(); paintTransport(); paintCallsButton(); paintJump();
+  paintMic(); paintTransport(); paintCallsButton(); paintJump(); paintHf();
 }
 function paintAll() {
   if (view.ended && live) { stopLive(); return; }  // stopLive paints again
@@ -194,5 +194,5 @@ async function poll() {
 // A tab out of sight keeps polling (the loop never checks): a call that ended meanwhile is found, and the tab
 // polls at once when it is seen again, since a browser slows the timers of a hidden tab.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && wake) wake(); });
-$("retry").onclick = () => { if (connDown) { if (wake) wake(); } else if (unsent) sendWav(unsent); else if (audioFailed !== null) retryAudio(); };
+$("retry").onclick = () => { if (connDown) { if (wake) wake(); } else if (audioFailed !== null) retryAudio(); };
 

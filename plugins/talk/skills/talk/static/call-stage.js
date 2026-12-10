@@ -26,11 +26,12 @@ function initStage() {
 function adoptStage(url) {
   if (CFG.stageUrl || !url) return;
   CFG.stageUrl = url; stageOrigin = new URL(url, location.href).origin;
-  $("stagewrap").style.display = ""; $("nostage").hidden = true;
+  $("stagewrap").style.display = ""; $("nostage").hidden = true; $("app").removeAttribute("data-nostage");
   initStage(); $("follow").disabled = false;
 }
 if (CFG.stageUrl) initStage();
-else { $("stagewrap").style.display = "none"; $("nostage").hidden = false; if (DICTATE || IDLE || CFG.readonly) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); } }
+else { $("stagewrap").style.display = "none"; $("nostage").hidden = false; $("app").setAttribute("data-nostage", "");   // a phone gives the panel the whole page (call.css)
+  if (DICTATE || IDLE || CFG.readonly) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); } }
 
 // ---- talk and stage talk to each other -----------------------------------
 // The protocol, also described at the top of stage.js. Talk to stage, posted to the stage's origin:

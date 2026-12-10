@@ -110,6 +110,11 @@ svg{display:block;flex:none}
   .app[data-board]{--ph:52%}
   .app,.app[data-side="left"]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--ph)}
   .toast,.app[data-side="left"] .toast{left:50%;max-width:calc(100vw - 40px)}
+  /* No stage (a note made from this page, a past note) and so no board: the stage's share of the screen held only "Nothing on the stage yet",
+     so the panel takes the whole page and the state ring is drawn round the page's edge. A board that comes brings the stage back. */
+  .app[data-nostage],.app[data-nostage][data-side="left"]{grid-template-rows:0 minmax(0,1fr)}
+  .app[data-nostage] .frame::before,.app[data-nostage] .frame::after{position:fixed}
+  .app[data-nostage] .panel{border-top:0}
 }
 @media (prefers-reduced-motion:reduce){
   .app:not([data-state="idle"]) .frame::before,.spin{animation:none!important}

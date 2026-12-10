@@ -496,7 +496,7 @@ def test_speech_while_resting_is_posted_as_resting_holds_no_answer_and_never_cou
             " ? (listens.push(String(path)), {ok: true, status: 200, json: async () => ({text: '', resting: true})}) : pass(path, o);")
     page.js("sendLive({chunks: [new Float32Array(2048)], rate: 16000, over: null, gate: false, resting: true}); await advance(200);")
     page.check("listens")
-    page.check("[busy, unsent]")
+    page.check("[busy, trouble]")
     assert page.run() == [[True, False, 1, False], ["/api/listen?lang=en&live=1&settled=1&resting=1"], [False, None]]
 
 

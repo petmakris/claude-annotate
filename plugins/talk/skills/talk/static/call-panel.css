@@ -67,8 +67,9 @@
 .foot{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;padding:6px 14px 14px}
 .jump{position:absolute;z-index:2;right:18px;bottom:calc(100% + 8px);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
   color:var(--ink);background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.18)}
-.note{margin:0 4px;font-size:.82em;color:var(--muted)}
+.note{margin:0 4px;font-size:.82em;color:var(--muted);display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}
 .note.warn{color:var(--warn)}
+.note .more{min-height:40px;padding:0 10px;margin-left:-10px}
 .player{display:flex;align-items:center;gap:12px;padding:0 4px}
 .pp{width:calc(30px * var(--tv));height:calc(30px * var(--tv));flex:none;border-radius:50%;display:grid;place-items:center;color:var(--panel);background:var(--ink)}
 .pp:hover:not(:disabled){opacity:.85}
@@ -364,3 +365,43 @@ a.callrow:hover{background:var(--shade)}
 .a .promptbody{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;border-radius:14px;background:var(--bubble);color:var(--ink);font:400 .92em/1.5 var(--sans)}
 .a .promptbody:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pacts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
+
+/* ---- hands-free: the switch in the strip, and the dark cover (call-handsfree.js) ---- */
+.hfsw{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 8px 0 14px;margin-left:auto;border-radius:20px;background:var(--bubble);
+  color:var(--muted);font:500 .82em var(--sans);white-space:nowrap}
+.hfsw+.seg{margin-left:0}
+.hfsw[hidden]+.seg{margin-left:auto}
+.hfsw:hover{background:var(--shade);color:var(--ink)}
+.hfsw:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hfsw[aria-checked="true"]{color:var(--ink)}
+.hfsw[aria-checked="true"] .sw{background:var(--on)}
+.hfsw[aria-checked="true"] .sw::after{transform:translateX(16px)}
+/* The cover is dark in both themes: it is for a phone in a mount or on a desk, glanced at. Its colours are the dark theme's tokens. */
+.hfcover{--c-bg:#121212;--c-ink:#E8EAED;--c-muted:#A8ABB0;--c-line:#3C4043;--st:#81C995;
+  position:fixed;inset:0;z-index:38;display:flex;flex-direction:column;align-items:center;gap:18px;padding:max(28px,6vh) max(20px,5vw) max(20px,4vh);
+  background:var(--c-bg);color:var(--c-ink);text-align:center;box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--st) 60%,transparent)}
+.hfcover[data-state="hearing"]{--st:#81C995}
+.hfcover[data-state="thinking"]{--st:#8AB4F8}
+.hfcover[data-state="speaking"]{--st:#8AB4F8}
+.hfcover[data-state="paused"]{--st:#FDD663}
+.hf-state{margin:0;font:600 clamp(40px,9vw,96px)/1.1 var(--sans);color:var(--st)}
+.hf-words{margin:0;flex:1;min-height:0;width:100%;max-width:26em;overflow:auto;display:flex;align-items:center;justify-content:center;
+  font:500 clamp(22px,4.2vw,44px)/1.35 var(--sans);text-wrap:pretty;overflow-wrap:anywhere}
+.hf-words.empty{color:var(--c-muted)}
+.hf-warn{margin:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;color:#FDD663;font:500 15px/1.4 var(--sans)}
+.hf-fix{min-height:44px;padding:0 18px;border-radius:999px;background:#FDD663;color:#121212;font:600 15px var(--sans)}
+.hf-fix:focus-visible,.hf-leave:focus-visible{outline:2px solid #8AB4F8;outline-offset:3px}
+.hf-foot{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
+.hf-ring{position:relative;width:56px;height:56px;display:grid;place-items:center;color:var(--c-ink)}
+.hf-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.hf-ring circle{fill:none;stroke-width:2.5}
+.hf-ring .rt{stroke:var(--c-line)}
+.hf-ring .rp{stroke:var(--st);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0}
+.hf-ring span{position:relative;font:600 18px var(--sans);font-variant-numeric:tabular-nums}
+.hf-leave{position:relative;overflow:hidden;min-height:52px;padding:0 32px;border-radius:999px;border:1px solid #5F6368;color:var(--c-ink);font:500 16px var(--sans);touch-action:none;user-select:none;-webkit-user-select:none}
+.hf-fill{position:absolute;inset:0;width:0;background:rgba(232,234,237,.2)}
+.hf-leave.holding .hf-fill{width:100%;transition:width .8s linear}
+.hf-leavet{position:relative}
+.hf-awake{margin:0;font:400 13px/1.4 var(--sans);color:var(--c-muted)}
+.hf-awake.warn{color:#FDD663}
+@media (prefers-reduced-motion:reduce){.hf-leave.holding .hf-fill{transition:none}}
