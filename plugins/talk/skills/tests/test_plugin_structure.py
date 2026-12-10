@@ -145,7 +145,7 @@ _HOOK_COMMAND_SCRIPT_RE = re.compile(r'"((?:\$\{CLAUDE_PLUGIN_ROOT\}|/)[^"]*\.(?
 def test_every_hook_command_names_a_script_that_exists():
     missing = []
     for hooks_json in sorted(ROOT.rglob("hooks.json")):
-        if any(part in {"node_modules", ".gradle", "build"} for part in hooks_json.parts):
+        if any(part in {"node_modules", ".gradle", "build"} for part in hooks_json.relative_to(ROOT).parts):
             continue
         data = json.loads(hooks_json.read_text(encoding="utf-8"))
         for entries in data.get("hooks", {}).values():
@@ -181,9 +181,9 @@ def test_no_skill_reaches_into_a_folder_outside_this_plugin():
     for f in ROOT.rglob("*"):
         if not f.is_file() or f.suffix not in {".py", ".sh", ".js", ".mjs", ".html", ".json"}:
             continue
-        if any(part in {"node_modules", "__pycache__", "vendor", "tests", ".gradle", "build"} for part in f.parts):
+        if any(part in {"node_modules", "__pycache__", "vendor", "tests", ".gradle", "build"} for part in f.relative_to(ROOT).parts):
             continue
-        if any(part.endswith(".built") for part in f.parts):   # a build's output (webcompanion's page files), not source
+        if any(part.endswith(".built") for part in f.relative_to(ROOT).parts):   # a build's output (webcompanion's page files), not source
             continue
         text = f.read_text(encoding="utf-8", errors="replace")
         for n in names:
