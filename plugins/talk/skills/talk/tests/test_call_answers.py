@@ -1,0 +1,105 @@
+"""What the call page shows when Claude answers a note no session owns (call-dictate.js, call-shell.js, call-stage.js): the line that
+continues the session in a terminal, a question card whose press is a turn, a refined prompt with Copy and Start work, the reason a
+turn was not picked up, and a stage that comes up when the server makes one. Run under node on the page's own scripts."""
+import copy
+import json
+
+from call_page import CallPage, needs_node, served
+from test_call_dictate import CLIP, with_cfg
+
+pytestmark = needs_node
+
+Q = "Which project is it?"
+YOU = {"id": 0, "who": "you", "text": "the total is wrong", "at": 1.0, "typed": True}
+
+
+def claude(i, text, **extra):
+    return {"id": i, "who": "claude", "text": text, "at": 2.0 + i, "speech": "skipped", "audio": None, "words": [], "cues": [], **extra}
+
+
+def page_with(tmp_path, entries, cfg=None, **view):
+    html, states = served(tmp_path, [])
+    state = copy.deepcopy(states[0])
+    state.update(entries=entries, v="2." + str(len(entries)), **view)
+    return CallPage(with_cfg(html, kind="dictated", **(cfg or {})), [state], before=CLIP.replace("const copied", "globalThis.copied"))
+
+
+def test_the_attach_line_shows_once_a_session_answers_and_copy_puts_it_on_the_clipboard(tmp_path):
+    line = "cd /work/home && claude --resume 1234"
+    page = page_with(tmp_path, [YOU, claude(1, "Done.")], attach=line, session="1234")
+    page.js("await advance(1500);").check("[$('attachbar').hidden, $('attachcode').textContent]")
+    page.js("$('attachcopy').click(); await advance(300);").check("[copied, $('note').textContent]")
+    none = page_with(tmp_path, [YOU], attach=None).js("await advance(1500);").check("$('attachbar').hidden")
+    shown, clip, hidden = page.run() + none.run()
+    assert shown == [False, line] and clip == [[line], "Copied."] and hidden is True
+
+
+def test_a_question_card_stands_under_the_newest_answer_and_a_press_is_the_next_turn(tmp_path):
+    ask = {"question": Q, "choices": ["webshop", "billing-api"]}
+    page = page_with(tmp_path, [YOU, claude(1, Q, ask=ask)])
+    page.js("await advance(1500);")
+    page.check("[$('askcard').hidden, $('askcard').querySelector('.sq').textContent, [...$('askcard').querySelectorAll('.btn')].map(b => b.textContent)]")
+    page.js("$('askcard').querySelectorAll('.btn')[1].click(); await advance(800);")
+    page.check("sentTo.filter(s => s[0] === '/api/say').map(s => s[1])")
+    shown, said = page.run()
+    assert shown == [False, Q, ["webshop", "billing-api"]]
+    assert said == [{"text": "billing-api", "answering": Q}]  # the press is a turn, said as the user's own words
+
+
+def test_the_card_goes_when_something_was_said_after_it_and_when_the_call_ended(tmp_path):
+    ask = {"question": Q, "choices": ["webshop", "billing-api"]}
+    answered = page_with(tmp_path, [YOU, claude(1, Q, ask=ask), {"id": 2, "who": "you", "text": "webshop", "at": 9.0}])
+    ended = page_with(tmp_path, [YOU, claude(1, Q, ask=ask)], ended="the call ended")
+    assert answered.js("await advance(1500);").check("$('askcard').hidden").run() == [True]
+    assert ended.js("await advance(1500);").check("$('askcard').hidden").run() == [True]
+
+
+def test_a_refined_prompt_is_every_line_of_it_with_copy_and_start_work_and_no_word_spans(tmp_path):
+    prompt = "**Goal:** Fix the total.\n\n**Tasks:**\n1. Handle coupons.\n2. Add a test."
+    page = page_with(tmp_path, [YOU, claude(1, prompt, prompt=True)])
+    page.js("await advance(1500);")
+    page.check("[document.querySelector('#turns .promptbody').textContent, document.querySelectorAll('#turns .promptbody .w').length,"
+               " [...document.querySelectorAll('#turns .pacts .act')].map(b => b.textContent)]")
+    page.js("document.querySelector('#turns .pacts .act').click(); await advance(300);").check("[copied, $('note').textContent]")
+    (text, spans, buttons), clip = page.run()
+    assert text == prompt and spans == 0 and buttons == ["Copy", "Start work"]
+    assert clip == [[prompt], "Copied."]
+
+
+START = ("const fs = globalThis.fetch; globalThis.startReplies = []; globalThis.went = null;"
+         " globalThis.fetch = async (p, o = {}) => { if (String(p) === '/api/start-work') { sentTo.push([String(p), JSON.parse(o.body)]);"
+         " return respond(startReplies.shift()); } return fs(p, o); };"
+         " location.assign = (u) => { globalThis.went = u; };")
+
+
+def test_start_work_asks_which_project_when_the_server_offers_a_choice_and_opens_the_new_note_with_the_answer(tmp_path):
+    page = page_with(tmp_path, [YOU, claude(1, "Fix it.", prompt=True)])
+    page.before += START
+    page.js("startReplies.push({ask: {question: 'Which project?', choices: ['webshop', 'billing-api']}}, {call: 'n2', path: '/c/n2', folder: 'billing-api'});")
+    page.js("await advance(1500); document.querySelector('#turns .pacts .act.go').click(); await advance(500);")
+    page.check("[$('askcard').hidden, $('askcard').querySelector('.sq').textContent, [...$('askcard').querySelectorAll('.btn')].map(b => b.textContent), went]")
+    page.js("$('askcard').querySelectorAll('.btn')[1].click(); await advance(800);")
+    page.check("[sentTo.filter(s => s[0] === '/api/start-work').map(s => s[1]), went, sentTo.filter(s => s[0] === '/api/say').length]")
+    card, finished = page.run()
+    assert card == [False, "Which project?", ["webshop", "billing-api"], None]
+    assert finished == [[{}, {"folder": "billing-api"}], "/c/n2", 0]  # the choice is not a turn of this note: it opens another
+
+
+def test_a_turn_that_was_not_picked_up_says_why(tmp_path):
+    page = page_with(tmp_path, [YOU], working=False, stalled=True, not_picked="boom: not logged in",
+                     turn={"entries": [{"id": 0, "state": "sent"}], "earlier": 0, "collected_at": None, "alive_at": None})
+    page.js("await advance(1500);").check("[$('thinking').hidden, $('thinking').querySelector('.what').textContent]")
+    assert page.run() == [[False, "Not picked up: boom: not logged in"]]
+
+
+def test_a_note_with_no_stage_gets_one_when_the_server_makes_it(tmp_path):
+    html, states = served(tmp_path, [])
+    states[0]["stage_url"] = None  # the call was made with no stage
+    later = copy.deepcopy(states[0])
+    later.update(stage_url="http://stage.test/s/abc/", v="3.0")
+    page = CallPage(with_cfg(html, kind="dictated", stageUrl=None), [states[0], later], before=CLIP)
+    page.js("await advance(1500);").check("[$('stagewrap').style.display, $('nostage').hidden, $('stage').getAttribute('src')]")
+    page.js("await serve(1); await advance(1500);").check("[$('stagewrap').style.display, $('nostage').hidden, $('stage').getAttribute('src'), CFG.stageUrl]")
+    before, after = page.run()
+    assert before == ["none", False, None]
+    assert after == ["", True, "http://stage.test/s/abc/", "http://stage.test/s/abc/"]

@@ -97,8 +97,10 @@ function buildTurn(t) {
   for (const q of [...t.also, ...(t.q ? [t.q] : [])]) el.append(buildQuestion(q));
   const a = document.createElement("div"); a.className = "a"; a.setAttribute("role", "listitem");
   a.setAttribute("aria-label", tr("s.answer", {n: t.a.n}));
-  const text = document.createElement("div"); text.className = "at"; text.append(...wordSpans(t.a));
+  const text = document.createElement("div"); text.className = "at" + (t.a.prompt ? " promptbody" : "");
+  if (t.a.prompt) { text.textContent = t.a.text; text.tabIndex = 0; text.setAttribute("aria-label", tr("prompt.name")); } else text.append(...wordSpans(t.a));
   a.append(text);
+  if (t.a.prompt) a.append(buildPromptActs(t.a));   // Copy and Start work (call-dictate.js)
   // A quiet line only when the answer is not an ordinary one: replaced by a correction, or not read aloud.
   let tag = "";
   if (t.a.superseded) tag = tr("s.corrected");
@@ -115,7 +117,7 @@ function buildTurn(t) {
   el.append(a);
   return {el, spans: [...text.querySelectorAll(".w")]};
 }
-const turnSig = (t) => [uiLang, t.a.text.length, t.a.words?.length || 0, t.a.superseded ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
+const turnSig = (t) => [uiLang, t.a.text.length, t.a.prompt ? "p" : "", t.a.ask ? "a" : "", t.a.words?.length || 0, t.a.superseded ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
   t.q ? t.q.id + ":" + t.q.text.length + ":" + qOpen.has(t.q.id) : "", t.also.map((q) => q.id).join(",")].join("|");
 function paintConvo() {
   const {turns, open} = turnsOf(view.entries), list = $("turns");

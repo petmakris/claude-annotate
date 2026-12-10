@@ -4,12 +4,13 @@ let stageTimer = null;
 function stageReady() { clearTimeout(stageTimer); $("veil").hidden = true; }
 function stageFailed() { $("veilwait").hidden = true; $("veilfail").hidden = false; }
 function loadStage() {
+  if (!CFG.stageUrl) return;
   stageUp = false;
   $("veil").hidden = false; $("veilwait").hidden = false; $("veilfail").hidden = true;
   clearTimeout(stageTimer); stageTimer = setTimeout(stageFailed, window.__stageTimeoutMs || 10000);
   $("stage").src = CFG.stageUrl;
 }
-if (CFG.stageUrl) {
+function initStage() {
   $("openstage").href = CFG.stageUrl;
   // Only the stage saying it is ready counts: a page that failed to load fires "load" too (Chrome's own
   // error page), and that must show the Reload box, not an empty frame.
@@ -19,7 +20,17 @@ if (CFG.stageUrl) {
   });
   $("reloadstage").onclick = loadStage;
   loadStage();
-} else { $("stagewrap").remove(); $("nostage").hidden = false; if (DICTATE || IDLE || CFG.readonly) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); } }
+}
+// A note made from the page has no stage until a board needs one (a refined prompt): the server makes it then and the state
+// carries its address, and this brings it up where the stage area stood empty.
+function adoptStage(url) {
+  if (CFG.stageUrl || !url) return;
+  CFG.stageUrl = url; stageOrigin = new URL(url, location.href).origin;
+  $("stagewrap").style.display = ""; $("nostage").hidden = true;
+  initStage(); $("follow").disabled = false;
+}
+if (CFG.stageUrl) initStage();
+else { $("stagewrap").style.display = "none"; $("nostage").hidden = false; if (DICTATE || IDLE || CFG.readonly) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); } }
 
 // ---- talk and stage talk to each other -----------------------------------
 // The protocol, also described at the top of stage.js. Talk to stage, posted to the stage's origin:
@@ -46,7 +57,7 @@ if (CFG.stageUrl) {
 // asked for a view it does not hold: such chips are struck through. Only messages from the embedded stage's own
 // window and origin are read. Until the stage says it is ready, what talk sends waits in a short queue.
 var stageUp = false;
-const stageOrigin = CFG.stageUrl ? new URL(CFG.stageUrl, location.href).origin : null;
+let stageOrigin = CFG.stageUrl ? new URL(CFG.stageUrl, location.href).origin : null;
 const stageOutbox = [];
 function toStage(msg) {
   if (!stageOrigin || !$("stage")) return;

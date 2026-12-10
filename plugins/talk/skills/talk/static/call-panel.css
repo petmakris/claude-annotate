@@ -345,3 +345,22 @@ a.callrow:hover{background:var(--shade)}
 .app[data-idle] #end{pointer-events:none}
 /* A past note has no player and no way to end it; its conversation and its copies are all it holds. */
 .app[data-readonly] :is(.strip,#callsbtn,#end,#demo){display:none}
+
+/* ---- Claude answers this note: the attach line, a question card, the refined prompt ---- */
+.attach{display:flex;align-items:center;gap:8px;min-width:0}
+.attach[hidden]{display:none}
+.attach code{flex:1 1 auto;min-width:0;padding:8px 12px;border-radius:12px;background:var(--bubble);color:var(--ink);font:400 .78em/1.4 var(--mono);
+  white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.attach code::-webkit-scrollbar{display:none}
+.attach code:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.attach .act{flex:none}
+.askcard[hidden]{display:none}
+.askcard .btn{min-height:calc(36px * var(--tv));cursor:pointer}
+.askcard .btn:hover:not(:disabled){background:var(--shade)}
+.askcard .btn:disabled{color:var(--faint);cursor:default}
+.askcard .btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:760px){.askcard .btn{min-height:44px}}
+/* The refined prompt, in the conversation: every line of it, wrapped to the panel, never cut at its top or its foot. */
+.a .promptbody{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;border-radius:14px;background:var(--bubble);color:var(--ink);font:400 .92em/1.5 var(--sans)}
+.a .promptbody:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pacts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}

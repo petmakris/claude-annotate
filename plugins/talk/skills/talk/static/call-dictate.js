@@ -88,6 +88,7 @@ window.addEventListener("pagehide", () => saveField(true));
 // A page opened on a call (a reload, a restart) gets the words it left in the field back, once, when the field is empty.
 let fieldRestored = false;
 function dictateOnView(before) {
+  if (view.stage_url && !CFG.stageUrl) adoptStage(view.stage_url);
   if (fieldRestored) return;
   fieldRestored = true;
   const kept = typeof view.field === "string" ? view.field : "";
@@ -99,6 +100,7 @@ function dictateOnView(before) {
 // ---- Copy, Refine, Send -------------------------------------------------------------------------------------------
 const actsOn = () => !CFG.readonly && !view.ended && !recorder && !!$("text").value.trim();
 function paintActs() {
+  paintAttach(); paintAsk();
   const on = actsOn(), el = $("acts");
   if (el.hidden === !on) return;
   el.hidden = !on;
@@ -122,8 +124,10 @@ async function actRefine() {
   try { await ensureCall(); } catch (err) { showError(t("act.nocall", {why: err.message})); return; }
   await saveField();
   const detail = {text, handled: false};
-  emit("talk:refine", detail);   // whatever answers a Refine takes the words from the event and sets handled
-  if (!detail.handled) noteSend(t("act.refine.none"), "warn");
+  emit("talk:refine", detail);   // whatever else answers a Refine takes the words from the event and sets handled
+  if (detail.handled) return;
+  // Otherwise Talk's own Claude run does: the words go as a turn marked refine, and the recipe is what Claude is given with them.
+  if (await sendWords(text, {refine: true})) { $("text").value = ""; fitText(); }
 }
 $("actcopy").onclick = actCopy;
 $("actrefine").onclick = actRefine;
@@ -160,4 +164,91 @@ function paintNoteBar() {
     const b = $(id); b.disabled = !ok; b.title = ok ? "" : t(why);
     b.onclick = () => noteCopy(what);
   }
+}
+
+// ---- a turn sent by a press ----------------------------------------------------------------------------------------
+// Refine and a press on a question card send words that are not in the field's own Send path: the field is cleared only when the
+// turn went (Refine), and a card's press leaves whatever is typed in the field alone.
+async function sendWords(text, extra = {}) {
+  text = String(text || "").trim(); if (!text) return false;
+  try { await ensureCall(); } catch (err) { showError(t("act.nocall", {why: err.message})); return false; }
+  takeFloor(null);
+  try {
+    const resp = await api("/api/say", {method: "POST", body: JSON.stringify({text, ...extra}), headers: {"Content-Type": "application/json"}});
+    const body = await resp.json().catch(() => ({}));
+    if (!resp.ok) { showError(body.error || t("w.fail.http", {code: resp.status})); noteSend(t("w.notsent"), "warn"); return false; }
+    release(); if (!audio.paused) audio.pause(); view.v = -1;
+    turnSent({via: "typed", text, entry: body.entry ? body.entry.id : null});
+    if (wake) wake();
+    return true;
+  } catch (err) { showError(t("w.fail", {why: err.message})); noteSend(t("w.notsent"), "warn"); return false; }
+}
+
+// ---- the attach line -----------------------------------------------------------------------------------------------
+// Once a Claude session answers this note, the exact line that continues it in a terminal, with Copy.
+function paintAttach() {
+  const line = (!CFG.readonly && view.attach) || "", bar = $("attachbar");
+  bar.hidden = !line;
+  if (line && $("attachcode").textContent !== line) { $("attachcode").textContent = line; $("attachcode").title = line; }
+}
+$("attachcopy").onclick = () => { const line = $("attachcode").textContent; if (line) copyWords(line).then(ok => noteSend(t(ok ? "act.copied" : "act.copyfail"), ok ? "" : "warn")); };
+
+// ---- a question card -----------------------------------------------------------------------------------------------
+// [[ask: question | choice | choice]] ends an answer with a card under it. A press is the reader's next turn, so the card is
+// there only while that answer is the newest thing in the call. The same card asks which project folder Start work means.
+let startAsk = null, askBusy = false, askSig = "";
+function askOf() {
+  if (CFG.readonly || view.ended) return null;
+  if (startAsk) return {question: startAsk.question, choices: startAsk.choices, start: true};
+  const last = view.entries.filter(e => e.who === "you" || e.who === "claude").pop();
+  return last && last.who === "claude" && last.ask ? last.ask : null;
+}
+function paintAsk() {
+  const ask = askOf(), card = $("askcard");
+  const sig = ask ? [uiLang, ask.question, ask.choices.join("|"), askBusy].join("§") : "";
+  if (sig === askSig) return;
+  askSig = sig;
+  card.hidden = !ask;
+  if (!ask) { card.replaceChildren(); return; }
+  const q = document.createElement("p"); q.className = "sq"; q.textContent = ask.question;
+  const row = document.createElement("div"); row.className = "sbtns";
+  for (const label of ask.choices) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = label; b.disabled = askBusy;
+    b.onclick = () => pressAsk(ask, label);
+    row.append(b);
+  }
+  card.replaceChildren(q, row);
+}
+async function pressAsk(ask, label) {
+  if (askBusy) return;
+  askBusy = true; paintAsk();
+  try {
+    if (ask.start) await startWork(label);
+    else await sendWords(label, {answering: ask.question});
+  } finally { askBusy = false; paintAsk(); }
+}
+
+// ---- a refined prompt ----------------------------------------------------------------------------------------------
+// The prompt arrives as an answer that is not spoken: its words bare, with Copy and Start work under them.
+function buildPromptActs(entry) {
+  const row = document.createElement("div"); row.className = "pacts";
+  const copy = document.createElement("button"); copy.type = "button"; copy.className = "act"; copy.textContent = t("act.promptcopy");
+  copy.onclick = () => copyWords(entry.text).then(ok => noteSend(t(ok ? "act.copied" : "act.copyfail"), ok ? "" : "warn"));
+  const go = document.createElement("button"); go.type = "button"; go.className = "act go"; go.textContent = t("act.startwork");
+  go.onclick = () => startWork();
+  row.append(copy, go);
+  return row;
+}
+// Start work opens a new note in a project folder, with the prompt as its first turn. With no folder named the server answers with
+// the folders to choose from, and the choice comes back here as the card's press.
+async function startWork(folder) {
+  try {
+    const r = await api("/api/start-work", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(folder ? {folder} : {})});
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) { showError(t("act.startfail", {why: b.error || t("http", {code: r.status})})); startAsk = null; paintAsk(); return; }
+    if (b.ask) { startAsk = b.ask; paintAsk(); return; }
+    startAsk = null; paintAsk();
+    noteSend(t("act.started", {folder: b.folder}));
+    location.assign(b.path);
+  } catch (err) { showError(t("act.startfail", {why: err.message})); startAsk = null; paintAsk(); }
 }

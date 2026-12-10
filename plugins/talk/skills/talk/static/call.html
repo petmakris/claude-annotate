@@ -42,6 +42,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
     <div class="foot" id="foot">
       <button class="jump" id="jump" type="button" aria-label="Back to the voice" data-t-aria="foot.jump" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
       <div class="stopcard" id="stopcard" role="group" aria-label="The answer asks" data-t-aria="foot.stop" hidden></div>
+      <div class="stopcard askcard" id="askcard" role="group" aria-label="Claude asks" data-type="ask" data-t-aria="ask.name" hidden></div><!-- a [[ask]] card, or the choice of a project folder (call-dictate.js) -->
       <p class="note" id="note" hidden></p><!-- one quiet line: what just happened, or why the voice or the mic is not on -->
       <div class="lockchip" id="lockchip" aria-hidden="true" hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="lock.hint">Slide up to lock</span></div>
       <div class="strip" id="strip"><!-- one slim row: the player on the left, the microphone and the camera on the right -->
@@ -54,6 +55,9 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
           <button class="converse" id="converse" type="button" hidden><svg class="i-mic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg><svg class="i-stop" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.5"/></svg><svg class="i-micoff" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7M5 10a7 7 0 0 0 11.9 5M19 10a7 7 0 0 1-.4 2.3M12 17v5M2 2l20 20"/></svg><span class="vh"><span class="cv-label" id="cvlabel"></span> <span class="cv-sub" id="cvsub"></span></span></button>
           <button class="camopen" id="camopen" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="camdlg" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span class="cbadge" id="cbadge" hidden></span></button>
         </div>
+      </div>
+      <div class="attach" id="attachbar" role="group" aria-label="Continue in a terminal" data-t-aria="attach.name" hidden><!-- the terminal line that continues this note's Claude session (call-dictate.js) -->
+        <code id="attachcode" tabindex="0"></code><button class="act" id="attachcopy" type="button" data-t="act.copy">Copy</button>
       </div>
       <div class="acts" id="acts" role="group" aria-label="What to do with these words" data-t-aria="act.group" hidden><!-- Copy, Refine and Send, while the field holds words (call-dictate.js) -->
         <button class="act" id="actcopy" type="button" data-t="act.copy">Copy</button>

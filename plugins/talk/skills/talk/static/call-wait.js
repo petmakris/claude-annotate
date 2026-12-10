@@ -282,7 +282,8 @@ function paintWait() {
   else if (!m && waitTick) { clearInterval(waitTick); waitTick = 0; }
   if (!m) { if (!box.hidden) { box.hidden = true; box.replaceChildren(); waitSig = ""; waitSaid = null; } return; }
   const warn = !["sent", "working"].includes(m.step);
-  const words = warn ? waitTitle(m.step) : m.status || (m.run ? m.run.label : waitTitle(m.step));
+  const why = m.step === "notpicked" && view.not_picked ? view.not_picked : "";   // Talk ran Claude for this note and the run failed
+  const words = warn ? (why ? tr("w.title.notpicked.why", {why}) : waitTitle(m.step)) : m.status || (m.run ? m.run.label : waitTitle(m.step));
   const sig = [uiLang, m.step, words].join("§");
   if (sig !== waitSig || box.hidden) {
     const first = box.hidden;

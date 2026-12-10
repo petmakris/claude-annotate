@@ -110,16 +110,16 @@ def test_copy_puts_the_words_on_the_clipboard_says_so_and_keeps_them_with_the_no
     assert saved == [{"text": "oat milk"}] and say == 0  # Copy sends nothing to Claude
 
 
-def test_refine_raises_its_event_and_says_so_when_nothing_answers_it(tmp_path):
+def test_refine_raises_its_event_and_sends_the_words_as_a_refine_turn_when_nothing_else_answers_it(tmp_path):
     page = idle_page(tmp_path)
     page.js("$('text').value = 'vague idea'; $('text').dispatchEvent(new ShimEvent('input'));")
-    page.js("const got = []; const unhook = (e) => got.push(e.detail.text); document.addEventListener('talk:refine', unhook);")
-    page.js("$('actrefine').click(); await advance(1500);").check("[[...got], $('note').textContent, $('note').classList.contains('warn')]")
-    page.js("document.removeEventListener('talk:refine', unhook); document.addEventListener('talk:refine', (e) => { e.detail.handled = true; got.push('handled'); });")
-    page.js("noteNow = null; paintNote(); $('actrefine').click(); await advance(1500);").check("[[...got], $('note').hidden || $('note').textContent !== 'Refine is not connected to a Claude session on this server yet.']")
+    page.js("const got = []; document.addEventListener('talk:refine', (e) => { got.push(e.detail.text); if (globalThis.takeOver) e.detail.handled = true; });")
+    page.js("globalThis.takeOver = true; $('actrefine').click(); await advance(1500);").check("[[...got], sentTo.filter(s => s[0] === '/api/say').length, $('text').value]")
+    page.js("globalThis.takeOver = false; $('actrefine').click(); await advance(1500);")
+    page.check("[[...got], sentTo.filter(s => s[0] === '/api/say').map(s => s[1]), $('text').value, $('acts').hidden]")
     first, second = page.run()
-    assert first == [["vague idea"], "Refine is not connected to a Claude session on this server yet.", True]
-    assert second == [["vague idea", "handled"], True]
+    assert first == [["vague idea"], 0, "vague idea"]  # a listener that answers it keeps the words in the field and sends nothing
+    assert second == [["vague idea", "vague idea"], [{"text": "vague idea", "refine": True}], "", True]
 
 
 def test_send_raises_its_event_first_and_a_listener_can_take_the_turn_over(tmp_path):
