@@ -211,15 +211,15 @@ def doorbell(call_id: str | None, wait: float) -> int:
                     continue
                 return emit_lost(f"the talk server kept answering HTTP {err.code}")
             return emit_lost(f"server refused the doorbell: HTTP {err.code}")
-        except http.client.HTTPException as err:
-            # a truncated or malformed answer (IncompleteRead, BadStatusLine): the call may well be open
-            return emit_lost(f"the talk server's answer was cut off or malformed ({type(err).__name__})")
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, OSError):  # before HTTPException: a connection closed with no answer is both
             if state.get("ended"):
                 return emit_end("the call has ended", ended_transcript(state))
             if lost.wait(state):
                 continue
             return emit_lost("server unreachable")
+        except http.client.HTTPException as err:
+            # a truncated or malformed answer (IncompleteRead, BadStatusLine): the call may well be open
+            return emit_lost(f"the talk server's answer was cut off or malformed ({type(err).__name__})")
         lost.back()
         failing_since = None
         if status == 204:
