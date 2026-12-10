@@ -61,6 +61,15 @@ def test_a_frame_before_the_page_is_ready_waits_and_is_delivered_after_it(tmp_pa
     assert before == [] and after == [["oven", False]]  # only the newest, and a cut: the page has just loaded
 
 
+def test_the_frames_load_event_after_ready_keeps_the_camera_going(tmp_path, monkeypatch):
+    # the real page posts depth:ready while it loads, so the frame's load event comes after it (a live call, 10 December 2026)
+    page, _ = _board(tmp_path, monkeypatch, [["kitchen"], ["oven"]])
+    page.open().js(READY).js(f"{FRAME}.dispatchEvent(new Event('load'));")
+    page.send({"type": "stage:state", "front": "tour", "frames": {"tour": 0}, "keys": 0})
+    page.send({"type": "stage:frame", "view": "tour", "n": 1, "animate": True}).check(CAMERAS)
+    assert page.run()[0][-1] == ["kitchen", True]
+
+
 def test_the_rest_frame_posts_nothing_the_camera_holds(tmp_path, monkeypatch):
     page, built = _board(tmp_path, monkeypatch, [["kitchen"]])
     page.open().js(READY).send({"type": "stage:state", "front": "tour", "frames": {"tour": 0}, "keys": 0})

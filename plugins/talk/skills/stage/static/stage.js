@@ -858,7 +858,9 @@ function renderInline(v, seq) {
     frame.title = shownTitle(v);
     frame.setAttribute("loading", "eager");
     v.depth = { frame, last: v.depth?.last ?? null, seq: v.depth?.seq ?? 0, ready: false };
-    frame.addEventListener("load", () => { if (v.depth && v.depth.frame === frame) v.depth.ready = false; themeFrame(frame); });
+    // The page says depth:ready from its own script, before this frame's load event fires, so load never clears ready: a
+    // page loaded again says ready again, and the latest camera kept in v.depth.last goes out then.
+    frame.addEventListener("load", () => themeFrame(frame));
     frame.src = `${WC.api.BASE}mounts/${encodeURIComponent(src.mount)}/${encodeURIComponent(src.file)}?rev=${encodeURIComponent(src.rev || 0)}`;
     box.append(frame);
     requestAnimationFrame(() => { if (current()) paintFrame(v, box); });

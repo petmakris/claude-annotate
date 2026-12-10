@@ -60,8 +60,12 @@ uv run -q --with "webcompanion>=1.3" webcompanion-canvas check zoomable.json    
 uv run -q --with "webcompanion>=1.3" webcompanion-canvas outline zoomable.json --tree   # read the names one level at a time
 uv run -q --with "webcompanion>=1.3" webcompanion-canvas build zoomable.json --out ~/Outbox/<name>
 uv run -q --script "$SKILL_DIR/../../tools/depth_check.py" ~/Outbox/<name>/index.html --from DEEP-A --to DEEP-B --text-hidden
-uv run -q --script "$SKILL_DIR/../../tools/depth_e2e_check.py" --manifest zoomable.json --ids ROOT-PART,DEEP-A,DEEP-B
 ```
+
+From a glasshouse checkout, two more checks drive it the way a talk does: `uv run tools/depth_e2e_check.py --manifest zoomable.json
+--ids ROOT-PART,DEEP-A,DEEP-B` (the talk compile, the stage and the page, each camera move must arrive), then a real call page with
+`plugins/talk/tools/talk_render/render.py --repo plugins/talk --answer ANSWER --code FOLDER --out DIR` on an answer that shows the
+board and goes to a deep part: every shot after a `go` must show that part, not the root.
 
 Then open it yourself at 1440 x 900 and 390 x 844: the root, two scenes three levels down and one leaf. It is done when:
 
