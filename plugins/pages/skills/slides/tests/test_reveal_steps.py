@@ -111,3 +111,25 @@ def test_reveal_on_scroll_shows_a_progress_rail_beside_the_slide_instead_of_the_
     assert "step-ctl|sr-rail)\\b" in js
     assert "body.present .sr-rail{display:none}" in css and "@media print{.sr-rail{display:none}}" in css
     assert ".reveal-scroll .step-ctl{display:none!important}" in css
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_find_in_page_and_typing_an_f_do_not_start_the_presentation():
+    src = DECK_JS.read_text()
+    start = src.index("  window.addEventListener('keydown', (e) => {")
+    handler = src[start:src.index("  window.addEventListener('resize', () => { on ? fit()")]
+    js = """
+let did = [], on = false, stepping = -1, hear;
+const window = { addEventListener: (_, f) => { hear = f; } }, document = {};
+const enter = () => did.push("present"), exit = () => did.push("leave"), stepSlide = () => did.push("move");
+%s
+const press = (key, more = {}) => {
+  did = []; let kept = true;
+  hear({ key, target: { tagName: "BODY" }, preventDefault() { kept = false; }, ...more });
+  return did.join() + (kept ? "" : "!");
+};
+console.log(JSON.stringify([press("f"), press("f", { metaKey: true }), press("f", { ctrlKey: true }),
+  press("f", { target: { tagName: "TEXTAREA" } }), press("ArrowLeft", { altKey: true }), press("ArrowLeft")]));
+""" % handler
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert json.loads(out.stdout or "null") == ["present!", "", "", "", "", "move!"], out.stderr

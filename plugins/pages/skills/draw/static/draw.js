@@ -162,7 +162,8 @@ function mountPhotos(pad) {
     savePhotos();
   });
   render();
-  return () => { photos = []; render(); savePhotos(); };
+  // One added while the Update was on its way waits for the next.
+  return (sent) => { photos = photos.filter((p) => !sent.includes(p)); render(); savePhotos(); };
 }
 
 // ── full screen ──
@@ -214,20 +215,27 @@ async function listening() {
   }
 }
 
+// What the daemon holds under an item, {} when it holds nothing yet. A read that got no answer is asked
+// again: taken for "nothing yet", the pad would open empty and the first line drawn would replace the
+// saved drawing.
+async function stored(path) {
+  for (;;) {
+    try {
+      return (await api.fetchJSON(path)).body || {};
+    } catch (e) {
+      if (/: 4\d\d$/.test((e && e.message) || "")) return {};
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+}
+
 async function main() {
   await Promise.all([
     load("link", { rel: "stylesheet", href: "assets/drawpad.css" }),
     load("script", { src: "assets/drawpad.js" }),
   ]);
-  let strokes = [];
-  try {
-    const item = await api.fetchJSON("items/strokes");
-    strokes = (item.body && item.body.strokes) || [];
-  } catch (_) { /* a first visit has no drawing yet */ }
-  try {
-    const item = await api.fetchJSON("items/photos");
-    photos = (item.body && item.body.photos) || [];
-  } catch (_) { /* no pictures waiting */ }
+  const strokes = (await stored("items/strokes")).strokes || [];
+  photos = (await stored("items/photos")).photos || [];
   let clearPhotos = () => {};
 
   const pad = window.DrawPad.open({
@@ -242,9 +250,10 @@ async function main() {
       save(kept);
       try {
         const up = await api.pasteImage(blob);
-        const images = [{ path: up.path }, ...photos.map((p) => ({ path: p.path }))];
-        await api.submit({ anchor: "drawing", text: JSON.stringify({ type: "update", pictures: photos.length }), images });
-        clearPhotos();
+        const sent = photos.slice();
+        const images = [{ path: up.path }, ...sent.map((p) => ({ path: p.path }))];
+        await api.submit({ anchor: "drawing", text: JSON.stringify({ type: "update", pictures: sent.length }), images });
+        clearPhotos(sent);
         flash = "Sent";
       } catch (_) {
         flash = "not sent";
