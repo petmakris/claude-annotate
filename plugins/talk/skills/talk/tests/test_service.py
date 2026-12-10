@@ -179,3 +179,33 @@ def test_install_service_on_linux_points_at_the_machines_installer(monkeypatch, 
     monkeypatch.setattr(talk_service.sys, "platform", "linux")
     with pytest.raises(talk_service.ServiceError, match="installer makes the systemd unit"):
         talk_service.install(Path("/p/talk.py"), 8766, tmp_path / "server.log", env=KEYED)
+
+
+def test_a_reinstall_keeps_what_the_service_carries_unless_the_shell_says_otherwise(tmp_path, monkeypatch):
+    monkeypatch.setattr(talk_service, "supported", lambda: True)
+    monkeypatch.setattr(talk_service.shutil, "which", lambda name: "/bin/uv")
+    monkeypatch.setattr(talk_service, "launchctl", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
+    first = {**KEYED, "TALK_OWNER_LOGINS": "me@example.com", "TALK_PERSONAS": "guide=http://127.0.0.1:7000",
+             "TALK_PERSONA_GUIDE_TOKEN_COMMAND": "print-token", "TALK_VOICE": "old"}
+    talk_service.install(Path("/p/talk.py"), 8766, tmp_path / "server.log", env=first)
+    # a shell that knows none of them, changes one and empties another
+    spec = talk_service.install(Path("/p/talk.py"), 8766, tmp_path / "server.log",
+                                env={**KEYED, "TALK_VOICE": "new", "TALK_PERSONA_GUIDE_TOKEN_COMMAND": ""})
+    kept = spec["EnvironmentVariables"]
+    assert kept["TALK_OWNER_LOGINS"] == "me@example.com" and kept["TALK_PERSONAS"] == "guide=http://127.0.0.1:7000"
+    assert kept["TALK_VOICE"] == "new" and "TALK_PERSONA_GUIDE_TOKEN_COMMAND" not in kept
+
+
+def test_a_bootstrap_refused_while_the_old_service_goes_away_is_tried_again(tmp_path, monkeypatch):
+    ran = []
+
+    def launchctl(*a):
+        ran.append(a[0])
+        failing = a[0] == "bootstrap" and ran.count("bootstrap") < 3
+        return subprocess.CompletedProcess(a, 5 if failing else 0, "", "Bootstrap failed: 5: Input/output error")
+    monkeypatch.setattr(talk_service, "supported", lambda: True)
+    monkeypatch.setattr(talk_service.shutil, "which", lambda name: "/bin/uv")
+    monkeypatch.setattr(talk_service, "launchctl", launchctl)
+    monkeypatch.setattr(talk_service.time, "sleep", lambda s: None)
+    talk_service.install(Path("/p/talk.py"), 8766, tmp_path / "server.log", env=KEYED)
+    assert ran == ["bootout", "bootstrap", "bootstrap", "bootstrap"]

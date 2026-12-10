@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 LABEL = "dev.talk"
@@ -104,6 +105,20 @@ def build(script: Path, port: int, uv: str, env: dict, log: Path) -> dict:
     }
 
 
+BOOTSTRAP_TRIES = 6
+BOOTSTRAP_WAIT_S = 1.0
+
+
+def installed_env() -> dict:
+    """The settings the installed plist carries, of the kind a plist may carry; empty when there is none."""
+    try:
+        kept = plistlib.loads(plist_path().read_bytes()).get("EnvironmentVariables") or {}
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return {}
+    return {k: v for k, v in kept.items() if isinstance(v, str) and (k in PASSED or PASSED_SHAPE.match(k))
+            and k not in ("HOME", "PATH")}
+
+
 def launchctl(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["launchctl", *args], capture_output=True, text=True, timeout=30)
 
@@ -116,13 +131,21 @@ def install(script: Path, port: int, log: Path, env: dict | None = None) -> dict
     uv = shutil.which("uv")
     if not uv:
         raise ServiceError("uv is not on PATH; the service runs talk.py with uv")
-    spec = build(script, port, uv, dict(os.environ) if env is None else env, log)
+    # What the installed service already carries stays, unless this shell says otherwise: a reinstall from a shell
+    # that lacks a setting (the owner gate, a persona) must not silently drop it. A variable this shell sets wins,
+    # and one it sets to nothing is removed.
+    spec = build(script, port, uv, {**installed_env(), **(dict(os.environ) if env is None else env)}, log)
     path = plist_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     log.parent.mkdir(parents=True, exist_ok=True)
     launchctl("bootout", target())  # not loaded yet is fine
     path.write_bytes(plistlib.dumps(spec))
     done = launchctl("bootstrap", f"gui/{os.getuid()}", str(path))
+    for _ in range(BOOTSTRAP_TRIES - 1):   # launchd refuses a bootstrap while the old one is still going away
+        if not done.returncode:
+            break
+        time.sleep(BOOTSTRAP_WAIT_S)
+        done = launchctl("bootstrap", f"gui/{os.getuid()}", str(path))
     if done.returncode:
         raise ServiceError(f"launchctl bootstrap failed: {(done.stderr or done.stdout).strip() or done.returncode}")
     return spec
