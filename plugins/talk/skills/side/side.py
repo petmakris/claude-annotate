@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import select
+import socket
 import subprocess
 import sys
 import threading
@@ -39,34 +41,89 @@ CH = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")
 
 # --- Server ----------------------------------------------------------------------------------------------------
 
+def _saved_turns(file: Path) -> list[dict]:
+    """The turns a channel's file holds. A file that cannot be read as turns (cut short by a full disk or a power cut)
+    is put aside as <name>.bad, so the channel starts empty rather than failing every request from then on."""
+    try:
+        turns = json.loads(file.read_text())
+        if isinstance(turns, list) and all(isinstance(t, dict) and isinstance(t.get("n"), int) for t in turns):
+            return turns
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError):
+        pass
+    try:
+        file.replace(file.with_suffix(".bad"))
+    except OSError:
+        pass
+    return []
+
+
 class Channel:
     def __init__(self, name: str):
         self.name = name
         self.file = STATE / f"{name}.json"
-        self.turns: list[dict] = json.loads(self.file.read_text()) if self.file.exists() else []
-        self.answers: list[str] = []
+        self.turns: list[dict] = _saved_turns(self.file)
+        # answers no session has taken yet: (text, the turn it answers). A turn marked `pending` was answered
+        # before the server last stopped and never handed over.
+        self.answers: list[tuple] = [(t["answered"], t) for t in self.turns if t.get("pending") and t.get("answered")]
         self.cv = threading.Condition()
         self.version = len(self.turns)
+
+    def _save(self) -> None:
+        """Written whole beside the file and then put in its place: a reader never finds half of it."""
+        STATE.mkdir(parents=True, exist_ok=True)
+        new = self.file.with_suffix(".new")
+        new.write_text(json.dumps(self.turns))
+        os.replace(new, self.file)
 
     def add(self, turn: dict) -> None:
         with self.cv:
             turn["at"] = time.strftime("%H:%M")
             turn["n"] = (self.turns[-1]["n"] + 1) if self.turns else 1
             self.turns = (self.turns + [turn])[-KEEP:]
-            STATE.mkdir(parents=True, exist_ok=True)
-            self.file.write_text(json.dumps(self.turns))
+            self._save()
             self.version += 1
             self.cv.notify_all()
 
-    def answer(self, text: str, n: int | None) -> None:
+    def answer(self, text: str, n: int | None) -> bool:
+        """One answer for a turn: a second press (a double click, another tab) is refused, so the session gets one."""
         with self.cv:
-            self.answers.append(text)
-            for t in self.turns:
-                if t["n"] == n:
-                    t["answered"] = text
-            self.file.write_text(json.dumps(self.turns))
+            turn = next((t for t in self.turns if t["n"] == n), None)
+            if turn is not None:
+                if turn.get("answered"):
+                    return False
+                turn.update(answered=text, pending=True)
+            self.answers.append((text, turn))
+            self._save()
             self.version += 1
             self.cv.notify_all()
+            return True
+
+    def take(self, gone, seconds: float = 600) -> tuple | None:
+        """The next answer, waited for; None when none came or the one waiting has hung up (`gone`), which must
+        never use an answer up: a doorbell that was killed would otherwise swallow the next press."""
+        end = time.monotonic() + seconds
+        with self.cv:
+            while not gone():
+                if self.answers:
+                    return self.answers.pop(0)
+                left = end - time.monotonic()
+                if left <= 0:
+                    return None
+                self.cv.wait(min(left, 25))
+        return None
+
+    def put_back(self, answer: tuple) -> None:
+        with self.cv:
+            self.answers.insert(0, answer)
+            self.cv.notify_all()
+
+    def delivered(self, answer: tuple) -> None:
+        if answer[1] is not None:
+            with self.cv:
+                answer[1].pop("pending", None)
+                self._save()
 
 
 CHANNELS: dict[str, Channel] = {}
@@ -96,6 +153,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self, code: int, obj) -> None:
         self._send(code, json.dumps(obj).encode())
+
+    def _hung_up(self) -> bool:
+        """Whether the other end of this request has closed it."""
+        try:
+            return bool(select.select([self.connection], [], [], 0)[0]) and self.connection.recv(1, socket.MSG_PEEK) == b""
+        except (OSError, ValueError):
+            return True
 
     def _route(self):
         parts = self.path.split("?")[0].strip("/").split("/")
@@ -134,12 +198,14 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError, OSError):
                 return
         if rest == ["answer"]:                      # the session's doorbell: wait for one press
-            with ch.cv:
-                while not ch.answers:
-                    if not ch.cv.wait(600):
-                        return self._json(204, {})
-                text = ch.answers.pop(0)
-            return self._json(200, {"text": text})
+            got = ch.take(self._hung_up)
+            if got is None:
+                return None if self._hung_up() else self._json(204, {})
+            try:
+                self._json(200, {"text": got[0]})
+            except OSError:
+                return ch.put_back(got)
+            return ch.delivered(got)
         self._json(404, {"error": "not found"})
 
     def do_POST(self):
@@ -149,18 +215,21 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
-        except json.JSONDecodeError:
+        except ValueError:
             return self._json(400, {"error": "not JSON"})
+        if not isinstance(body, dict):
+            return self._json(400, {"error": "not a JSON object"})
         if rest == ["turn"]:
-            if not isinstance(body.get("blocks"), list):
-                return self._json(400, {"error": "a turn needs blocks: [...]"})
+            if not isinstance(body.get("blocks"), list) or not all(isinstance(b, dict) for b in body["blocks"]):
+                return self._json(400, {"error": "a turn needs blocks: [...], each an object"})
             ch.add(body)
             return self._json(200, {"ok": True})
         if rest == ["answer"] and self.headers.get("X-Side") == "1":
             text = str(body.get("text", "")).strip()
             if not text:
                 return self._json(400, {"error": "empty"})
-            ch.answer(text[:2000], body.get("n"))
+            if not ch.answer(text[:2000], body.get("n")):
+                return self._json(409, {"error": "answered already"})
             return self._json(200, {"ok": True})
         self._json(404, {"error": "not found"})
 
@@ -319,7 +388,7 @@ button:disabled{opacity:.45;cursor:default}
 .flow-note{margin-top:10px;font-size:13.5px;color:var(--dim)}
 </style></head>
 <body class="bd bd-{{look}}"><main>
-<header><b>{{name}}</b><span id="state">connecting</span></header>
+<header><b>{{name}}</b><span id="state" role="status">connecting</span></header>
 <div id="root"></div>
 </main>
 <script>
@@ -352,41 +421,79 @@ const B = {
         (i < b.nodes.length - 1 ? `<div class="arrow s-${st(a?.state)}"><i>${a?.state === "fail" ? "✗" : "→"}</i><span>${md(a?.text)}</span></div>` : "");
     }).join("")}</div>${b.note ? `<div class="flow-note">${md(b.note)}</div>` : ""}`, b.title),
   buttons: (b, t) => card("full", `<div class="btns">${(b.items || []).map((x) => `<button data-n="${t.n}" ${t.answered ? "disabled" : ""}>${esc(x)}</button>`).join("")}</div>
-    ${b.free !== false ? `<div class="free"><input data-n="${t.n}" placeholder="Or type an answer" ${t.answered ? "disabled" : ""}><button data-free="${t.n}" ${t.answered ? "disabled" : ""}>Send</button></div>` : ""}
+    ${b.free !== false ? `<div class="free"><input data-n="${t.n}" placeholder="Or type an answer" aria-label="Or type an answer" ${t.answered ? "disabled" : ""}><button data-free="${t.n}" ${t.answered ? "disabled" : ""}>Send</button></div>` : ""}
     ${t.answered ? `<div class="sent">✓ Sent: ${esc(t.answered)}</div>` : ""}`, b.title || "Answer"),
 };
 const open = new Set();
+const drafts = new Map();   // turn number -> the words typed in its box and not sent yet: a new turn never loses them
+let newest = null;          // the turn last shown at the top
+const one = (b, t) => {     // a block the page cannot draw says so; it never takes the page down with it
+  try { return (Object.hasOwn(B, b.kind) ? B[b.kind] : B.text)(b, t); }
+  catch (e) { return card("full", `<div class="text"><p>This block could not be shown: ${esc(e.message)}</p></div>`); }
+};
+const state = (text) => { document.getElementById("state").textContent = text; };
 function render(turns) {
   const root = document.getElementById("root");
   if (!turns.length) { root.innerHTML = `<p class="empty">The session's next reply shows here.</p>`; return; }
+  const at = document.activeElement, caret = at?.selectionStart;
+  const had = at?.matches?.("input[data-n]") ? `input[data-n="${at.dataset.n}"]` : at?.matches?.("[data-old]") ? `[data-old="${at.dataset.old}"]` : null;
   const last = turns[turns.length - 1];
-  const block = (t) => `<div class="turn">${t.blocks.map((b) => (B[b.kind] || B.text)(b, t)).join("")}</div>`;
-  const older = turns.slice(0, -1).reverse().map((t) => open.has(t.n) ? `<div class="old" data-old="${t.n}"><span class="at">${esc(t.at)}</span><span>${md(t.line || "")}</span></div>${block(t)}`
-    : `<div class="old" data-old="${t.n}"><span class="at">${esc(t.at)}</span><span>${md(t.line || (t.blocks[0] || {}).title || "")}</span></div>`).join("");
+  if (newest !== null && newest !== last.n && drafts.get(String(newest))) open.add(newest);   // a turn being answered stays open under the new one
+  newest = last.n;
+  const block = (t) => `<div class="turn">${(Array.isArray(t.blocks) ? t.blocks : []).map((b) => one(b, t)).join("")}</div>`;
+  const row = (t, on) => `<div class="old" data-old="${t.n}" role="button" tabindex="0" aria-expanded="${on}"><span class="at">${esc(t.at)}</span><span>${md(t.line || (on ? "" : (t.blocks?.[0] || {}).title) || "")}</span></div>`;
+  const older = turns.slice(0, -1).reverse().map((t) => open.has(t.n) ? row(t, true) + block(t) : row(t, false)).join("");
   root.innerHTML = block(last) + older;
+  for (const i of root.querySelectorAll("input[data-n]")) if (!i.disabled && drafts.get(i.dataset.n)) i.value = drafts.get(i.dataset.n);
+  const back = had && root.querySelector(had);
+  if (back) { back.focus(); if (caret != null && back.setSelectionRange) back.setSelectionRange(caret, caret); }
 }
+let asked = 0, painted = 0;
 async function load() {
-  const r = await fetch(`/c/${CH}/turns`); const j = await r.json(); render(j.turns);
+  const mine = ++asked;
+  let j;
+  try { const r = await fetch(`/c/${CH}/turns`); if (!r.ok) throw new Error(r.status); j = await r.json(); }
+  catch { state("reconnecting"); return; }   // the event stream comes back with the server, and its first message loads again
+  if (mine < painted) return;                // a later load is on the page already
+  painted = mine;
+  render(j.turns);
 }
+const sending = new Set();
 async function answer(text, n) {
-  await fetch(`/c/${CH}/answer`, {method: "POST", headers: {"Content-Type": "application/json", "X-Side": "1"}, body: JSON.stringify({text, n: +n})});
+  if (sending.has(n)) return;
+  sending.add(n);
+  try {
+    const r = await fetch(`/c/${CH}/answer`, {method: "POST", headers: {"Content-Type": "application/json", "X-Side": "1"}, body: JSON.stringify({text, n: +n})});
+    if (!r.ok && r.status !== 409) throw new Error(r.status);   // 409: answered already, and the turns say with what
+    drafts.delete(n);
+    for (const i of document.querySelectorAll(`input[data-n="${n}"]`)) i.value = "";
+    await load();
+  } catch { state("not sent, try again"); }
+  finally { sending.delete(n); }
 }
+const toggle = (old) => { const n = +old.dataset.old; if (!open.delete(n)) open.add(n); load(); };
 document.addEventListener("click", (e) => {
   const old = e.target.closest("[data-old]");
-  if (old) { const n = +old.dataset.old; open.has(n) ? open.delete(n) : open.add(n); load(); return; }
+  if (old) return toggle(old);
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
-  if (b.dataset.free) { const i = document.querySelector(`input[data-n="${b.dataset.free}"]`); if (i.value.trim()) answer(i.value.trim(), b.dataset.free); return; }
+  if (b.dataset.free) { const i = b.closest(".free").querySelector("input"); if (i.value.trim()) answer(i.value.trim(), b.dataset.free); return; }
   if (b.dataset.n) answer(b.textContent, b.dataset.n);
 });
+document.addEventListener("input", (e) => { if (e.target.matches("input[data-n]")) drafts.set(e.target.dataset.n, e.target.value); });
 document.addEventListener("keydown", (e) => {
+  if (e.isComposing) return;
   if (e.key === "Enter" && e.target.matches("input[data-n]") && e.target.value.trim()) answer(e.target.value.trim(), e.target.dataset.n);
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-old]")) { e.preventDefault(); toggle(e.target); }
 });
 function listen() {
   const es = new EventSource(`/c/${CH}/events`);
-  es.onopen = () => { document.getElementById("state").textContent = "live"; };
+  es.onopen = () => state("live");
   es.onmessage = () => load();
-  es.onerror = () => { document.getElementById("state").textContent = "reconnecting"; };
+  es.onerror = () => {
+    state("reconnecting");
+    if (es.readyState === 2) setTimeout(listen, 3000);   // an error answer (a proxy with no server behind it) ends the stream for good
+  };
 }
 load(); listen();
 </script></body></html>"""
