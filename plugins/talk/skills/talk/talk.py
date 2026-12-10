@@ -67,6 +67,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from live_turns import TurnQueue, STALLED_AFTER  # noqa: E402
 import talk_answerer  # noqa: E402
 import talk_files  # noqa: E402
+import talk_gate  # noqa: E402
 import talk_notes  # noqa: E402
 import talk_service  # noqa: E402
 import speech  # noqa: E402
@@ -3930,6 +3931,14 @@ def build_app(server: Server):
         finally:
             server.inflight -= 1
 
+    @web.middleware
+    async def owner_gate(request, handler):
+        """A request that came through the proxy passes only for a login the setting lists, by the proxy's signed
+        identity (talk_gate.py). Not set: no gate. A request straight from this machine is not asked."""
+        if talk_gate.enabled() and not direct(request) and not talk_gate.admits(request.headers):
+            return web.json_response({"error": "this login may not use talk here"}, status=403)
+        return await handler(request)
+
     async def gone(request):
         return web.Response(text=GONE_PAGE, status=404, content_type="text/html", headers={"Cache-Control": "no-store"})
 
@@ -3943,8 +3952,10 @@ def build_app(server: Server):
 
     def may_open(request) -> bool:
         """The idle page, the Notes page and the route that starts a call. The one place that says who may: the
-        browser on this machine, or one that has opened a call page here (its cookie). The service batch puts the
-        owner's login check here for requests that come through the proxy."""
+        browser on this machine, or one that has opened a call page here (its cookie). With owner logins listed
+        (talk_gate.py) the cookie is not enough: the proxy's signed login decides, in `owner_gate`."""
+        if talk_gate.enabled():  # owner_gate has let in only this machine's own requests and the listed logins
+            return True
         return may_list(request) or direct(request)
 
     def locked():
@@ -4767,7 +4778,7 @@ def build_app(server: Server):
         server.stop.set()
         return web.json_response({})
 
-    app = web.Application(client_max_size=MAX_RECORDING_BYTES, middlewares=[handover_gate])
+    app = web.Application(client_max_size=MAX_RECORDING_BYTES, middlewares=[owner_gate, handover_gate])
     app.add_routes([
         web.get("/", home),
         web.get("/notes", notes_page),
@@ -5213,7 +5224,7 @@ def service_up(port: int, restart: bool = False) -> dict:
         if info and (server_health(info) or {}).get("pid") not in (None, before):
             return info
         time.sleep(0.2)
-    raise SystemExit(f"talk: the service {talk_service.LABEL} did not answer within {SERVER_START_S:.0f} s "
+    raise SystemExit(f"talk: the service {talk_service.name()} did not answer within {SERVER_START_S:.0f} s "
                      f"(log {talk_files.run_dir() / 'server.log'})")
 
 
