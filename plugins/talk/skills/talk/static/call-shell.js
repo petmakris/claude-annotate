@@ -117,7 +117,7 @@ function buildTurn(t) {
   el.append(a);
   return {el, spans: [...text.querySelectorAll(".w")]};
 }
-const turnSig = (t) => [uiLang, t.a.text.length, t.a.prompt ? "p" : "", t.a.ask ? "a" : "", t.a.words?.length || 0, t.a.superseded ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
+const turnSig = (t) => [uiLang, t.a.text.length, t.a.prompt ? "p" + boardOffer() : "", t.a.ask ? "a" : "", t.a.words?.length || 0, t.a.superseded ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
   t.q ? t.q.id + ":" + t.q.text.length + ":" + qOpen.has(t.q.id) : "", t.also.map((q) => q.id).join(",")].join("|");
 function paintConvo() {
   const {turns, open} = turnsOf(view.entries), list = $("turns");

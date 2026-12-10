@@ -44,7 +44,7 @@ def test_cancel_counts_the_questions_put_back_and_scrolls_the_box_to_its_top(tmp
 
 def test_the_nothing_was_heard_note_goes_when_the_reader_types_or_a_typed_message_is_sent(tmp_path):
     page = page_of(tmp_path)
-    page.js("showMicNote('Nothing was heard in 3.9 s.');").check("[$('note').hidden, $('note').textContent]")
+    page.js("showMicNote('Nothing was heard in 3.9 s.');").check("[$('note').hidden, $('notetext').textContent]")
     page.js("$('text').value = 'h'; $('text').dispatchEvent(new ShimEvent('input'));").check("[$('note').hidden, micNote]")
     page.js("showMicNote('Nothing was heard in 3.9 s.'); $('text').value = 'A typed question'; $('sendtext').click(); await tick(100);").check("[micNote, $('text').value]")
     assert page.run() == [[False, "Nothing was heard in 3.9 s."], [True, ""], ["", ""]]

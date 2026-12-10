@@ -299,8 +299,8 @@ def test_an_empty_recording_is_said_above_the_field_with_its_length_and_whether_
     # a recording that comes back empty: the note, not the toast, and it stays until the next press
     page.js("const f0 = globalThis.fetch; globalThis.fetch = async (p, o) => String(p).startsWith('/api/listen') ? {ok: true, status: 200, json: async () => ({text: ''})} : f0(p, o);")
     page.js("const wav = new Blob([new Uint8Array(100)], {type: 'audio/wav'}); wav.heard = {seconds: 3, peak: 0.002}; await sendWav(wav); await advance(13000);")
-    page.check("[$('note').hidden, $('note').textContent, $('toast').hidden, $('toasttext').textContent]")
-    page.js("showMicNote(''); await sendWav(Object.assign(new Blob([new Uint8Array(100)]), {heard: {seconds: 1, peak: 0.4}}));").check("$('note').textContent")
+    page.check("[$('note').hidden, $('notetext').textContent, $('toast').hidden, $('toasttext').textContent]")
+    page.js("showMicNote(''); await sendWav(Object.assign(new Blob([new Uint8Array(100)]), {heard: {seconds: 1, peak: 0.4}}));").check("$('notetext').textContent")
     page.js("await startRecording();").check("$('note').hidden")
     assert page.run() == [
         ["Nothing was heard in 2.5 s of recording: the microphone gave almost no signal. Check that it is switched on and not muted, then try again.",

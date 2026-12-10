@@ -364,7 +364,7 @@ async function startRecording(how = "tap") {
   r.base = $("text").value;   // the words in the field before this recording: a dictation adds to them, a Cancel puts them back
   r.pieceTimer = setInterval(() => sendPieces(r), PIECE_MS);
   $("rectime").textContent = "0:00"; setMode("recording");
-  if (!CFG.token) ensureCall().catch(err => { dropPieces(stopRecording()); setMode("idle"); showError(t("act.nocall", {why: err.message})); });   // the first press makes the call
+  if (!CFG.token) ensureCall().catch(err => { dropPieces(stopRecording()); setMode("idle"); callTrouble(err, () => startRecording(how)); });   // the first press makes the call
   if (how !== "tap" && !holdWant) holdDone(r, holdQuick);   // let go while the microphone was still being asked for
 }
 // Stop on pause: has the quiet after speech lasted `delayMs`? The room's floor is the quietest moment of the last few seconds, as

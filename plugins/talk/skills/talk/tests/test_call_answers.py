@@ -85,6 +85,61 @@ def test_start_work_asks_which_project_when_the_server_offers_a_choice_and_opens
     assert finished == [[{}, {"folder": "billing-api"}], "/c/n2", 0]  # the choice is not a turn of this note: it opens another
 
 
+def test_a_past_note_keeps_copy_on_its_prompt_and_has_no_start_work_since_it_has_no_call_to_start_it_from(tmp_path):
+    html, states = served(tmp_path, [])
+    note = {"id": "n1", "kind": "talked", "title": "T", "first_words": "Fix it", "state": "ended", "ended": "closed", "session": None,
+            "attach": None, "has_prompt": True}
+    body = {"note": note, "entries": [YOU, claude(1, "Fix the total.", prompt=True)], "field": "", "prompt": "Fix the total.", "text": ""}
+    html = with_cfg(html, readonly=True, kind="talked", token="", call="", note=note, topic="Fix it")
+    page = CallPage(html, states[:1], before="const fr = globalThis.fetch; globalThis.fetch = async (p, o = {}) =>"
+                    " String(p).startsWith('/api/notes/') ? respond(" + json.dumps(body) + ") : fr(p, o);")
+    page.js("await advance(1500);").check("[...document.querySelectorAll('#turns .pacts .act')].map(b => b.textContent)")
+    live = page_with(tmp_path, [YOU, claude(1, "Fix the total.", prompt=True)]).js("await advance(1500);")
+    live.check("[...document.querySelectorAll('#turns .pacts .act')].map(b => b.textContent)")
+    assert page.run() == [["Copy"]] and live.run() == [["Copy", "Start work"]]
+
+
+def test_a_note_talk_answers_says_nothing_on_the_stage_yet_like_every_note_with_no_stage(tmp_path):
+    html, states = served(tmp_path, [])
+    states[0]["stage_url"] = None
+    say = "[$('nostage').hidden, $('nostage').textContent]"
+    started = CallPage(with_cfg(html, kind="talked", stageUrl=None, selfAnswered=True), states[:1]).js("await advance(500);").check(say)
+    plain = CallPage(with_cfg(html, kind="talked", stageUrl=None), states[:1]).js("await advance(500);").check(say)
+    assert started.run() == [[False, "Nothing on the stage yet."]]   # a note Start work opened: its kind is talked, Talk answers it
+    assert plain.run() == [[False, "The stage is not available for this call."]]   # a call with no stage service behind it
+
+
+PHONE = ("const mm0 = globalThis.matchMedia; globalThis.matchMedia = (q) => q === '(max-width:760px)' ? {...mm0(q), matches: true} : mm0(q);")
+PACTS = "[...document.querySelectorAll('#turns .pacts .act')].map(b => b.textContent)"
+
+
+def test_on_a_phone_the_board_of_a_refined_prompt_stays_folded_and_a_button_shows_it_so_copy_and_start_work_stay_in_reach(tmp_path):
+    prompt = claude(1, "Fix the total.", prompt=True)
+    phone = page_with(tmp_path, [YOU, prompt])
+    phone.before += PHONE
+    phone.js("await advance(1500);").check("[$('app').hasAttribute('data-nostage'), $('stage').getAttribute('src')]").check(PACTS)
+    phone.js("document.querySelectorAll('#turns .pacts .act')[1].click(); await advance(300);").check("[$('app').hasAttribute('data-nostage')]").check(PACTS)
+    phone.js("document.querySelectorAll('#turns .pacts .act')[1].click(); await advance(300);").check("[$('app').hasAttribute('data-nostage')]").check(PACTS)
+    wide = page_with(tmp_path, [YOU, prompt]).js("await advance(1500);").check("$('app').hasAttribute('data-nostage')").check(PACTS)
+    folded, folded_buttons, shown, shown_buttons, folded_again, again_buttons = phone.run()
+    assert folded == [True, "http://stage.test/s/abc/"] and folded_buttons == ["Copy", "Show board", "Start work"]   # the board is loaded, only not in the way
+    assert shown == [False] and shown_buttons == ["Copy", "Hide board", "Start work"]
+    assert folded_again == [True] and again_buttons == folded_buttons
+    assert wide.run() == [False, ["Copy", "Start work"]]   # a wide page has room for the board beside the panel
+
+
+def test_on_a_phone_a_stage_that_comes_later_is_folded_too_and_the_buttons_follow_it(tmp_path):
+    html, states = served(tmp_path, [])
+    first = copy.deepcopy(states[0]); first.update(entries=[YOU, claude(1, "Fix it.", prompt=True)], stage_url=None, v="5.1")
+    later = copy.deepcopy(first); later.update(stage_url="http://stage.test/s/abc/", v="5.2")
+    page = CallPage(with_cfg(html, kind="dictated", stageUrl=None), [first, later], before=CLIP + PHONE)
+    page.js("await advance(1500);").check("[$('app').hasAttribute('data-nostage'), $('nostage').textContent]").check(PACTS)
+    page.js("await serve(1); await advance(1500);").check("[$('app').hasAttribute('data-nostage'), $('stage').getAttribute('src')]").check(PACTS)
+    before, before_buttons, after, after_buttons = page.run()
+    assert before == [True, "Nothing on the stage yet."] and before_buttons == ["Copy", "Start work"]
+    assert after == [True, "http://stage.test/s/abc/"] and after_buttons == ["Copy", "Show board", "Start work"]
+
+
 def test_a_turn_that_was_not_picked_up_says_why(tmp_path):
     page = page_with(tmp_path, [YOU], working=False, stalled=True, not_picked="boom: not logged in",
                      turn={"entries": [{"id": 0, "state": "sent"}], "earlier": 0, "collected_at": None, "alive_at": None})

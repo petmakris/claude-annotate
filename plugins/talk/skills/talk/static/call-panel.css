@@ -68,9 +68,9 @@
 .foot{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;padding:6px 14px 14px}
 .jump{position:absolute;z-index:2;right:18px;bottom:calc(100% + 8px);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
   color:var(--ink);background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.18)}
-.note{margin:0 4px;font-size:.82em;color:var(--muted);display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}
+.note{margin:0 4px;font-size:.82em;color:var(--muted);display:flex;flex-wrap:nowrap;align-items:center;column-gap:10px}
 .note.warn{color:var(--warn)}
-.note{row-gap:6px}
+.note>span{flex:1 1 auto;min-width:0}   /* the words wrap in their own column; the button of a trouble stays beside them, however long they are */
 .note .act{flex:none}
 .player{display:flex;align-items:center;gap:12px;padding:0 4px}
 .pp{width:calc(30px * var(--tv));height:calc(30px * var(--tv));flex:none;border-radius:50%;display:grid;place-items:center;color:var(--panel);background:var(--ink)}
@@ -394,7 +394,7 @@ a.callrow:hover{background:var(--shade)}
 .hf-words{margin:0;flex:1;min-height:0;width:100%;max-width:26em;overflow:auto;display:flex;align-items:center;justify-content:center;
   font:500 clamp(22px,4.2vw,44px)/1.35 var(--sans);text-wrap:pretty;overflow-wrap:anywhere}
 .hf-words.empty{color:var(--c-muted)}
-.hf-warn{margin:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;color:#FDD663;font:500 15px/1.4 var(--sans)}
+.hf-warn{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#FDD663;font:500 15px/1.4 var(--sans)}
 .hf-fix{min-height:44px;padding:0 18px;border-radius:999px;background:#FDD663;color:#121212;font:600 15px var(--sans)}
 .hf-fix:focus-visible,.hf-leave:focus-visible{outline:2px solid #8AB4F8;outline-offset:3px}
 .hf-foot{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}

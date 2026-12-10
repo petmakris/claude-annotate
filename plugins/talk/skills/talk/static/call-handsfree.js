@@ -93,11 +93,15 @@ function hfState() {
   return "listening";
 }
 const HF_WORDS_MAX = 240;
-// The last words in large type: what is being heard, else the newest question or answer of the call.
+// The words in large type say what the state is about. Hearing you: the words heard so far, none until there are some. Thinking:
+// the question being worked on, only while it is the newest thing in the call. Never the answer before: it is not what is being
+// heard or worked on. Speaking, Listening and Paused: the newest question or answer of the call.
 function hfWords(state) {
+  const newest = view.entries.filter(x => (x.who === "you" || x.who === "claude") && !x.withdrawn).pop();
   let words = "";
-  if (state === "hearing" && !$("heardnow").hidden) words = $("heardnow").textContent;
-  if (!words) { const e = view.entries.filter(x => (x.who === "you" || x.who === "claude") && !x.withdrawn).pop(); words = e ? e.text : ""; }
+  if (state === "hearing") words = $("heardnow").hidden ? "" : $("heardnow").textContent;
+  else if (state === "thinking") words = newest && newest.who === "you" ? newest.text : "";
+  else words = newest ? newest.text : "";
   words = String(words || "").replace(/\s+/g, " ").trim();
   return words.length > HF_WORDS_MAX ? words.slice(0, HF_WORDS_MAX).trimEnd() + "…" : words;
 }
@@ -123,7 +127,7 @@ function paintHf() {
   hfSig = sig;
   el.dataset.state = state;
   $("hfstate").textContent = t("hf.s." + state);
-  $("hfwords").textContent = words || t("hf.nowords");
+  $("hfwords").textContent = words || (state === "listening" || state === "paused" ? t("hf.nowords") : "");   // "Say what you need" only when it is the user's turn
   $("hfwords").classList.toggle("empty", !words);
   $("hfawake").textContent = why; $("hfawake").classList.toggle("warn", !!hf.lockWhy);
   $("hfwarn").hidden = !warn; $("hfwarnt").textContent = warn ? warn.text : "";

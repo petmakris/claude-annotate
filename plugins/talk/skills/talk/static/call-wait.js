@@ -4,6 +4,8 @@
 // conversation shows Claude thinking (#thinking): three dots, the step in a few words, a clock, and one way out.
 let noteNow = null;         // {text, warn, until}: what just happened, for a few seconds
 function noteSend(text, tone, fades) { noteNow = {text, warn: tone === "warn", until: Date.now() + 7000}; paintNote(); setTimeout(paintNote, 7100); }
+// A turn went: what the line said before it ("Stopped · check the words, then Send", "Copied.") is about words that are sent now, so it goes.
+function clearNoteLine() { noteNow = null; paintNote(); }
 function showMicNote(text) { micNote = text || ""; paintNote(); if (text) announce(text); }
 // A trouble: something failed (a recording the server could not turn into words, the microphone that would not open, the voice that
 // was not made). The note line says what happened, amber, with the one button that puts it right; the page never tries the fix
@@ -24,7 +26,7 @@ function noteText() {
   if (recorder) return {text: recNote()};
   if (trouble) return {text: trouble.text, warn: true, fix: {label: trouble.label, run: trouble.run}};
   if (noteNow && Date.now() < noteNow.until) return noteNow;
-  if (micNote) return {text: micNote, warn: true};
+  if (micNote) return {text: micNote, warn: true, fix: {label: tr("trouble.again"), run: () => { showMicNote(""); talkPress(); }}};   // "Nothing was heard": the same press again
   if (live && live.speech) {
     const left = typeof ringLeftMs === "function" ? ringLeftMs() : null;
     return {text: live.kept ? tr("ring.keep") : left === null ? tr("w.hearing") : tr("ring.note", {n: Math.ceil(left / 1000)})};
@@ -81,7 +83,7 @@ async function sendText(replace = false) {
   sendingText = true;
   $("sendtext").disabled = true;
   if (!CFG.token) {   // the page with no call: the first Send makes it
-    try { await ensureCall(); } catch (err) { showError(tr("act.nocall", {why: err.message})); sendingText = false; fitText(); return; }
+    try { await ensureCall(); } catch (err) { callTrouble(err, () => sendText(replace)); sendingText = false; fitText(); return; }
   }
   takeFloor(null);
   const target = replace === true ? inflight()[0] : null;
@@ -94,6 +96,7 @@ async function sendText(replace = false) {
     // What you send moves the call on: the answer still playing stops, so the reply plays when it comes,
     // as it does when you press Talk.
     if (resp.ok) {
+      clearNoteLine();
       const via = spoken ? "spoken" : "typed";
       if (target) noteSend(body.replaced === false ? tr("w.sent.old") : tr("w.replaced"), "", true);
       showMicNote("");   // the note about the last recording is old news once a typed message went through

@@ -479,3 +479,10 @@ def test_an_audio_file_that_cannot_load_says_so_with_retry_and_a_blocked_play_sa
         "The browser blocked playback. Press Play.",
         "Cannot play this audio file.",
         "Cannot play this audio file."]
+
+
+def test_a_troubles_button_has_one_place_beside_its_words_whatever_their_length():
+    css = (_Path(__file__).resolve().parents[1] / "static" / "call-panel.css").read_text()
+    note = css[css.index("\n.note{") + 7:].split("}")[0]
+    assert "flex-wrap:nowrap" in note and "flex-wrap:wrap" not in note   # a wrapping row dropped the button under long words only
+    assert ".note>span{flex:1 1 auto;min-width:0}" in css

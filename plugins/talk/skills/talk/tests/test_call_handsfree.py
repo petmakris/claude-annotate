@@ -119,6 +119,23 @@ def test_the_cover_says_the_state_and_the_last_words_and_the_pause_counting_down
     assert ring == [False, "3"]
 
 
+def test_the_cover_never_shows_the_answer_before_while_you_are_heard_or_claude_thinks(tmp_path):
+    page = switch_page(tmp_path)
+    page.js("$('handsfree').click(); await advance(300);")
+    page.js("view = {...view, entries: [{id: 1, who: 'you', text: 'plan the garden', at: 1}, {id: 2, who: 'claude', text: 'Start with the soil.', at: 2, n: 1}]}; paintAll();")
+    page.check("[hfState(), $('hfwords').textContent]")   # the answer is the last words of a call that is waiting for you
+    page.js("live.speech = true; paintAll();").check("[hfState(), $('hfstate').textContent, $('hfwords').textContent, $('hfwords').classList.contains('empty')]")
+    page.js("showHeard('and the beds'); paintAll();").check("$('hfwords').textContent")
+    page.js("live.speech = false; hideHeard(); view = {...view, turn: {entries: [{id: 1, state: 'picked'}], earlier: 0}, working: true}; paintAll();").check("[hfState(), $('hfwords').textContent]")
+    page.js("view = {...view, entries: [...view.entries, {id: 3, who: 'you', text: 'and the beds?', at: 3}]}; paintAll();").check("$('hfwords').textContent")
+    waiting, hearing, heard, thinking, asked = page.run()
+    assert waiting == ["listening", "Start with the soil."]
+    assert hearing == ["hearing", "Hearing you", "", True]   # nothing but the state until there are words
+    assert heard == "and the beds"
+    assert thinking == ["thinking", ""]
+    assert asked == "and the beds?"   # the question being worked on, never the answer before it
+
+
 def test_the_cover_is_left_by_a_press_held_not_a_tap_or_by_escape(tmp_path):
     page = switch_page(tmp_path)
     page.js("$('handsfree').click(); await advance(300); $('hfleave').dispatchEvent(new ShimEvent('pointerdown')); await advance(300);")

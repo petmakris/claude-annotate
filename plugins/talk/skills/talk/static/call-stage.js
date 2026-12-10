@@ -23,15 +23,27 @@ function initStage() {
 }
 // A note made from the page has no stage until a board needs one (a refined prompt): the server makes it then and the state
 // carries its address, and this brings it up where the stage area stood empty.
+// On a phone the stage of such a note stays folded away (the panel keeps the whole page) and a button under the refined prompt shows and
+// hides it: the prompt is already whole in the panel with its Copy and Start work, and a board over the top half left the buttons out of view.
+const phoneWidth = matchMedia("(max-width:760px)");
+let stageFolded = false;
 function adoptStage(url) {
   if (CFG.stageUrl || !url) return;
   CFG.stageUrl = url; stageOrigin = new URL(url, location.href).origin;
-  $("stagewrap").style.display = ""; $("nostage").hidden = true; $("app").removeAttribute("data-nostage");
+  $("stagewrap").style.display = "";
+  if (phoneWidth.matches) stageFolded = true; else { $("nostage").hidden = true; $("app").removeAttribute("data-nostage"); }
   initStage(); $("follow").disabled = false;
 }
-if (CFG.stageUrl) initStage();
-else { $("stagewrap").style.display = "none"; $("nostage").hidden = false; $("app").setAttribute("data-nostage", "");   // a phone gives the panel the whole page (call.css)
-  if (DICTATE || IDLE || CFG.readonly) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); } }
+function toggleBoard() {
+  stageFolded = !stageFolded;
+  $("nostage").hidden = true; $("app").toggleAttribute("data-nostage", stageFolded);
+  paintAll();
+}
+if (CFG.stageUrl) {
+  initStage();
+  if (phoneWidth.matches && (DICTATE || CFG.selfAnswered)) { stageFolded = true; $("app").setAttribute("data-nostage", ""); }   // a reload keeps the phone's panel whole too
+} else { $("stagewrap").style.display = "none"; $("nostage").hidden = false; $("app").setAttribute("data-nostage", "");   // a phone gives the panel the whole page (call.css)
+  if (DICTATE || IDLE || CFG.readonly || CFG.selfAnswered) { $("nostage").dataset.t = "stage.note"; $("nostage").textContent = tr("stage.note"); } }
 
 // ---- talk and stage talk to each other -----------------------------------
 // The protocol, also described at the top of stage.js. Talk to stage, posted to the stage's origin:

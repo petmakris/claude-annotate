@@ -21,6 +21,10 @@ function emit(name, detail, cancelable = false) {
 }
 
 // ---- the first press makes the call -------------------------------------------------------------------------------
+// The call could not be made (the speech engine would not start, the server said no): the line above the field says why, with the
+// button that tries the same thing again. Never a toast that only says an HTTP status.
+function callTrouble(err, retry) { setTrouble(t("act.nocall", {why: err.message}), t("trouble.again"), retry); }
+
 let callMaking = null;
 function ensureCall() {
   if (CFG.token) return Promise.resolve();
@@ -115,14 +119,14 @@ async function copyWords(text) {
 }
 async function actCopy() {
   const text = $("text").value.trim(); if (!text) return;
-  try { await ensureCall(); } catch (err) { showError(t("act.nocall", {why: err.message})); return; }   // the words are kept with a note
+  try { await ensureCall(); } catch (err) { callTrouble(err, actCopy); return; }   // the words are kept with a note
   await saveField();
   emit("talk:copy", {text});
   if (await copyWords(text)) noteSend(t("act.copied")); else noteSend(t("act.copyfail"), "warn");
 }
 async function actRefine() {
   const text = $("text").value.trim(); if (!text) return;
-  try { await ensureCall(); } catch (err) { showError(t("act.nocall", {why: err.message})); return; }
+  try { await ensureCall(); } catch (err) { callTrouble(err, actRefine); return; }
   await saveField();
   const detail = {text, handled: false};
   emit("talk:refine", detail);   // whatever else answers a Refine takes the words from the event and sets handled
@@ -172,13 +176,13 @@ function paintNoteBar() {
 // turn went (Refine), and a card's press leaves whatever is typed in the field alone.
 async function sendWords(text, extra = {}) {
   text = String(text || "").trim(); if (!text) return false;
-  try { await ensureCall(); } catch (err) { showError(t("act.nocall", {why: err.message})); return false; }
+  try { await ensureCall(); } catch (err) { callTrouble(err, () => sendWords(text, extra)); return false; }
   takeFloor(null);
   try {
     const resp = await api("/api/say", {method: "POST", body: JSON.stringify({text, ...extra}), headers: {"Content-Type": "application/json"}});
     const body = await resp.json().catch(() => ({}));
     if (!resp.ok) { showError(body.error || t("w.fail.http", {code: resp.status})); noteSend(t("w.notsent"), "warn"); return false; }
-    release(); if (!audio.paused) audio.pause(); view.v = -1;
+    clearNoteLine(); release(); if (!audio.paused) audio.pause(); view.v = -1;
     turnSent({via: "typed", text, entry: body.entry ? body.entry.id : null});
     if (wake) wake();
     return true;
@@ -231,12 +235,22 @@ async function pressAsk(ask, label) {
 
 // ---- a refined prompt ----------------------------------------------------------------------------------------------
 // The prompt arrives as an answer that is not spoken: its words bare, with Copy and Start work under them.
+// On a phone the board of a refined prompt is folded away until asked for (call-stage.js adoptStage): "show" or "hide" is the button's word, "" no button.
+function boardOffer() { return CFG.stageUrl && phoneWidth.matches && !CFG.readonly ? (stageFolded ? "show" : "hide") : ""; }
 function buildPromptActs(entry) {
   const row = document.createElement("div"); row.className = "pacts";
   const copy = document.createElement("button"); copy.type = "button"; copy.className = "act"; copy.textContent = t("act.promptcopy");
   copy.onclick = () => copyWords(entry.text).then(ok => noteSend(t(ok ? "act.copied" : "act.copyfail"), ok ? "" : "warn"));
   const go = document.createElement("button"); go.type = "button"; go.className = "act go"; go.textContent = t("act.startwork");
   go.onclick = () => startWork();
+  if (CFG.readonly) { row.append(copy); return row; }   // a past note has no call to start work from; its prompt can still be copied
+  const offer = boardOffer();
+  if (offer) {
+    const board = document.createElement("button"); board.type = "button"; board.className = "act"; board.textContent = t(offer === "show" ? "act.showboard" : "act.hideboard");
+    board.onclick = toggleBoard;
+    row.append(copy, board, go);
+    return row;
+  }
   row.append(copy, go);
   return row;
 }

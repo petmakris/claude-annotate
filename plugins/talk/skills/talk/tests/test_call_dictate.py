@@ -87,12 +87,44 @@ def test_a_recording_given_up_leaves_the_field_as_it_was_and_makes_no_words(tmp_
     assert page.run() == ["Earlier: buy oat", ["Earlier:", False]]
 
 
-def test_a_press_that_cannot_make_the_call_stops_the_recording_and_says_why(tmp_path):
+def test_a_press_that_cannot_make_the_call_stops_the_recording_and_says_why_with_a_button_that_tries_again(tmp_path):
     page = idle_page(tmp_path).js(MIC)
-    page.js("const f2 = globalThis.fetch; globalThis.fetch = async (p, o = {}) => String(p) === '/api/start' ? {ok: false, status: 503, json: async () => ({error: 'no speech engine'})} : f2(p, o);")
+    page.js("const f2 = globalThis.fetch; let made = 0; globalThis.fetch = async (p, o = {}) => String(p) === '/api/start' && !made++"
+            " ? {ok: false, status: 503, json: async () => ({error: 'the speech engine could not start (offline), then try again.'})} : f2(p, o);")
     page.js("await startRecording(); await advance(300);")
-    page.check("[recorder, CFG.token, $('toasttext').textContent, $('app').hasAttribute('data-idle')]")
-    assert page.run() == [[None, "", "The note could not be made: no speech engine", True]]
+    line = "[$('note').hidden ? '' : $('notetext').textContent, $('notefix').hidden ? '' : $('notefix').textContent]"
+    page.check("[recorder, CFG.token, $('toast').hidden, $('app').hasAttribute('data-idle')]")
+    page.check(line)
+    page.js("$('notefix').click(); await advance(300);").check("[!!recorder, CFG.token, starts.length]")
+    gone, said, again = page.run()
+    assert gone == [None, "", True, True]   # no bare toast: the line above the field says it
+    assert said == ["The note could not be made: the speech engine could not start (offline), then try again.", "Try again"]
+    assert again == [True, "tok-c1", 1]  # the same press, made again by the button (the first start never reached the server's count)
+
+
+def test_the_stopped_line_is_gone_once_the_words_are_sent_or_refined(tmp_path):
+    page = idle_page(tmp_path).js(MIC)
+    line = "[$('note').hidden ? '' : $('notetext').textContent, $('thinking').hidden]"
+    page.js("await startRecording(); speak(); await advance(400); await sendRecording(); await advance(200);").check(line)
+    page.js("$('actsend').click(); await advance(300);").check(line + " .concat([sentTo.filter(s => s[0] === '/api/say').length])")
+    page.js("await startRecording(); speak(); await advance(400); await sendRecording(); await advance(200);").check(line)
+    page.js("$('actrefine').click(); await advance(300);").check(line)
+    stopped, sent, again, refined = page.run()
+    assert stopped[0] == "Stopped \u00b7 check the words, then Send"
+    assert sent[0] == "" and sent[2] == 1   # the turn went: the line about the words before it is no longer true
+    assert again[0] == "Stopped \u00b7 check the words, then Send"
+    assert refined[0] == ""
+
+
+def test_nothing_was_heard_has_a_try_again_button_that_starts_the_recording_again(tmp_path):
+    page = idle_page(tmp_path).js(MIC)
+    page.js("const f3 = globalThis.fetch; globalThis.fetch = async (p, o = {}) => String(p).startsWith('/api/listen?') ? respond({text: ''}) : f3(p, o);")
+    page.js("await startRecording(); speak(); await advance(300); await sendRecording(); await advance(200);")
+    page.check("[$('note').hidden, $('notetext').textContent.slice(0, 17), $('notefix').hidden, $('notefix').textContent, !!recorder]")
+    page.js("$('notefix').click(); await advance(300);").check("[!!recorder, $('notefix').hidden, $('notetext').textContent]")
+    quiet, again = page.run()
+    assert quiet == [False, "Nothing was heard", False, "Try again", False]
+    assert again[0] is True and again[1] is True   # the press is made again, never by the page itself
 
 
 def test_the_actions_show_only_while_the_field_holds_words_and_nothing_records(tmp_path):
