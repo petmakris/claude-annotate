@@ -59,7 +59,7 @@ function paintToast() {
   const text = connText || errText;   // a recording kept for Send again is told in the line above the field, not here
   $("toast").hidden = !text; $("toasttext").textContent = text;
   const audioBad = audioFailed !== null;   // an entry id can be 0
-  $("retry").hidden = !connDown && !audioBad; $("retry").textContent = "Retry";
+  $("retry").hidden = !connDown && !audioBad; $("retry").textContent = t("retry");
 }
 let audioFailed = null;     // the answer whose audio file would not load: the toast offers Retry
 function showError(text) {
@@ -135,12 +135,14 @@ function paintAll() {
 // ---- the connection ------------------------------------------------------
 let fails = 0, failingSince = 0, wake = null, backUntil = 0, backTimer = null;
 const BACK_MS = 4000;
+const POLL_TIMEOUT_MS = 15000;   // a phone that changed networks can leave a request open for minutes: given up on, and asked again
 async function pollOnce() {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), POLL_TIMEOUT_MS);
   try {
     const epoch = floorEpoch;
-    const r = await api("/api/state?v=" + view.v + "&page=" + PAGE_ID + "&stage=" + (stageRoom() ? 1 : 0));   // this page's width: whether a stage fits (the call is voice-only when no open page has room)
+    const r = await api("/api/state?v=" + view.v + "&page=" + PAGE_ID + "&stage=" + (stageRoom() ? 1 : 0), {signal: stop.signal});   // this page's width: whether a stage fits (the call is voice-only when no open page has room)
     if (r.status === 403 || r.status === 410) {
-      if (!view.ended) { view = {...view, ended: "the talk server no longer holds this call", working: false}; render(); }
+      if (!view.ended) { view = {...view, v: -1, ended: "the talk server no longer holds this call", working: false}; render(); }   // v: a server that takes the page again (a sign-in renewed) sends the whole view
       return true;
     }
     if (!r.ok) return false;
@@ -166,12 +168,13 @@ async function pollOnce() {
     }
     return true;
   } catch (err) { return false; }
+  finally { clearTimeout(timer); }
 }
 function paintConn() {
   // An ended call says so under the stage; its server going away is expected then.
   connDown = fails >= 2 && !view.ended;
-  connText = connDown ? (Date.now() - failingSince > 30000 ? "The call server is not answering. Still trying…" : "Reconnecting to the call…")
-    : Date.now() < backUntil && !view.ended ? "Reconnected." : "";
+  connText = connDown ? (Date.now() - failingSince > 30000 ? t("conn.down") : t("conn.trying"))
+    : Date.now() < backUntil && !view.ended ? t("conn.back") : "";
   paintToast();
 }
 // While a question is in flight or an answer's audio is still being made, the page asks four times as often, so a reply
