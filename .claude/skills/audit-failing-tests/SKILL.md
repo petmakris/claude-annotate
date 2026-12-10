@@ -16,7 +16,7 @@ The repository has no GitHub workflows. The pre-push hook (`.githooks/pre-push`)
 
 ## Covering tests — do not duplicate them
 
-- `skills/tests/test_audit_suite.py` checks this skill's frontmatter, its required sections and its row in `/audit`'s table.
+- `tests/test_audit_suite.py` checks this skill's frontmatter, its required sections and its row in `/audit`'s table.
 
 ## Mode
 
@@ -39,10 +39,14 @@ Each run uses the pinned tools and an empty `HOME`, so no `~/.claude/webcompanio
 
     home=$(mktemp -d)
     for py in 3.9 3; do
-      uv run -q --python "$py" --with-requirements requirements-test.txt \
-        env HOME="$home" python -m pytest skills -q -rs -p no:cacheprovider \
-        > "<scratchpad>/run-$py.txt" 2>&1
+      for suite in plugins/talk plugins/pages tests; do
+        uv run -q --python "$py" --with-requirements requirements-test.txt \
+          env HOME="$home" python -m pytest "$suite" -q -rs -p no:cacheprovider \
+          >> "<scratchpad>/run-$py.txt" 2>&1
+      done
     done
+
+Each suite runs alone: both plugins hold a `skills/conftest.py`, and pytest refuses two of that name in one run.
 
 `3.9` is the declared floor (README, `requirements-test.txt`). `3` is the newest Python uv finds. Say which version that was in the report (`uv run --python 3 python -V`).
 

@@ -97,3 +97,13 @@ def test_sub_audits_carry_the_required_sections():
         text = (d / "SKILL.md").read_text(encoding="utf-8")
         missing += [f"{d.name} -> {s}" for s in REQUIRED_SECTIONS if s not in text]
     assert not missing, f"sub-audits missing required sections: {missing}"
+
+
+def test_the_failing_tests_audit_runs_every_suite_the_hook_runs():
+    """It ran `pytest skills`, a folder that went when the repository became two plugins."""
+    skill = (SUITE / "audit-failing-tests" / "SKILL.md").read_text(encoding="utf-8")
+    hook = (ROOT / ".githooks" / "pre-push").read_text(encoding="utf-8")
+    suites = re.findall(r"for suite in (.+); do", hook)
+    assert suites and set(re.findall(r"for suite in (.+); do", skill)) == set(suites)
+    assert all((ROOT / s).is_dir() for s in suites[0].split())
+    assert "pytest skills" not in skill
