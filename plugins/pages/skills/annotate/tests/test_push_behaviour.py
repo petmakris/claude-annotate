@@ -141,3 +141,56 @@ def test_context_cut_short_by_the_block_edge_pins_the_anchor_to_it(name, mine, n
 ])
 def test_an_anchor_at_the_block_edge_is_kept_where_it_still_is(mine, new):
     assert push_mod._surviving([mine], new) == [mine]
+
+
+# ── Bad documents: refused with a line, never half stored ───────────────────
+
+@pytest.mark.parametrize("blocks, said", [
+    ([{"id": "a", "markdown": "one"}, {"id": "a", "markdown": "two"}], "used twice"),
+    ([{"markdown": "one"}], "needs an `id`"),
+    ([{"id": "__doc__", "markdown": "one"}], "starts with `__`"),
+    (["one"], "must be an object"),
+    ([{"id": "a", "markdown": ["one"]}], "`markdown` must be a string"),
+    ([{"id": "a", "kind": ["map"]}], "`kind` must be a string"),
+    ([{"id": "a", "kind": "choice", "spec": ["x"]}], "`spec` must be an object"),
+    ([{"id": "a", "kind": "choice", "spec": {"options": ["x"]}}], "list of objects"),
+    ({"a": {"markdown": "one"}}, "must be a list"),
+])
+def test_a_misshapen_block_is_refused_with_a_line(tmp_path, no_daemon, capsys, blocks, said):
+    path = _write(tmp_path / "blocks.json", blocks)
+    assert push_mod.main(["--blocks", str(path), "--cwd", str(tmp_path), "--slug", "p"]) != 0
+    err = capsys.readouterr().err
+    assert said in err and "Traceback" not in err
+
+
+def test_a_page_that_cannot_be_read_stops_the_push(tmp_path, monkeypatch, capsys):
+    """Read as an empty page, it would overwrite the reader's own edits."""
+    def request(method, path, **k):
+        raise wc.DaemonError("the connection was reset")
+    monkeypatch.setattr(wc, "request", request)
+    monkeypatch.setattr(wc, "load_config", lambda: {"port": 1, "token": "t"})
+    monkeypatch.setattr(wc, "all_sessions", lambda: [
+        {"kind": "annotate", "slug": "p", "sid": "s1", "state": "live"}])
+    monkeypatch.setattr(wc, "put_items", lambda *a, **k: pytest.fail("the page was replaced"))
+    path = _write(tmp_path / "blocks.json", [{"id": "a", "markdown": "one"}])
+    assert push_mod.main(["--blocks", str(path), "--cwd", str(tmp_path), "--slug", "p"]) != 0
+    assert "connection was reset" in capsys.readouterr().err
+
+
+def test_an_anchor_whose_context_ends_in_half_an_emoji_survives():
+    """The page cuts an anchor's context at 32 UTF-16 units."""
+    md = "Start " + "x" * 25 + " the words here " + "y" * 30 + "\U0001f600 and more text after it all"
+    after = " " + "y" * 30 + "\ud83d"
+    mine = {"selected_text": "the words here", "prefix": "Start " + "x" * 25 + " ", "suffix": after}
+    assert len(after) == 32
+    assert push_mod._surviving([mine], md) == [mine]
+
+
+def test_a_less_than_sign_in_a_decision_is_words(tmp_path):
+    def doc(trade):
+        return _write(tmp_path / "blocks.json", [{"id": "a", "kind": "decisions", "spec": {"decisions": [
+            {"id": "D1", "question": "Q?", "why": "w", "recommended": "a", "status": "open",
+             "options": [{"id": "a", "label": "A", "trade": trade}, {"id": "b", "label": "B", "trade": "t"}]}]}}])
+    assert blocks_model.load(doc("costs < half of the other")).blocks
+    with pytest.raises(blocks_model.PartSpecError):
+        blocks_model.load(doc("costs <b>half</b>"))

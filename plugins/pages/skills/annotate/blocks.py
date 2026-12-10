@@ -93,7 +93,11 @@ def _check_choice_specs(blocks: list[dict[str, Any]]) -> None:
             elif len(g) > CHOICE_GROUP_MAX:
                 problems.append(f"{bid}: `group` is {len(g)} characters, "
                                 f"over the {CHOICE_GROUP_MAX} limit")
-        for o in spec.get("options") or []:
+        options = spec.get("options") or []
+        if not isinstance(options, list) or not all(isinstance(o, dict) for o in options):
+            problems.append(f"{bid}: `options` must be a list of objects")
+            continue
+        for o in options:
             if "markdown" in o and not isinstance(o["markdown"], str):
                 problems.append(f"{bid}: option {o.get('id', '?')!r} has a "
                                 f"`markdown` that is not a string")
@@ -155,13 +159,64 @@ DECISION_STATUSES = ("open", "answered")
 DECISION_OPTION_IDS = ("a", "b", "c", "d")
 DECISION_CHANGES = ("easy", "hard")
 PART_TEXT_MAX, PART_LABEL_MAX, PART_DETAIL_MAX = 200, 80, 300
-_HTML = _re.compile(r"<\s*[A-Za-z/!]")
+# As a page reads it: "<b" opens a tag, "costs < half" is words.
+_HTML = _re.compile(r"<[A-Za-z/!]")
 DECISION_OPTIONS_MIN, DECISION_OPTIONS_MAX = 2, 4
 JOB_STATUSES = ("todo", "running", "done", "blocked")
 FACTS_MIN, FACTS_MAX = 2, 6
 FACT_VALUE_MAX, FACT_LABEL_MAX = 20, 40
 _DECISION_ID = _re.compile(r"^D[1-9]\d*$")
 _JOB_ID = _re.compile(r"^J[1-9]\d*$")
+
+
+class BlockShapeError(ValueError):
+    """A block has no usable id, shares one with another, or holds a value of
+    the wrong type. Two blocks with one id were stored as one, so the first
+    one's content was lost while the push reported success."""
+
+
+def _where(i: int, b: dict) -> str:
+    return b["id"] if isinstance(b.get("id"), str) and b["id"] else f"blocks[{i}]"
+
+
+def _block_list(raw: dict, path: Path) -> list[dict[str, Any]]:
+    """The blocks of the file, each an object whose fields have the types
+    everything below reads them as."""
+    blocks = raw.get("blocks") or []
+    if not isinstance(blocks, list):
+        raise BlocksFileError(f"{path}: `blocks` must be a list")
+    problems = []
+    for i, b in enumerate(blocks):
+        if not isinstance(b, dict):
+            problems.append(f"blocks[{i}]: must be an object")
+            continue
+        for key, want, word in (("kind", str, "a string"), ("markdown", str, "a string"),
+                                ("spec", dict, "an object")):
+            if key == "spec" and isinstance(b.get("kind"), str) and trait(b["kind"], "painter"):
+                continue                      # _check_part_specs says it
+            if b.get(key) is not None and not isinstance(b[key], want):
+                problems.append(f"{_where(i, b)}: `{key}` must be {word}")
+    if problems:
+        raise BlockShapeError("; ".join(problems[:4]))
+    return blocks
+
+
+def _check_ids(blocks: list[dict[str, Any]]) -> None:
+    problems, seen = [], set()
+    for i, b in enumerate(blocks):
+        bid = b.get("id")
+        if not isinstance(bid, str) or not bid.strip():
+            problems.append(f"blocks[{i}]: needs an `id`, such as {f'section-{i + 1}'!r}")
+        elif bid.startswith("__"):
+            problems.append(f"blocks[{i}]: the id {bid!r} starts with `__`, which is "
+                            f"kept for the page's own data")
+        elif bid in seen:
+            problems.append(f"blocks[{i}]: the id {bid!r} is used twice, and one of the "
+                            f"two would be lost")
+        else:
+            seen.add(bid)
+    if problems:
+        raise BlockShapeError("; ".join(problems[:4]))
 
 
 def _text(v: Any, one_line: bool = False) -> bool:
@@ -359,15 +414,16 @@ class BlocksDoc:
 def load(path: Path) -> BlocksDoc:
     path = Path(path)
     try:
-        raw = json.loads(path.read_text())
+        raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise BlocksFileError(f"{path}: no such file") from None
-    except json.JSONDecodeError as e:
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
         raise BlocksFileError(f"{path}: not valid JSON ({e})") from None
     except OSError as e:
         raise BlocksFileError(f"{path}: cannot be read ({e})") from None
     if not isinstance(raw, dict):
         raise BlocksFileError(f"{path}: expected a JSON object with a `blocks` list")
+    source = _block_list(raw, path)
     # Drop markdown blocks with no content — a blank card is pure noise (one
     # real push shipped a 0-char untitled block). Spec blocks (kind set) carry
     # their content in `spec`, so they pass regardless of markdown.
@@ -376,7 +432,7 @@ def load(path: Path) -> BlocksDoc:
     # not an empty block, and dropping it silently loses work: a push that put
     # its prose in `text` instead of `markdown` shipped two pages with every
     # paragraph missing and reported success. Those are named and refused.
-    unknown = [b for b in (raw.get("blocks") or [])
+    unknown = [b for b in source
                if b.get("kind") and b["kind"] not in BLOCK_KINDS]
     if unknown:
         detail = "; ".join(
@@ -388,7 +444,7 @@ def load(path: Path) -> BlocksDoc:
             f"and an unknown kind renders as an empty card — {detail}. "
             f"Known kinds: {', '.join(sorted(BLOCK_KINDS))}.")
     blocks, mistaken = [], []
-    for b in list(raw.get("blocks") or []):
+    for b in source:
         if b.get("kind") or (b.get("markdown") or "").strip():
             blocks.append(b)
         elif set(b) - BLOCK_KEYS:
@@ -401,6 +457,7 @@ def load(path: Path) -> BlocksDoc:
             f"{len(mistaken)} block(s) would render as nothing: no `kind`, no "
             f"`markdown`, and an unknown key holding the content — {detail}. "
             f"Prose goes in `markdown`.")
+    _check_ids(blocks)
     _check_choice_specs(blocks)
     _check_compare_specs(blocks)
     _check_part_specs(blocks)

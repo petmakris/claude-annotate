@@ -89,10 +89,9 @@ def items_for(doc: blocks_model.BlocksDoc, cwd: str) -> dict:
 
 
 def _existing_items(cfg: dict, sid: str) -> dict:
-    try:
-        snap = _items_snapshot(cfg, sid)
-    except wc.DaemonError:
-        return {}
+    """What the page holds now. A read that fails stops the push: read as "the
+    page is empty", it would overwrite the section the reader is editing."""
+    snap = _items_snapshot(cfg, sid)
     return {a: v.get("body") for a, v in snap.items() if isinstance(v, dict)}
 
 
@@ -197,8 +196,13 @@ def rendered_text(md: str) -> str:
 CONTEXT = 32
 
 
+_HALVES = "".join(map(chr, range(0xD800, 0xE000)))
+
+
 def _u16(s: str) -> int:
-    return len(s.encode("utf-16-le")) // 2
+    # surrogatepass: the page cuts its context by units, which can leave half
+    # an emoji at the end, and that half is one unit like any other.
+    return len(s.encode("utf-16-le", "surrogatepass")) // 2
 
 
 def _anchor_pattern(a: dict):
@@ -213,7 +217,8 @@ def _anchor_pattern(a: dict):
     pre, sel, suf = str(a.get("prefix") or ""), a["selected_text"], str(a.get("suffix") or "")
     if not sel.split():
         return None
-    body = r"\s+".join(re.escape(t) for t in (pre + sel + suf).split())
+    # Half an emoji matches nothing in Python's text, and is always at an end.
+    body = r"\s+".join(re.escape(t) for t in (pre + sel + suf).strip(_HALVES).split())
     start = r"\A\s*" if _u16(pre) < CONTEXT else ""
     end = r"\s*\Z" if _u16(suf) < CONTEXT else ""
     return re.compile(start + body + end)
