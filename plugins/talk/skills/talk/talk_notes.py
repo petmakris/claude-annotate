@@ -77,7 +77,7 @@ def state_for_disk(snapshot: dict) -> dict:
 
 def write_text(path: Path, text: str) -> None:
     # Imported here: talk_client and the activity hook import this folder by path, and only talk.py writes a note.
-    from skills._shared import atomic
+    from webcompanion import atomic
     atomic.write_text_atomic(path, text, mode=0o600)
 
 

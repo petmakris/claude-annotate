@@ -106,3 +106,21 @@ def test_an_empty_recording_hears_nothing(fresh, monkeypatch):
 def test_a_recording_that_is_not_wav_is_a_speech_error():
     with pytest.raises(speech.SpeechError, match="not a WAV"):
         local_speech.transcribe(b"nonsense")
+
+
+def test_a_model_that_cannot_be_loaded_is_a_speech_error_and_leaves_nothing_half_loaded(fresh, monkeypatch):
+    import sys
+    import types
+
+    def refuse(*a, **k):
+        raise OSError("cannot reach the model host")
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=refuse))
+    with pytest.raises(speech.SpeechError, match="Whisper model .* could not be loaded .*cannot reach the model host"):
+        local_speech._model()
+    assert local_speech._whisper is None
+    monkeypatch.setitem(sys.modules, "piper", types.SimpleNamespace(PiperVoice=types.SimpleNamespace(load=refuse)))
+    monkeypatch.setattr(local_speech, "_voice_files", lambda voice: voice)
+    with pytest.raises(speech.SpeechError, match="Piper voice .* could not be loaded"):
+        local_speech._piper("v")
+    assert local_speech._voices == {}

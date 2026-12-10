@@ -6,6 +6,7 @@ import json
 import stat
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -257,8 +258,36 @@ def test_the_attach_line_is_the_machines_own_command_with_the_folder_and_the_ses
     assert talk.attach_line(None, "/w") is None
     assert talk.attach_line("s-1") == "claude --resume s-1"
     assert talk.attach_line("s-1", "/my work") == "cd '/my work' && claude --resume s-1"
-    monkeypatch.setenv("TALK_ATTACH_COMMAND", "cd {folder} && @claude -r {id}")
-    assert talk.attach_line("s-1", "/w") == "cd /w && @claude -r s-1"
+    monkeypatch.setenv("TALK_ATTACH_COMMAND", "cd {folder} && resume-tool -r {id}")
+    assert talk.attach_line("s-1", "/w") == "cd /w && resume-tool -r s-1"
+
+
+def test_a_folder_under_the_home_folder_is_written_with_a_tilde_and_the_line_still_runs(monkeypatch, tmp_path):
+    import subprocess
+
+    home = tmp_path / "home"
+    (home / "work" / "my shop").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("TALK_ATTACH_COMMAND", raising=False)
+    assert talk.attach_line("s-1", str(home / "work" / "shop")) == "cd ~/work/shop && claude --resume s-1"
+    assert talk.attach_line("s-1", str(home)) == "cd ~ && claude --resume s-1"
+    assert talk.attach_line("s-1", str(home) + "x/shop") == f"cd {str(home) + 'x/shop'} && claude --resume s-1"   # not under the home folder
+    spaced = talk.attach_line("s-1", str(home / "work" / "my shop"))
+    assert spaced == "cd ~/'work/my shop' && claude --resume s-1"
+    # the line is a shell word list: where it is pasted, the shell expands the tilde and finds the folder
+    ran = subprocess.run(["sh", "-c", spaced.split(" && ")[0] + " && pwd -P"], env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
+                         capture_output=True, text=True)
+    assert ran.stdout.strip() == str((home / "work" / "my shop").resolve())
+    # a command that quotes the folder itself gets the whole path: a tilde inside quotes would not expand
+    monkeypatch.setenv("TALK_ATTACH_COMMAND", 'cd "{folder}" && go {id}')
+    assert talk.attach_line("s-1", str(home / "work" / "my shop")) == f'cd "{home}/work/my shop" && go s-1'
+
+
+def test_a_refined_prompt_writes_the_home_folder_as_a_tilde(monkeypatch):
+    monkeypatch.setenv("HOME", "/home/user")
+    text = "Read /home/user/work/shop/cart.py and /home/username/x and (/home/user)."
+    prompt, around = ans.split_prompt(f"Here.\n[[prompt]]\n{text}\n[[/prompt]]")
+    assert prompt == "Read ~/work/shop/cart.py and /home/username/x and (~)." and around == "Here."
 
 
 def test_a_run_that_fails_is_not_picked_up_at_once_with_its_reason_and_no_session_is_kept(claude, monkeypatch):
@@ -503,7 +532,7 @@ def test_start_work_opens_a_new_note_in_the_chosen_folder_with_the_prompt_as_its
     call, made, new = run(go())
     assert made["folder"] == "webshop" and made["path"] == f"/c/{new.id}" and new.id != call.id
     run_ = claude.runs()[0]
-    assert run_["cwd"].endswith("projects/webshop") and run_["argv"][-1] == "Fix the total in the webshop cart."
+    assert Path(run_["cwd"]).parts[-2:] == ("projects", "webshop") and run_["argv"][-1] == "Fix the total in the webshop cart."
     assert "--session-id" in run_["argv"] and new.kind == "talked" and new.self_answered
     saved = json.loads((talk.DATA_DIR / "notes" / new.id / "note.json").read_text())
     assert saved["folder"] == str(root / "webshop") and saved["session"] == new.session_id and saved["has_prompt"] is True
@@ -527,4 +556,4 @@ def test_start_work_with_several_matches_asks_and_the_choice_starts_it(claude, m
 
     asked, chosen = run(go())
     assert sorted(asked["ask"]["choices"]) == ["web-admin", "webshop"] and chosen["folder"] == "web-admin"
-    assert claude.runs()[0]["cwd"].endswith("projects/web-admin")
+    assert Path(claude.runs()[0]["cwd"]).parts[-2:] == ("projects", "web-admin")

@@ -112,8 +112,21 @@ def attach_line(session: str | None, folder: str | None = None) -> str | None:
     template = os.environ.get("TALK_ATTACH_COMMAND")
     if template is None:
         template = "cd {folder} && claude --resume {id}" if folder else "claude --resume {id}"
+    return template.replace("{folder}", shell_path(folder or ".", template)).replace("{id}", session)
+
+
+def shell_path(folder: str, template: str = "") -> str:
+    """A folder as a shell word, `~` for the home folder so the line reads short and still works where it is pasted
+    (`~/` stays outside the quotes: the shell expands it, the rest is quoted). A template that quotes the word itself
+    gets the full path, as `~` inside quotes would not expand."""
     import shlex
-    return template.replace("{folder}", shlex.quote(folder or ".")).replace("{id}", session)
+    home = str(Path.home())
+    if re.search(r"[\"']\{folder\}", template):
+        return folder
+    if home != "/" and (folder == home or folder.startswith(home + "/")):
+        rest = folder[len(home) + 1:]
+        return "~/" + shlex.quote(rest) if rest else "~"
+    return shlex.quote(folder)
 
 
 def new_call_id() -> str:
@@ -4044,7 +4057,7 @@ def build_app(server: Server):
     async def make_note(language: str, voice: str | None, topic: str, kind: str, folder: Path | None = None):
         """A call with no Claude session behind it, answered by Claude runs that Talk starts (talk_answerer.py).
         Returns the call, or the refusing response."""
-        body = {"topic": topic, "kind": kind, "staged": False, "voice": voice,
+        body = {"topic": topic, "kind": kind, "staged": False, "voice": voice, "page": True,
                 "language": language if language in speech.LANGUAGES else "auto"}
         if folder is not None:
             body["code"] = str(folder)
@@ -4118,7 +4131,8 @@ def build_app(server: Server):
         config = {"topic": call.topic, "token": call.token, "call": call.id, "stageUrl": call.stage_url, "demo": call.demo is not None,
                   "language": call.args.language, "languages": list(speech.LANGUAGES),
                   "engine": speech.name(wait=False), "voice": call.voice, "voices": speech.voices(wait=False),
-                  "talker": talker.enabled(), "kind": call.kind}
+                  "talker": talker.enabled(), "kind": call.kind,
+                  "selfAnswered": bool(call.self_answered)}   # Talk's own Claude answers it: no stage until a board needs one
         html = PAGE.replace("__PRECONNECT__", stage_preconnect(call.stage_url)).replace(
             "__CONFIG__", json.dumps(config).replace("</", "<\\/"))
         resp = web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
@@ -4904,9 +4918,12 @@ async def _register_call(server: Server, body: dict):
     loop = asyncio.get_running_loop()
     try:
         await loop.run_in_executor(None, lambda: speech.ensure_running(say=say))
-    except speech.SpeechError as err:
+    except Exception as err:  # noqa: BLE001 - whatever stops an engine starting is the speech engine's trouble, never a bare HTTP 500
+        again = "try again" if body.get("page") else "run again"   # a page presses a button; a launch runs the command again
+        if not isinstance(err, speech.SpeechError):
+            err = speech.SpeechError(f"the speech engine could not start ({err})")
         hint = speech.fix()
-        return refuse(503, f"{err}. {hint}, then run again." if hint else f"{err}, then run again.")
+        return refuse(503, f"{err}. {hint}, then {again}." if hint else f"{err}, then {again}.")
     try:
         out = Path(body["out"]) if body.get("out") else None
         call, lines = await loop.run_in_executor(

@@ -97,7 +97,12 @@ def _piper(voice: str):
                 from piper import PiperVoice
             except ImportError:
                 raise SpeechError("piper-tts is not installed: talk.py installs it on Linux only") from None
-            _voices[voice] = PiperVoice.load(str(_voice_files(voice)))
+            try:
+                _voices[voice] = PiperVoice.load(str(_voice_files(voice)))
+            except SpeechError:
+                raise
+            except Exception as err:  # noqa: BLE001 - a voice file that will not load must reach the page as a speech error
+                raise SpeechError(f"the Piper voice {voice} could not be loaded ({err})") from None
         return _voices[voice]
 
 
@@ -109,7 +114,10 @@ def _model():
                 from faster_whisper import WhisperModel
             except ImportError:
                 raise SpeechError("faster-whisper is not installed: talk.py installs it on Linux only") from None
-            _whisper = WhisperModel(stt_model(), device="cpu", compute_type="int8", cpu_threads=_threads())
+            try:
+                _whisper = WhisperModel(stt_model(), device="cpu", compute_type="int8", cpu_threads=_threads())
+            except Exception as err:  # noqa: BLE001 - the model download or load raises whatever its library raises (offline, no disk)
+                raise SpeechError(f"the Whisper model {stt_model()} could not be loaded ({err})") from None
         return _whisper
 
 

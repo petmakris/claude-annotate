@@ -167,12 +167,21 @@ def refine_message(text: str, folders: list[Folder]) -> str:
             f"The note to refine, as dictated or typed (it may hold speech-recognition mistakes):\n\n{text}")
 
 
+def tilde(text: str) -> str:
+    """The home folder written as `~` wherever a path starts with it, so a prompt never carries the home path of the machine
+    it was written on (and a screen shows the short form). `/home/x` is changed, `/home/xy` is not."""
+    home = str(Path.home())
+    if not home or home == "/":
+        return text
+    return re.sub(r"(?<![\w/.\-])" + re.escape(home) + r"(?![\w.\-])", "~", str(text or ""))
+
+
 def split_prompt(text: str) -> tuple[str | None, str]:
     """`[[prompt]] ... [[/prompt]]` in an answer: (the prompt, the words around it), or (None, the text)."""
     m = re.search(r"\[\[\s*prompt\s*\]\](.*?)\[\[\s*/\s*prompt\s*\]\]", str(text or ""), re.S | re.I)
     if not m:
         return None, str(text or "")
-    body = m.group(1).strip("\n").strip()
+    body = tilde(m.group(1).strip("\n").strip())
     around = (str(text)[: m.start()] + " " + str(text)[m.end():]).strip()
     return (body or None), around
 

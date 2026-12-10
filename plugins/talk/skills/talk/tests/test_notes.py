@@ -51,6 +51,23 @@ def test_the_page_with_no_call_starts_nothing_and_a_call_it_makes_has_no_session
     assert call.out_dir == notes_root() / call.id and (call.out_dir / "audio").is_dir() and call.transcript.is_file()
 
 
+def test_a_speech_engine_that_cannot_start_is_a_speech_error_never_a_bare_500(monkeypatch):
+    def broken(**kw):
+        raise OSError("no route to the model host")
+
+    monkeypatch.setattr(talk.speech, "ensure_running", broken)
+
+    async def go():
+        async with running_server() as (client, server, fake):
+            status, body = await start(client)
+            return status, body, dict(server.calls)
+
+    status, body, calls = run(go())
+    assert status == 503 and calls == {}
+    assert body["error"].startswith("the speech engine could not start (no route to the model host)")
+    assert body["error"].endswith("then try again.")  # a page presses a button; it is not told to run a command
+
+
 def test_a_note_made_by_a_press_holds_the_floor_so_an_older_call_never_takes_the_recording_it_begins():
     async def go():
         async with running_server() as (client, server, fake):
