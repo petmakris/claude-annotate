@@ -12,6 +12,9 @@ def main(dirs):
     bad = 0
     for d in dirs:
         frames = [f for f in json.load(open(Path(d) / "frames.json")) if f.get("grid")]
+        if not frames:
+            bad += 1
+            print(f"{d}: no shot shows a table, so nothing was checked FAIL")
         for width in sorted({f["width"] for f in frames}):
             fs = [f for f in frames if f["width"] == width]
             base = fs[0]["grid"]

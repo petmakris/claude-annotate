@@ -11,7 +11,9 @@ Claude Code sets CLAUDE_PLUGIN_OPTION_<KEY> only for a value someone saved
 (tested on 2.1.337), so for an unsaved key the hook uses the `default` from
 the plugin's .claude-plugin/plugin.json. A variable that is already set is
 never overridden, so a person's own value (a shell export, a .env) keeps
-winning. A key with no entry in the map is not exported. Python 3.9 standard library only. Copy this file and hooks.json
+winning. Two plugins may declare one setting, each with its own saved value, and Claude Code
+sources every plugin's lines: a default is written so that it only fills a variable still unset,
+and never wipes out the value saved under the other plugin. A key with no entry in the map is not exported. Python 3.9 standard library only. Copy this file and hooks.json
 unchanged; only settings-env.json differs per plugin.
 """
 import json
@@ -53,12 +55,13 @@ def lines_for(mapping, environ, fallback):
         if not isinstance(name, str) or not NAME_RE.match(name):
             print(f"settings bridge: skipped {key}: {name!r} is not a variable name", file=sys.stderr)
             continue
-        value = environ.get(option_variable(key))
-        if value is None and key in fallback:
-            value = as_text(fallback[key])
-        if value is None or name in environ:
+        if name in environ:
             continue
-        out.append(f"export {name}={shlex.quote(value)}\n")
+        value = environ.get(option_variable(key))
+        if value is not None:
+            out.append(f"export {name}={shlex.quote(value)}\n")
+        elif key in fallback:
+            out.append(f'[ -n "${{{name}+set}}" ] || export {name}={shlex.quote(as_text(fallback[key]))}\n')
     return out
 
 
@@ -75,8 +78,13 @@ def main():
     root = os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(HERE)
     lines = lines_for(mapping, os.environ, defaults(root))
     if lines:
-        with open(env_file, "a", encoding="utf-8") as f:
-            f.writelines(lines)
+        try:
+            # A value that is not valid UTF-8 goes out as the bytes it came in as; the first newline ends a line
+            # another hook left open.
+            with open(env_file, "ab") as f:
+                f.write("".join(["\n", *lines]).encode("utf-8", "surrogateescape"))
+        except OSError as e:
+            print(f"settings bridge: cannot write the session's settings: {e}", file=sys.stderr)
     return 0
 
 

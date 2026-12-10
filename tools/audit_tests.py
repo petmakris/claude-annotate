@@ -26,6 +26,8 @@ import json
 import os
 import random
 import re
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -35,8 +37,10 @@ from pathlib import Path
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
                            check=True).stdout.strip())
 MARKER = ROOT / ".claude" / "skills" / "audit-tests" / "last-audit"
-PYTEST = ["uv", "run", "-q", "--with-requirements", "requirements-test.txt", "python", "-m", "pytest",
-          "-q", "-p", "no:cacheprovider"]
+# Python 3.12, as the pre-push hook: the pinned numpy has no ready-made build for a newer one.
+UV = ["uv", "run", "-q", "--python", "3.12", "--with-requirements", "requirements-test.txt"]
+PYTEST = [*UV, "python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+RUN_LIMIT_S = 600  # a planted bug can make a loop that never ends; the slowest suite takes under a minute
 ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 ALSO_TESTED_BY: dict = {}
 
@@ -51,16 +55,27 @@ def worktree():
         yield where
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", str(where)], cwd=ROOT, check=False)
+        shutil.rmtree(where.parent, ignore_errors=True)
 
 
 def run_tests(tree: Path, dirs: list[str], first_failure: bool = True) -> tuple[str, list[str], str]:
     """('pass' | 'fail' | 'none', failed test ids, last line)."""
     cmd = PYTEST + dirs + ["-rf"] + (["-x"] if first_failure else [])
-    r = subprocess.run(cmd, cwd=tree, env=ENV, capture_output=True, text=True, timeout=1800)
-    out = r.stdout + r.stderr
+    # In a process group of its own: stopping uv alone would leave pytest and its workers running, holding the pipe.
+    p = subprocess.Popen(cmd, cwd=tree, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         start_new_session=True)
+    try:
+        out, _ = p.communicate(timeout=RUN_LIMIT_S)
+    except BaseException as e:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
+        if isinstance(e, subprocess.TimeoutExpired):
+            return "fail", [], f"still running after {RUN_LIMIT_S} s"
+        raise
     failed = sorted(set(re.findall(r"^(?:FAILED|ERROR) (\S+)", out, re.M)))
     last = (out.strip().splitlines() or [""])[-1]
-    status = "none" if r.returncode == 5 else "pass" if r.returncode == 0 else "fail"
+    status = "none" if p.returncode == 5 else "pass" if p.returncode == 0 else "fail"
     return status, failed, last
 
 
@@ -74,11 +89,16 @@ def is_product(path: str) -> bool:
 
 
 def changed_lines(base: str) -> dict[str, set[int]]:
-    names = subprocess.run(["git", "diff", "--name-only", "--diff-filter=AM", base, "HEAD"], cwd=ROOT,
-                           capture_output=True, text=True, check=True).stdout.split()
+    # A file that moved counts by its new name (R), and only the lines that changed on the way.
+    names = subprocess.run(["git", "diff", "--name-only", "-z", "-M", "--diff-filter=AMR", base, "HEAD"], cwd=ROOT,
+                           capture_output=True, text=True, check=True).stdout.split("\0")
+    was = subprocess.run(["git", "diff", "--name-status", "-z", "-M", "--diff-filter=R", base, "HEAD"], cwd=ROOT,
+                         capture_output=True, text=True, check=True).stdout.split("\0")
+    moved = {new: old for old, new in zip(was[1::3], was[2::3])}
     out: dict[str, set[int]] = {}
     for name in filter(is_product, names):
-        diff = subprocess.run(["git", "diff", "-U0", base, "HEAD", "--", name], cwd=ROOT, capture_output=True,
+        diff = subprocess.run(["git", "diff", "-U0", "-M", "--no-color", "--no-ext-diff", base, "HEAD", "--", name,
+                               *([moved[name]] if name in moved else [])], cwd=ROOT, capture_output=True,
                               text=True, check=True).stdout
         lines = set()
         for m in re.finditer(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", diff, re.M):
@@ -96,7 +116,9 @@ def at_head(path: str) -> str:
 def tests_for(path: str) -> list[str]:
     parts = Path(path).parts  # plugins/<plugin>/skills/<skill>/...
     dirs = [f"plugins/{parts[1]}/skills/{parts[3]}/tests"] + ALSO_TESTED_BY.get(parts[3], [])
-    return [d for d in dict.fromkeys(dirs) if (ROOT / d).is_dir()]
+    # A skill with no tests of its own is tested by its plugin's suite; with no folder at all, pytest would take in
+    # both plugins at once, which it refuses.
+    return [d for d in dict.fromkeys(dirs) if (ROOT / d).is_dir()] or [f"plugins/{parts[1]}"]
 
 
 # ---- Python mutants (from the AST) -----------------------------------------------------------
@@ -262,8 +284,26 @@ def sample(found: dict[str, list[dict]], most: int, seed: int) -> list[dict]:
     return sorted(picked, key=lambda m: (m["file"], m["line"]))
 
 
+def commit(rev: str) -> bool:
+    return subprocess.run(["git", "cat-file", "-e", f"{rev}^{{commit}}"], cwd=ROOT, capture_output=True).returncode == 0
+
+
+def last_audit() -> str:
+    """The commit the last audit ended at, else HEAD~20, else the first commit. A rewritten history, or a clone made
+    after it, no longer holds the commit the marker names."""
+    marked = MARKER.read_text().strip() if MARKER.is_file() else ""
+    if marked and commit(marked):
+        return marked
+    if marked:
+        print(f"the last audit's commit {marked[:7]} is not in this repository; starting from HEAD~20", file=sys.stderr)
+    if commit("HEAD~20"):
+        return "HEAD~20"
+    return subprocess.run(["git", "rev-list", "--max-parents=0", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                          check=True).stdout.split()[0]
+
+
 def changed(args) -> int:
-    base = args.base or (MARKER.read_text().strip() if MARKER.is_file() else "HEAD~20")
+    base = args.base or last_audit()
     base_sha = subprocess.run(["git", "rev-parse", "--short", base], cwd=ROOT, capture_output=True, text=True,
                               check=True).stdout.strip()
     lines = changed_lines(base)
@@ -319,17 +359,24 @@ def changed(args) -> int:
 def redundant(args) -> int:
     out = Path(args.out or tempfile.mkdtemp(prefix="audit-tests-out-"))
     out.mkdir(parents=True, exist_ok=True)
-    paths = args.paths or ["plugins"]
+    plugins = sorted(p.name for p in (ROOT / "plugins").iterdir() if (p / "skills").is_dir())
+    paths = args.paths or [f"plugins/{p}" for p in plugins]
+    # Each plugin's tests run alone: both hold a skills/conftest.py, and pytest refuses two of that name in one run.
+    runs = [(p, mine) for p in plugins if (mine := [x for x in paths if x.split("/")[:2] == ["plugins", p]])]
+    if not runs:
+        print(f"no plugin holds {' '.join(paths)}: name folders such as plugins/{plugins[0]}/skills", file=sys.stderr)
+        return 2
     with worktree() as tree:
         env = {**ENV, "COVERAGE_FILE": str(out / ".coverage")}
-        cmd = ["uv", "run", "-q", "--with-requirements", "requirements-test.txt", "--with", "pytest-cov",
-               "python", "-m", "pytest", "-q", "-p", "no:cacheprovider", *paths,
-               "--cov=skills", "--cov-context=test", "--cov-report="]
-        r = subprocess.run(cmd, cwd=tree, env=env, capture_output=True, text=True, timeout=3600)
-        print((r.stdout.strip().splitlines() or [""])[-1], flush=True)
-        if r.returncode not in (0,):
-            print(r.stdout[-3000:], file=sys.stderr)
-            return 2
+        (out / ".coverage").unlink(missing_ok=True)
+        for plugin, mine in runs:
+            cmd = [*UV, "--with", "pytest-cov", "python", "-m", "pytest", "-q", "-p", "no:cacheprovider", *mine,
+                   f"--cov=plugins/{plugin}/skills", "--cov-context=test", "--cov-append", "--cov-report="]
+            r = subprocess.run(cmd, cwd=tree, env=env, capture_output=True, text=True, timeout=3600)
+            print(f"{plugin}: " + (r.stdout.strip().splitlines() or [""])[-1], flush=True)
+            if r.returncode not in (0, 5):  # 5: no test in those folders
+                print(r.stdout[-3000:], file=sys.stderr)
+                return 2
         analyse = ["uv", "run", "-q", "--with", "coverage", "python", str(Path(__file__).resolve()), "_analyse",
                    str(out / ".coverage"), str(tree), str(out / "redundant.json")]
         return subprocess.run(analyse, cwd=tree, env=env).returncode
@@ -388,7 +435,7 @@ def main() -> int:
     c.add_argument("--seed", type=int, default=20261007)
     c.add_argument("--out", help="where to write changed.json (default: a new temporary folder)")
     r = sub.add_parser("redundant", help="tests that run exactly the same lines as another, or none")
-    r.add_argument("paths", nargs="*", help="test folders (default: skills)")
+    r.add_argument("paths", nargs="*", help="test folders (default: every plugin)")
     r.add_argument("--out", help="where to write redundant.json (default: a new temporary folder)")
     args = parser.parse_args()
     return changed(args) if args.cmd == "changed" else redundant(args)

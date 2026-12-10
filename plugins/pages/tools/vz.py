@@ -29,7 +29,7 @@ def uid_for(path: Path, given: str | None) -> str:
     if given:
         return given
     stem = re.sub(r"[^A-Za-z0-9_-]+", "-", path.stem).strip("-") or "vz"
-    return stem if stem[0].isalpha() else "vz-" + stem
+    return (stem if stem[0].isalpha() else "vz-" + stem)[:41]  # the longest id a drawing takes
 
 
 def main() -> int:
@@ -46,7 +46,11 @@ def main() -> int:
     outs = []
     for name in a.specs:
         path = Path(name)
-        spec = json.loads(path.read_text())
+        try:
+            spec = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            print(f"{name}: {e}", file=sys.stderr)
+            return 1
         uid = uid_for(path, a.uid if len(a.specs) == 1 else None)
         try:
             if a.what == "deck":
@@ -60,7 +64,7 @@ def main() -> int:
             return 1
     text = player.standalone(outs, a.title, "" if a.theme == "system" else a.theme) if a.what == "html" else "\n".join(outs)
     if a.out:
-        Path(a.out).write_text(text)
+        Path(a.out).write_text(text, encoding="utf-8")
     else:
         sys.stdout.write(text)
     return 0

@@ -1,8 +1,8 @@
-"""Print answer N (0-based) of skills/talk/demo.md from a checkout: demo_answer.py <repo> <n>, or --list."""
+"""Print answer N (0-based) of talk's demo.md from a checkout: demo_answer.py <repo> <n>, or --list."""
 import re, sys
 from pathlib import Path
 repo, n = Path(sys.argv[1]), sys.argv[2]
-raw = (repo / "skills/talk/demo.md").read_text()
+raw = next(p for p in (repo / "plugins/talk/skills/talk/demo.md", repo / "skills/talk/demo.md") if p.is_file()).read_text()
 raw = re.sub(r"\A<!--.*?-->\s*", "", raw, flags=re.S)
 parts = [p.strip() for p in re.split(r"(?m)^---\s*$", raw) if p.strip()]
 if n == "--list":

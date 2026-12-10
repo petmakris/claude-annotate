@@ -30,11 +30,13 @@ from typing import List, Optional, Sequence
 REPO = Path(__file__).resolve().parents[3]  # tools/ is in plugins/pages/ of the checkout
 
 
+FETCH_TIMEOUT = 20
+
+
 def home_checkout() -> Path:
     """The machine's own checkout, which skills run from (a push may come from a worktree)."""
     p = Path(os.environ.get("GLASSHOUSE_HOME") or os.environ.get("CLAUDE_ANNOTATE_HOME") or REPO).expanduser()
     return p if (p / ".git").exists() else REPO
-FETCH_TIMEOUT = 20
 
 
 def _git(repo: Path, *args: str, timeout: int = FETCH_TIMEOUT) -> subprocess.CompletedProcess:
@@ -50,6 +52,17 @@ def disabled() -> bool:
     return bool(os.environ.get("CLAUDE_ANNOTATE_NO_UPDATE") or os.environ.get("PYTEST_CURRENT_TEST"))
 
 
+def _busy(repo: Path) -> str:
+    """Why this checkout must not move now, or ""."""
+    branch = _out(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    if branch != "main":
+        return f"on branch {branch or '?'}, not main"
+    status = _git(repo, "status", "--porcelain", "--untracked-files=no")
+    if status.returncode != 0:
+        return "could not read its state"
+    return "uncommitted changes" if status.stdout.strip() else ""
+
+
 def here(repo: Path = REPO, say=print, force: bool = False) -> bool:
     """Fast-forward this checkout to origin/main when that is safe. True when HEAD moved."""
     if disabled() and not force:
@@ -57,15 +70,17 @@ def here(repo: Path = REPO, say=print, force: bool = False) -> bool:
     try:
         if not (repo / ".git").exists():
             return False
-        branch = _out(repo, "rev-parse", "--abbrev-ref", "HEAD")
-        if branch != "main":
-            say(f"glasshouse: on branch {branch or '?'}, not main; not updating")
-            return False
-        if _out(repo, "status", "--porcelain", "--untracked-files=no"):
-            say("glasshouse: uncommitted changes; not updating")
+        why = _busy(repo)
+        if why:
+            say(f"glasshouse: {why}; not updating")
             return False
         if _git(repo, "fetch", "-q", "origin", "main").returncode != 0:
             say("glasshouse: could not reach origin; using the checkout as it is")
+            return False
+        # The fetch takes seconds and other sessions work in this checkout: what was true before it may not be now.
+        why = _busy(repo)
+        if why:
+            say(f"glasshouse: {why}; not updating")
             return False
         ahead = _out(repo, "rev-list", "--count", "origin/main..HEAD")
         behind = _out(repo, "rev-list", "--count", "HEAD..origin/main")
@@ -87,11 +102,17 @@ def here(repo: Path = REPO, say=print, force: bool = False) -> bool:
 
 
 def wait_for_origin(repo: Path, sha: str, tries: int = 24, pause: float = 5.0) -> bool:
-    """Wait until origin's main is `sha` (the push landed). False when it never does."""
+    """Wait until origin's main is `sha` or holds it (the push landed). False when it never does."""
     for _ in range(tries):
-        line = _out(repo, "ls-remote", "origin", "refs/heads/main")
-        if line.split("\t")[0] == sha:
-            return True
+        try:
+            if _out(repo, "ls-remote", "origin", "refs/heads/main").split("\t")[0] == sha:
+                return True
+            # A later push may have landed on top of it already.
+            if (_git(repo, "fetch", "-q", "origin", "main").returncode == 0
+                    and _git(repo, "merge-base", "--is-ancestor", sha, "FETCH_HEAD").returncode == 0):
+                return True
+        except subprocess.TimeoutExpired:
+            pass  # a slow network is one failed try, never the end of the wait
         time.sleep(pause)
     return False
 
@@ -145,6 +166,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     a.add_argument("--wait", default="", help="first wait until origin's main is this commit (after a push)")
     a.add_argument("--since", default="", help=argparse.SUPPRESS)  # an older pre-push hook still passes it
     args = ap.parse_args(argv)
+    if disabled():
+        print("glasshouse: updating is turned off here; nothing updated")
+        return 0
     if args.cmd == "all":
         repo = home_checkout()
         if args.wait and not wait_for_origin(repo, args.wait):

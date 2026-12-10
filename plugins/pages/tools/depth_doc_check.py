@@ -55,6 +55,8 @@ def nodes(root: dict):
 
 def quote_in(text: str, sources: list[str]) -> bool:
     parts = [squash(p) for p in re.split(r"\.\.\.|…", text) if squash(p)]
+    if not parts:  # an empty quote proves nothing
+        return False
     for src in sources:
         pos = 0
         for part in parts:
@@ -85,7 +87,7 @@ def proof(node: dict) -> str | None:
 def rollup(root: dict) -> tuple[str, int]:
     leaves = [n for n, _, _ in nodes(root) if not n.get("children")]
     tones = [n.get("tone", "neutral") for n in leaves]
-    worst = min(tones, key=ORDER.index) if tones else "neutral"
+    worst = min(tones, key=lambda t: ORDER.index(t) if t in ORDER else len(ORDER)) if tones else "neutral"
     return worst, tones.count("open")
 
 
@@ -94,7 +96,12 @@ def check(doc: dict, quote_files: list[Path], layers: tuple[int, int], dc=None) 
     root = (doc.get("depth") or {}).get("root")
     if not isinstance(root, dict):
         return ["no depth.root"], {}
-    sources = [squash(p.read_text()) for p in quote_files]
+    sources = []
+    for p in quote_files:
+        try:
+            sources.append(squash(p.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as e:
+            errs.append(f"--quotes {p}: cannot be read ({e.strerror if isinstance(e, OSError) else 'not UTF-8 text'})")
     all_nodes = list(nodes(root))
     ids = [n.get("id") for n, _, _ in all_nodes]
     seen: set = set()
@@ -110,6 +117,8 @@ def check(doc: dict, quote_files: list[Path], layers: tuple[int, int], dc=None) 
             errs.append(f"{at}: {len(kids)} children; 2 to 7 are allowed")
         if kids and n.get("tone"):
             errs.append(f"{at}: a tone on a container")
+        if n.get("tone", "neutral") not in ORDER:
+            errs.append(f"{at}: {n['tone']!r} is not a tone ({', '.join(ORDER)})")
         for r in n.get("refs") or []:
             if r not in seen:
                 errs.append(f"{at}: refs names no node: {r}")

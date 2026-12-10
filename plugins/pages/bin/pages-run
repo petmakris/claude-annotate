@@ -24,6 +24,11 @@
 #   pages-run check-anchors <blocks.json> "$PWD"
 #   pages-run confluence.prepare ...
 #
+# What is in that directory stays out of the way too. Python puts the directory it starts in first on its import
+# path, so a `json.py` or a `skills/` of the user's own would be loaded in place of the real one, and uv reads a
+# `.python-version` or a `.venv` there, which may hold a Python too old for the plugin. A module is therefore started
+# with that entry taken off, and uv looks for a project in the plugin's folder (UV_PROJECT).
+#
 # Any other skill's module, as <skill>.<module>:
 #   pages-run ask_diff.push --pr <ref> --cwd "$PWD" ...
 #   pages-run dataflow.fields.render spec.json --check out.html
@@ -77,6 +82,11 @@ here=${0%/*}
 [ "$here" = "$0" ] && here=.
 root=$(CDPATH='' cd -- "$here/.." && pwd -P) || exit 1
 
+unset VIRTUAL_ENV  # the one the user works in is not the plugin's
+export UV_PROJECT="$root"
+BOOT='import sys; sys.path = [p for p in sys.path if p]; sys.argv = sys.argv[1:]
+import runpy; runpy.run_module(sys.argv[0], run_name="__main__", alter_sys=True)'
+
 commands="root python push pull progress session check-anchors confluence.prepare confluence.finalize confluence.state <skill>.<module>"
 cmd=$1
 case $cmd in
@@ -89,6 +99,7 @@ case $cmd in
     exit 0 ;;
   python)
     shift
+    case ${1:-} in ''|-|-c|-m) export PYTHONSAFEPATH=1 ;; esac
     PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec uv run -q --no-project --with "$WEBCOMPANION" python "$@" ;;
   *[!a-z0-9._-]*|.*|*.|*..*)
     echo "pages-run: not a command: $cmd (commands: $commands)" >&2
@@ -107,4 +118,4 @@ else
   exit 2
 fi
 
-PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec uv run -q --no-project --with "$WEBCOMPANION" python -m "$module" "$@"
+PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec uv run -q --no-project --with "$WEBCOMPANION" python -c "$BOOT" "$module" "$@"
