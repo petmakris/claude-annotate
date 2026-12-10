@@ -326,7 +326,7 @@ function draw(box) {
   st.routes = routes;
   const seen = new Map(), labels = [];
   edges.forEach((e, i) => {
-    const g = svg.querySelector(`[data-key="${st.ekeys[i]}"]`), r = routes.get(i);
+    const g = svg.querySelector(`[data-key="${CSS.escape(st.ekeys[i])}"]`), r = routes.get(i);
     if (!g || !r) return;
     const pair = e.from + "->" + e.to, nth = seen.get(pair) || 0, count = st.pairs.get(pair) || 1;
     seen.set(pair, nth + 1);

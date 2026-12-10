@@ -129,6 +129,9 @@ function drawLanes(box, spec, embedded, more) {
     new ResizeObserver(() => paint(box)).observe(box);
     document.fonts?.ready.then(() => paint(box));  // the cards are measured: again once the stage's fonts are in
     box.addEventListener("click", (e) => onClick(box, e));
+    // reached by the keyboard, a row keeps the focus when the rows are drawn again; pressed with the pointer it gives it up,
+    // so Space goes to the call again
+    for (const type of ["keydown", "keyup", "pointerdown"]) box.addEventListener(type, () => { box._byKey = type !== "pointerdown"; }, true);
     box.addEventListener("keydown", (e) => {
       const st = box._lanes;
       if (!st) return;
@@ -195,6 +198,16 @@ function frameOf(st) {
   if (!scene) return { show: null, focus: new Set(), said: [] };
   const last = scene.frames.length - 1, f = scene.frames[Math.max(0, Math.min(n ?? last, last))];
   return { show: new Set(f.show), focus: new Set(f.focus || []), said: n != null ? beingSaid(scene, n) : [] };
+}
+
+// What the keyboard is on inside a board's rows, as a selector that finds it in the next drawing; from inside a step's
+// popup (which closes, or opens on another step) it is that step's row.
+function heldFocus(body) {
+  const at = document.activeElement;
+  if (!at || !body.contains(at)) return null;
+  const row = at.closest(".ln-pop") ? body.querySelector(".ln-row.ln-open") : at.closest(".ln-row");
+  const fold = at.closest("[data-fold]");
+  return row ? `.ln-row[data-step="${CSS.escape(row.dataset.step)}"]` : fold ? `[data-fold="${CSS.escape(fold.dataset.fold)}"]` : null;
 }
 
 function paint(box) {
@@ -308,7 +321,7 @@ function paint(box) {
     const i = actors.findIndex((a) => a.id === b.actor), x = xs.get(b.actor) + b.depth * NEST - BAR / 2;
     const live = cur != null && b.i1 <= cur && b.i2 >= cur && !b.self;
     const cls = ["ln-actbar", shown(b.i1) ? "" : "ln-ghost", st.focus && st.focus !== b.actor ? "ln-dim" : "", live ? "ln-live" : ""].filter(Boolean).join(" ");
-    top.push(`<rect class="${cls}" data-actor="${esc(b.actor)}" data-from="${steps[b.i1].id}" data-depth="${b.depth}" x="${x}" y="${b.y1 - 3}" width="${BAR}" height="${Math.max(BAR, b.y2 - b.y1 + 6)}" rx="2" style="--bc:${actorColour(actors[i], i)}"/>`);
+    top.push(`<rect class="${cls}" data-actor="${esc(b.actor)}" data-from="${esc(steps[b.i1].id)}" data-depth="${b.depth}" x="${x}" y="${b.y1 - 3}" width="${BAR}" height="${Math.max(BAR, b.y2 - b.y1 + 6)}" rx="2" style="--bc:${actorColour(actors[i], i)}"/>`);
   }
   for (const r of rows) {
     if (r.type === "phase") {
@@ -328,6 +341,7 @@ function paint(box) {
     }
   }
   const body = box.querySelector(".ln-body");
+  const held = box._byKey ? heldFocus(body) : null;   // the rows are drawn new: the one the keyboard was on is found again after
   body.style.height = H + "px";
   body.innerHTML = `<svg class="ln-bg" width="${w}" height="${H}" viewBox="0 0 ${w} ${H}" aria-hidden="true">${bg.join("")}${top.join("")}</svg>${html.join("")}`;
   paintCards(box, st, cols, involved);
@@ -343,6 +357,7 @@ function paint(box) {
     const oel = box.querySelector(".ln-outcome");   // ghosted until said (k-hidden's .35), whole once the last step is shown
     if (oel && !outcomeLit(st, fr, cur, steps.length - 1).ghost) oel.classList.remove("k-hidden");
   }
+  if (held) body.querySelector(held)?.focus({ preventScroll: true });
   if (measure(box, st, rows)) return;  // drawn again, taller where words wrap
   if (st.pop != null) popup(box, st, rows, cols, w);
   // Where the view goes after this frame: to the step now said, to the outcome when it is said (a point at the outcome

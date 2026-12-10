@@ -225,10 +225,17 @@ def _pid_file(sid: str) -> Path:
     return d / ("%s.pid" % sid)
 
 
+WATCH_STALE_S = 120
+
+
 def watch_running(sid: str) -> bool:
     try:
-        pid = int(_pid_file(sid).read_text().strip())
+        file = _pid_file(sid)
+        pid = int(file.read_text().strip())
         os.kill(pid, 0)
+        # a watch touches its file as it runs: a file left by one that died names a pid another program may have now
+        if time.time() - file.stat().st_mtime > WATCH_STALE_S:
+            return False
     except (OSError, ValueError):
         return False
     return True
@@ -271,6 +278,12 @@ def watch(cwd: str, sid: str, *, interval: float = 0.5, alive_every: float = 30.
             sleep(interval)
             if clock() - checked >= alive_every:
                 checked = clock()
+                try:
+                    if pid_file.read_text().strip() != str(os.getpid()):
+                        return 0  # another watch took over while this one was asleep
+                    os.utime(pid_file)
+                except OSError:
+                    pid_file.write_text(str(os.getpid()))
                 try:
                     if not any(r.get("sid") == sid for r in _live_rows(cwd)):
                         return 0

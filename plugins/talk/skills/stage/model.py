@@ -349,16 +349,17 @@ def _git(cwd: Path, *args: str, ok: tuple = (0,)) -> str:
     Pathspecs are literal, so a file name is never read as git pathspec magic."""
     env = {**os.environ, "GIT_LITERAL_PATHSPECS": "1", "GIT_PAGER": "cat", "GIT_OPTIONAL_LOCKS": "0"}
     try:
-        done = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True,
-                              errors="replace", timeout=GIT_TIMEOUT_S, env=env)
+        # its bytes, decoded here: text mode would turn a lone CR inside a line into a line of its own
+        done = subprocess.run(["git", "-C", str(cwd), "-c", "diff.suppressBlankEmpty=false", *args], capture_output=True,
+                              timeout=GIT_TIMEOUT_S, env=env)
     except FileNotFoundError:
         raise SourceError("git is not installed") from None
     except subprocess.TimeoutExpired:
         raise SourceError(f"git took longer than {GIT_TIMEOUT_S} s") from None
     if done.returncode not in ok:
-        first = (done.stderr.strip().splitlines() or ["git failed"])[0]
+        first = (done.stderr.decode(errors="replace").strip().splitlines() or ["git failed"])[0]
         raise SourceError(first.removeprefix("fatal: ").removeprefix("error: "))
-    return done.stdout
+    return done.stdout.decode(errors="replace")
 
 
 def parse_diff(text: str, pick: tuple[int, int] | None = None) -> tuple[list, int, int, int, int]:
@@ -782,12 +783,21 @@ def step_refs(spec: dict, root: Path) -> tuple[dict, list[str]]:
         if not path.is_file():
             problems.append(f"step {sid}: ref {ref} names no file in the code folder")
             continue
-        lines = split_lines(path.read_text(errors="replace"))
+        try:
+            lines = split_lines(path.read_bytes().decode(errors="replace"))
+        except OSError as e:
+            problems.append(f"step {sid}: ref {ref} cannot be read ({type(e).__name__})")
+            continue
         at = int(line)
         if at > len(lines):
             problems.append(f"step {sid}: ref {ref} is past the end of {rel}, which has {len(lines)} lines")
             continue
         a, b = max(1, at - REF_BEFORE), min(len(lines), at + REF_AFTER)
+        try:
+            check_line_bytes(lines[a - 1:b], rel, a)  # a minified file's line would make the whole board too large to keep
+        except SourceError as e:
+            problems.append(f"step {sid}: ref {ref} is not shown: {e}")
+            continue
         refs[sid] = {"path": path.relative_to(base).as_posix(), "start": a, "at": at, "lines": lines[a - 1:b],
                          "lang": path.suffix.lstrip(".") or "text"}
     return refs, problems

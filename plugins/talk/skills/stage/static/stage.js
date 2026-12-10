@@ -141,7 +141,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const narrow = () => matchMedia("(max-width: 600px)").matches;
 // A board whose words are Greek is marked lang="el": the browser then drops the tonos from a Greek capital
 // (text-transform: uppercase), as Greek is written, and the stylesheet gives it Greek-fit heads.
-const GREEK = /[\u0370-\u03ff\u1f00-\u1fff]/;
+const GREEK = /[\u0370-\u03ff\u1f00-\u1fff]{2}/;   // a word of it: a lone Δ or μ is a sign in any language
 const langOf = (src) => (src.type === "inline" && GREEK.test(JSON.stringify(src)) ? "el" : "");
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -529,16 +529,34 @@ const slug = (t) => "md-" + String(t).trim().toLowerCase().replace(/[^\p{L}\p{N}
 // not a tag the sanitizer would drop), except <br>, a line break.
 const BOARD_TAGS = ["table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "colgroup", "col", "code", "strong", "em", "b", "i",
   "del", "a", "br", "p", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "hr"];
+// A pipe inside a `code span` of a table belongs to its cell, as the server counts the cells (scene.py split_cells); to
+// marked it would start a cell of its own, and the row's last cell would be dropped.
+function cellPipes(text) {
+  const sep = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+  const lines = String(text).split("\n");
+  let inside = false, fenced = false;
+  return lines.map((ln, i) => {
+    if (/^\s*(```|~~~)/.test(ln)) fenced = !fenced;
+    if (!ln.trim() || fenced) inside = false;
+    else if (ln.includes("|") && (lines[i + 1] ?? "").includes("|") && sep.test(lines[i + 1])) inside = true;
+    return inside ? ln.replace(/(`+)([^`]+)\1(?!`)/g, (m) => m.replace(/\\?\|/g, "\\|")) : ln;
+  }).join("\n");
+}
 function boardHtml(text) {
   const renderer = new marked.Renderer();
   renderer.html = (h) => (/^<br\s*\/?>$/i.test(String(h.text ?? h).trim()) ? "<br>" : esc(String(h.text ?? h)));
-  return DOMPurify.sanitize(marked.parse(text, { renderer }), { ALLOWED_TAGS: BOARD_TAGS, ALLOWED_ATTR: ["href", "align", "title", "colspan", "rowspan"] });
+  return DOMPurify.sanitize(marked.parse(cellPipes(text), { renderer }), { ALLOWED_TAGS: BOARD_TAGS, ALLOWED_ATTR: ["href", "align", "title", "colspan", "rowspan"] });
 }
 function markdownInto(box, text, base = null, board = false) {
   box.innerHTML = board ? boardHtml(text) : DOMPurify.sanitize(marked.parse(text), { FORBID_TAGS: ["form", "meta", "iframe", "style", "base"] });
   for (const el of box.querySelectorAll("[src], a[href]")) {
     const attr = el.hasAttribute("src") ? "src" : "href", raw = el.getAttribute(attr);
-    if (raw.startsWith("#")) { el.setAttribute("href", "#" + slug(decodeURIComponent(raw.slice(1)))); continue; }
+    if (raw.startsWith("#")) {
+      let to = raw.slice(1);
+      try { to = decodeURIComponent(to); } catch { /* "#50%" is no escape: the words as written */ }
+      el.setAttribute("href", "#" + slug(to));
+      continue;
+    }
     if (base) { try { el.setAttribute(attr, new URL(raw, base).href); } catch {} }
     if (el.tagName === "A") { el.target = "_blank"; el.rel = "noopener"; }
   }
@@ -1051,7 +1069,7 @@ function mapPartName(spec, key) {
   const boxes = [];
   const walk = (b) => { boxes.push(b); (b.children || []).forEach(walk); };
   (spec.boxes || []).forEach(walk);
-  const box = (bid) => plain(boxes.find((b) => b.id === bid)?.name || bid);
+  const box = (bid) => plain(boxes.find((b) => b.id === bid)?.name || (spec.nodes || []).find((n) => n.id === bid)?.label || bid);
   if (kind === "box") return box(id);
   if (kind === "zone") return plain((spec.zones || [])[+id]?.label || "zone " + id);
   if (kind === "bar") return plain((spec.bars || []).find((b) => b.id === id)?.label || id);
@@ -1251,7 +1269,12 @@ function fillPane(v, update = false) {
   v.pane.replaceChildren(header(v), body);
   if (langOf(src)) v.pane.setAttribute("lang", "el"); else v.pane.removeAttribute("lang");
   if (src.type === "inline") {
-    const box = renderInline(v, seq);
+    let box;
+    try { box = renderInline(v, seq); } catch (e) {  // one board that cannot be drawn says so; it never stops the rest
+      console.error("stage:", e);
+      const p = document.createElement("p"); p.className = "note"; p.textContent = wd("lanes.fail");
+      body.append(p); return;
+    }
     body.append(box);
     if (src.format === "code" && first) requestAnimationFrame(() => scrollToMark(box));
     const left = src.format === "change" && src.hunks_total ? src.hunks_total - src.hunks.length : 0;
@@ -1527,19 +1550,23 @@ function remove(name) {
   updateNav();
 }
 
+// The version counts as on the page only once its body was read: a read that failed (a lost connection) is made again
+// when the stream comes back and replays what each item is at.
 async function onItem(anchor, version) {
-  versions.set(anchor, version);
   if (anchor === "__layout__") {
     if (version) layout = (await WC.api.fetchJSON("items/__layout__")).body;
+    versions.set(anchor, version);
     return applyLayout();
   }
   if (!anchor.startsWith("view:")) return;
   if (!version) {
+    versions.delete(anchor);
     const name = anchor.slice(5);
     remove(name);
     return afterViewChange(name);
   }
   const item = await WC.api.fetchJSON("items/" + encodeURIComponent(anchor));
+  versions.set(anchor, version);
   upsert(item.body);
   afterViewChange();
 }
@@ -1808,7 +1835,7 @@ function markCurrent(box, said) {
 }
 // "Read the board as text" on the call page: the board's outline, said back to the page.
 function postOutline(name) {
-  const v = views.get(name), box = v?.pane?.querySelector(".code, .md, .visual");
+  const v = views.get(name), box = v?.pane?.querySelector(".code, .md, .visual, .prose, .points");
   post({ type: "stage:outline", view: name, title: v ? shownTitle(v) : "", ...outlineOf(box) });
 }
 
