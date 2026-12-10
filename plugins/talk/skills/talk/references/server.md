@@ -29,7 +29,7 @@
 - `talk_client.py` waits up to 90 seconds for that server, starting one itself after a few seconds if nobody else has.
 - So a doorbell or reply keeps its `--call` id through a restart, and you do not open a new call.
 
-## The launchd service
+## The service (launchd on a Mac, systemd on Linux)
 
 - On a Mac the server can run as a launchd agent, `dev.talk`: `uv run --script "$SKILL_DIR/talk.py" --install-service`, run from a shell that has the speech settings.
 - The plist keeps `TALK_AZURE_KEY_COMMAND`, the region and the addresses.
@@ -38,10 +38,15 @@
 - So a session opened before the speech settings changed cannot start a server without them.
 - Install it again after those settings change. `--uninstall-service` goes back to servers started by launches.
 
+On Linux the server runs as a systemd user unit, `talk.service`, made by the machine's own installer (this repository ships none: it is written by the setup that owns the machine, which puts every setting into the unit, since a unit gets nothing from a login shell). `talk_service.installed()` is true while `~/.config/systemd/user/talk.service` is there, and a launch asks systemd (`systemctl --user start|restart talk.service`) as it asks launchd on a Mac. `--install-service` is launchd only.
+
+A page that can start Claude behind a proxy other people's logins reach admits only the logins `TALK_OWNER_LOGINS` lists (spaces or commas), proven by the proxy's signed identity (`X-Tailnet-Identity`, `-Login`, `-Device`, `-Address` and `X-Tailnet-Proof`, an HMAC-SHA256 keyed with the file `TALK_IDENTITY_KEY_FILE` names; `talk_gate.py`). Every request that comes through a proxy (a forwarded-for header, or a peer that is not this machine) is asked, whatever its cookie; a missing key, a missing proof or a login not listed is a 403. A request straight from this machine is not asked. With no login listed there is no gate.
+
 ## Loading new code
 
 - `uv run --script "$SKILL_DIR/talk.py" --restart` loads new code into a server that holds calls.
 - With the service installed, `--restart` and a launch that finds older code restart it through launchd and hand the calls over.
+- On Linux the unit restarts the same way (`systemctl --user restart talk.service`); the server hands its open calls over when systemd stops it (SIGTERM). A machine's installer may also restart the unit when its checkout changes.
 - A server on code from before the hand-over cannot hand its calls over, so `--restart` leaves it running while it holds an open call and says so.
 
 ## The activity hook
