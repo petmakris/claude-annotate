@@ -231,15 +231,15 @@ async def _acks_ready(call, client, want=None):
     raise AssertionError(f"the acknowledgements were not made: {state['acks']}")
 
 
-def test_opening_the_page_makes_every_acknowledgement_once_in_the_calls_voice_and_serves_them(tmp_path):
+def test_the_acknowledgements_an_older_page_asks_for_are_made_once_in_the_calls_voice_and_served(tmp_path):
     async def go():
         async with running_app(tmp_path) as (client, call, fake):
-            await client.get(f"/c/{call.id}")
+            call.want_acks()
             acks = await _acks_ready(call, client)
             got = [await client.get(f"/c/{call.id}/{url}") for url in acks["en"] + acks["el"]]
             fake.heard = "a question"
             await _listen(client)
-            await client.get(f"/c/{call.id}")
+            call.want_acks()
             await asyncio.sleep(0.1)
             stranger = await client.get(f"/c/wrong/{acks['en'][0]}")
             climbing = await client.get(f"/c/{call.id}/ack/..%2F..%2Fsecret/en-0123456789.mp3")
@@ -257,14 +257,14 @@ def test_a_phrase_that_fails_to_be_made_leaves_the_others_listed_and_is_tried_ag
     async def go():
         async with running_app(tmp_path) as (client, call, fake):
             fake.fail = "HTTP 500"
-            await client.get(f"/c/{call.id}")
+            call.want_acks()
             for _ in range(50):
                 if not call.acks_making:
                     break
                 await asyncio.sleep(0.02)
             none = (await (await client.get("/api/state", headers=AUTH)).json())["acks"]
             fake.fail = None
-            await client.get(f"/c/{call.id}")
+            call.want_acks()
             return none, await _acks_ready(call, client)
 
     none, later = run(go())

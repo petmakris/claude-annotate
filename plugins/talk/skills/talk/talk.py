@@ -4453,7 +4453,6 @@ def build_app(server: Server):
         call = by_link(request)
         if call is None:
             return await gone(request)
-        call.want_acks()  # ready before the first Send
         config = {"topic": call.topic, "token": call.token, "call": call.id, "stageUrl": call.stage_url, "demo": call.demo is not None,
                   "language": call.args.language, "languages": list(speech.LANGUAGES),
                   "engine": speech.name(wait=False), "voice": call.voice, "voices": speech.voices(wait=False),

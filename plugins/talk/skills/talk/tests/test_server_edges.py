@@ -556,3 +556,13 @@ def test_a_doorbell_whose_server_dies_waits_for_the_next_one_and_does_not_call_i
                           stdin=subprocess.DEVNULL)
     srv.close()
     assert done.stdout.startswith("TALK_TURN ") and hits == [0, 1]
+
+
+def test_opening_a_call_page_makes_no_clip_that_nothing_plays(tmp_path):
+    async def go():
+        async with running_app(tmp_path) as (client, call, fake):
+            await client.get(f"/c/{CALL}")
+            await asyncio.sleep(0.5)
+            return fake.acks
+
+    assert run(go()) == []   # the spoken acknowledgements left the page: each one made would be billed for nothing
