@@ -47,8 +47,8 @@
 .turn.reading .a .w.said{color:var(--ink)}
 .a .w.now-word{color:var(--ink)!important;background:var(--word);box-shadow:0 0 0 .12em var(--word)}
 .a.aside .at{color:var(--muted)}
-.a .tag{margin:6px 0 0;font-size:.82em;color:var(--faint)}
-.empty{margin:auto 0;padding:40px 0;text-align:center;color:var(--faint)}
+.a .tag{margin:6px 0 0;font-size:.82em;color:var(--muted)}
+.empty{margin:auto 0;padding:40px 0;text-align:center;color:var(--muted)}
 .convo:has(.empty:not([hidden])){display:flex;flex-direction:column}
 
 /* Claude thinking: three dots, the step, the clock, one way out */
@@ -59,9 +59,10 @@
 .thinking .dots i:nth-child(3){animation-delay:.3s}
 @keyframes dot{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-2px)}}
 .thinking .what{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.thinking .clock{font-variant-numeric:tabular-nums;color:var(--faint)}
-.thinking.warn .what{color:var(--warn)}
+.thinking .clock{font-variant-numeric:tabular-nums;color:var(--muted)}
+.thinking.warn .what{color:var(--warn);white-space:normal;overflow-wrap:anywhere}   /* what went wrong is read whole, never cut with an ellipsis */
 .thinking.warn .dots i{animation:none}
+.thinking .act{flex:none}
 
 /* ---- the foot: the line, the player, the field ---- */
 .foot{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;padding:6px 14px 14px}
@@ -69,7 +70,8 @@
   color:var(--ink);background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .note{margin:0 4px;font-size:.82em;color:var(--muted);display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}
 .note.warn{color:var(--warn)}
-.note .more{min-height:40px;padding:0 10px;margin-left:-10px}
+.note{row-gap:6px}
+.note .act{flex:none}
 .player{display:flex;align-items:center;gap:12px;padding:0 4px}
 .pp{width:calc(30px * var(--tv));height:calc(30px * var(--tv));flex:none;border-radius:50%;display:grid;place-items:center;color:var(--panel);background:var(--ink)}
 .pp:hover:not(:disabled){opacity:.85}
@@ -203,6 +205,7 @@ a.callrow:hover{background:var(--shade)}
   .ib,.compose .ib{width:44px;height:44px}
   .segc.wide button{min-height:44px}
   .pp{width:40px;height:40px}
+  .thinking .more{min-height:40px;padding:0 6px}
 }
 @media (prefers-reduced-motion:reduce){.sheet,.thinking .dots i{animation:none}.a .w{transition:none}.bars i{transition:none}}
 
@@ -369,6 +372,9 @@ a.callrow:hover{background:var(--shade)}
 /* ---- hands-free: the switch in the strip, and the dark cover (call-handsfree.js) ---- */
 .hfsw{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 8px 0 14px;margin-left:auto;border-radius:20px;background:var(--bubble);
   color:var(--muted);font:500 .82em var(--sans);white-space:nowrap}
+/* The strip is as wide as the panel: with the player in it the word gives way to the icon (the title still says it), as a narrow list shows icons. */
+.strip:has(.player:not([hidden])) .hfsw .hfl{display:none}
+.strip:has(.player:not([hidden])) .hfsw{padding-left:12px;gap:7px}
 .hfsw+.seg{margin-left:0}
 .hfsw[hidden]+.seg{margin-left:auto}
 .hfsw:hover{background:var(--shade);color:var(--ink)}
@@ -405,3 +411,8 @@ a.callrow:hover{background:var(--shade)}
 .hf-awake{margin:0;font:400 13px/1.4 var(--sans);color:var(--c-muted)}
 .hf-awake.warn{color:#FDD663}
 @media (prefers-reduced-motion:reduce){.hf-leave.holding .hf-fill{transition:none}}
+/* a phone: a finger's targets (40 px or more) for the strip's microphone and camera, which hands-free sits beside */
+@media (max-width:760px){
+  .strip .seg{border-radius:22px}
+  .strip .seg button{width:44px;height:40px;border-radius:20px}
+}

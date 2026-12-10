@@ -309,7 +309,7 @@ function paintWait() {
     const dots = document.createElement("span"); dots.className = "dots"; dots.setAttribute("aria-hidden", "true"); dots.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
     const what = document.createElement("span"); what.className = "what"; what.textContent = words;
     const clock = document.createElement("span"); clock.className = "clock"; clock.setAttribute("aria-hidden", "true");
-    const [label, fn] = waitAction(m), act = document.createElement("button"); act.type = "button"; act.className = "more"; act.textContent = label; act.onclick = fn;
+    const [label, fn] = waitAction(m), act = document.createElement("button"); act.type = "button"; act.className = warn ? "act" : "more"; act.textContent = label; act.onclick = fn;   // a warning's button is a pill, as the fixes above the field are
     box.replaceChildren(dots, what, clock, act);
     box.hidden = false;
     if (first) { convoFollow = true; requestAnimationFrame(toBottom); }
