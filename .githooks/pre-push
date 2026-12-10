@@ -20,7 +20,8 @@ cd "$(git rev-parse --show-toplevel)"
 # git hands the refs on stdin: <local ref> <local sha> <remote ref> <remote sha>.
 pushed_main=""
 while read -r _lref lsha rref rsha; do
-  [ "$rref" = "refs/heads/main" ] && pushed_main="$lsha $rsha"
+  # A push that deletes main sends an all-zero commit: nothing for another machine to update to.
+  case $lsha in *[!0]*) [ "$rref" = "refs/heads/main" ] && pushed_main="$lsha $rsha" ;; esac
 done
 # A push from a linked worktree hands this hook GIT_DIR. Left set, every test
 # that runs git in a temp folder would write into this repository instead.
@@ -36,7 +37,8 @@ fail() {
 }
 
 echo "pre-push: Python 3.9 — compiling and collecting..." >&2
-{
+# A subshell, so that `exit 1` in the loop ends only it and `fail` still says what broke.
+(
   uv run -q --python 3.9 python -m compileall -q -x '/node_modules/' plugins &&
   # One collection per suite, as the suites run below: both plugins hold a skills/conftest.py, and pytest
   # refuses two of that name in one run.
@@ -45,7 +47,7 @@ echo "pre-push: Python 3.9 — compiling and collecting..." >&2
       env HOME="$home" \
       python -m pytest "$suite" -q --collect-only -n 0 -p no:cacheprovider || exit 1
   done
-} >"$home/out39" 2>&1 || fail "$home/out39" "the suite does not load under Python 3.9."
+) >"$home/out39" 2>&1 || fail "$home/out39" "the suite does not load under Python 3.9."
 
 # Each plugin's suite runs alone, as it would for a user who installed only that plugin, then the checks that span
 # the marketplace.
@@ -61,7 +63,8 @@ done
 if [ -n "$pushed_main" ]; then
   set -- $pushed_main
   log="${XDG_CACHE_HOME:-$HOME/.cache}/claude-annotate"
-  mkdir -p "$log"
-  nohup python3 plugins/pages/tools/self_update.py all --wait "$1" >>"$log/update.log" 2>&1 </dev/null &
-  echo "pre-push: the fleet's machines update once GitHub has $(echo "$1" | cut -c1-7) (log: $log/update.log)" >&2
+  # The suite passed, so nothing here may block the push: with no folder to log in, it goes without a log.
+  if mkdir -p "$log" 2>/dev/null && [ -w "$log" ]; then log="$log/update.log"; else log=/dev/null; fi
+  nohup python3 plugins/pages/tools/self_update.py all --wait "$1" >>"$log" 2>&1 </dev/null &
+  echo "pre-push: the fleet's machines update once GitHub has $(echo "$1" | cut -c1-7) (log: $log)" >&2
 fi
