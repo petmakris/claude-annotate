@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BAD = re.compile(r"projects/(?!glasshouse\b)[A-Za-z0-9_.-]+|\$HOME/projects|\$\{HOME\}/projects")
 CODE = {".py", ".js", ".mjs", ".sh", ".toml", ".json", ".yml", ".yaml", ".css", ".html", ".kts", ".java", ".kt", ".ts"}
-SKIP = {".git", ".scratch", "node_modules", "build", "dist", "__pycache__", "docs", ".venv", "fixtures"}
+SKIP = {".git", ".scratch", ".claude", "node_modules", "build", "dist", "__pycache__", "docs", ".venv", "fixtures"}
 
 
 def test_code_names_no_checkout_path():
