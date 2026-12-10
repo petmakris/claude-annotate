@@ -28,7 +28,7 @@ button. Two gaps:
 
 ## Design
 
-### 1. Interaction (client — `renderChoice` in `skills/annotate/static/script.js`)
+### 1. Interaction (client — `renderChoice` in `plugins/pages/skills/annotate/static/script.js`)
 
 - Each option renders as a full clickable card (label + description). No
   radio/checkbox input is shown. A selected card gets a highlighted state;
@@ -56,7 +56,7 @@ button. Two gaps:
 - Old browser tabs that send a pick with `text: ""` remain valid — no
   compatibility break.
 
-### 3. Validation (`skills/annotate/blocks.py`, `skills/annotate/server.py`)
+### 3. Validation (`plugins/pages/skills/annotate/blocks.py`, `plugins/pages/skills/annotate/server.py`)
 
 - `validate_choice_selection(spec, selected)` gains a notion of the note:
   an **empty selection is valid only when the submission carries non-empty
@@ -105,7 +105,7 @@ Example spec:
 - `references/handling-events.md` § choice: `text` may carry a note; the
   note-only case and its re-propose semantics.
 
-### 7. Styling (`skills/annotate/static/style.css`)
+### 7. Styling (`plugins/pages/skills/annotate/static/style.css`)
 
 - Card selected state, hover, focus ring, recommended badge, note-field
   styling — consistent with the existing card/round visual language. The

@@ -14,7 +14,7 @@
 
 - Every file compiles under Python 3.9. Talk's suite skips below 3.11.
 - `aiohttp==3.14.3; python_version >= "3.11"` in `requirements-test.txt`.
-- No text under `skills/talk` or `skills/stage` names a private tool, machine or employer name.
+- No text under `plugins/talk/skills/talk` or `plugins/talk/skills/stage` names a private tool, machine or employer name.
 - Commit messages are one line, with no attribution.
 - claude-annotate is public: never push without asking.
 - Env: commit and push own work. work-env: commit and push own work.
@@ -32,9 +32,9 @@
 ### Task 1: Move the folders and share one client
 
 **Files:**
-- Create: `skills/talk/**`, `skills/stage/**` (copied from `the environment repo's skills folder`)
-- Delete: `skills/stage/webcompanion_client.py`
-- Modify: `skills/_shared/webcompanion_client.py`, `skills/stage/stage.py`, `skills/talk/talk.py`, `requirements-test.txt`, `.claude-plugin/marketplace.json`, `hooks/hooks.json` (create)
+- Create: `plugins/talk/skills/talk/**`, `plugins/talk/skills/stage/**` (copied from `the environment repo's skills folder`)
+- Delete: `plugins/talk/skills/stage/webcompanion_client.py`
+- Modify: `skills/_shared/webcompanion_client.py`, `plugins/talk/skills/stage/stage.py`, `plugins/talk/skills/talk/talk.py`, `requirements-test.txt`, `.claude-plugin/marketplace.json`, `hooks/hooks.json` (create)
 
 **Interfaces:**
 - Produces in `skills._shared.webcompanion_client`: `SlugMismatch(DaemonError)`, `SID_RE`, `slugify(text) -> str`, `all_sessions(kind=None) -> list[dict]` (raises `DaemonHTTPError` as today), `finish_session(sid)`, `register_mount(sid, name, root, *, kind) -> dict`, `delete_item(sid, anchor, *, kind)`, and stage's strict `create_or_attach`.
@@ -49,10 +49,10 @@
 ### Task 2: Generic settings, and a test that keeps them generic
 
 **Files:**
-- Modify: `skills/talk/SKILL.md`, `skills/talk/speech.py`, `skills/talk/azure_speech.py`, `skills/talk/talk.py` (doctor), `skills/stage/SKILL.md`
-- Test: `skills/talk/tests/test_speech.py`, `skills/talk/tests/test_public.py` (create)
+- Modify: `plugins/talk/skills/talk/SKILL.md`, `plugins/talk/skills/talk/speech.py`, `plugins/talk/skills/talk/azure_speech.py`, `plugins/talk/skills/talk/talk.py` (doctor), `plugins/talk/skills/stage/SKILL.md`
+- Test: `plugins/talk/skills/talk/tests/test_speech.py`, `plugins/talk/skills/talk/tests/test_public.py` (create)
 
-- [ ] Step 1: Write failing tests. `TALK_AZURE_KEY_COMMAND` supplies the key when `AZURE_SPEECH_KEY` is unset, and `TALK_AZURE_REGION` supplies the region. A failing command means there is no key. `test_public.py` greps every file under `skills/talk` and `skills/stage` (except `static/vendor`) for the forbidden words.
+- [ ] Step 1: Write failing tests. `TALK_AZURE_KEY_COMMAND` supplies the key when `AZURE_SPEECH_KEY` is unset, and `TALK_AZURE_REGION` supplies the region. A failing command means there is no key. `test_public.py` greps every file under `plugins/talk/skills/talk` and `plugins/talk/skills/stage` (except `static/vendor`) for the forbidden words.
 - [ ] Step 2: Run them and see them fail.
 - [ ] Step 3: Replace the `@secrets` call in `speech.py` with the command. Rewrite the SKILL.md launch line to use `TALK_URL_BASE` and `TALK_STAGE_BASE` when set.
 - [ ] Step 4: Run the full suite. Expected: all pass.

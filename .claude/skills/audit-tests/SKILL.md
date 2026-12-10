@@ -42,7 +42,7 @@ Also check every `killed` row whose killing test cannot reach the mutated code: 
 
 Run:
 
-    python3 tools/audit_tests.py redundant skills/talk/tests skills/stage/tests --out <scratchpad>/audit-tests
+    python3 tools/audit_tests.py redundant plugins/talk/skills/talk/tests plugins/talk/skills/stage/tests --out <scratchpad>/audit-tests
 
 (or the folders the changed files belong to; no folder means all of `skills`). It measures which Python lines each test runs. It lists groups of tests in one file that run exactly the same lines, and tests that run no product code at all. JavaScript coverage is not measured; say so in the report.
 

@@ -14,7 +14,7 @@ Re-check results applied: 6 entries still reproduce and go back to confirmed (S-
 
 New serious findings (round 1, confirmed, severity 3 or 4, follows null): 6: r1-phone-1, r1-phone-2, r1-phone-3, r1-mic-1, r1-tv-2, r1-screenreader-2. Threshold: another round only while at least 5. 6 >= 5, so round 2 runs (at most 3 rounds). Close call: without r1-tv-2 (a look at severity 3) it is 5, still at the threshold. 15 new entries have a non-null follows (the build left them half done or caused them: mostly STEP-3, STEP-2 and STEP-5), 8 of them severity 3, so they do not count.
 
-Ruling on the fix batches (5, by area of code, one owner per file): wait (call-wait.js, call-wait.css, talk.py, live_turns.py, talk_client.py), shell (call-shell.js, call-shell.css, call-player.js), input (call.html, call.js, call.css, call-input.js, call-return.js, call-calls.js, call-live.js, new call-i18n.js), stage (skills/stage/static/*, call-stage.js), guide (SKILL.md, references, CLAUDE.md, demo). Shared entries have one owner and name the other batches' parts (S-phone-7, S-tinkerer-6). The i18n entry S-greek-2 touches every file: its owner lands last in the round and rebases to route the literals of call-wait.js and call-shell.js.
+Ruling on the fix batches (5, by area of code, one owner per file): wait (call-wait.js, call-wait.css, talk.py, live_turns.py, talk_client.py), shell (call-shell.js, call-shell.css, call-player.js), input (call.html, call.js, call.css, call-input.js, call-return.js, call-calls.js, call-live.js, new call-i18n.js), stage (plugins/talk/skills/stage/static/*, call-stage.js), guide (SKILL.md, references, CLAUDE.md, demo). Shared entries have one owner and name the other batches' parts (S-phone-7, S-tinkerer-6). The i18n entry S-greek-2 touches every file: its owner lands last in the round and rebases to route the literals of call-wait.js and call-shell.js.
 
 ## Round 2
 
@@ -35,7 +35,7 @@ Ruling on the fix batches (5, by area of code, one owner per file; every batch a
 - wait-calls (call-wait.js, call-wait.css, call-return.js, call-calls.js, call-calls.css): S-screenreader-5, r2-interrupter-2, -3, -4, r2-mic-2, r2-first-2, r2-tinkerer-1, r2-power-2, r2-screenreader-2.
 - shell (call-shell.js, call-shell.css): S-first-1, r2-returning-1, -2, -3, r2-finder-3, r2-first-6, r2-tinkerer-4, r2-listener-2, r2-typist-4, r2-screenreader-4, and the Copy word of r2-typist-1.
 - input (call-input.js, call.js, call.css, call.html, call-live.js, call-input.css, call-i18n.js structure): r2-greek-1, r2-first-4, r2-keyboard-1, r2-phone-4.
-- stage (skills/stage/static/*, skills/stage tests, skills/_shared/visuals, call-stage.js): r2-listener-1, r2-screenreader-1, -3, r2-tv-1, r2-phone-1, r2-first-3, r2-finder-4, r2-greek-2.
+- stage (plugins/talk/skills/stage/static/*, plugins/talk/skills/stage tests, skills/_shared/visuals, call-stage.js): r2-listener-1, r2-screenreader-1, -3, r2-tv-1, r2-phone-1, r2-first-3, r2-finder-4, r2-greek-2.
 Cross-batch rules written into the batches: r2-phone-1 and r2-phone-4 both must leave --ph alone (stage trims stage chrome, input trims panel chrome); r2-mic-2 and the Autoplay announce use globals and DOM listeners so call-input.js and call.html stay with the input batch; the stage batch reads uiLang and does not edit call-i18n.js.
 
 ## Finish

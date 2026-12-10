@@ -8,7 +8,7 @@ user-invocable: true
 
 Two plugins share one root and are separated only by their `skills` arrays, so `marketplace.json` is the sole statement of which skill belongs to which plugin. Both entries use `"source": "./"` rather than a subdirectory precisely so there is one copy of `skills/_shared/` to reach, not two — `test_marketplace_publishes_two_plugins_from_one_root` checks that directly; this audit does not re-check it.
 
-Once installed, a skill reaches its own code through **`bin/claude-annotate`**, the runner. Claude Code puts `<plugin root>/bin` on PATH for `--plugin-dir` and marketplace installs alike, and the runner finds the root from its own location (`${0%/*}/..`), so a skill doc writes `claude-annotate push ...`, `claude-annotate <skill>.<module> ...`, `claude-annotate python -m skills.<...>` or `"$(claude-annotate root)/skills/<skill>/<file>"` and never probes for the root itself. The one exception is `skills/annotate-doctor/SKILL.md`: it diagnoses a missing `python3`, so it cannot rely on a runner that needs one, and locates `skills/annotate-doctor/doctor.sh` with a plain-`sh` loop over `MARKER="skills/annotate-doctor/doctor.sh"` — PATH entries ending in `/bin`, then `$CLAUDE_PLUGIN_ROOT`, then the plugin cache. The marketplace-name probes (`NAME, MARKER = ...` against `~/.claude/plugins/known_marketplaces.json`) that every SKILL.md used to paste are gone, and a test keeps them gone.
+Once installed, a skill reaches its own code through **`bin/claude-annotate`**, the runner. Claude Code puts `<plugin root>/bin` on PATH for `--plugin-dir` and marketplace installs alike, and the runner finds the root from its own location (`${0%/*}/..`), so a skill doc writes `claude-annotate push ...`, `claude-annotate <skill>.<module> ...`, `claude-annotate python -m skills.<...>` or `"$(claude-annotate root)/skills/<skill>/<file>"` and never probes for the root itself. The one exception is `plugins/pages/skills/annotate-doctor/SKILL.md`: it diagnoses a missing `python3`, so it cannot rely on a runner that needs one, and locates `plugins/pages/skills/annotate-doctor/doctor.sh` with a plain-`sh` loop over `MARKER="plugins/pages/skills/annotate-doctor/doctor.sh"` — PATH entries ending in `/bin`, then `$CLAUDE_PLUGIN_ROOT`, then the plugin cache. The marketplace-name probes (`NAME, MARKER = ...` against `~/.claude/plugins/known_marketplaces.json`) that every SKILL.md used to paste are gone, and a test keeps them gone.
 
 ## The audit contract (read first)
 
@@ -35,10 +35,10 @@ These cover the mechanical checks thoroughly. Report only what they do not enfor
 ## Step 1 — load the sources of truth
 
 1. `.claude-plugin/marketplace.json` — the two entries, their `description` and `skills` (their `source` and `strict` are context, not a check this audit runs).
-2. `bin/claude-annotate` — its header comment (the command forms it supports) and its resolution order: a bare name resolves in `skills/annotate/` first; a dotted name resolves under `skills/`; a dash becomes an underscore.
+2. `bin/claude-annotate` — its header comment (the command forms it supports) and its resolution order: a bare name resolves in `plugins/pages/skills/annotate/` first; a dotted name resolves under `skills/`; a dash becomes an underscore.
 3. `skills/tests/test_repo_structure.py` — the exact regexes it uses to find runner invocations (`FENCE_RE` matches only ` ```bash ` and ` ```sh ` fences; `INLINE_RE` matches inline code spans; `RUNNER_CMD_RE` matches only command position), because Rule 2 is about what those regexes cannot see.
 4. Each `skills/*/SKILL.md` and its `references/`, plus any shipped non-Markdown file that invokes the runner (`git ls-files skills | xargs grep -l "claude-annotate "`).
-5. Any root-shared surface Claude Code loads per plugin: `bin/` (today: `claude-annotate` only), and `hooks/`, `commands/` or `agents/` at the repository root. Today only `hooks/hooks.json` exists: it registers `skills/talk/hooks/talk-activity.sh`, which exits at once when no talk server runs, so it is the known correct case (read it again to confirm that still holds). `commands/` and `agents/` do not exist; if one has appeared, read it and every script it registers.
+5. Any root-shared surface Claude Code loads per plugin: `bin/` (today: `claude-annotate` only), and `hooks/`, `commands/` or `agents/` at the repository root. Today only `hooks/hooks.json` exists: it registers `plugins/talk/skills/talk/hooks/talk-activity.sh`, which exits at once when no talk server runs, so it is the known correct case (read it again to confirm that still holds). `commands/` and `agents/` do not exist; if one has appeared, read it and every script it registers.
 
 ## The rules
 
@@ -54,12 +54,12 @@ These cover the mechanical checks thoroughly. Report only what they do not enfor
 
 1. `skills/_shared/` and `skills/tests/` — no `SKILL.md`, deliberately not shipped as skills.
 2. `.claude/skills/` — this audit suite is local tooling, never shipped, and must not appear in any `skills` array.
-3. `skills/annotate-doctor/SKILL.md`'s plain-`sh` `MARKER=` locator — it cannot use the runner because it diagnoses a missing `python3`; `test_doctor_skill_locator.py` covers it.
+3. `plugins/pages/skills/annotate-doctor/SKILL.md`'s plain-`sh` `MARKER=` locator — it cannot use the runner because it diagnoses a missing `python3`; `test_doctor_skill_locator.py` covers it.
 4. `bin/claude-annotate` itself computing the root from `$0` — that is the one place root resolution is supposed to live.
 5. Prose that names `$CLAUDE_PLUGIN_ROOT` to explain why the runner is used — e.g. the "`$CLAUDE_PLUGIN_ROOT` is **not** exported into the Bash tool's shell" notes in the ask_diff, dataflow, deck and walkthrough SKILL.md files. Rule 3 is about code that resolves the root, not sentences about it.
 6. `./skills/annotate-doctor` appearing in both `skills` arrays — `SHARED_SKILLS` declares it.
 7. The marketplace and a plugin sharing the name `claude-annotate`.
-8. `skills/ask_diff/install_hooks.sh` — it installs **git** hooks into the user's repository, not Claude Code hooks; it is not a root-shared surface.
+8. `plugins/claude-ide-review/skills/ask_diff/install_hooks.sh` — it installs **git** hooks into the user's repository, not Claude Code hooks; it is not a root-shared surface.
 9. `ide-plugin/`, `vscode-plugin/`, `docs/`, `.github/`, `.githooks/` — present at the root but not loaded by Claude Code as plugin components.
 10. `docs/superpowers/` specs and plans describing manifest structure or the retired probes.
 11. Any line carrying `# manifest-exempt: <reason>`.

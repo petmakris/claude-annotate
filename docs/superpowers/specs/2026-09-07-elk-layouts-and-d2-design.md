@@ -59,7 +59,7 @@ words in it.
 
 ## Design
 
-### 1. Layout — `skills/annotate/diagrams/elk_layout.py` (new) + `elk_driver.mjs` (new)
+### 1. Layout — `plugins/pages/skills/annotate/diagrams/elk_layout.py` (new) + `elk_driver.mjs` (new)
 
 `flowchart_layout.layout(nodes, edges)` currently returns
 `(positions, canvas_w, canvas_h)` and no edge geometry; `flowchart.py`
@@ -88,7 +88,7 @@ layout(nodes, edges, variant="layered") -> (positions, canvas_w, canvas_h, route
 empty `routes`. This is what makes the change unable to break an existing
 push.
 
-### 2. The house set — `skills/annotate/diagrams/flavours.py` (new)
+### 2. The house set — `plugins/pages/skills/annotate/diagrams/flavours.py` (new)
 
 Four presets, always attempted, in this order:
 
@@ -123,7 +123,7 @@ variant is not disqualified for something we were never going to use.
 4. `layered` is never dropped; if everything else fails, the control does not
    render and the block behaves exactly as it does today.
 
-### 3. Block body — `skills/annotate/render.py`
+### 3. Block body — `plugins/pages/skills/annotate/render.py`
 
 The `flowchart` branch currently sets `base["svg"]`. It gains:
 
@@ -139,7 +139,7 @@ has not been updated working unchanged.
 Cost measured on the bake-off graph: 130 ms and 8–11 KB per variant, so three
 variants is under half a second and about 28 KB per block.
 
-### 4. The control — `paintFlowchart` in `skills/annotate/static/script.js`
+### 4. The control — `paintFlowchart` in `plugins/pages/skills/annotate/static/script.js`
 
 `paintFlowchart(content, blk)` today is two statements: set
 `content.innerHTML = blk.svg`, then append the pflow source pane. It gains a
@@ -158,7 +158,7 @@ one entry.
 - `maximize.js` picks `host.querySelector("svg, iframe")`, so the maximised
   view follows the current selection with no change.
 
-### 5. D2 — `skills/annotate/diagrams/d2.py` (new)
+### 5. D2 — `plugins/pages/skills/annotate/diagrams/d2.py` (new)
 
 Takes over the contract `mermaid.py` had: spec in, SVG string out, raise on
 failure so `render.py`'s existing error-pill branch catches it.
@@ -216,7 +216,7 @@ Twelve files mention Mermaid; the removal is:
 | `references/block-kinds/flowchart.md` | drop the three "use Mermaid instead" pointers |
 | `SKILL.md` | block-kind menu line |
 | `static/script.js` | two comments naming Mermaid's inline `<style>` |
-| `README.md`, `skills/annotate/README.md` | the "one renderer that shells out" line |
+| `README.md`, `plugins/pages/skills/annotate/README.md` | the "one renderer that shells out" line |
 | `references/handling-events.md` | one mention in the rewrite contract |
 | `diagrams/text_metrics.py`, `diagrams/flowchart.py` | one comment each |
 

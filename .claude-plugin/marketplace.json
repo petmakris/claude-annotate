@@ -6,41 +6,25 @@
   },
   "plugins": [
     {
-      "name": "claude-annotate",
-      "version": "0.2.0",
-      "source": "./",
+      "name": "talk",
+      "version": "0.3.0",
+      "source": "./plugins/talk",
       "strict": true,
-      "description": "Read Claude's long answers in a browser and comment on any block; Claude rewrites that block in place. Also explains a user interface part by part as one HTML page (/spotlight), builds and reviews slide decks (/slides, /deck), draws a feature's data flow (/dataflow) and shows one Java object filled with real values (/specimen). Puts live views of your work in front of you (/stage) and talks a problem through out loud (/talk). Shows a set of screenshots as one canvas that pans and zooms, with comments pinned on the shots (/canvas). Gives you one drawing pad at a fixed link whose Update sends the drawing to your session (/draw). Requires Python 3.9+ on PATH, and /annotate, /deck, /dataflow, /specimen, /stage, /talk, /canvas, /journey and /draw also need the separately-installed webcompanion daemon (pipx install webcompanion && webcompanion install-service); run /annotate-doctor to check or install it. /talk also needs uv, Python 3.11+ and an Azure Speech key. /slides does not use the daemon.",
-      "skills": [
-        "./skills/annotate",
-        "./skills/annotate-doctor",
-        "./skills/dataflow",
-        "./skills/specimen",
-        "./skills/deck",
-        "./skills/slides",
-        "./skills/spotlight",
-        "./skills/stage",
-        "./skills/talk",
-        "./skills/side",
-        "./skills/canvas",
-        "./skills/journey",
-        "./skills/draw"
-      ]
+      "description": "Talk a problem through out loud (/talk), put live views of your work in front of you (/stage), and keep a small side window (/side). Requires Python 3.9+ on PATH and uv; /talk runs under Python 3.11+ (uv fetches it) and needs an Azure Speech key. /stage and /talk also need the separately-installed webcompanion daemon (pipx install webcompanion && webcompanion install-service)."
+    },
+    {
+      "name": "pages",
+      "version": "0.3.0",
+      "source": "./plugins/pages",
+      "strict": true,
+      "description": "Read Claude's long answers in a browser and comment on any block; Claude rewrites that block in place (/annotate). Also explains a user interface part by part as one HTML page (/spotlight), builds and reviews slide decks (/slides, /deck), draws a feature's data flow (/dataflow), shows one Java object filled with real values (/specimen), shows a set of screenshots as one canvas that pans and zooms (/canvas, /journey) and gives you one drawing pad at a fixed link (/draw). Requires Python 3.9+ on PATH and uv; most skills also need the separately-installed webcompanion daemon (run /annotate-doctor to check or install it). /slides does not use the daemon."
     },
     {
       "name": "claude-ide-review",
-      "version": "0.2.0",
-      "source": "./",
+      "version": "0.3.0",
+      "source": "./plugins/claude-ide-review",
       "strict": true,
-      "description": "Ask Claude questions on a PR diff line or a code walkthrough step in IntelliJ, open any local diff in VS Code and ask on its lines, or open a GitHub PR's diff in the IntelliJ window that has its branch checked out (/pr-diff). Requires Python 3.9+ on PATH and either the companion IntelliJ plugin (/ask-diff, /walkthrough) or the vscode-plugin extension (/show-diff). /ask-diff and /walkthrough also need the separately-installed webcompanion daemon, as do /show-diff's per-line comments (run /annotate-doctor to check or install it); only /show-diff's read-only diff opens without it. /app-map draws a map of the application for the IntelliJ key Cmd+Shift+M and needs no daemon.",
-      "skills": [
-        "./skills/ask_diff",
-        "./skills/walkthrough",
-        "./skills/show-diff",
-        "./skills/pr-diff",
-        "./skills/app_map",
-        "./skills/annotate-doctor"
-      ]
+      "description": "Ask Claude questions on a PR diff line or a code walkthrough step in IntelliJ, open any local diff in VS Code and ask on its lines, or open a GitHub PR's diff in the IntelliJ window that has its branch checked out (/pr-diff). Requires Python 3.9+ on PATH and uv, and either the companion IntelliJ plugin (/ask-diff, /walkthrough) or the vscode-plugin extension (/show-diff). /ask-diff and /walkthrough also need the separately-installed webcompanion daemon, as do /show-diff's per-line comments (run /doctor to check or install it); only /show-diff's read-only diff opens without it. /app-map draws a map of the application for the IntelliJ key Cmd+Shift+M and needs no daemon."
     }
   ]
 }

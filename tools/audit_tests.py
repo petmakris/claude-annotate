@@ -68,7 +68,7 @@ def run_tests(tree: Path, dirs: list[str], first_failure: bool = True) -> tuple[
 
 def is_product(path: str) -> bool:
     p = Path(path)
-    return (path.startswith("skills/") and p.suffix in (".py", ".js") and "tests" not in p.parts
+    return (path.startswith("plugins/") and "/skills/" in path and p.suffix in (".py", ".js") and "tests" not in p.parts
             and not p.name.startswith("test_") and p.name != "conftest.py" and not p.name.endswith(".min.js")
             and "vendor" not in p.parts)
 
@@ -94,9 +94,9 @@ def at_head(path: str) -> str:
 
 
 def tests_for(path: str) -> list[str]:
-    skill = Path(path).parts[1]
-    dirs = [f"skills/{skill}/tests"] + ALSO_TESTED_BY.get(skill, [])
-    return [d for d in dict.fromkeys(dirs) if (ROOT / d).is_dir() or d == "skills"]
+    parts = Path(path).parts  # plugins/<plugin>/skills/<skill>/...
+    dirs = [f"plugins/{parts[1]}/skills/{parts[3]}/tests"] + ALSO_TESTED_BY.get(parts[3], [])
+    return [d for d in dict.fromkeys(dirs) if (ROOT / d).is_dir()]
 
 
 # ---- Python mutants (from the AST) -----------------------------------------------------------
@@ -319,7 +319,7 @@ def changed(args) -> int:
 def redundant(args) -> int:
     out = Path(args.out or tempfile.mkdtemp(prefix="audit-tests-out-"))
     out.mkdir(parents=True, exist_ok=True)
-    paths = args.paths or ["skills"]
+    paths = args.paths or ["plugins"]
     with worktree() as tree:
         env = {**ENV, "COVERAGE_FILE": str(out / ".coverage")}
         cmd = ["uv", "run", "-q", "--with-requirements", "requirements-test.txt", "--with", "pytest-cov",

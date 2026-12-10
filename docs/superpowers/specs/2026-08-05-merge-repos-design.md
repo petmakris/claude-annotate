@@ -88,9 +88,9 @@ and their skills appear; that is the acceptance test for this section.
 claude-annotate/
   .claude-plugin/marketplace.json     two entries, both source "./"
   skills/_shared/web_companion/       one copy, no VENDOR.txt, no banners
-  skills/annotate/
+  plugins/pages/skills/annotate/
   skills/interactive_review/          from claude-ide-review
-  skills/walkthrough/                 from claude-ide-review
+  plugins/claude-ide-review/skills/walkthrough/                 from claude-ide-review
   ide-plugin/                         from claude-ide-review, 676K tracked
   hooks/hooks.json
   docs/
@@ -194,7 +194,7 @@ commits are grafted on. It does not mean the work lands as one commit. Each step
 below carries its own test gate and is worth reviewing on its own, so each is its
 own commit:
 
-1. Copy `skills/interactive_review/` and `skills/walkthrough/` from
+1. Copy `skills/interactive_review/` and `plugins/claude-ide-review/skills/walkthrough/` from
    claude-ide-review, and `ide-plugin/` with it. Confirm 729 tests pass.
 2. Repoint the absorbed skills' plugin-root probe at this marketplace.
 3. Rewrite `.claude-plugin/marketplace.json`; delete `.claude-plugin/plugin.json`.

@@ -111,7 +111,7 @@ Sequence and flowchart parts are commented whole from their heading, so no capti
 
 ### Staging
 
-Restaged: `skills/annotate/docs/gallery.html` (the plan's source) is a static design page that no longer matches the page and cites work code. The clip pushes a made-up acme-billing page (`tools/promo/fixtures/ca-03/v1.blocks.json`) to its own daemon (port 19120). Viewport 960x640 at scale 2. The cuts between kinds are instant scrolls. Near-lossless encoding.
+Restaged: `plugins/pages/skills/annotate/docs/gallery.html` (the plan's source) is a static design page that no longer matches the page and cites work code. The clip pushes a made-up acme-billing page (`tools/promo/fixtures/ca-03/v1.blocks.json`) to its own daemon (port 19120). Viewport 960x640 at scale 2. The cuts between kinds are instant scrolls. Near-lossless encoding.
 
 The still block-sequence.png is the same renderer's output for `fixtures/ca-03/sequence-still.blocks.json`. The old still showed a version chip, a "Local server" actor and "one event per comment".
 
@@ -175,7 +175,7 @@ Replaces block-mockup.png.
 
 ### Staging
 
-- `tools/talk_render/render.py` plays the answer on a real call page: the repo's own talk server with its silent stand-in voice (`fake_speech.py`), no microphone, no Azure, never port 8766. The clip imports it and adds three things in its own script: a shot at the first word and a middle word of each sentence (so the lit word moves), the Key points board fronted after the answer ends, and device scale 2 for crisp text.
+- `plugins/talk/tools/talk_render/render.py` plays the answer on a real call page: the repo's own talk server with its silent stand-in voice (`fake_speech.py`), no microphone, no Azure, never port 8766. The clip imports it and adds three things in its own script: a shot at the first word and a middle word of each sentence (so the lit word moves), the Key points board fronted after the answer ends, and device scale 2 for crisp text.
 - The answer is `tools/promo/fixtures/ca-05/answer.txt`, invented for the invented shop-app (`tools/promo/fixtures/shop-app`, branch `checkout-retry`). talk accepted it with no `board:` line.
 - Each shot is cropped to the stage and its caption bar (the call panel beside it is too small to read at 800 px). Delays follow the voice's own timings, squeezed to about 10 s.
 
@@ -205,7 +205,7 @@ The catalog's five boards became four (code, deck, table, sequence) to keep the 
 
 - An invented shop-app repo (`tools/promo/fixtures/shop-app`) with the deck, table and sequence of `tools/promo/fixtures/ca-06/` copied in.
 - A small page on its own port holds the real stage page in a frame and an xterm.js terminal under it.
-- `stage` on the PATH is a two-line wrapper that runs the skill's own `skills/stage/stage.py`, so the typed line is the command that ran.
+- `stage` on the PATH is a two-line wrapper that runs the skill's own `plugins/talk/skills/stage/stage.py`, so the typed line is the command that ran.
 
 ### Scripted versus real
 
@@ -230,7 +230,7 @@ The catalog's five boards became four (code, deck, table, sequence) to keep the 
 
 - `fixtures/ca-07/draw_screen.py` draws an invented shop-app Orders screen with Pillow (1440x900 at 2x). The shop, the customers, the order numbers and the amounts are made up.
 - `fixtures/ca-07/spotlight.json` is a normal spotlight spec: one screen cropped to the page area (the spike found the full 1440x900 screen too small), four parts, boxes measured in the image's 2x pixels.
-- The page is built by the real `skills/spotlight/build.py`, served by `python -m http.server` on its own port, and recorded at 1040x650, device scale 2. The narrow beat sets the window to 560 px; those frames are centred on a grey backdrop so every frame keeps the same size.
+- The page is built by the real `plugins/pages/skills/spotlight/build.py`, served by `python -m http.server` on its own port, and recorded at 1040x650, device scale 2. The narrow beat sets the window to 560 px; those frames are centred on a grey backdrop so every frame keeps the same size.
 
 #### Re-record
 
@@ -256,13 +256,13 @@ The catalog's five boards became four (code, deck, table, sequence) to keep the 
 4. 4 to 6 s: Fit all: all ten boards, 20 shots, in four groups; Cart, Payment and Order placed are outlined (changed, changed, new).
 5. 6 to 9.6 s: Changed only (its button shows 3): only those three boards stay, laid out and fitted.
 
-The catalog's before/now beat is dropped: the viewer does not show a shot's `previous` image today (the foundation job's spike), though `skills/canvas/SKILL.md` says it does.
+The catalog's before/now beat is dropped: the viewer does not show a shot's `previous` image today (the foundation job's spike), though `plugins/pages/skills/canvas/SKILL.md` says it does.
 
 #### Staging
 
 - `fixtures/ca-08/draw_screens.py` draws ten screens of an invented web shop, Northwind Goods, with Pillow: each a 1600x1000 desktop shot and a 390x844 phone shot at 2x. Products, prices, the address and the card number (a public test number) are made up.
 - `fixtures/ca-08/canvas.json` is a normal canvas manifest: four groups, ten boards, `changes.since`, two boards `changed` and one `new`. No `session` and no `comments`, so the build never talks to a webcompanion daemon.
-- Built by the real `tools/canvas.py check` and `build` into the scratch folder (never `~/Outbox`), with `CLAUDE_ANNOTATE_UPDATED=1` so the build does not first update the checkout. Served by `python -m http.server` on its own port, recorded at 1200x750, device scale 2.
+- Built by the real `plugins/pages/tools/canvas.py check` and `build` into the scratch folder (never `~/Outbox`), with `CLAUDE_ANNOTATE_UPDATED=1` so the build does not first update the checkout. Served by `python -m http.server` on its own port, recorded at 1200x750, device scale 2.
 
 #### Re-record
 
@@ -291,8 +291,8 @@ The catalog's before/now beat is dropped: the viewer does not show a shot's `pre
 ### Staging
 
 - `HOME` and `SLIDES_DECKS_DIR` point into the scratch folder; `decks init --use` is never run, so no user config is written. Only the shipped `default` theme is used (`inline.py --theme default`).
-- The deck is `tools/promo/fixtures/ca-10/deck-v1.html`, a copy of `skills/slides/references/skeleton.html` with invented text (shop-api, checkout retries). `framework/inline.py` pastes in the framework and the theme.
-- `tools/promo/fixtures/ca-10/audit.py` loads the deck in headless Chromium at 1280x720 and evaluates `skills/slides/references/layout-audit.js` exactly as it is in the skill, then prints the `overflow` field of its report, one slide per line (the `gaps` and `collisions` fields are not printed).
+- The deck is `tools/promo/fixtures/ca-10/deck-v1.html`, a copy of `plugins/pages/skills/slides/references/skeleton.html` with invented text (shop-api, checkout retries). `framework/inline.py` pastes in the framework and the theme.
+- `tools/promo/fixtures/ca-10/audit.py` loads the deck in headless Chromium at 1280x720 and evaluates `plugins/pages/skills/slides/references/layout-audit.js` exactly as it is in the skill, then prints the `overflow` field of its report, one slide per line (the `gaps` and `collisions` fields are not printed).
 - The deck and both audit runs are served by one `http.server` on 127.0.0.1:19164, stopped by its PID when the clip ends.
 - The recording is a stage page holding the deck in one iframe and the terminal replay in another; the clip drives the deck's own keys (F, right arrow).
 
@@ -355,7 +355,7 @@ The planned beat "the answer lands on that field's row" was dropped: the specime
 
 ### Staging
 
-- The spec is the skill's own public example, `skills/dataflow/fields/example-order.json` (generic names: Order, OrderDto, totalCents). No fixture of its own.
+- The spec is the skill's own public example, `plugins/pages/skills/dataflow/fields/example-order.json` (generic names: Order, OrderDto, totalCents). No fixture of its own.
 - The clip runs `python -m skills.dataflow.fields.render <spec> --check <out.html>` from the checkout, which writes the standalone page and fails on a bad layout report, then serves the page with `http.server` on 127.0.0.1:19165 (stopped by its PID) and records it at 1100x690, device scale 2.
 - No daemon: the field view is one offline HTML file. The class view needs a live session and stays a README line.
 
@@ -386,9 +386,9 @@ The planned "file counts per part" beat is dropped: the plugin shows no number o
 
 #### Staging
 
-- `fixtures/ca-13/make_repo.py` builds an invented Gradle repo `shop` (13 modules, Gradle `project(...)` dependencies, a CODEOWNERS file with four invented teams, one commit by Dana Example at a fixed date). `skills/app_map/tests/sample_map.json` is too small for the clip (three boxes), so it is not used.
+- `fixtures/ca-13/make_repo.py` builds an invented Gradle repo `shop` (13 modules, Gradle `project(...)` dependencies, a CODEOWNERS file with four invented teams, one commit by Dana Example at a fixed date). `plugins/claude-ide-review/skills/app_map/tests/sample_map.json` is too small for the clip (three boxes), so it is not used.
 - `fixtures/ca-13/source.json` is the map's `source.json`: the top map with Checkout's slices, and a detail map for Orders.
-- The clip runs the real `claude-annotate app_map.app_map check` and `build` with `APP_MAP_HOME` in the scratch folder; `--check` also runs `tools/vz_check.py` on both drawings (0 faults on 26 November 2026). Two root files (settings.gradle, CODEOWNERS) are deliberately on no part.
+- The clip runs the real `claude-annotate app_map.app_map check` and `build` with `APP_MAP_HOME` in the scratch folder; `--check` also runs `plugins/pages/tools/vz_check.py` on both drawings (0 faults on 26 November 2026). Two root files (settings.gradle, CODEOWNERS) are deliberately on no part.
 - The page holds the built `top.svg` and `orders.svg` with `vz.css` inline and the fonts copied beside it, served by `python -m http.server` on its own port, recorded at 1000x880, device scale 2.
 
 #### Re-record
@@ -414,7 +414,7 @@ The fleet clip went with the fleet plugin to its own repository (petmakris/fleet
   - 1-7 s: Comment mode on; three pins on three boards, each typed and posted ("Show the delivery fee here", "Make the slot a list", "Say the total on Pay"); the Send button counts 1, 2, 3.
   - 7-8 s: Send: the pill turns "Waiting for a session · sent just now" and the status says "Kept 3 comments: they wait for a session".
   - 8-10.5 s: the pill opens its card: "3 comments sent just now wait here", with `/journey shop-checkout-dana` to copy.
-- **staging:** an own webcompanion daemon (scratch HOME, port 19144). The screens are an invented HTML page (`tools/promo/fixtures/ca-15/screens.html`, made-up shop, person and address) shot at 960x600. `tools/canvas.py build` makes the canvas with a `journey` session; `skills/journey/journey.py register shop --name checkout-dana` records it, with `JOURNEY_APPS` at `tools/promo/fixtures/ca-15/apps.json`. After the recording `journey.py batches shop-checkout-dana` must return the one batch of 3 comments, or the clip fails. Then `webcompanion forget`. Nothing goes to Lungo; no file under the real journey config is read or written.
+- **staging:** an own webcompanion daemon (scratch HOME, port 19144). The screens are an invented HTML page (`tools/promo/fixtures/ca-15/screens.html`, made-up shop, person and address) shot at 960x600. `plugins/pages/tools/canvas.py build` makes the canvas with a `journey` session; `plugins/pages/skills/journey/journey.py register shop --name checkout-dana` records it, with `JOURNEY_APPS` at `tools/promo/fixtures/ca-15/apps.json`. After the recording `journey.py batches shop-checkout-dana` must return the one batch of 3 comments, or the clip fails. Then `webcompanion forget`. Nothing goes to Lungo; no file under the real journey config is read or written.
 - **re-record:** `uv run tools/promo/clips/ca-15-journey.py` (options `--port 19144 --http 19156`)
 - **real vs scripted:** everything on the page is real: pins, posts, Send and the waiting card come from the canvas's own code on a real session, and the batch is read back through `journey.py`. Scripted: only the recorder's pointer and the typed words. Dropped (kit ruling): the "attached session receives the batch" inset, because attaching needs a Claude session and the follow-up is a Lungo plan, which would be a faked side effect.
 
@@ -427,7 +427,7 @@ The fleet clip went with the fleet plugin to its own repository (petmakris/fleet
   - 1-7 s: hand-like strokes draw a sign-in wireframe (frame, logo, title, two fields, a button); the pad goes full screen after the first line.
   - 7-8 s: Update; the pad says Sent.
   - 8-10 s: a terminal inset shows the line `draw.py watch` printed for that Update, then a reply typed out, marked "reply scripted".
-- **staging:** an own webcompanion daemon (scratch HOME, port 19145); `skills/draw/draw.py claim --session <made-up id>` takes the pad on that daemon only, and `draw.py watch` waits as /draw does. The strokes are cubic curves through set points with a small seeded wobble (seed 16). The Update event is acked and the session forgotten at the end.
+- **staging:** an own webcompanion daemon (scratch HOME, port 19145); `plugins/pages/skills/draw/draw.py claim --session <made-up id>` takes the pad on that daemon only, and `draw.py watch` waits as /draw does. The strokes are cubic curves through set points with a small seeded wobble (seed 16). The Update event is acked and the session forgotten at the end.
 - **re-record:** `uv run tools/promo/clips/ca-16-draw.py` (option `--port 19145`)
 - **real vs scripted:** real: the pad, its full-screen switch, Update, and the `WEBCOMPANION_EVENT skill=draw ...` line the watch printed (its random sid and event id are swapped for `d1` and `e1`, names only; the raw line is kept in the scratch folder). Scripted: the reply in the inset (no model runs; the inset's title bar says "reply scripted"), the inset window itself (an overlay drawn on the recording, standing for the terminal; the pad never shows replies), and the pointer path.
 
@@ -466,7 +466,7 @@ refuses to start.
 
 ### Real and scripted
 
-**Real:** the run of `skills/show-diff/show-diff.sh`, its output and exit code;
+**Real:** the run of `plugins/claude-ide-review/skills/show-diff/show-diff.sh`, its output and exit code;
 the extension's diff, file list and comment box; the question reaching the
 daemon (the script checks its anchor and text); the extension picking up the
 reply.

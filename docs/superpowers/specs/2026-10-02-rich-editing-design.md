@@ -6,7 +6,7 @@ Builds on: `docs/superpowers/specs/2026-10-01-editing-design.md` (the in-place e
 
 Evidence the decisions rest on:
 - Four prototypes of how to edit a section stored as HTML, on branch `html-edit-options` (`d2181c6`). The user chose C, "edit the page itself".
-- A ProseMirror spike on branch `rich-edit-spike` (`25daee7`). It passed 17 of 17 measured checks in Chromium against the live daemon, on an HTML page (ABC-314) and a markdown page (ABC-270). The measurement scripts are in `skills/annotate/rich/spike/` on that branch.
+- A ProseMirror spike on branch `rich-edit-spike` (`25daee7`). It passed 17 of 17 measured checks in Chromium against the live daemon, on an HTML page (ABC-314) and a markdown page (ABC-270). The measurement scripts are in `plugins/pages/skills/annotate/rich/spike/` on that branch.
 
 ## 1. What this changes, and why
 
@@ -125,8 +125,8 @@ Hard-wrapped markdown keeps its line breaks through an edit, because the replay 
 
 | Unit | Where | Does |
 |------|-------|------|
-| `rich/` source | `skills/annotate/rich/src/` | ProseMirror schema with attribute pass-through, parsers (markdown via the page's markdown-it, HTML via DOM), serialisers (markdown via prosemirror-markdown, HTML via DOM), input rules, keymap, the block map and minimal-change save, and paste rules. `index.js` exposes `window.AnnotateRich.mount(host, {text, format, onChange, onSave, onDone}) → {getText, focusAt(offset), destroy}`. |
-| `rich` build | `skills/annotate/rich/package.json` + `build.mjs` | esbuild, pinned versions, one IIFE file. It reuses the page's markdown-it instead of bundling a second copy. |
+| `rich/` source | `plugins/pages/skills/annotate/rich/src/` | ProseMirror schema with attribute pass-through, parsers (markdown via the page's markdown-it, HTML via DOM), serialisers (markdown via prosemirror-markdown, HTML via DOM), input rules, keymap, the block map and minimal-change save, and paste rules. `index.js` exposes `window.AnnotateRich.mount(host, {text, format, onChange, onSave, onDone}) → {getText, focusAt(offset), destroy}`. |
+| `rich` build | `plugins/pages/skills/annotate/rich/package.json` + `build.mjs` | esbuild, pinned versions, one IIFE file. It reuses the page's markdown-it instead of bundling a second copy. |
 | `static/vendor/rich.min.js` | committed build output | Loaded lazily the first time Rich opens, like `editor.min.js`. About 270 KB minified (85 KB gzipped) in the spike. The first line carries a freshness hash. |
 | `edit.js` | existing | Gains the Rich view, the Rich / Source switch with the conversion in §3.5, the ⌘K link field in the bar, and the "What will be saved" toggle. Live and Split are removed. Save, holds, conflict, drafts and `mine` are unchanged and work on the text either view produces. |
 | `editor/` (CodeMirror) | existing | Kept for Source. The live-preview code becomes unused and is removed from the bundle. |

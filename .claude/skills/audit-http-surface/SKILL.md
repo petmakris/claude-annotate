@@ -35,7 +35,7 @@ This repository runs no server. Every route lives in the **webcompanion daemon**
 5. `ide-plugin/src/test/java/com/petros/ireview/FakeReviewServer.java` — the test double: its `createContext` registrations and the `path.endsWith(...)` branches inside `handleSession`.
 6. The VS Code client: `vscode-plugin/src/webcompanionClient.js` (every `this._request(method, path)` and its `CONTRACT`) and `vscode-plugin/src/webcompanionConfig.js`.
 7. The Python client: `webcompanion.api` (the package, not a file here) — every `request(method, path, ...)` call and its `CONTRACT`.
-8. Every other place that states the contract number: `skills/annotate/static/daemon-http.js` (`CONTRACT`), `skills/annotate-doctor/doctor.sh` (`WC_REQUIRED_CONTRACT`), and `skills/show-diff/show-diff.sh` (`WC_REQUIRED_CONTRACT`, checked against `webcompanion --version`). `grep -rn "Contract\|CONTRACT" skills vscode-plugin/src ide-plugin/src/main` finds them.
+8. Every other place that states the contract number: `plugins/pages/skills/annotate/static/daemon-http.js` (`CONTRACT`), `plugins/pages/skills/annotate-doctor/doctor.sh` (`WC_REQUIRED_CONTRACT`), and `plugins/claude-ide-review/skills/show-diff/show-diff.sh` (`WC_REQUIRED_CONTRACT`, checked against `webcompanion --version`). `grep -rn "Contract\|CONTRACT" skills vscode-plugin/src ide-plugin/src/main` finds them.
 
 ## The rules
 
@@ -60,7 +60,7 @@ This repository runs no server. Every route lives in the **webcompanion daemon**
 9. Daemon routes with no client in this repository, each with its real caller. Not a gap; do not raise them:
    - `POST /s/<sid>/api/unfinish` — called by `webcompanion unfinish` (the daemon repository's CLI, `commands/unfinish.py` through `client.py`); documented in `docs/contract.md`.
    - `POST /s/<sid>/api/upload` — called by the daemon's own browser page code, `static/core.js` (`api/upload`, a pasted image); its result's path rides on a later `api/submit` as `images`.
-   - `POST /api/speech/script` — called by the annotate page, `skills/annotate/static/speech-client.js` (browser page code, item 8).
+   - `POST /api/speech/script` — called by the annotate page, `plugins/pages/skills/annotate/static/speech-client.js` (browser page code, item 8).
 10. Any line carrying `# route-exempt: <reason>`.
 
 ## Step 2 — scan

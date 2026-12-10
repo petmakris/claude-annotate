@@ -72,7 +72,7 @@ that a specific function lacks a direct unit test.
   only in the module's docstring does not count: that position is not
   anchored to any specific swallow, so one module-level sentence would
   exempt every `try/except` in the file. Examples of each anchored form in
-  the tree today: `skills/ask_diff/sync.py`'s `main()` documents its broad
+  the tree today: `plugins/claude-ide-review/skills/ask_diff/sync.py`'s `main()` documents its broad
   `except Exception: return 0` in its own docstring ("a git hook must never
   block or fail the git command that fired it"), which also covers the
   inner per-session `except Exception: continue` it describes;
@@ -124,9 +124,9 @@ that a specific function lacks a direct unit test.
 
 ## Closed allowlist — never flag these
 
-0. Four small `git` wrappers: `skills/ask_diff/diff.py`,
-   `skills/annotate/confluence/gitref.py`, `skills/stage/model.py` (`_git`)
-   and `skills/stage/stage.py` (`repo_root`). Ruled to stay separate, one per
+0. Four small `git` wrappers: `plugins/claude-ide-review/skills/ask_diff/diff.py`,
+   `plugins/pages/skills/annotate/confluence/gitref.py`, `plugins/talk/skills/stage/model.py` (`_git`)
+   and `plugins/talk/skills/stage/stage.py` (`repo_root`). Ruled to stay separate, one per
    skill, because each maps git's errors for its own caller (a `SourceError`,
    a fallback path, a user message). Duplication across them is not a
    finding; do not propose a shared wrapper. `stage.py`'s `repo_root` also
@@ -135,14 +135,14 @@ that a specific function lacks a direct unit test.
 
 1. Any swallow whose enclosing-function docstring, immediately-preceding
    comment, or comment inside the `catch`/`except` block states that the
-   failure is absorbed on purpose — e.g. `skills/ask_diff/sync.py::main`
+   failure is absorbed on purpose — e.g. `plugins/claude-ide-review/skills/ask_diff/sync.py::main`
    (docstring) and
    `ide-plugin/src/main/java/com/petros/ireview/BuildInfo.java::load`
    (comment inside the `catch`). A justification that lives only in a
    module's docstring is not covered by this entry.
 2. Generated or vendored third-party assets: every `*.min.js` (among them
    `skills/_shared/static/markdown-it.min.js` and its per-skill copies,
-   `skills/annotate/static/vendor/`, `skills/annotate/static/shiki-langs/`,
+   `plugins/pages/skills/annotate/static/vendor/`, `plugins/pages/skills/annotate/static/shiki-langs/`,
    `ide-plugin/src/main/resources/web/highlight.min.js`),
    `skills/_shared/visuals/vendor/`, the fonts, and
    `ide-plugin/gradle/wrapper/gradle-wrapper.jar`.

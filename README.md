@@ -47,7 +47,7 @@ clip was made, and how to record it again, is in [docs/SHOTLIST.md](docs/SHOTLIS
   there is nothing to `pip install`.
 - **`bash` and `curl`** (both ship with macOS and every mainstream Linux).
 - **`/canvas` only:** building a canvas makes thumbnails with Pillow, which
-  `uv run -q --script tools/canvas.py build …` fetches with its PEP 723 header.
+  `uv run -q --script plugins/pages/tools/canvas.py build …` fetches with its PEP 723 header.
 - **macOS or Linux.** Windows is not supported.
 - **`node`** — runs the ELK layout engine behind the flowchart layout
   switcher. Without it, `kind: "flowchart"` blocks still render, but fall

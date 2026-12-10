@@ -27,7 +27,7 @@ Three repos are involved today, and all three consolidate into
 `claude-annotate`, matching how the IntelliJ plugin already lives alongside
 the skills it serves rather than in its own repo:
 
-- the old plugin's `skills/show-diff/` → `claude-annotate/skills/show_diff/`, added
+- the old plugin's `plugins/claude-ide-review/skills/show-diff/` → `claude-annotate/skills/show_diff/`, added
   to the `claude-ide-review` plugin entry in `marketplace.json` next to
   `interactive_review` and `walkthrough`.
 - `apps/ide-themes/vscode/` of the author's environment repo (the whole `petros-makris-vscode` extension —

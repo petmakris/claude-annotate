@@ -1,0 +1,122 @@
+{
+  "name": "talk",
+  "description": "Talk a problem through out loud (/talk), put live views of your work in front of you (/stage), and keep a small side window (/side). Requires Python 3.9+ on PATH and uv; /talk runs under Python 3.11+ (uv fetches it) and needs an Azure Speech key. /stage and /talk also need the separately-installed webcompanion daemon (pipx install webcompanion && webcompanion install-service).",
+  "author": {
+    "name": "Petros Makris"
+  },
+  "userConfig": {
+    "backdrop": {
+      "type": "string",
+      "title": "Backdrop look",
+      "description": "The ground the spotlight and side pages sit on. Light looks: mist, haze, frost, snow. Darker looks: slate, storm, dusk, graphite, slate-night, abyss. The same setting as petros-skills' backdrop.",
+      "default": "mist",
+      "options": [
+        "mist",
+        "haze",
+        "frost",
+        "snow",
+        "slate",
+        "storm",
+        "dusk",
+        "graphite",
+        "slate-night",
+        "abyss"
+      ]
+    },
+    "side_port": {
+      "type": "number",
+      "title": "Side window port",
+      "description": "The local port of the one server that holds every session's /side channel.",
+      "default": 8782,
+      "min": 1024,
+      "max": 65535
+    },
+    "side_url_base": {
+      "type": "string",
+      "title": "Side window address",
+      "description": "The https address (scheme and host) where the side window's page is reached. Empty: the server's own local address."
+    },
+    "talk_port": {
+      "type": "number",
+      "title": "Talk server port",
+      "description": "The local port of the /talk server.",
+      "default": 8766,
+      "min": 1024,
+      "max": 65535
+    },
+    "talk_url_base": {
+      "type": "string",
+      "title": "Talk page address",
+      "description": "The https address (scheme and host) where a browser reaches the /talk page. Empty: the server's own local address."
+    },
+    "talk_stage_base": {
+      "type": "string",
+      "title": "Talk stage address",
+      "description": "The address (scheme and host) where a browser reaches the webcompanion daemon for the talk page's stage. Empty: the daemon's own."
+    },
+    "talk_speech": {
+      "type": "string",
+      "title": "Talk speech engine",
+      "description": "Who hears and speaks on a /talk call: azure (Azure Speech, needs a key) or local (faster-whisper and Piper on this computer).",
+      "default": "azure",
+      "options": [
+        "azure",
+        "local"
+      ]
+    },
+    "talk_language": {
+      "type": "string",
+      "title": "Talk language",
+      "description": "The language a /talk page listens for first: auto detects it, en is English, el is Greek. The page can switch.",
+      "default": "auto",
+      "options": [
+        "auto",
+        "en",
+        "el"
+      ]
+    },
+    "talk_voice": {
+      "type": "string",
+      "title": "Talk voice",
+      "description": "The voice that speaks on a /talk call: an Azure neural voice, or a Piper voice with the local engine. Empty: the engine's own default."
+    },
+    "talk_azure_region": {
+      "type": "string",
+      "title": "Azure Speech region",
+      "description": "The Azure region of the speech key. AZURE_SPEECH_REGION, when set, wins.",
+      "default": "westeurope"
+    },
+    "talk_talker": {
+      "type": "boolean",
+      "title": "Talk quick answers",
+      "description": "Whether a second, faster model answers on a /talk call while the session works.",
+      "default": false
+    },
+    "talk_talker_model": {
+      "type": "string",
+      "title": "Talk quick-answer model",
+      "description": "The model that gives the quick answers when they are on.",
+      "default": "claude-sonnet-5-5"
+    },
+    "talk_local_stt_model": {
+      "type": "string",
+      "title": "Local speech model",
+      "description": "The Whisper model the local engine hears with: tiny, base, small, medium or large-v3. Bigger hears better and is slower.",
+      "default": "small"
+    },
+    "talk_local_threads": {
+      "type": "number",
+      "title": "Local speech threads",
+      "description": "The CPU threads the local engine uses.",
+      "default": 8,
+      "min": 1,
+      "max": 64
+    },
+    "talk_local_prompt": {
+      "type": "string",
+      "title": "Words the local engine expects",
+      "description": "Names and words Whisper should expect on a call, comma-separated, so it does not mishear them.",
+      "default": ""
+    }
+  }
+}

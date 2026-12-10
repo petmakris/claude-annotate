@@ -27,7 +27,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -102,12 +102,12 @@
    "commit": "1cf3e6f",
    "guard": {
     "tests": [
-     "skills/stage/tests/test_map_route.py::test_two_arrows_into_one_part_and_two_through_one_corridor_never_lie_one_over_the_other",
-     "skills/stage/tests/test_map_route.py::test_every_arrow_of_the_lifecycle_runs_round_the_parts_it_does_not_join_with_exact_corners"
+     "plugins/talk/skills/stage/tests/test_map_route.py::test_two_arrows_into_one_part_and_two_through_one_corridor_never_lie_one_over_the_other",
+     "plugins/talk/skills/stage/tests/test_map_route.py::test_every_arrow_of_the_lifecycle_runs_round_the_parts_it_does_not_join_with_exact_corners"
     ],
     "fixed": "........                                                                 [100%]\n8 passed in 0.17s",
-    "removed_fix_corridor": "E         At index 1 diff: [200, 276] != [412, 276]\nE         Left contains 2 more items, first extra item: [418, 100]\nE         Use -v to get more diff\n\nskills/stage/tests/test_map_route.py:82: AssertionError\n=========================== short test summary info ============================\nFAILED skills/stage/tests/test_map_route.py::test_two_arrows_into_one_part_and_two_through_one_corridor_never_lie_one_over_the_other\n1 failed, 4 passed in 0.16s",
-    "removed_fix_lane_order": "E         \nE         Left contains one more item: {'edges': [1, 2], 'kind': 'overlap'}\nE         Use -v to get more diff\n\nskills/stage/tests/test_map_route.py:79: AssertionError\n=========================== short test summary info ============================\nFAILED skills/stage/tests/test_map_route.py::test_two_arrows_into_one_part_and_two_through_one_corridor_never_lie_one_over_the_other\n1 failed, 4 passed in 0.17s"
+    "removed_fix_corridor": "E         At index 1 diff: [200, 276] != [412, 276]\nE         Left contains 2 more items, first extra item: [418, 100]\nE         Use -v to get more diff\n\nskills/stage/tests/test_map_route.py:82: AssertionError\n=========================== short test summary info ============================\nFAILED plugins/talk/skills/stage/tests/test_map_route.py::test_two_arrows_into_one_part_and_two_through_one_corridor_never_lie_one_over_the_other\n1 failed, 4 passed in 0.16s",
+    "removed_fix_lane_order": "E         \nE         Left contains one more item: {'edges': [1, 2], 'kind': 'overlap'}\nE         Use -v to get more diff\n\nskills/stage/tests/test_map_route.py:79: AssertionError\n=========================== short test summary info ============================\nFAILED plugins/talk/skills/stage/tests/test_map_route.py::test_two_arrows_into_one_part_and_two_through_one_corridor_never_lie_one_over_the_other\n1 failed, 4 passed in 0.17s"
    },
    "notice": "New route.js: dummy corridors per rank, own lanes per gap, back edges by candidates; exact coordinates pinned.",
    "felt_evidence": "evidence/bd1125-r1-diagrams-2/"
@@ -138,7 +138,7 @@
    "commit": "abf69bd",
    "guard": {
     "test": "test_an_ended_call_is_kept_for_the_reply_its_session_is_still_writing",
-    "file": "skills/talk/tests/test_server.py",
+    "file": "plugins/talk/skills/talk/tests/test_server.py",
     "notes": "fix removed (the open-turn wait in Server.close): 1 failed; restored: 1 passed (-n0, the test alone). The 410 body and TALK_END carry the transcript path (pinned)."
    },
    "notice": "Ending the call from the page while Claude is still answering no longer loses the answer: the reply and the doorbell are told the call ended and where its transcript is, so the recap can be written.",
@@ -169,7 +169,7 @@
    "commit": "abf69bd",
    "guard": {
     "test": "test_a_turn_collected_and_never_answered_does_not_keep_the_call_working_once_a_later_one_is_answered",
-    "file": "skills/talk/tests/test_live_turns.py",
+    "file": "plugins/talk/skills/talk/tests/test_live_turns.py",
     "notes": "fix removed (open_ids kept adding): 1 failed; restored: 1 passed. Pinned: working True on the new turn, then False after its answer, the older id folded and still answerable once."
    },
    "notice": "A turn Claude never answered no longer leaves the page saying Claude is working after a later turn has been answered.",
@@ -200,7 +200,7 @@
    "commit": "abf69bd",
    "guard": {
     "test": "test_a_refusal_is_talk_lost_with_the_way_to_re_arm_and_never_talk_end + test_a_doorbell_waits_through_a_server_that_answers_5xx_then_gets_the_turn",
-    "file": "skills/talk/tests/test_talk_client.py",
+    "file": "plugins/talk/skills/talk/tests/test_talk_client.py",
     "notes": "fix removed (TALK_LOST emitted as TALK_END): 1 failed; 5xx wait removed: 1 failed; restored: 1 passed each. TALK_LOST {reason, retry} for refusal, unreachable server, repeated 5xx (90 s) and an unnamed call among several; TALK_END only for the server's end, a 410, a call file marked ended with nothing answering, or a call that is gone."
    },
    "notice": "",
@@ -325,7 +325,7 @@
    "commit": "abf69bd fccb24d",
    "guard": {
     "test": "test_an_unknown_board_kind_with_no_close_swallows_nothing_and_says_so",
-    "file": "skills/talk/tests/test_call.py",
+    "file": "plugins/talk/skills/talk/tests/test_call.py",
     "notes": "fix removed (bare = False): 1 failed; restored: 1 passed."
    },
    "notice": "An unknown board kind like [[show image: x.png]] no longer eats the rest of the answer, and the board: line says nothing after it was taken.",
@@ -356,7 +356,7 @@
    "commit": "abf69bd fccb24d",
    "guard": {
     "test": "test_unrecognised_tags_are_left_out_of_the_speech_with_a_did_you_mean",
-    "file": "skills/talk/tests/test_call.py",
+    "file": "plugins/talk/skills/talk/tests/test_call.py",
     "notes": "fix removed (looks_like_tag off): 1 failed; restored: 1 passed."
    },
    "notice": "A tag the call does not have, like [[highlight: row 1]], [[pause]] or [[hide]], is no longer read aloud; a board: line says what was dropped and what to write instead.",
@@ -387,7 +387,7 @@
    "commit": "abf69bd fccb24d",
    "guard": {
     "test": "test_a_sentence_does_not_end_at_an_abbreviation_and_the_answer_carries_its_starts",
-    "file": "skills/talk/tests/test_call.py",
+    "file": "plugins/talk/skills/talk/tests/test_call.py",
     "notes": "fix removed (abbreviation skip off): 1 failed; restored: 1 passed. Each claude entry carries `starts` (sentence_starts of its text)."
    },
    "notice": "A sentence is no longer cut after e.g., vs., approx., Dr. or U.S. in the server's cues and captions; the page reads the same starts from the answer's `starts` field once the callpage batch uses it.",
@@ -418,7 +418,7 @@
    "commit": "abf69bd fccb24d",
    "guard": {
     "test": "test_a_point_names_a_flowchart_edge_by_its_ends_its_number_or_its_label",
-    "file": "skills/talk/tests/test_call.py",
+    "file": "plugins/talk/skills/talk/tests/test_call.py",
     "notes": "fix removed (the edge branch of point_visual off): 1 failed; restored: 1 passed. Also guarded: column, rows list, cell, row by two cells, outcome, per-kind miss lists."
    },
    "notice": "[[point: edge a->b]] works on a flowchart (by its ends, its #N or its label) instead of dropping the point with a board: line.",
@@ -500,7 +500,7 @@
    "commit": "365100a",
    "guard": {
     "test": "test_a_change_in_a_repository_nested_in_the_project_is_diffed_in_its_own_not_shown_whole_as_new",
-    "file": "skills/stage/tests/test_model.py",
+    "file": "plugins/talk/skills/stage/tests/test_model.py",
     "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned: nested p2/sub/m.py, one edit shows added 1, removed 1, new line 4 (before: whole file added)."
    },
    "notice": "A change board of a file in a repository nested inside the code folder now shows only what changed, not the whole file as new.",
@@ -532,7 +532,7 @@
    "commit": "365100a",
    "guard": {
     "test": "test_a_long_diff_keeps_whole_hunks_counts_only_changed_lines_and_a_hunk_can_be_picked, test_change_source_picks_hunks_and_says_what_a_long_change_leaves_out",
-    "file": "skills/stage/tests/test_model.py",
+    "file": "plugins/talk/skills/stage/tests/test_model.py",
     "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned: 40 hunks of 4 lines keep 20 whole hunks, more 40 (context lines not counted), hunk 30-31 picked; a 20-hunk file keeps 13 and says 14 changed lines are not shown; `hunk N` / `hunks A-B` in the spec select. Talk side to land: CHANGE_FIELDS must also carry hunks_total (and the card degrades to the more-count without it), and the tag grammar must pass `hunk N` through to change_source."
    },
    "notice": "A long change board keeps whole hunks instead of cutting mid-hunk, counts only the changed lines it leaves out, says how many hunks are not shown, and a tag can ask for one hunk (`hunk N`).",
@@ -563,7 +563,7 @@
    "commit": "005d861",
    "guard": {
     "test": "test_every_table_of_a_body_is_modelled_with_its_rows_numbered_across, test_a_board_with_two_tables_numbers_their_rows_across_and_sizes_each_to_its_text",
-    "file": "skills/stage/tests/test_scene.py, skills/stage/tests/test_stage_page.py",
+    "file": "plugins/talk/skills/stage/tests/test_scene.py, plugins/talk/skills/stage/tests/test_stage_page.py",
     "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Stage side: every table of a body is modelled (rows numbered across, col#T.C), the page keys the rows of all its tables; pointing row 4 brings rows 1-3. Note: talk-core's r1-1 branch keeps only the first table (check_table), which also works with this."
    },
    "notice": "A table board with two tables steps through both: the second table's rows are numbered after the first's, nothing shows before it is said, and each table is as wide as its own text.",
@@ -594,7 +594,7 @@
    "commit": "005d861",
    "guard": {
     "test": "test_a_row_is_named_by_any_text_no_other_row_has_and_a_text_two_rows_have_is_refused",
-    "file": "skills/stage/tests/test_scene.py",
+    "file": "plugins/talk/skills/stage/tests/test_scene.py",
     "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned: a first cell two rows share names neither row and the problem line says 'names rows 1 and 2; say the row by its number, or by its first and second cell like \"first / second\"'; 'Free / EU' names the row; any cell text in one row only names it. Talk side: talk.py's own row check (first cells only, line 1061) is talk-core's; it should call scene.resolve for the row text."
    },
    "notice": "A row can be named by any text no other row has, or by its first and second cell together; a text that two rows share is no longer guessed (it lit the first row) but reported with the rows it names.",
@@ -655,7 +655,7 @@
    "commit": "005d861",
    "guard": {
     "test": "test_every_table_of_a_body_is_modelled_with_its_rows_numbered_across",
-    "file": "skills/stage/tests/test_scene.py",
+    "file": "plugins/talk/skills/stage/tests/test_scene.py",
     "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned: '+ row 4' shows rows 1-4 together (a row brings the rows before it); the page draws every row anyway, dim until said, so no gap shows."
    },
    "notice": "Pointing at a later row of a table no longer leaves silent gaps: the rows before it come in with it, and the whole table is drawn from the start, dim.",
@@ -715,7 +715,7 @@
    "commit": "cb0551a 2d65f2b",
    "guard": {
     "test": "test_a_board_with_two_tables_numbers_their_rows_across_and_sizes_each_to_its_text",
-    "file": "skills/stage/tests/test_stage_page.py",
+    "file": "plugins/talk/skills/stage/tests/test_stage_page.py",
     "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned: two narrow tables get --tw 21ch each and no span class; six columns or more span the stage."
    },
    "notice": "Narrow tables are as wide as their text and centred, not stretched across the stage; only tables of six columns or more span it.",
@@ -777,7 +777,7 @@
    "commit": "cb0551a 2d65f2b",
    "guard": {
     "test": "test_a_phone_keeps_the_whole_grid_and_picks_a_compact_or_a_sideways_form_by_its_text",
-    "file": "skills/stage/tests/test_stage_page.py",
+    "file": "plugins/talk/skills/stage/tests/test_stage_page.py",
     "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned: a 3-column table of short words is data-fit fit, an 8-column one is scroll, neither is a card list."
    },
    "notice": "A 4x4 table on a phone stays a grid: compact when its words are short, sideways-scrolling with the first column kept when they are long.",
@@ -808,7 +808,7 @@
    "commit": "cb0551a 2d65f2b",
    "guard": {
     "test": "test_a_cell_keeps_what_it_says_when_it_holds_angle_brackets_and_numbers_line_up_with_their_units",
-    "file": "skills/stage/tests/test_stage_page.py",
+    "file": "plugins/talk/skills/stage/tests/test_stage_page.py",
     "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned: cells read ['index','Map<String, List<Integer>>','$4,200'] and 0 <b> elements (raw HTML shown as typed, never run)."
    },
    "notice": "A table cell with angle brackets, such as Map<String, List<Integer>>, now shows exactly as written instead of losing the brackets.",
@@ -838,7 +838,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -881,7 +881,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -924,7 +924,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -1156,7 +1156,7 @@
    "commit": "abf69bd",
    "guard": {
     "test": "test_a_turn_waiting_while_claude_answers_the_previous_one_is_not_stalled_until_long_silence",
-    "file": "skills/talk/tests/test_live_turns.py",
+    "file": "plugins/talk/skills/talk/tests/test_live_turns.py",
     "notes": "fix removed (the open-turn branch of TurnQueue.stalled): 1 failed; restored: 1 passed. Pinned: not stalled at 60 s, stalled after 260 s of silence."
    },
    "notice": "The page no longer says Claude has not picked up the message while Claude is still answering the one before.",
@@ -1187,7 +1187,7 @@
    "commit": "abf69bd",
    "guard": {
     "test": "test_an_accepted_reply_is_saved_at_once_not_on_the_next_tick",
-    "file": "skills/talk/tests/test_server.py",
+    "file": "plugins/talk/skills/talk/tests/test_server.py",
     "notes": "fix removed (the save after answer in post_reply): 1 failed; restored: 1 passed."
    },
    "notice": "",
@@ -1218,7 +1218,7 @@
    "commit": "abf69bd",
    "guard": {
     "test": "test_an_ended_call_its_page_still_reads_is_carried_over_a_restart + test_an_ended_call_past_its_linger_is_dropped_by_the_next_server",
-    "file": "skills/talk/tests/test_handover.py",
+    "file": "plugins/talk/skills/talk/tests/test_handover.py",
     "notes": "fix removed (talk_files.lingering returns False): 1 failed; restored: 1 passed. Pinned: the adopted ended call answers /api/state 200 with its 3 entries and ended reason, its call file says ended, a doorbell gets the end event; one past LINGER_S is dropped with its files."
    },
    "notice": "After a server restart the page of a call that already ended still shows its conversation instead of a dead link.",
@@ -1249,7 +1249,7 @@
    "commit": "abf69bd",
    "guard": {
     "test": "test_guess_picks_survive_a_snapshot_and_its_json_round_trip",
-    "file": "skills/talk/tests/test_server.py",
+    "file": "plugins/talk/skills/talk/tests/test_server.py",
     "notes": "fix removed (restore sets picks to []): 1 failed; restored: 1 passed. said_lines keep their integer keys through JSON."
    },
    "notice": "",
@@ -1281,7 +1281,7 @@
    "commit": "abf69bd",
    "guard": {
     "test": "test_a_body_that_is_not_json_is_a_400_and_a_wait_that_is_not_a_number_is_too",
-    "file": "skills/talk/tests/test_server.py",
+    "file": "plugins/talk/skills/talk/tests/test_server.py",
     "notes": "read_json removed: 1 failed; parse_wait removed: 1 failed (hung to the 3 s timeout on wait=nan); restored: 1 passed. Pinned: six POST routes answer 400 {error: the body is not valid JSON}; nan, inf and abc answer 400."
    },
    "notice": "",
@@ -1312,7 +1312,7 @@
    "commit": "abf69bd",
    "guard": {
     "test": "test_two_replies_at_once_each_keep_their_own_boards_and_answer_number",
-    "file": "skills/talk/tests/test_server.py",
+    "file": "plugins/talk/skills/talk/tests/test_server.py",
     "notes": "fix removed (the answer lock): 1 failed; restored: 1 passed. Call.add and record are under an RLock too."
    },
    "notice": "",
@@ -1343,7 +1343,7 @@
    "commit": "abf69bd",
    "guard": {
     "test": "test_an_ended_call_keeps_for_a_page_that_polls_once_a_minute",
-    "file": "skills/talk/tests/test_server.py",
+    "file": "plugins/talk/skills/talk/tests/test_server.py",
     "notes": "fix removed (PAGE_GONE_S back to 30): 1 failed; restored (180): 1 passed. A call ended with no page ever polling still closes PAGE_GONE_S after it ended. The page-side poll is the callpage batch's."
    },
    "notice": "",
@@ -1436,7 +1436,7 @@
    "commit": "abf69bd fccb24d",
    "guard": {
     "test": "test_brackets_in_speech_and_in_a_tag_are_not_tag_syntax",
-    "file": "skills/talk/tests/test_call.py",
+    "file": "plugins/talk/skills/talk/tests/test_call.py",
     "notes": "shell_test off: 1 failed; find_close plain: 1 failed; restored: 1 passed. [[ -f x ]] and [[ $a == b ]] stay speech, a]] inside a note or key stays in it, a lone [[ with no verb after it is text."
    },
    "notice": "Code written in the speech, like [[ -f x ]] or a[b[0]] inside a note or key, is no longer eaten or cut short.",
@@ -1467,7 +1467,7 @@
    "commit": "abf69bd fccb24d",
    "guard": {
     "test": "test_a_spec_with_a_trailing_comma_is_drawn_and_one_that_is_broken_says_where",
-    "file": "skills/talk/tests/test_call.py",
+    "file": "plugins/talk/skills/talk/tests/test_call.py",
     "notes": "fix removed (the JSON check): 1 failed; restored: 1 passed. A trailing comma is removed with a board: line naming line and column; other breakage names line, column and the text near it. The visuals' own messages (all problems in one line) belong to the stage batch."
    },
    "notice": "A board spec with a trailing comma is drawn, and a broken one says where it broke instead of vanishing.",
@@ -1498,7 +1498,7 @@
    "commit": "abf69bd fccb24d",
    "guard": {
     "test": "test_a_table_with_ragged_rows_two_tables_or_too_much_is_reported",
-    "file": "skills/talk/tests/test_call.py",
+    "file": "plugins/talk/skills/talk/tests/test_call.py",
     "notes": "fix removed (the row check off): 1 failed; restored: 1 passed. Rows are cut or padded to the header and the board: line names the row; duplicate first cells warn on a point."
    },
    "notice": "",
@@ -1529,7 +1529,7 @@
    "commit": "abf69bd fccb24d",
    "guard": {
     "test": "test_a_binary_file_is_no_code_board_and_lines_count_by_newlines_only",
-    "file": "skills/talk/tests/test_call.py",
+    "file": "plugins/talk/skills/talk/tests/test_call.py",
     "notes": "fix removed (NUL check off): 1 failed; restored: 1 passed. Change boards use model.py (stage batch)."
    },
    "notice": "",
@@ -1560,7 +1560,7 @@
    "commit": "abf69bd fccb24d",
    "guard": {
     "test": "test_a_point_on_a_map_is_the_reveal_for_its_sentence_and_the_part_it_names_is_what_is_said",
-    "file": "skills/talk/tests/test_call.py",
+    "file": "plugins/talk/skills/talk/tests/test_call.py",
     "notes": "old message restored: 1 failed; new: 1 passed. The line names up to 4 parts, the sentence they landed with, and the [[point]] that places the first."
    },
    "notice": "The board: line about parts that came in by order now names which parts and where they landed.",
@@ -1591,7 +1591,7 @@
    "commit": "365100a",
    "guard": {
     "test": "test_a_code_range_over_the_limit_is_cut_and_says_so_in_a_note, test_cli_show_of_a_long_code_range_says_on_stderr_that_it_was_cut",
-    "file": "skills/stage/tests/test_model.py, skills/stage/tests/test_stage.py",
+    "file": "plugins/talk/skills/stage/tests/test_model.py, plugins/talk/skills/stage/tests/test_stage.py",
     "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned note: 'code cut to lines 10-69 of f.py: at most 60 lines; lines 70-150 are not shown, so name a second range for them'; stage.py show prints it on stderr. talk.py's own add_code still has its own copy of the cut and its own problem line (not my file); the landing job may switch it to code_source and print source['note']."
    },
    "notice": "`stage.py show` of a code range over 60 lines now says on stderr what it cut, and code_source returns a note talk can print.",
@@ -1624,7 +1624,7 @@
    "commit": "abf69bd fccb24d",
    "guard": {
     "test": "test_one_bad_board_path_fails_only_its_own_board",
-    "file": "skills/talk/tests/test_call.py",
+    "file": "plugins/talk/skills/talk/tests/test_call.py",
     "notes": "fix removed (the per-board try): 1 failed; restored: 1 passed. ~nosuchuser, a NUL and a 400 character name each fail alone."
    },
    "notice": "",
@@ -1655,7 +1655,7 @@
    "commit": "cb0551a 2d65f2b",
    "guard": {
     "test": "test_a_cell_keeps_what_it_says_when_it_holds_angle_brackets_and_numbers_line_up_with_their_units",
-    "file": "skills/stage/tests/test_stage_page.py",
+    "file": "plugins/talk/skills/stage/tests/test_stage_page.py",
     "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned: $4,200, 12k and 3.5x all make a numeric (right-aligned) column."
    },
    "notice": "Numbers with a currency sign before or k/M/x after are right-aligned with the other numbers of their column.",
@@ -1710,7 +1710,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -1753,7 +1753,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -1796,7 +1796,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -1839,7 +1839,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -1882,7 +1882,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -1982,8 +1982,8 @@
    "commit": "cb0551a 2d65f2b",
    "guard": {
     "test": "test_a_table_board_draws_every_row_from_the_start_and_lights_a_column_rows_and_a_pair_of_cells, test_a_column_pointed_at_cell_by_cell_is_lit_as_a_column_and_lights_no_row, test_a_column_a_list_of_rows_and_a_pair_of_cells_resolve_to_their_keys",
-    "file": "skills/stage/tests/test_stage_page.py, skills/stage/tests/test_scene.py",
-    "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned frames: every row present from frame 0 and pending; column Azure lights the header and column and no row; rows 2,4 light both rows; a pair of cells lights those cells and no row; rest frame lights nothing. Tone: a cell starting with a check, cross or warning sign is coloured (documented in skills/stage/SKILL.md). Not done: a sticky key column is CSS (sticky-key on a sideways grid), no badge, the 'cut to 8 rows' warning and the guidance rewrite are talk-core's and the guidance batch's. Landing note: talk.py should resolve table points with scene.resolve (column -> col#C, rows 2,5, cells R / C; R / C): until then talk-core's column (all cells of a column) is lit as a column too."
+    "file": "plugins/talk/skills/stage/tests/test_stage_page.py, plugins/talk/skills/stage/tests/test_scene.py",
+    "notes": "fix removed (product files of the stage put back to the run branch's): failed; restored: passed. Run as one `-k` selection of the new guard tests with -n 0 (17 tests: 17 failed without the fix, 17 passed with it), pasted in evidence/bd1125-r1-table-11/guard-removed.txt and guard-restored.txt. Pinned frames: every row present from frame 0 and pending; column Azure lights the header and column and no row; rows 2,4 light both rows; a pair of cells lights those cells and no row; rest frame lights nothing. Tone: a cell starting with a check, cross or warning sign is coloured (documented in plugins/talk/skills/stage/SKILL.md). Not done: a sticky key column is CSS (sticky-key on a sideways grid), no badge, the 'cut to 8 rows' warning and the guidance rewrite are talk-core's and the guidance batch's. Landing note: talk.py should resolve table points with scene.resolve (column -> col#C, rows 2,5, cells R / C; R / C): until then talk-core's column (all cells of a column) is lit as a column too."
    },
    "notice": "The table board is redrawn: the whole grid is there from the first word, dim, and the voice lights a row, several rows, a column or a pair of cells by colour and weight without anything moving; allowed/blocked cells are coloured.",
    "felt_evidence": "evidence/bd1125-r1-table-11/"
@@ -1997,7 +1997,7 @@
     "trial-t6"
    ],
    "title": "Quantity / trace board: bars on a scale, a value per stage, or a series with threshold for magnitude, pipelines and changing quantities",
-   "where": "new board in skills/stage + SKILL.md board table",
+   "where": "new board in plugins/talk/skills/stage + SKILL.md board table",
    "evidence": "CPU cache, TCP window, pipeline answers fall back to a table or a flowchart of names",
    "fix": "Quantity / trace board: bars on a scale, a value per stage, or a series with threshold for magnitude, pipelines and changing quantities",
    "size": "L",
@@ -2011,7 +2011,7 @@
    "fix_job": "bd1125-r1-fix-guidance-boards",
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -2051,7 +2051,7 @@
    "fix_job": "bd1125-r1-fix-guidance-boards",
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -2092,12 +2092,12 @@
    "commit": "005d861 432cecc",
    "guard": {
     "tests": [
-     "skills/stage/tests/test_compare.py::test_a_compare_spec_may_close_with_one_outcome_across_both_sides",
-     "skills/stage/tests/test_stage_page.py::test_a_compare_boards_outcome_is_one_strip_ghosted_until_the_last_step_and_lit_by_a_point_or_at_rest"
+     "plugins/talk/skills/stage/tests/test_compare.py::test_a_compare_spec_may_close_with_one_outcome_across_both_sides",
+     "plugins/talk/skills/stage/tests/test_stage_page.py::test_a_compare_boards_outcome_is_one_strip_ghosted_until_the_last_step_and_lit_by_a_point_or_at_rest"
     ],
     "fixed": "......                                                                   [100%]\n6 passed, 70 deselected in 0.23s",
-    "removed_fix_scene": "=========================== short test summary info ============================\nFAILED skills/stage/tests/test_compare.py::test_a_compare_spec_may_close_with_one_outcome_across_both_sides\nFAILED skills/stage/tests/test_compare.py::test_a_plain_sequences_outcome_is_a_key_too_and_one_with_none_has_no_key\nFAILED skills/stage/tests/test_stage_page.py::test_a_compare_boards_outcome_is_one_strip_ghosted_until_the_last_step_and_lit_by_a_point_or_at_rest\n3 failed, 3 passed, 70 deselected in 0.25s",
-    "removed_fix_page": "skills/stage/tests/test_stage_page.py:1001: AssertionError\n=========================== short test summary info ============================\nFAILED skills/stage/tests/test_stage_page.py::test_a_compare_boards_outcome_is_one_strip_ghosted_until_the_last_step_and_lit_by_a_point_or_at_rest\n1 failed, 1 passed, 50 deselected in 0.25s"
+    "removed_fix_scene": "=========================== short test summary info ============================\nFAILED plugins/talk/skills/stage/tests/test_compare.py::test_a_compare_spec_may_close_with_one_outcome_across_both_sides\nFAILED plugins/talk/skills/stage/tests/test_compare.py::test_a_plain_sequences_outcome_is_a_key_too_and_one_with_none_has_no_key\nFAILED plugins/talk/skills/stage/tests/test_stage_page.py::test_a_compare_boards_outcome_is_one_strip_ghosted_until_the_last_step_and_lit_by_a_point_or_at_rest\n3 failed, 3 passed, 70 deselected in 0.25s",
+    "removed_fix_page": "plugins/talk/skills/stage/tests/test_stage_page.py:1001: AssertionError\n=========================== short test summary info ============================\nFAILED plugins/talk/skills/stage/tests/test_stage_page.py::test_a_compare_boards_outcome_is_one_strip_ghosted_until_the_last_step_and_lit_by_a_point_or_at_rest\n1 failed, 1 passed, 50 deselected in 0.25s"
    },
    "notice": "Outcome strip on compare; point: outcome also accepted by talk.py (small edit in a file this job was told not to touch, needed for the tag).",
    "felt_evidence": "evidence/bd1125-r1-trial-t2-3/"
@@ -2128,7 +2128,7 @@
     "guidance"
    ],
    "title": "Choose the board by the question: decision table up front, table last, SKILL.md core plus references",
-   "where": "skills/talk/SKILL.md, demo.md",
+   "where": "plugins/talk/skills/talk/SKILL.md, demo.md",
    "kind": "idea",
    "severity": 3,
    "size": "M",
@@ -2138,7 +2138,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -2164,7 +2164,7 @@
     "guidance"
    ],
    "title": "Visual-first answer bundle: board opens on the first sentence, numbers in note/sub, zones with ports, dashed red never-relations, request+reply_to waits, speakable labels",
-   "where": "skills/talk/SKILL.md, demo.md",
+   "where": "plugins/talk/skills/talk/SKILL.md, demo.md",
    "kind": "idea",
    "severity": 3,
    "size": "M",
@@ -2174,7 +2174,7 @@
    "felt": true,
    "commit": "8fc421a 06a1d07",
    "guard": {
-    "test": "skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, skills/talk/tests/test_bars_graph.py",
+    "test": "plugins/talk/skills/talk/tests/test_demo.py, skills/_shared/visuals/tests/test_bars.py, test_graph.py, plugins/talk/skills/talk/tests/test_bars_graph.py",
     "file": "see notes",
     "notes": "each guard run alone with the fix removed (failing) and restored (passing): evidence/r1-5/guards-guide.txt and guards-boards.txt"
    },
@@ -2200,7 +2200,7 @@
     "server"
    ],
    "title": "The 'Claude has not picked this up' warning never reaches a page that polls: the state stamp ignores the clock-driven stalled flag",
-   "where": "skills/talk/talk.py:2654 Server.stamp; live_turns.py:151 TurnQueue.stalled; call.js pollOnce",
+   "where": "plugins/talk/skills/talk/talk.py:2654 Server.stamp; live_turns.py:151 TurnQueue.stalled; call.js pollOnce",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/server/x6.py: stalled flips at 20 s, GET /api/state?v=<stamp> answers same:true at 11, 22, 33 s",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2218,7 +2218,7 @@
     "tests": [
      "test_the_state_stamp_moves_when_the_session_is_found_stalled"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_the_state_stamp_moves_when_the_session_is_found_stalled\n  fix removed: E       AssertionError: assert ('0' == '0'\nE         \nE           0 and '0.6dc2e4e3' != '0.6dc2e4e3')\n1 failed in 0.14s\n  fix restored: 1 passed in 0.11s"
    },
    "notice": "the browser-free page harness and unit guards show the before and after; no live browser shot taken",
@@ -2231,7 +2231,7 @@
     "server"
    ],
    "title": "A session that dies or is interrupted after collecting a turn leaves the call 'working' for ever, never stalled",
-   "where": "skills/talk/live_turns.py:147-158; talk.py Call.view",
+   "where": "plugins/talk/skills/talk/live_turns.py:147-158; talk.py Call.view",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/server/x3.py: working=True stalled=False at 0.01 h, 1 h, 10 h",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2249,7 +2249,7 @@
     "tests": [
      "test_a_turn_collected_and_never_answered_with_no_doorbell_back_becomes_stalled"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_a_turn_collected_and_never_answered_with_no_doorbell_back_becomes_stalled\n  fix removed: E       assert [(True, False... False, True)] == [(True, False... False, True)]\nE         \nE         At index 2 diff: (True, False, False) != (True, True, False)\nE         Use -v to get more diff\n1 failed in 0.10s\n  fix restored: 1 passed in 0.09s"
    },
    "notice": "the browser-free page harness and unit guards show the before and after; no live browser shot taken",
@@ -2262,7 +2262,7 @@
     "server"
    ],
    "title": "A call's stage that webcompanion finished (12 h idle expiry) stays dead: every later board fails and nothing recovers it",
-   "where": "skills/talk/talk.py:2492 put_on_stage, 3264 open_call; stage.py show",
+   "where": "plugins/talk/skills/talk/talk.py:2492 put_on_stage, 3264 open_call; stage.py show",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/server/x8.py: board_problems \"stage session ... was ended (finished)\"",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2281,7 +2281,7 @@
      "test_a_stage_the_daemon_finished_is_reopened_and_the_board_shown_again",
      "test_the_call_pages_poll_touches_its_stage_once_in_the_throttle"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_a_stage_the_daemon_finished_is_reopened_and_the_board_shown_again\n  fix removed: E           skills._shared.webcompanion_client.SlugMismatch: stage session x in /c was ended (finished): reopen it with 'webcompanion unfinish --sid 261125-100000-0123456789abcdef'\n1 failed in 0.11s\n  fix restored: 1 passed in 0.06s\ntest_the_call_pages_poll_touches_its_stage_once_in_the_throttle\n  fix removed: E       AssertionError: assert ([] == [('261125-100...ef', 'stage')]\nE         \nE         Right contains one more item: ('261125-100000-0123456789abcdef', 'stage')\nE         Use -v to get more diff)\n1 failed in 0.12s\n  fix restored: 1 passed in 0.10s"
    },
    "notice": "the browser-free page harness and unit guards show the before and after; no live browser shot taken",
@@ -2294,7 +2294,7 @@
     "server"
    ],
    "title": "A reply made only of boards or keys consumes the turn and says nothing: no entry, no cues, no audio, answer number reused",
-   "where": "skills/talk/talk.py:2449 Call.answer, post_reply after accept_reply",
+   "where": "plugins/talk/skills/talk/talk.py:2449 Call.answer, post_reply after accept_reply",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/server/x1.py",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2309,8 +2309,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "f666e26",
    "guard": {
-    "test": "skills/talk/tests/test_r4_server.py::test_a_reply_of_only_a_board_is_refused_and_the_turn_stays_open",
-    "file": "skills/talk/tests/test_r4_server.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_server.py::test_a_reply_of_only_a_board_is_refused_and_the_turn_stays_open",
+    "file": "plugins/talk/skills/talk/tests/test_r4_server.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "A reply of only boards is now refused with \"a board needs a sentence\" and the turn stays open; no answer number is lost."
@@ -2322,7 +2322,7 @@
     "server"
    ],
    "title": "The floor stays with an ended call, so the user's other call is treated as 'elsewhere' (no autoplay, mic parked)",
-   "where": "skills/talk/talk.py:2637 take_floor, 2536 Call.end",
+   "where": "plugins/talk/skills/talk/talk.py:2637 take_floor, 2536 Call.end",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/server/x4.py: floor_call stays A 9.5 s after End call",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2344,7 +2344,7 @@
     "server"
    ],
    "title": "A failed speech request is final: no retry and no way to read the answer aloud again",
-   "where": "skills/talk/talk.py:2458-2485 Call.speak; speech.py",
+   "where": "plugins/talk/skills/talk/talk.py:2458-2485 Call.speak; speech.py",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/server/x10.py: speech=failed stays; /api/speak, /api/retry 404",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2359,8 +2359,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "f666e26",
    "guard": {
-    "test": "skills/talk/tests/test_r4_server.py::test_speech_is_tried_once_more_for_a_transient_error_and_not_for_others; test_speak_again_reads_a_failed_answer_and_refuses_the_rest",
-    "file": "skills/talk/tests/test_r4_server.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_server.py::test_speech_is_tried_once_more_for_a_transient_error_and_not_for_others; test_speak_again_reads_a_failed_answer_and_refuses_the_rest",
+    "file": "plugins/talk/skills/talk/tests/test_r4_server.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "A transient speech failure retries once by itself, and POST /api/speak re-reads a failed answer; the play button in call.js is the frontend job's.",
@@ -2376,7 +2376,7 @@
     "client"
    ],
    "title": "Any command that merely mentions the doorbell makes its session the call's owner and hides the real session's activity",
-   "where": "skills/talk/talk_activity.py:25-26,86-90; talk.py:2141-2147, 3112-3127",
+   "where": "plugins/talk/skills/talk/talk_activity.py:25-26,86-90; talk.py:2141-2147, 3112-3127",
    "evidence": "t/out-hook.txt: B grep steals ownership, A activity missing",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2391,8 +2391,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "f666e26",
    "guard": {
-    "test": "skills/talk/tests/test_talk_activity.py::test_a_command_that_only_mentions_the_doorbell_does_not_set_doorbell",
-    "file": "skills/talk/tests/test_talk_activity.py",
+    "test": "plugins/talk/skills/talk/tests/test_talk_activity.py::test_a_command_that_only_mentions_the_doorbell_does_not_set_doorbell",
+    "file": "plugins/talk/skills/talk/tests/test_talk_activity.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "A grep or echo that names the doorbell no longer steals the call from the real session."
@@ -2404,7 +2404,7 @@
     "client"
    ],
    "title": "The activity hook starts python on every tool call of every session whenever any talk server runs (with the service, always)",
-   "where": "skills/talk/hooks/talk-activity.sh:6-9; hooks/hooks.json",
+   "where": "plugins/talk/skills/talk/hooks/talk-activity.sh:6-9; hooks/hooks.json",
    "evidence": "10 runs 0.605 s (60 ms each) vs shell gate 37 ms",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2419,8 +2419,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "f666e26",
    "guard": {
-    "test": "skills/talk/tests/test_talk_activity.py::test_the_shim_exits_in_sh_without_starting_python_when_no_call_file_exists",
-    "file": "skills/talk/tests/test_talk_activity.py",
+    "test": "plugins/talk/skills/talk/tests/test_talk_activity.py::test_the_shim_exits_in_sh_without_starting_python_when_no_call_file_exists",
+    "file": "plugins/talk/skills/talk/tests/test_talk_activity.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "The hook no longer starts python on every tool call when no call is open."
@@ -2432,7 +2432,7 @@
     "client"
    ],
    "title": "The call page handler blocks the event loop for up to 20 s while the Azure key command runs",
-   "where": "skills/talk/talk.py:2858-2860 page(); speech.py:62-105",
+   "where": "plugins/talk/skills/talk/talk.py:2858-2860 page(); speech.py:62-105",
    "evidence": "t/key.py: second caller blocked 20.1 s",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2447,8 +2447,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "f666e26",
    "guard": {
-    "test": "skills/talk/tests/test_r4_server.py::test_the_call_page_returns_at_once_while_the_key_command_runs",
-    "file": "skills/talk/tests/test_r4_server.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_server.py::test_the_call_page_returns_at_once_while_the_key_command_runs",
+    "file": "plugins/talk/skills/talk/tests/test_r4_server.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "The call page no longer freezes the server for up to 20 s while the key command runs."
@@ -2460,7 +2460,7 @@
     "client"
    ],
    "title": "`reply <id> --end` for a turn already answered is dropped as 'ignored': the call stays open and exit is 0",
-   "where": "skills/talk/talk.py:3170-3181 post_reply; talk_client.py:225-227",
+   "where": "plugins/talk/skills/talk/talk.py:3170-3181 post_reply; talk_client.py:225-227",
    "evidence": "t/out-end_answered.txt",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2475,8 +2475,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "f666e26",
    "guard": {
-    "test": "skills/talk/tests/test_r4_server.py::test_reply_then_reply_end_still_ends_the_call",
-    "file": "skills/talk/tests/test_r4_server.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_server.py::test_reply_then_reply_end_still_ends_the_call",
+    "file": "plugins/talk/skills/talk/tests/test_r4_server.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "reply --end after an answered turn still says its wrap-up and ends the call."
@@ -2488,7 +2488,7 @@
     "client"
    ],
    "title": "Answer text read from stdin is decoded with the process locale: non-UTF-8 stdin gives mojibake stored and then a 500 on speech",
-   "where": "skills/talk/talk_client.py:196,241; talk.py post_reply",
+   "where": "plugins/talk/skills/talk/talk_client.py:196,241; talk.py post_reply",
    "evidence": "t/out-enc.txt: LC_ALL=POSIX Greek say gives HTTP 500",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2503,8 +2503,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "f666e26",
    "guard": {
-    "test": "skills/talk/tests/test_r4_server.py::test_the_answer_on_stdin_is_read_as_utf8_whatever_the_locale",
-    "file": "skills/talk/tests/test_r4_server.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_server.py::test_the_answer_on_stdin_is_read_as_utf8_whatever_the_locale",
+    "file": "plugins/talk/skills/talk/tests/test_r4_server.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "Greek on stdin under a POSIX locale is read as UTF-8 instead of becoming mojibake and a 500."
@@ -2516,7 +2516,7 @@
     "callpage"
    ],
    "title": "An answer that opens with its board blanks the stage for the lead-in of the voice (about 0.3 s) at every start and replay",
-   "where": "skills/talk/static/call.js paintReader (pos, c.at <= pos)",
+   "where": "plugins/talk/skills/talk/static/call.js paintReader (pos, c.at <= pos)",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/callpage/drv/s13.py, s13b/blank.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2534,7 +2534,7 @@
     "tests": [
      "test_an_answer_that_opens_with_its_board_keeps_the_board_in_front_before_the_first_word"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_an_answer_that_opens_with_its_board_keeps_the_board_in_front_before_the_first_word\n  fix removed: E       AssertionError: assert [['reader tex...eader strip']] == [['reader str...eader strip']]\nE         \nE         At index 0 diff: ['reader text'] != ['reader strip']\nE         Use -v to get more diff\n1 failed in 0.18s\n  fix restored: 1 passed in 0.14s"
    },
    "notice": "the browser-free page harness and unit guards show the before and after; no live browser shot taken",
@@ -2547,7 +2547,7 @@
     "callpage"
    ],
    "title": "A long identifier, path or URL is one unbreakable word: it runs off the strip and the lit word is out of sight",
-   "where": "skills/talk/static/call.css .reader .rtext; call.js buildReader",
+   "where": "plugins/talk/skills/talk/static/call.css .reader .rtext; call.js buildReader",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/callpage/drv/s12.py: scrollWidth 994 vs 390",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2565,7 +2565,7 @@
     "tests": [
      "test_a_word_wider_than_the_strip_is_brought_into_view_and_the_text_wraps_anywhere"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_a_word_wider_than_the_strip_is_brought_into_view_and_the_text_wraps_anywhere\n  fix removed: E       assert ('.reader .rtext{' in \"/* The call page: the stage on one side, the call's panel on the other. The panel holds the whole\\n   conversation as...(--bad);color:var(--bad);text-decoration:line-through}\\n.stopcard .shint{margin:0;font-size:13px;color:var(--muted)}\\n\" and 'overflow-wrap:anywhere' in 'box-sizing:border-box;max-width:36em;margin:0 auto;padding:max(48px,10vh) 32px 45vh;white-space:pre-line;\\n  font:500 clamp(20px,.9vw + 12px,32px)/1.6 var(--sans);color:var(--ink);text-wrap:pretty')\n1 failed in 0.14s\n  fix restored: 1 passed in 0.13s"
    },
    "notice": "the browser-free page harness and unit guards show the before and after; no live browser shot taken",
@@ -2578,7 +2578,7 @@
     "callpage"
    ],
    "title": "The browser blocked playback message is shown when the audio file cannot be loaded, and again at every press",
-   "where": "skills/talk/static/call.js load()",
+   "where": "plugins/talk/skills/talk/static/call.js load()",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/callpage/drv/s11.py",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2593,7 +2593,7 @@
    "fix_job": "bd1125-r4-fix-frontend",
    "commit": "e398050",
    "guard": {
-    "test": "skills/talk/tests/test_call_page.py::test_an_audio_file_that_cannot_load_says_so_with_retry_and_a_blocked_play_says_blocked",
+    "test": "plugins/talk/skills/talk/tests/test_call_page.py::test_an_audio_file_that_cannot_load_says_so_with_retry_and_a_blocked_play_says_blocked",
     "notes": "audio error test: alone with the fix removed: 1 failed; restored: 1 passed (run 25 Nov, fix-f-2)"
    },
    "notice": "An audio file that will not load now says \"Cannot load the audio file: ...\" with a Retry; \"blocked\" shows only for NotAllowedError. POST /api/speak does not exist in talk.py on bd1125, so a failed answer keeps its \"Not read aloud\" line and no play button.",
@@ -2606,7 +2606,7 @@
     "callpage"
    ],
    "title": "The newest message is cut off at the bottom while Claude works when the conversation overflows",
-   "where": "skills/talk/static/call.js render() scrollTop before paintAll",
+   "where": "plugins/talk/skills/talk/static/call.js render() scrollTop before paintAll",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/callpage/drv/s7b.py: gap 27 px for 20 s",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2621,7 +2621,7 @@
    "fix_job": "bd1125-r4-fix-frontend",
    "commit": "e398050",
    "guard": {
-    "test": "skills/talk/tests/test_call_page.py::test_a_conversation_at_its_end_is_scrolled_to_the_end_again_after_the_foot_changes_its_height",
+    "test": "plugins/talk/skills/talk/tests/test_call_page.py::test_a_conversation_at_its_end_is_scrolled_to_the_end_again_after_the_foot_changes_its_height",
     "notes": "fix removed: assert [500] == [600]; restored: passed. Layout itself is the browser only; ResizeObserver on #convo added beside the post-paintAll scroll"
    },
    "notice": "The newest message stays at the bottom while Claude works.",
@@ -2634,7 +2634,7 @@
     "engine"
    ],
    "title": "A natural paraphrase lights the wrong part: a part named by one word of two is dropped and handed to the next sentence by order",
-   "where": "skills/stage/scene.py:1090 names_part and by-order fallback; talk.py by_order_problem:1154",
+   "where": "plugins/talk/skills/stage/scene.py:1090 names_part and by-order fallback; talk.py by_order_problem:1154",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/engine/f5.txt, out/f5/d03-point.png: hit and miss swapped",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2653,7 +2653,7 @@
    "commit": "c353a0e",
    "guard": {
     "tests": "test_a_paraphrase_names_the_hit_and_the_miss_each_by_its_own_word, test_a_part_no_sentence_names_is_not_lit_by_order_and_is_listed_with_the_sentence_the_order_would_have_used, test_l1_cache_and_l2_cache_stay_distinct, test_a_word_two_parts_hold_names_neither_of_them",
-    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: skills/stage/tests/test_r2_engine.py 13 passed."
+    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: plugins/talk/skills/stage/tests/test_r2_engine.py 13 passed."
    },
    "notice": "Not a browser render: before/after are engine outputs (plans and frames); talk.py's board: line (b1) should call scene.unnamed_parts. Unnamed parts of a flowchart, graph, map, bars or parts board now come in with the rest frame, and a 'never revealed' note says so.",
    "felt_evidence": "evidence/bd1125-r2-engine-1/before.json and after.json (engine plan output, before vs after)"
@@ -2666,7 +2666,7 @@
     "callpage"
    ],
    "title": "Greek question mark (;) does not end a sentence, so captions, cues, arrows and resume points treat two sentences as one",
-   "where": "skills/talk/talk.py:891 _SENTENCE_END, sentence_starts:895; call.js sentenceRuns",
+   "where": "plugins/talk/skills/talk/talk.py:891 _SENTENCE_END, sentence_starts:895; call.js sentenceRuns",
    "evidence": "sentence_starts(Greek question) returns one start",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2684,7 +2684,7 @@
     "tests": [
      "test_the_page_and_the_server_split_the_greek_question_mark_alike"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_the_page_and_the_server_split_the_greek_question_mark_alike\n  fix removed: E       assert [[23], [11], [26], [16], []] == [[11, 23], [1... [16, 22], []]\nE         \nE         At index 0 diff: [23] != [11, 23]\nE         Use -v to get more diff\n1 failed in 0.14s\n  fix restored: 1 passed in 0.13s"
    },
    "notice": "python and page splitters pinned on the same five inputs; no live browser shot",
@@ -2697,7 +2697,7 @@
     "engine"
    ],
    "title": "Greek and other inflected labels never match their sentence: stem rule only strips a final s or e",
-   "where": "skills/stage/scene.py:1067 _same, names_part",
+   "where": "plugins/talk/skills/stage/scene.py:1067 _same, names_part",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/engine/gr.txt: 2 of 5 parts unmatched",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2713,7 +2713,7 @@
    "commit": "c353a0e",
    "guard": {
     "tests": "test_a_greek_label_is_named_by_an_inflected_form_of_its_word",
-    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: skills/stage/tests/test_r2_engine.py 13 passed."
+    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: plugins/talk/skills/stage/tests/test_r2_engine.py 13 passed."
    },
    "notice": "Not a browser render: before/after are engine outputs (plans and frames); talk.py's board: line (b1) should call scene.unnamed_parts. Unnamed parts of a flowchart, graph, map, bars or parts board now come in with the rest frame, and a 'never revealed' note says so.",
    "felt_evidence": "evidence/bd1125-r2-engine-3/before.json and after.json (engine plan output, before vs after)"
@@ -2725,7 +2725,7 @@
     "engine"
    ],
    "title": "The answer rules the skill states are not checked: late board, five key points and a 16-word title pass with no board: line",
-   "where": "skills/talk/talk.py split_reply; SKILL.md Writing the answer",
+   "where": "plugins/talk/skills/talk/talk.py split_reply; SKILL.md Writing the answer",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/engine/o1.txt, q1.txt",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2740,8 +2740,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "29edbda 92993b8",
    "guard": {
-    "test": "skills/talk/tests/test_r4_engine.py::test_a_board_after_a_lead_in_of_sentences_gets_a_nudge_and_one_claim_sentence_does_not",
-    "file": "skills/talk/tests/test_r4_engine.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_engine.py::test_a_board_after_a_lead_in_of_sentences_gets_a_nudge_and_one_claim_sentence_does_not",
+    "file": "plugins/talk/skills/talk/tests/test_r4_engine.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "A first board after more than one sentence gets a board: line (threshold MAX_LEAD_SENTENCES=1, from SKILL.md); never a refusal.",
@@ -2757,7 +2757,7 @@
     "engine"
    ],
    "title": "Markdown the session writes is shown literally in captions and transcript while only the voice is cleaned",
-   "where": "skills/talk/talk.py:379 speakable; shown text and stage:caption",
+   "where": "plugins/talk/skills/talk/talk.py:379 speakable; shown text and stage:caption",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/engine/ans/F.txt, out/F/d02-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2772,8 +2772,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "29edbda 92993b8",
    "guard": {
-    "test": "skills/talk/tests/test_r4_engine.py::test_markdown_is_taken_out_of_the_shown_text_and_never_out_of_a_board",
-    "file": "skills/talk/tests/test_r4_engine.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_engine.py::test_markdown_is_taken_out_of_the_shown_text_and_never_out_of_a_board",
+    "file": "plugins/talk/skills/talk/tests/test_r4_engine.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "Captions and the transcript show plain text: no **, backticks, bullets or link targets; boards keep their cells and lines.",
@@ -2798,7 +2798,7 @@
     "engine"
    ],
    "title": "A refused board makes every later point say 'no board has been shown yet'; the unknown-arrow error does not list the arrows",
-   "where": "skills/talk/talk.py Board.point; skills/_shared/visuals/sequence.py:72",
+   "where": "plugins/talk/skills/talk/talk.py Board.point; skills/_shared/visuals/sequence.py:72",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/engine/a1.txt",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2833,7 +2833,7 @@
     "table"
    ],
    "title": "Table columns break words in the middle (Frankfur/t, COMPLIANC/E, 12.5/%) on desktop, dark and TV",
-   "where": "skills/stage/static/stage.js:560-590 shapeBoard; stage.css:546-547",
+   "where": "plugins/talk/skills/stage/static/stage.js:560-590 shapeBoard; stage.css:546-547",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/table out-wide/d03-point.png, out-longtext/d03-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2855,7 +2855,7 @@
     "table"
    ],
    "title": "A table of three rows or fewer never follows the voice: no row is lit when its name is said",
-   "where": "skills/stage/scene.py:1133 auto_steps, :1076 said_parts",
+   "where": "plugins/talk/skills/stage/scene.py:1133 auto_steps, :1076 said_parts",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/table a/untagged.txt: frames only board and rest",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2871,7 +2871,7 @@
    "commit": "c353a0e",
    "guard": {
     "tests": "test_a_table_of_two_rows_lights_the_row_each_sentence_names, test_a_table_of_three_rows_lights_one_row_per_sentence_and_a_text_two_rows_share_lights_none, test_a_table_of_four_rows_is_still_stepped_by_name",
-    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: skills/stage/tests/test_r2_engine.py 13 passed."
+    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: plugins/talk/skills/stage/tests/test_r2_engine.py 13 passed."
    },
    "notice": "Not a browser render: before/after are engine outputs (plans and frames); talk.py's board: line (b1) should call scene.unnamed_parts. Unnamed parts of a flowchart, graph, map, bars or parts board now come in with the rest frame, and a 'never revealed' note says so.",
    "felt_evidence": "evidence/bd1125-r2-table-2/before.json and after.json (engine plan output, before vs after)"
@@ -2883,7 +2883,7 @@
     "table"
    ],
    "title": "Pointing at a column or row by the first word of its header or name is dropped when the header has a unit or the name more words",
-   "where": "skills/stage/scene.py:36 _column, :897 _resolve_rows",
+   "where": "plugins/talk/skills/stage/scene.py:36 _column, :897 _resolve_rows",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/table/probe.py",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2899,7 +2899,7 @@
    "commit": "c353a0e",
    "guard": {
     "tests": "test_a_column_is_read_by_its_full_text_first, ..._without_its_trailing_parenthetical, ..._by_a_unique_word_or_prefix_with_a_note_and_never_on_ambiguity, test_a_row_is_read_by_a_unique_word_of_its_name_and_never_by_a_word_two_rows_have; row range clamp in test_scene.py",
-    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: skills/stage/tests/test_r2_engine.py 13 passed."
+    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: plugins/talk/skills/stage/tests/test_r2_engine.py 13 passed."
    },
    "notice": "Not a browser render: before/after are engine outputs (plans and frames); talk.py's board: line (b1) should call scene.unnamed_parts. Unnamed parts of a flowchart, graph, map, bars or parts board now come in with the rest frame, and a 'never revealed' note says so."
   },
@@ -2910,7 +2910,7 @@
     "table"
    ],
    "title": "On a phone the sticky first column loses its row dividers and drops them on rows with an empty first cell",
-   "where": "skills/stage/static/stage.css:569-571 .tablewrap.sticky-key",
+   "where": "plugins/talk/skills/stage/static/stage.css:569-571 .tablewrap.sticky-key",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/table out-wide/p11-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2953,8 +2953,8 @@
    "commit": "a6491c6",
    "notice": "a string outcome.lines is refused naming the field; a spec the lanes cannot draw shows \"This diagram could not be drawn.\" on the stage",
    "guard": {
-    "test": "skills/stage/tests/test_r2_sequence.py",
-    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
+    "test": "plugins/talk/skills/stage/tests/test_r2_sequence.py",
+    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest plugins/talk/skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
    },
    "felt_evidence": [
     "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence-r23/chk-before.log",
@@ -2968,7 +2968,7 @@
     "diagrams"
    ],
    "title": "Pointing at an edge frames only the target node, so the lit arrow starts off screen",
-   "where": "skills/stage/static/map.js camera; stage.js centre",
+   "where": "plugins/talk/skills/stage/static/map.js camera; stage.js centre",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/diagrams out-flow-big/d05-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -2998,7 +2998,7 @@
     "diagrams"
    ],
    "title": "Before/after board: the two sides are not level when one side has five or more actors",
-   "where": "skills/stage/static/lanes.js renderCompare / columns",
+   "where": "plugins/talk/skills/stage/static/lanes.js renderCompare / columns",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/diagrams out-seq-compare/d06-rest.png: 218 vs 316",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3013,7 +3013,7 @@
    "fix_job": "bd1125-r4-fix-lanes",
    "commit": "466ce63",
    "guard": {
-    "test": "skills/stage/tests/test_r4_lanes.py::test_a_compare_board_with_five_actors_on_one_side_has_both_sides_in_the_dense_card_mode",
+    "test": "plugins/talk/skills/stage/tests/test_r4_lanes.py::test_a_compare_board_with_five_actors_on_one_side_has_both_sides_in_the_dense_card_mode",
     "file": "see notes",
     "notes": "run alone, fix removed (fails) then restored (passes): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f3/guard-proof.txt"
    },
@@ -3036,7 +3036,7 @@
     "diagrams"
    ],
    "title": "Before/after: pointing at a moved step lights an empty hatched gap, and rest leaves the before side faded",
-   "where": "skills/stage/static/lanes.js compare point; compare.py rows",
+   "where": "plugins/talk/skills/stage/static/lanes.js compare point; compare.py rows",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/diagrams out-cmp-small/d04-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3052,8 +3052,8 @@
    "commit": "a6491c6",
    "notice": "a point on a moved step lights its old row and its new one with a gutter connector; rest shows both sides undimmed; phone drops the hatched gaps and follows the step said",
    "guard": {
-    "test": "skills/stage/tests/test_r2_sequence.py",
-    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
+    "test": "plugins/talk/skills/stage/tests/test_r2_sequence.py",
+    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest plugins/talk/skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
    },
    "felt_evidence": [
     "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence-r23/cmp-before/d06-point.png",
@@ -3154,7 +3154,7 @@
     "diagrams"
    ],
    "title": "State machine flowchart: edge labels land on other edges and stack on each other",
-   "where": "skills/stage/static/map.js edge labels",
+   "where": "plugins/talk/skills/stage/static/map.js edge labels",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/diagrams out-state/d10-rest.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3169,8 +3169,8 @@
    "fix_job": "bd1125-r4-fix-map-visuals",
    "commit": "ae83696",
    "guard": {
-    "test": "skills/stage/tests/test_map_labels.py::test_eight_labels_of_a_six_state_machine_each_sit_clear_of_every_part_label_and_other_arrow",
-    "file": "skills/stage/tests/test_map_labels.py",
+    "test": "plugins/talk/skills/stage/tests/test_map_labels.py::test_eight_labels_of_a_six_state_machine_each_sit_clear_of_every_part_label_and_other_arrow",
+    "file": "plugins/talk/skills/stage/tests/test_map_labels.py",
     "notes": "Alone with the old costs and candidates put back in map_labels.js: 'AssertionError: assert {0: [176, 2...45, 288], ...} == ...' (the exact rectangles differ). Restored: 1 passed. Arrowheads: PORT 16 back (fix removed) fails test_map_route.py with 'assert [[845, 368], ...] == [[845, 369], ...]'; restored 5 passed."
    },
    "notice": "State-machine labels now sit each on or beside its own arrow, off other labels, parts and arrowheads, and two or more arrows into one part fan their heads in 18 px apart. Some labels still need a short leader line on a crowded board.",
@@ -3192,7 +3192,7 @@
     "diagrams"
    ],
    "title": "Flowchart nodes have one narrow fixed width, so words break mid-word",
-   "where": "skills/stage/static/map.js node width",
+   "where": "plugins/talk/skills/stage/static/map.js node width",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/diagrams out-flow-big/d06-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3228,7 +3228,7 @@
     "codeboards"
    ],
    "title": "A sequence step's ref popup reads .env, .git/config and git-ignored files in the code folder",
-   "where": "skills/stage/model.py:step_refs (~685-700)",
+   "where": "plugins/talk/skills/stage/model.py:step_refs (~685-700)",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/codeboards: refs {path .env, lines [K=v]}",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3244,7 +3244,7 @@
    "commit": "c353a0e",
    "guard": {
     "tests": "test_a_step_ref_to_a_secret_or_an_ignored_file_is_refused_like_a_code_board",
-    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: skills/stage/tests/test_r2_engine.py 13 passed."
+    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: plugins/talk/skills/stage/tests/test_r2_engine.py 13 passed."
    },
    "notice": "Not a browser render: before/after are engine outputs (plans and frames); talk.py's board: line (b1) should call scene.unnamed_parts. Unnamed parts of a flowchart, graph, map, bars or parts board now come in with the rest frame, and a 'never revealed' note says so."
   },
@@ -3255,7 +3255,7 @@
     "codeboards"
    ],
    "title": "When a board is refused, later [[point]] tags silently light the previous board of that kind",
-   "where": "skills/talk/talk.py Board.point find(title, wanted)",
+   "where": "plugins/talk/skills/talk/talk.py Board.point find(title, wanted)",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/codeboards out1/d10-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3274,7 +3274,7 @@
      "test_a_point_after_a_refused_board_lights_nothing_and_says_so_once",
      "test_a_verb_after_a_refused_board_is_dropped_the_same_way_and_the_next_reply_starts_clean"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_a_point_after_a_refused_board_lights_nothing_and_says_so_once\n  fix removed: E       assert ['code not sh...in this call'] == ['code not sh...how it again']\nE         \nE         At index 1 diff: 'point not shown: no board titled \"Bad\" in this call' != 'point not shown: the board \"Bad\" was not shown (see the board: line above), so there is nothing on the stage to point at; fix that board and show it again'\nE         Use -v to get more diff\n1 failed in 0.10s\n  fix restored: 1 passed in 0.14s\ntest_a_verb_after_a_refused_board_is_dropped_the_same_way_and_the_next_reply_starts_clean\n  fix removed: E       assert [] == ['next not sh...how it again']\nE         \nE         Right contains one more item: 'next not shown: the board \"Bad\" was not shown (see the board: line above), so there is nothing on the stage to point at; fix that board and show it again'\nE         Use -v to get more diff\n1 failed in 0.10s\n  fix restored: 1 passed in 0.10s"
    },
    "notice": "the browser-free page harness and unit guards show the before and after; no live browser shot taken",
@@ -3287,7 +3287,7 @@
     "codeboards"
    ],
    "title": "A point at a page board says 'no board has been shown yet', and a partly visible line range is refused whole",
-   "where": "skills/talk/talk.py Board.point, point_code",
+   "where": "plugins/talk/skills/talk/talk.py Board.point, point_code",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/codeboards ans2.txt",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3302,8 +3302,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "29edbda 92993b8",
    "guard": {
-    "test": "skills/talk/tests/test_r4_engine.py::test_a_point_at_a_page_says_so_and_a_partly_visible_range_is_clipped; test_an_unknown_flowchart_role_is_a_board_line",
-    "file": "skills/talk/tests/test_r4_engine.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_engine.py::test_a_point_at_a_page_says_so_and_a_partly_visible_range_is_clipped; test_an_unknown_flowchart_role_is_a_board_line",
+    "file": "plugins/talk/skills/talk/tests/test_r4_engine.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "A point at lines partly outside a code board is clipped with a board: line, a point at a page says the last board is a page (the existing \"is a page\" message is pinned), and an unknown flowchart role is named.",
@@ -3319,7 +3319,7 @@
     "codeboards"
    ],
    "title": "stage.py --slug with a typo makes a new stage and exits 0; hide on an unknown name exits 0",
-   "where": "skills/stage/stage.py ensure_stage, hide",
+   "where": "plugins/talk/skills/stage/stage.py ensure_stage, hide",
    "evidence": "stage.py link --slug nosuch creates stage",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3334,8 +3334,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "29edbda 92993b8",
    "guard": {
-    "test": "skills/stage/tests/test_r4_stage.py::test_a_slug_that_names_no_live_stage_is_exit_2_and_creates_nothing; test_hide_of_an_unknown_name_is_exit_2_with_the_names_that_exist",
-    "file": "skills/stage/tests/test_r4_stage.py",
+    "test": "plugins/talk/skills/stage/tests/test_r4_stage.py::test_a_slug_that_names_no_live_stage_is_exit_2_and_creates_nothing; test_hide_of_an_unknown_name_is_exit_2_with_the_names_that_exist",
+    "file": "plugins/talk/skills/stage/tests/test_r4_stage.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "stage.py --slug with a typo exits 2 and lists live stages; hide of an unknown name exits 2 and lists the views."
@@ -3347,7 +3347,7 @@
     "guidance"
    ],
    "title": "The table gate still matches every comparison and status question: 8 of 18 fresh answers pick a table, and status tables recite their cells",
-   "where": "skills/talk/SKILL.md:119, :123-125, :172",
+   "where": "plugins/talk/skills/talk/SKILL.md:119, :123-125, :172",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/guidance/trial/a_q*.md, a_w*.md",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3369,7 +3369,7 @@
     "guidance"
    ],
    "title": "Nothing allows an answer with no board: short turns get a code board, a table or a recap of tool results",
-   "where": "skills/talk/SKILL.md:133, :148, :108",
+   "where": "plugins/talk/skills/talk/SKILL.md:133, :148, :108",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/guidance/trial/a_n1.md ... a_n5.md; 21 of 23 answers carried a board",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3384,7 +3384,7 @@
    "fix_job": "bd1125-r2-b5-guidance",
    "commit": "aea3439",
    "branch": "bd1125-r2-5",
-   "guard": "test_the_guide_teaches_the_answer_shape_phases_the_outcome_and_the_map_points + test_the_guide_opens_with_a_decision_table_that_puts_the_table_board_last (skills/talk/tests/test_demo.py). SKILL.md reverted: 2 failed; with fix and restored: 2 passed (evidence/bd1125-r2-idea-answer-shape/guard-runs.txt)",
+   "guard": "test_the_guide_teaches_the_answer_shape_phases_the_outcome_and_the_map_points + test_the_guide_opens_with_a_decision_table_that_puts_the_table_board_last (plugins/talk/skills/talk/tests/test_demo.py). SKILL.md reverted: 2 failed; with fix and restored: 2 passed (evidence/bd1125-r2-idea-answer-shape/guard-runs.txt)",
    "notice": "Table row, no-board rule, :148 limited to files the user works on and asked to see. Fresh-session trial (claude -p, no Azure): table-prone+work-status 8 questions tables 8/8 before, 2/8 after (isolation levels and language comparison keep a table); no-board turns (n1-n5) boards 3/5 before, 0/5 after; 5 shape questions keep their diagram.",
    "felt_evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/bd1125-r2-idea-answer-shape/"
   },
@@ -3395,7 +3395,7 @@
     "guidance"
    ],
    "title": "A rule broken in code is drawn as the dashed red arrow labelled 'never', which reads as 'does not happen'",
-   "where": "skills/talk/SKILL.md:141, map example; boards.md Map",
+   "where": "plugins/talk/skills/talk/SKILL.md:141, map example; boards.md Map",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/guidance/trial/r_w5/d08-rest.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3417,7 +3417,7 @@
     "guidance"
    ],
    "title": "The guide tells sessions to point at `edge a->b` on any diagram, but a map refuses it",
-   "where": "skills/talk/SKILL.md:252, :270",
+   "where": "plugins/talk/skills/talk/SKILL.md:252, :270",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/guidance/trial/r_w5/reply.txt",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3432,7 +3432,7 @@
    "fix_job": "bd1125-r2-b5-guidance",
    "commit": "aea3439",
    "branch": "bd1125-r2-5",
-   "guard": "test_the_guide_teaches_the_answer_shape_phases_the_outcome_and_the_map_points + test_the_guide_opens_with_a_decision_table_that_puts_the_table_board_last (skills/talk/tests/test_demo.py). SKILL.md reverted: 2 failed; with fix and restored: 2 passed (evidence/bd1125-r2-idea-answer-shape/guard-runs.txt)",
+   "guard": "test_the_guide_teaches_the_answer_shape_phases_the_outcome_and_the_map_points + test_the_guide_opens_with_a_decision_table_that_puts_the_table_board_last (plugins/talk/skills/talk/tests/test_demo.py). SKILL.md reverted: 2 failed; with fix and restored: 2 passed (evidence/bd1125-r2-idea-answer-shape/guard-runs.txt)",
    "notice": "Guide splits point forms by board kind; a map takes box, zone, route and refuses edge a->b (talk.py POINT_FORMS_BY_KIND at bd1125). If b4 makes a map accept edge, the line in SKILL.md 'a map takes only ...' and boards.md Map must change.",
    "felt_evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/bd1125-r2-idea-answer-shape/"
   },
@@ -3443,7 +3443,7 @@
     "guidance"
    ],
    "title": "The guide says a compare board takes no outcome, but the code supports one and :142 tells sessions to close with it",
-   "where": "skills/talk/SKILL.md:205 vs :142; compare.py:147-150",
+   "where": "plugins/talk/skills/talk/SKILL.md:205 vs :142; compare.py:147-150",
    "evidence": "30 answers, none wrote a compare outcome",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3465,7 +3465,7 @@
     "guidance"
    ],
    "title": "A question about a structure (a B-tree, a hierarchy) is sent to the flowchart; the lane advice for a tree draws a staircase",
-   "where": "skills/talk/SKILL.md:117, :169; boards.md:99",
+   "where": "plugins/talk/skills/talk/SKILL.md:117, :169; boards.md:99",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/guidance/trial/r_q2/d03-point.png, r_btree2/d06-rest.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3487,7 +3487,7 @@
     "guidance"
    ],
    "title": "Flowchart roles are not listed in the core guide, so sessions invent or misuse them",
-   "where": "skills/talk/SKILL.md:167; boards.md Flowchart",
+   "where": "plugins/talk/skills/talk/SKILL.md:167; boards.md Flowchart",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/guidance/trial/r_q2, r_w2/d08-rest.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3501,7 +3501,7 @@
    "felt": false,
    "fix_job": "bd1125-r4-fix-guidance",
    "commit": "c9c49e4",
-   "guard": "skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
+   "guard": "plugins/talk/skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
    "notice": "text-only guidance change; no unsuspecting-author trial or render was run in this job",
    "felt_evidence": "none",
    "note": "engine board: line for unknown role belongs to the talk-server job"
@@ -3513,7 +3513,7 @@
     "guidance"
    ],
    "title": "'Explain three to six steps' contradicts the examples and the answers sessions write",
-   "where": "skills/talk/SKILL.md:143; demo.md",
+   "where": "plugins/talk/skills/talk/SKILL.md:143; demo.md",
    "evidence": "DNS 9, Raft 8, OAuth 7 steps; demo uses 7 and 8",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3527,7 +3527,7 @@
    "felt": false,
    "fix_job": "bd1125-r4-fix-guidance",
    "commit": "c9c49e4",
-   "guard": "skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
+   "guard": "plugins/talk/skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
    "notice": "text-only guidance change; no unsuspecting-author trial or render was run in this job",
    "felt_evidence": "none"
   },
@@ -3565,7 +3565,7 @@
     "robust"
    ],
    "title": "A lone surrogate in a reply or a typed line gives a 500 and leaves a half-added answer pending forever",
-   "where": "skills/talk/talk.py:1954-1959 Call.add/record, post_reply :3160, typed :3030",
+   "where": "plugins/talk/skills/talk/talk.py:1954-1959 Call.add/record, post_reply :3160, typed :3030",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/robust/http2.py: UnicodeEncodeError, entry pending",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3580,8 +3580,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "f666e26",
    "guard": {
-    "test": "skills/talk/tests/test_r4_server.py::test_a_surrogate_in_a_reply_is_cleaned_at_the_door; test_a_surrogate_in_a_typed_line_is_cleaned_and_a_failed_record_adds_nothing",
-    "file": "skills/talk/tests/test_r4_server.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_server.py::test_a_surrogate_in_a_reply_is_cleaned_at_the_door; test_a_surrogate_in_a_typed_line_is_cleaned_and_a_failed_record_adds_nothing",
+    "file": "plugins/talk/skills/talk/tests/test_r4_server.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "A lone surrogate is replaced by U+FFFD at the door, and a failed transcript write leaves no half-added answer."
@@ -3631,7 +3631,7 @@
     "changed"
    ],
    "title": "Phone: a wide table shows 4 of 9 columns with no hint, and pointed steps scroll sideways so cells lose their first characters (56 MiB for 256 MiB)",
-   "where": "skills/stage/static/stage.css + stage.js table board at 390x844",
+   "where": "plugins/talk/skills/stage/static/stage.css + stage.js table board at 390x844",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/changed/o/table2/p12-rest.png, p10-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3659,7 +3659,7 @@
     "trial-t6"
    ],
    "title": "Phone graph board is wider than the screen and pans to the node, cutting lane labels and neighbouring nodes mid-word",
-   "where": "skills/stage/static/stage.js:769-772 layoutGraph width, :793 centreAcross; stage.css:872",
+   "where": "plugins/talk/skills/stage/static/stage.js:769-772 layoutGraph width, :793 centreAcross; stage.css:872",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/changed/o/demo9/p12-point.png; trials/r2-t6/render/p11-board.png ... p19-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3681,7 +3681,7 @@
     "changed"
    ],
    "title": "Architecture map demo: the dashed red 'never' arrow runs through the Talk server and Claude session boxes",
-   "where": "skills/stage/static/map.js + route.js; demo.md map",
+   "where": "plugins/talk/skills/stage/static/map.js + route.js; demo.md map",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/changed/o/demo7/d11-rest.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3723,7 +3723,7 @@
     "changed"
    ],
    "title": "Two pages of one call on different devices still both speak: the page lock lives in localStorage and the server claim is never called",
-   "where": "skills/talk/static/call.js:741-750 vs talk.py:2552 claim_player, :3056",
+   "where": "plugins/talk/skills/talk/static/call.js:741-750 vs talk.py:2552 claim_player, :3056",
    "evidence": "grep api/player call.js returns nothing",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3738,7 +3738,7 @@
    "fix_job": "bd1125-r4-fix-frontend",
    "commit": "e398050",
    "guard": {
-    "test": "skills/talk/tests/test_call_page.py::test_a_page_that_holds_the_server_claim_plays_and_one_that_does_not_stays_silent + test_pressing_play_takes_the_claim_and_a_page_that_loses_it_pauses",
+    "test": "plugins/talk/skills/talk/tests/test_call_page.py::test_a_page_that_holds_the_server_claim_plays_and_one_that_does_not_stays_silent + test_pressing_play_takes_the_claim_and_a_page_that_loses_it_pauses",
     "notes": "both fail with the fix removed, pass restored (node page, two pages simulated by the server reply); not run as two real browser pages"
    },
    "notice": "Two pages of one call: the page the server names plays, the other says Playing on another screen; pressing play takes the voice and the other pauses at its next poll. Storage lock stays as fallback when /api/player fails.",
@@ -3789,7 +3789,7 @@
     "changed"
    ],
    "title": "Before/after sequence: the step-number circle of a self-call row is hidden behind the label chip",
-   "where": "skills/stage/static/lanes.js compare layout",
+   "where": "plugins/talk/skills/stage/static/lanes.js compare layout",
    "evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/findings/r2/changed/o/demo5/d09-rest.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3804,7 +3804,7 @@
    "fix_job": "bd1125-r4-fix-lanes",
    "commit": "466ce63",
    "guard": {
-    "test": "skills/stage/tests/test_r4_lanes.py::test_a_call_to_itself_on_a_phone_has_its_chip_over_the_loop_its_note_under_it_and_its_number_in_the_gutter",
+    "test": "plugins/talk/skills/stage/tests/test_r4_lanes.py::test_a_call_to_itself_on_a_phone_has_its_chip_over_the_loop_its_note_under_it_and_its_number_in_the_gutter",
     "file": "see notes",
     "notes": "run alone, fix removed (fails) then restored (passes): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f3/guard-proof.txt"
    },
@@ -3825,7 +3825,7 @@
     "trial-t1"
    ],
    "title": "A sequence board's outcome box is never drawn: its key does not match the scene's and .k-hidden wins",
-   "where": "skills/stage/static/lanes.js:119-124,278; scene.py:629; stage.css:246,363",
+   "where": "plugins/talk/skills/stage/static/lanes.js:119-124,278; scene.py:629; stage.css:246,363",
    "evidence": "trials/r2-t1/render/d08-rest.png: outcome absent; sequence_svg.render emits it",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3841,8 +3841,8 @@
    "commit": "a6491c6",
    "notice": "the outcome box is drawn, lit, at rest on a sequence",
    "guard": {
-    "test": "skills/stage/tests/test_r2_sequence.py",
-    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
+    "test": "plugins/talk/skills/stage/tests/test_r2_sequence.py",
+    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest plugins/talk/skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
    },
    "felt_evidence": [
     "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence-r23/seq-before/d10-rest.png",
@@ -3858,7 +3858,7 @@
     "trial-t1"
    ],
    "title": "The 'named by no sentence' advice for an outcome, [[point: end]], resolves to nothing and is dropped",
-   "where": "skills/talk/talk.py:1145-1171; scene.py:972",
+   "where": "plugins/talk/skills/talk/talk.py:1145-1171; scene.py:972",
    "evidence": "scene.resolve(model, \"end\") matches nothing; dropped",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3876,7 +3876,7 @@
     "tests": [
      "test_the_advice_for_an_unnamed_part_is_a_tag_that_resolves_to_that_part"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_the_advice_for_an_unnamed_part_is_a_tag_that_resolves_to_that_part\n  fix removed: E       AssertionError: assert '[[point: end]]' == '[[point: outcome]]'\nE         \nE         - [[point: outcome]]\nE         ?          ------\nE         + [[point: end]]\nE         ?           ++\n  fix restored: 1 passed in 0.05s"
    },
    "notice": "also item 4: the name-match board: line lists each unnamed part by label with its sentence and tag; scene.unnamed_parts was absent at build time, so talk.unnamed_parts falls back to the stepper's by_order list",
@@ -3889,7 +3889,7 @@
     "trial-t1"
    ],
    "title": "Phone: the actor numbers (chips, key, sticky 'now' pair) collide with the step numbers on the rows",
-   "where": "skills/stage/static/lanes.js:345-350 paintCards, .ln-kitem",
+   "where": "plugins/talk/skills/stage/static/lanes.js:345-350 paintCards, .ln-kitem",
    "evidence": "trials/r2-t1/render/p12-point.png, p16-rest.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3904,9 +3904,9 @@
    "fix_job": "bd1125-r4-fix-lanes",
    "commit": "466ce63",
    "guard": {
-    "test": "skills/stage/tests/test_r4_lanes.py::test_an_actors_mark_is_its_first_letter_then_its_words_initials_then_more_letters",
+    "test": "plugins/talk/skills/stage/tests/test_r4_lanes.py::test_an_actors_mark_is_its_first_letter_then_its_words_initials_then_more_letters",
     "file": "see notes",
-    "notes": "run alone, fix removed (fails) then restored (passes): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f3/guard-proof.txt; skills/stage/tests/test_stage_page.py pins the chip text as letters"
+    "notes": "run alone, fix removed (fails) then restored (passes): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f3/guard-proof.txt; plugins/talk/skills/stage/tests/test_stage_page.py pins the chip text as letters"
    },
    "notice": "On a phone only the steps carry numbers; actors are coloured letters (K, A, E, S, Ku, C) with the names once in a key, and the rest frame shows more rows.",
    "felt_evidence": {
@@ -3942,7 +3942,7 @@
    "felt": false,
    "fix_job": "bd1125-r4-fix-guidance",
    "commit": "c9c49e4",
-   "guard": "skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
+   "guard": "plugins/talk/skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
    "notice": "text-only guidance change; no unsuspecting-author trial or render was run in this job",
    "felt_evidence": "none"
   },
@@ -3968,7 +3968,7 @@
    "fix_job": "bd1125-r4-fix-frontend",
    "commit": "d0ff4d3",
    "guard": {
-    "test": "skills/stage/tests/test_stage_page.py::test_the_board_arrows_keep_the_count_and_their_own_state_right_both_ways",
+    "test": "plugins/talk/skills/stage/tests/test_stage_page.py::test_the_board_arrows_keep_the_count_and_their_own_state_right_both_ways",
     "notes": "existing test updated to Board N of M; fails with the fix removed, passes restored"
    },
    "notice": "The board count reads \"Board 2 of 2\", apart from \"Step 3 of 6\".",
@@ -3981,7 +3981,7 @@
     "trial-t2"
    ],
    "title": "A bare path in a code tag shows nothing, blanks the stage and every later point, and the reply still exits 0",
-   "where": "skills/talk/talk.py:1701-1703; SKILL.md:170-171; boards.md:12",
+   "where": "plugins/talk/skills/talk/talk.py:1701-1703; SKILL.md:170-171; boards.md:12",
    "evidence": "trials/r2-t2 render-failed-norange: 33 s answer on empty stage",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -3999,7 +3999,7 @@
     "tests": [
      "test_a_bare_code_path_shows_the_file_from_line_one_and_notes_only_a_cut"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_a_bare_code_path_shows_the_file_from_line_one_and_notes_only_a_cut\n  fix removed: E       AssertionError: assert (1, 7, 'Short...of short.py']) == (1, 7, 'Short', [])\nE         \nE         At index 3 diff: ['code cut at line 7, the end of short.py'] != []\nE         Use -v to get more diff\n1 failed in 0.09s\n  fix restored: 1 passed in 0.11s"
    },
    "notice": "the browser-free page harness and unit guards show the before and after; no live browser shot taken",
@@ -4012,7 +4012,7 @@
     "trial-t2"
    ],
    "title": "Guidance does not tell the session to point at every place a sentence refers to, or to keep an example complete",
-   "where": "skills/talk/SKILL.md:250; Writing the answer",
+   "where": "plugins/talk/skills/talk/SKILL.md:250; Writing the answer",
    "evidence": "trials/r2-t2 shots 5, 8, 17",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -4026,7 +4026,7 @@
    "felt": false,
    "fix_job": "bd1125-r4-fix-guidance",
    "commit": "c9c49e4",
-   "guard": "skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
+   "guard": "plugins/talk/skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
    "notice": "text-only guidance change; no unsuspecting-author trial or render was run in this job",
    "felt_evidence": "none",
    "note": "engine refuses a multi-range point (lines 35-36, 40-41): test_guide proves it; guide says one point per range"
@@ -4038,7 +4038,7 @@
     "trial-t4"
    ],
    "title": "Step notes overlap the last lane, its activation bar and the arrowhead",
-   "where": "skills/stage/static/lanes.js:295-296, :433; stage.css:446",
+   "where": "plugins/talk/skills/stage/static/lanes.js:295-296, :433; stage.css:446",
    "evidence": "trials/r2-t4 d05-point.png, d08-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -4054,8 +4054,8 @@
    "commit": "a6491c6",
    "notice": "notes keep their measured margin, clear of the last lane, bar and arrowhead",
    "guard": {
-    "test": "skills/stage/tests/test_r2_sequence.py",
-    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
+    "test": "plugins/talk/skills/stage/tests/test_r2_sequence.py",
+    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest plugins/talk/skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
    },
    "felt_evidence": [
     "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence-r23/seq-before/d10-rest.png",
@@ -4071,7 +4071,7 @@
     "trial-t4"
    ],
    "title": "On a phone every step note is dropped, so numbers and facts the voice says never appear",
-   "where": "skills/stage/static/lanes.js:295, :433",
+   "where": "plugins/talk/skills/stage/static/lanes.js:295, :433",
    "evidence": "trials/r2-t4 p13-point.png, p17-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -4088,8 +4088,8 @@
    "commit": "a6491c6",
    "notice": "the phone shows the step note under the arrow of the step said",
    "guard": {
-    "test": "skills/stage/tests/test_r2_sequence.py",
-    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
+    "test": "plugins/talk/skills/stage/tests/test_r2_sequence.py",
+    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest plugins/talk/skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
    },
    "felt_evidence": [
     "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence-r23/seq-before/p14-point.png",
@@ -4105,7 +4105,7 @@
     "trial-t5"
    ],
    "title": "Guidance never says to use sequence `phases` for a 'two stages' story, so the promised split is not drawn",
-   "where": "skills/talk/SKILL.md sequence rows; sequence.md:36",
+   "where": "plugins/talk/skills/talk/SKILL.md sequence rows; sequence.md:36",
    "evidence": "trials/r2-t5 d09-rest.png; grep phase SKILL.md empty",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -4120,7 +4120,7 @@
    "fix_job": "bd1125-r2-b5-guidance",
    "commit": "aea3439",
    "branch": "bd1125-r2-5",
-   "guard": "test_the_guide_teaches_the_answer_shape_phases_the_outcome_and_the_map_points + test_the_guide_opens_with_a_decision_table_that_puts_the_table_board_last (skills/talk/tests/test_demo.py). SKILL.md reverted: 2 failed; with fix and restored: 2 passed (evidence/bd1125-r2-idea-answer-shape/guard-runs.txt)",
+   "guard": "test_the_guide_teaches_the_answer_shape_phases_the_outcome_and_the_map_points + test_the_guide_opens_with_a_decision_table_that_puts_the_table_board_last (plugins/talk/skills/talk/tests/test_demo.py). SKILL.md reverted: 2 failed; with fix and restored: 2 passed (evidence/bd1125-r2-idea-answer-shape/guard-runs.txt)",
    "notice": "Sequence row says give phases for two stages; new 'sequence in two phases' example validated by the guide-example test.",
    "felt_evidence": "~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/bd1125-r2-idea-answer-shape/"
   },
@@ -4131,7 +4131,7 @@
     "trial-t5"
    ],
    "title": "Unexplained jargon on the board ('doorbell', TALK_TURN, draft=1)",
-   "where": "skills/talk/SKILL.md; demo.md sequence example",
+   "where": "plugins/talk/skills/talk/SKILL.md; demo.md sequence example",
    "evidence": "trials/r2-t5 d09-rest.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -4145,7 +4145,7 @@
    "felt": false,
    "fix_job": "bd1125-r4-fix-guidance",
    "commit": "c9c49e4",
-   "guard": "skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
+   "guard": "plugins/talk/skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
    "notice": "text-only guidance change; no unsuspecting-author trial or render was run in this job",
    "felt_evidence": "none"
   },
@@ -4156,7 +4156,7 @@
     "trial-t6"
    ],
    "title": "Unfocused parts of a graph drop to 30% opacity, so the commits a sentence is about can be near invisible",
-   "where": "skills/stage/static/stage.css:800, :799",
+   "where": "plugins/talk/skills/stage/static/stage.css:800, :799",
    "evidence": "trials/r2-t6/render/d04-point.png, d03-point.png",
    "rule": "see round 2 find file",
    "why_it_matters": "",
@@ -4183,7 +4183,7 @@
     "engine"
    ],
    "title": "Name a part by its distinctive word, never by order: the picture must not contradict the voice",
-   "where": "skills/stage/scene.py names_part / by-order fallback; skills/talk/talk.py by_order_problem",
+   "where": "plugins/talk/skills/stage/scene.py names_part / by-order fallback; plugins/talk/skills/talk/talk.py by_order_problem",
    "evidence": "A paraphrase swapped hit and miss on a lit node; the by-order fallback draws wrong highlights.",
    "rule": "brief.md: ideas that change how a session explains",
    "why_it_matters": "A paraphrase swapped hit and miss on a lit node; the by-order fallback draws wrong highlights.",
@@ -4203,7 +4203,7 @@
    "commit": "c353a0e",
    "guard": {
     "tests": "the engine-1 and engine-3 tests",
-    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: skills/stage/tests/test_r2_engine.py 13 passed."
+    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: plugins/talk/skills/stage/tests/test_r2_engine.py 13 passed."
    },
    "notice": "Not a browser render: before/after are engine outputs (plans and frames); talk.py's board: line (b1) should call scene.unnamed_parts. Unnamed parts of a flowchart, graph, map, bars or parts board now come in with the rest frame, and a 'never revealed' note says so.",
    "felt_evidence": "evidence/bd1125-r2-idea-name-match/before.json and after.json (engine plan output, before vs after)"
@@ -4216,7 +4216,7 @@
     "engine"
    ],
    "title": "Answer shape gate: no board for a turn with nothing for the eye, and a table only for 2 to 4 short measures",
-   "where": "skills/talk/SKILL.md, demo.md; skills/talk/talk.py split_reply nudges",
+   "where": "plugins/talk/skills/talk/SKILL.md, demo.md; plugins/talk/skills/talk/talk.py split_reply nudges",
    "evidence": "8 of 18 answers still pick a table; 21 of 23 answers carried a board even for a yes.",
    "rule": "brief.md: ideas that change how a session explains",
    "why_it_matters": "8 of 18 answers still pick a table; 21 of 23 answers carried a board even for a yes.",
@@ -4240,7 +4240,7 @@
      "test_an_answer_with_over_three_key_points_gets_one_board_line_and_keeps_every_key",
      "test_a_board_title_over_five_words_gets_one_board_line_and_the_board_stays"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_an_answer_with_over_three_key_points_gets_one_board_line_and_keeps_every_key\n  fix removed: E       AssertionError: assert [] == ['4 key point...say the rest']\nE         \nE         Right contains one more item: '4 key points in one answer: keep at most 3, the ones worth keeping, and say the rest'\nE         Use -v to get more diff\n1 failed in 0.08s\n  fix restored: 1 passed in 0.06s\ntest_a_board_title_over_five_words_gets_one_board_line_and_the_board_stays\n  fix removed: E       assert [] == ['board title...ays the rest']\nE         \nE         Right contains one more item: 'board title \"A title of six whole words\" is 6 words: keep a board title to 5 words, it names the picture and the voice says the rest'\nE         Use -v to get more diff\n1 failed in 0.06s\n  fix restored: 1 passed in 0.05s"
    },
    "notice": "only the two board: nudges (key points over 3, title over 5 words) are built here; the table-row and no-board guidance text is r2-b5-guidance's",
@@ -4254,7 +4254,7 @@
     "diagrams"
    ],
    "title": "Phone fit policy: every board fits 390 px whole, never pans mid-word, and notes survive",
-   "where": "skills/stage/static/stage.js graph/table, lanes.js notes, map_svg.py width",
+   "where": "plugins/talk/skills/stage/static/stage.js graph/table, lanes.js notes, map_svg.py width",
    "evidence": "Graph, table, map and sequence notes are cropped or dropped on the phone, the owner main surface.",
    "rule": "brief.md: ideas that change how a session explains",
    "why_it_matters": "Graph, table, map and sequence notes are cropped or dropped on the phone, the owner main surface.",
@@ -4293,7 +4293,7 @@
     "table"
    ],
    "title": "A small table follows the voice: rows and columns light when named, tolerant naming",
-   "where": "skills/stage/scene.py said_parts, auto_steps, _column, _resolve_rows",
+   "where": "plugins/talk/skills/stage/scene.py said_parts, auto_steps, _column, _resolve_rows",
    "evidence": "Two and three item comparisons are the commonest table and show as a static grid.",
    "rule": "brief.md: ideas that change how a session explains",
    "why_it_matters": "Two and three item comparisons are the commonest table and show as a static grid.",
@@ -4324,7 +4324,7 @@
    "commit": "c353a0e",
    "guard": {
     "tests": "the table-2 and table-3 tests",
-    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: skills/stage/tests/test_r2_engine.py 13 passed."
+    "notes": "test alone, fix removed (scene.py/model.py from bd1125): FAILED, e.g. cache paraphrase plan {0:[n0],1:[n1,n2],2:[n3]} (hit and miss together by order) != {0:[n0],1:[n1],2:[n2,n3]}; said_parts of a 2-row table {} != {0:[row#1],1:[row#2]}; column Cost -> 'no column Cost in \"T\"'; step_refs lists s1..s4 not [s4]. 10 failed, 3 passed. restored: plugins/talk/skills/stage/tests/test_r2_engine.py 13 passed."
    },
    "notice": "Not a browser render: before/after are engine outputs (plans and frames); talk.py's board: line (b1) should call scene.unnamed_parts. Unnamed parts of a flowchart, graph, map, bars or parts board now come in with the rest frame, and a 'never revealed' note says so.",
    "felt_evidence": "evidence/bd1125-r2-idea-small-table-follows/before.json and after.json (engine plan output, before vs after)"
@@ -4337,7 +4337,7 @@
     "guidance"
    ],
    "title": "The verdict closes every explaining board: outcome drawn and pointable on sequence and compare",
-   "where": "skills/stage/static/lanes.js outcome key, scene.py OUTCOME, talk.py point_for, SKILL.md :142/:205",
+   "where": "plugins/talk/skills/stage/static/lanes.js outcome key, scene.py OUTCOME, talk.py point_for, SKILL.md :142/:205",
    "evidence": "The verdict box is never drawn on any sequence answer; the guide tells sessions to close with it.",
    "rule": "brief.md: ideas that change how a session explains",
    "why_it_matters": "The verdict box is never drawn on any sequence answer; the guide tells sessions to close with it.",
@@ -4358,8 +4358,8 @@
    "commit": "a6491c6",
    "branch": "bd1125-r2-5",
    "guard": {
-    "test": "skills/stage/tests/test_r2_sequence.py",
-    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
+    "test": "plugins/talk/skills/stage/tests/test_r2_sequence.py",
+    "notes": "fail: 13 failed in 0.55s with lanes.js, stage.css and sequence_svg.py at bd1125 (e.g. test_a_sequences_outcome_has_the_scene_key_and_is_lit_at_rest, test_a_point_on_a_moved_step_lights_its_old_place_and_its_new_one_and_never_a_gap); pass: 13 passed in 0.54s with the fix restored (uv run ... pytest plugins/talk/skills/stage/tests/test_r2_sequence.py -q -n 0); 390 px harness: harness/r2b3_seq390_check.py fails on bd1125 (notes missing, outcome invisible at rest) and passes on the fix"
    },
    "notice": "one key outcome:end, ghosted until said, lit at rest, plain and compare; compare.py/sequence_svg accept outcome beside compare (verified, no change)",
    "felt_evidence": [
@@ -4377,7 +4377,7 @@
     "codeboards"
    ],
    "title": "A refused or failed board is never replaced silently: points after it are dropped and the author told once",
-   "where": "skills/talk/talk.py Board.point, add_code; lanes.js/map.js render try/catch",
+   "where": "plugins/talk/skills/talk/talk.py Board.point, add_code; lanes.js/map.js render try/catch",
    "evidence": "The listener sees a highlight on the wrong board, or a blank stage while the voice goes on.",
    "rule": "brief.md: ideas that change how a session explains",
    "why_it_matters": "The listener sees a highlight on the wrong board, or a blank stage while the voice goes on.",
@@ -4397,7 +4397,7 @@
      "test_a_point_after_a_refused_board_lights_nothing_and_says_so_once",
      "test_a_bare_code_path_shows_the_file_from_line_one_and_notes_only_a_cut"
     ],
-    "file": "skills/talk/tests/test_r2_talk_core.py",
+    "file": "plugins/talk/skills/talk/tests/test_r2_talk_core.py",
     "notes": "test_a_point_after_a_refused_board_lights_nothing_and_says_so_once\n  fix removed: E       assert ['code not sh...in this call'] == ['code not sh...how it again']\nE         \nE         At index 1 diff: 'point not shown: no board titled \"Bad\" in this call' != 'point not shown: the board \"Bad\" was not shown (see the board: line above), so there is nothing on the stage to point at; fix that board and show it again'\nE         Use -v to get more diff\n1 failed in 0.10s\n  fix restored: 1 passed in 0.14s\ntest_a_bare_code_path_shows_the_file_from_line_one_and_notes_only_a_cut\n  fix removed: E       AssertionError: assert (1, 7, 'Short...of short.py']) == (1, 7, 'Short', [])\nE         \nE         At index 3 diff: ['code cut at line 7, the end of short.py'] != []\nE         Use -v to get more diff\n1 failed in 0.09s\n  fix restored: 1 passed in 0.11s"
    },
    "notice": "renderer-to-server failure post-back not built (dropped by vote); sequence/map spec type validation is not part of this job",
@@ -4410,7 +4410,7 @@
     "client"
    ],
    "title": "A truncated or non-JSON server answer crashes the doorbell with a traceback and no TALK_ line",
-   "where": "skills/talk/talk_client.py request/doorbell",
+   "where": "plugins/talk/skills/talk/talk_client.py request/doorbell",
    "evidence": "see round 3 find file",
    "rule": "see round 3 find file",
    "why_it_matters": "Session does not re-arm, the call is abandoned",
@@ -4427,7 +4427,7 @@
    "notice": false,
    "felt_evidence": null,
    "guard": {
-    "test": "skills/talk/tests/test_client_badanswer.py",
+    "test": "plugins/talk/skills/talk/tests/test_client_badanswer.py",
     "notes": "without fix: 2 failed (truncated, non-JSON; traceback exit 1); with fix: 2 passed. See r3c-fail.txt / r3c-pass.txt in run folder"
    },
    "felt_note": "client robustness: a truncated or non-JSON server answer now ends in TALK_LOST, no visible UI change; guarded by a test"
@@ -4485,7 +4485,7 @@
    "fix_job": "bd1125-r4-fix-frontend",
    "commit": "e398050",
    "guard": {
-    "test": "skills/talk/tests/test_call_page.py::test_a_tab_out_of_sight_stops_at_a_check_on_the_audios_own_timeupdate",
+    "test": "plugins/talk/skills/talk/tests/test_call_page.py::test_a_tab_out_of_sight_stops_at_a_check_on_the_audios_own_timeupdate",
     "notes": "hidden-tab test: alone with the fix removed: 1 failed; restored: 1 passed (run 25 Nov, fix-f-2); the frame loop is stopped and only timeupdate reports the time"
    },
    "notice": "A hidden tab stops at the check.",
@@ -4513,7 +4513,7 @@
    "fix_job": "bd1125-r3-fix-talk-points",
    "commit": "657b68a",
    "guard": {
-    "test": "skills/talk/tests/test_r3_points.py::test_a_point_at_a_node_named_by_its_label_lights_that_node",
+    "test": "plugins/talk/skills/talk/tests/test_r3_points.py::test_a_point_at_a_node_named_by_its_label_lights_that_node",
     "removed_runs": "## REMOVED run1 test_a_point_at_the_outcome_of_a_plain_sequen\nE       AssertionError: assert {'flow': [[],...:a'], [], []]} == {'flow': [[],...me:end'], []]}\nE         \nE         Differing items:\n## REMOVED run1 test_a_point_at_a_node_named_by_its_label_lig\nE       assert ['point not s...thing in \"G\"'] == ['point not s...thing in \"G\"']\nE         \nE         At index 0 diff: 'point not shown: no node Gateway in \"G\"' != 'point not shown: no node nothing in \"G\"'\n## REMOVED run1 test_points_after_a_table_written_without_a_t\nE       AssertionError: assert ['point not s...]] next time'] == ['table shown...]] next time']\nE         \nE         At index 0 diff: 'point not shown: no board has been shown yet' != 'table shown without a tag; wrap it in [[show table | title]] next time'\n## REMOVED run1 test_a_separator_row_with_the_wrong_cell_coun\nE       AssertionError: assert 1 == 0\nE        +  where 1 = <function table_count at 0x1079258a0>('| a | b | c |\\n|---|---|\\n| 1 | 2 | 3 |')\nE        +    where <function table_count at 0x1079258a0> = talk.table_count\n## REMOVED run2 test_a_point_at_the_outcome_of_a_plain_sequen\nE       AssertionError: assert {'flow': [[],...:a'], [], []]} == {'flow': [[],...me:end'], []]}\nE         \nE         Differing items:\n## REMOVED run2 test_a_point_at_a_node_named_by_its_label_lig\nE       assert ['point not s...thing in \"G\"'] == ['point not s...thing in \"G\"']\nE         \nE         At index 0 diff: 'point not shown: no node Gateway in \"G\"' != 'point not shown: no node nothing in \"G\"'\n## REMOVED run2 test_points_after_a_table_written_without_a_t\nE       AssertionError: assert ['point not s...]] next time'] == ['table shown...]] next time']\nE         \nE         At index 0 diff: 'point not shown: no board has been shown yet' != 'table shown without a tag; wrap it in [[show table | title]] next time'\n## REMOVED run2 test_a_separator_row_with_the_wrong_cell_coun\nE       AssertionError: assert 1 == 0\nE        +  where 1 = <function table_count at 0x10b5898a0>('| a | b | c |\\n|---|---|\\n| 1 | 2 | 3 |')\nE        +    where <function table_count at 0x10b5898a0> = talk.table_count\n",
     "restored_runs": "## RESTORED run1 test_a_point_at_the_outcome_of_a_plain_sequen\n1 passed in 0.37s\n## RESTORED run1 test_a_point_at_a_node_named_by_its_label_lig\n1 passed in 0.33s\n## RESTORED run1 test_points_after_a_table_written_without_a_t\n1 passed in 0.33s\n## RESTORED run1 test_a_separator_row_with_the_wrong_cell_coun\n1 passed in 0.31s\n## RESTORED run2 test_a_point_at_the_outcome_of_a_plain_sequen\n1 passed in 0.32s\n## RESTORED run2 test_a_point_at_a_node_named_by_its_label_lig\n1 passed in 0.38s\n## RESTORED run2 test_points_after_a_table_written_without_a_t\n1 passed in 0.35s\n## RESTORED run2 test_a_separator_row_with_the_wrong_cell_coun\n1 passed in 0.32s\n"
    },
@@ -4542,7 +4542,7 @@
    "fix_job": "bd1125-r3-fix-scene",
    "commit": "f090ba1",
    "guard": {
-    "test": "skills/stage/tests/test_scene.py::test_a_label_of_two_letter_words_is_named_by_a_sentence_as_whole_words",
+    "test": "plugins/talk/skills/stage/tests/test_scene.py::test_a_label_of_two_letter_words_is_named_by_a_sentence_as_whole_words",
     "notes": "a two-letter label (Go, UI, DB) named by a sentence: said_parts is {} without the fix, {0:node:G,1:node:U,2:node:D} with it. Runs alone: failing with scene.py reverted, passing restored (outputs in evidence/r3-fix-scene/guard-without-fix.txt; with-fix run: 1 passed)."
    },
    "notice": "",
@@ -4570,7 +4570,7 @@
    "fix_job": "bd1125-r3-fix-scene",
    "commit": "f090ba1",
    "guard": {
-    "test": "skills/stage/tests/test_scene.py::test_an_edge_the_frame_points_at_lights_alone_and_not_the_node_it_brought_in",
+    "test": "plugins/talk/skills/stage/tests/test_scene.py::test_an_edge_the_frame_points_at_lights_alone_and_not_the_node_it_brought_in",
     "notes": "without the fix cur is [node:wf, edge:pws->wf#0] while focus is the edge alone; with it cur is [edge:pws->wf#0]. Runs alone: failing with scene.py reverted, passing restored (outputs in evidence/r3-fix-scene/guard-without-fix.txt; with-fix run: 1 passed)."
    },
    "notice": "",
@@ -4599,8 +4599,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "29edbda 92993b8",
    "guard": {
-    "test": "skills/talk/tests/test_r4_engine.py::test_a_point_that_cannot_be_read_at_a_bars_or_graph_board_names_its_forms",
-    "file": "skills/talk/tests/test_r4_engine.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_engine.py::test_a_point_that_cannot_be_read_at_a_bars_or_graph_board_names_its_forms",
+    "file": "plugins/talk/skills/talk/tests/test_r4_engine.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "A point at a bars or graph board that cannot be read names \"bars board\" or \"graph board\" and its forms, never the table forms."
@@ -4627,7 +4627,7 @@
    "fix_job": "bd1125-r3-fix-talk-points",
    "commit": "657b68a",
    "guard": {
-    "test": "skills/talk/tests/test_r3_points.py::test_points_after_a_table_written_without_a_tag_all_light_their_rows",
+    "test": "plugins/talk/skills/talk/tests/test_r3_points.py::test_points_after_a_table_written_without_a_tag_all_light_their_rows",
     "removed_runs": "## REMOVED run1 test_a_point_at_the_outcome_of_a_plain_sequen\nE       AssertionError: assert {'flow': [[],...:a'], [], []]} == {'flow': [[],...me:end'], []]}\nE         \nE         Differing items:\n## REMOVED run1 test_a_point_at_a_node_named_by_its_label_lig\nE       assert ['point not s...thing in \"G\"'] == ['point not s...thing in \"G\"']\nE         \nE         At index 0 diff: 'point not shown: no node Gateway in \"G\"' != 'point not shown: no node nothing in \"G\"'\n## REMOVED run1 test_points_after_a_table_written_without_a_t\nE       AssertionError: assert ['point not s...]] next time'] == ['table shown...]] next time']\nE         \nE         At index 0 diff: 'point not shown: no board has been shown yet' != 'table shown without a tag; wrap it in [[show table | title]] next time'\n## REMOVED run1 test_a_separator_row_with_the_wrong_cell_coun\nE       AssertionError: assert 1 == 0\nE        +  where 1 = <function table_count at 0x1079258a0>('| a | b | c |\\n|---|---|\\n| 1 | 2 | 3 |')\nE        +    where <function table_count at 0x1079258a0> = talk.table_count\n## REMOVED run2 test_a_point_at_the_outcome_of_a_plain_sequen\nE       AssertionError: assert {'flow': [[],...:a'], [], []]} == {'flow': [[],...me:end'], []]}\nE         \nE         Differing items:\n## REMOVED run2 test_a_point_at_a_node_named_by_its_label_lig\nE       assert ['point not s...thing in \"G\"'] == ['point not s...thing in \"G\"']\nE         \nE         At index 0 diff: 'point not shown: no node Gateway in \"G\"' != 'point not shown: no node nothing in \"G\"'\n## REMOVED run2 test_points_after_a_table_written_without_a_t\nE       AssertionError: assert ['point not s...]] next time'] == ['table shown...]] next time']\nE         \nE         At index 0 diff: 'point not shown: no board has been shown yet' != 'table shown without a tag; wrap it in [[show table | title]] next time'\n## REMOVED run2 test_a_separator_row_with_the_wrong_cell_coun\nE       AssertionError: assert 1 == 0\nE        +  where 1 = <function table_count at 0x10b5898a0>('| a | b | c |\\n|---|---|\\n| 1 | 2 | 3 |')\nE        +    where <function table_count at 0x10b5898a0> = talk.table_count\n",
     "restored_runs": "## RESTORED run1 test_a_point_at_the_outcome_of_a_plain_sequen\n1 passed in 0.37s\n## RESTORED run1 test_a_point_at_a_node_named_by_its_label_lig\n1 passed in 0.33s\n## RESTORED run1 test_points_after_a_table_written_without_a_t\n1 passed in 0.33s\n## RESTORED run1 test_a_separator_row_with_the_wrong_cell_coun\n1 passed in 0.31s\n## RESTORED run2 test_a_point_at_the_outcome_of_a_plain_sequen\n1 passed in 0.32s\n## RESTORED run2 test_a_point_at_a_node_named_by_its_label_lig\n1 passed in 0.38s\n## RESTORED run2 test_points_after_a_table_written_without_a_t\n1 passed in 0.35s\n## RESTORED run2 test_a_separator_row_with_the_wrong_cell_coun\n1 passed in 0.32s\n"
    },
@@ -4656,7 +4656,7 @@
    "fix_job": "bd1125-r3-fix-scene",
    "commit": "f090ba1",
    "guard": {
-    "test": "skills/stage/tests/test_scene.py::test_a_separator_row_with_another_cell_count_than_its_header_is_no_table",
+    "test": "plugins/talk/skills/stage/tests/test_scene.py::test_a_separator_row_with_another_cell_count_than_its_header_is_no_table",
     "notes": "without the fix parse_tables returns the header-width mismatch as a table; with it, []. Runs alone: failing with scene.py reverted, passing restored (outputs in evidence/r3-fix-scene/guard-without-fix.txt; with-fix run: 1 passed)."
    },
    "notice": "scene.py only; talk.py table_count must call scene.is_table_start (the batch owner)",
@@ -4665,7 +4665,7 @@
     "state": "fixed",
     "commit": "a9edb64 on bd1125-r3-2",
     "guard": {
-     "test": "skills/talk/tests/test_r3_points.py::test_a_separator_row_with_the_wrong_cell_count_is_no_table_and_is_mended_with_a_board_line"
+     "test": "plugins/talk/skills/talk/tests/test_r3_points.py::test_a_separator_row_with_the_wrong_cell_count_is_no_table_and_is_mended_with_a_board_line"
     }
    },
    "felt_note": "parser/engine fix with no browser-visible change on its own; guarded by a test"
@@ -4692,8 +4692,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "29edbda 92993b8",
    "guard": {
-    "test": "skills/talk/tests/test_r4_engine.py::test_a_table_with_a_header_and_no_rows_is_refused_by_name",
-    "file": "skills/talk/tests/test_r4_engine.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_engine.py::test_a_table_with_a_header_and_no_rows_is_refused_by_name",
+    "file": "plugins/talk/skills/talk/tests/test_r4_engine.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "A header-only table is refused by name with a board: line instead of an empty stage."
@@ -4720,7 +4720,7 @@
    "fix_job": "bd1125-r4-fix-frontend",
    "commit": "d0ff4d3",
    "guard": {
-    "test": "skills/stage/tests/test_stage_page.py::test_a_table_updated_in_place_glows_only_the_rows_added_or_edited",
+    "test": "plugins/talk/skills/stage/tests/test_stage_page.py::test_a_table_updated_in_place_glows_only_the_rows_added_or_edited",
     "notes": "fails with the fix removed, passes restored; exact values: insert-at-top glows [new, edited b], removal glows nothing. Rows keyed by cell texts joined with a unit separator"
    },
    "notice": "An in-place table update glows only added or edited rows.",
@@ -4748,7 +4748,7 @@
    "fix_job": "bd1125-r4-fix-lanes",
    "commit": "466ce63",
    "guard": {
-    "test": "skills/stage/tests/test_r4_lanes.py::test_pointing_at_the_outcome_aims_the_view_at_the_outcome_never_the_top",
+    "test": "plugins/talk/skills/stage/tests/test_r4_lanes.py::test_pointing_at_the_outcome_aims_the_view_at_the_outcome_never_the_top",
     "file": "see notes",
     "notes": "run alone, fix removed (fails) then restored (passes): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f3/guard-proof.txt"
    },
@@ -4806,8 +4806,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "29edbda 92993b8",
    "guard": {
-    "test": "skills/stage/tests/test_r4_stage.py::test_lines_no_board_can_carry_are_refused_by_name_never_as_a_daemon_failure; test_a_change_of_a_very_long_line_is_refused_by_name",
-    "file": "skills/stage/tests/test_r4_stage.py",
+    "test": "plugins/talk/skills/stage/tests/test_r4_stage.py::test_lines_no_board_can_carry_are_refused_by_name_never_as_a_daemon_failure; test_a_change_of_a_very_long_line_is_refused_by_name",
+    "file": "plugins/talk/skills/stage/tests/test_r4_stage.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "Very long lines are refused with exit 2 and a named message, not exit 3 item body too large."
@@ -4834,8 +4834,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "29edbda 92993b8",
    "guard": {
-    "test": "skills/stage/tests/test_r4_stage.py::test_a_binary_file_is_refused_by_the_stage_as_talk_refuses_it",
-    "file": "skills/stage/tests/test_r4_stage.py",
+    "test": "plugins/talk/skills/stage/tests/test_r4_stage.py::test_a_binary_file_is_refused_by_the_stage_as_talk_refuses_it",
+    "file": "plugins/talk/skills/stage/tests/test_r4_stage.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "stage.py refuses a binary file as talk does (one check in model.check_binary, used by talk add_code too)."
@@ -4862,8 +4862,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "29edbda 92993b8",
    "guard": {
-    "test": "skills/stage/tests/test_r4_stage.py::test_stage_prints_a_sequence_refs_problems_on_stderr_and_still_shows_the_step",
-    "file": "skills/stage/tests/test_r4_stage.py",
+    "test": "plugins/talk/skills/stage/tests/test_r4_stage.py::test_stage_prints_a_sequence_refs_problems_on_stderr_and_still_shows_the_step",
+    "file": "plugins/talk/skills/stage/tests/test_r4_stage.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "stage.py prints a sequence ref that names a missing or far line on stderr; the step is still shown."
@@ -4889,7 +4889,7 @@
    "felt": false,
    "fix_job": "bd1125-r4-fix-guidance",
    "commit": "c9c49e4",
-   "guard": "skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
+   "guard": "plugins/talk/skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
    "notice": "text-only guidance change; no unsuspecting-author trial or render was run in this job",
    "felt_evidence": "none"
   },
@@ -4914,7 +4914,7 @@
    "felt": false,
    "fix_job": "bd1125-r4-fix-guidance",
    "commit": "c9c49e4",
-   "guard": "skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
+   "guard": "plugins/talk/skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
    "notice": "text-only guidance change; no unsuspecting-author trial or render was run in this job",
    "felt_evidence": "none"
   },
@@ -4960,7 +4960,7 @@
    "fix_job": "bd1125-r4-fix-frontend",
    "commit": "d0ff4d3",
    "guard": {
-    "test": "skills/stage/tests/test_stage_page.py::test_the_header_names_a_bars_board_and_a_graph_board_and_not_a_flowchart",
+    "test": "plugins/talk/skills/stage/tests/test_stage_page.py::test_the_header_names_a_bars_board_and_a_graph_board_and_not_a_flowchart",
     "notes": "header test: alone with the fix removed: 1 failed; restored: 1 passed (run 25 Nov, fix-f-2)"
    },
    "notice": "Header says Comparison chart / Graph, and falls back to the tool name.",
@@ -4988,8 +4988,8 @@
    "fix_job": "bd1125-r4-fix-talk-server",
    "commit": "f666e26",
    "guard": {
-    "test": "skills/talk/tests/test_r4_server.py::test_a_typed_line_must_be_a_string",
-    "file": "skills/talk/tests/test_r4_server.py",
+    "test": "plugins/talk/skills/talk/tests/test_r4_server.py::test_a_typed_line_must_be_a_string",
+    "file": "plugins/talk/skills/talk/tests/test_r4_server.py",
     "notes": "each guard run alone with the product files at bd1125 (failing) and with the fix (passing): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f-1/guards.txt"
    },
    "notice": "A typed text of None, 123 or a list is refused with 400 \"text must be a string\"."
@@ -5037,7 +5037,7 @@
    "felt": false,
    "fix_job": "bd1125-r4-fix-guidance",
    "commit": "c9c49e4",
-   "guard": "skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
+   "guard": "plugins/talk/skills/talk/tests/test_guide.py (4 tests): alone with the old SKILL.md 3 failed 1 passed; with the fix 4 passed",
    "notice": "text-only guidance change; no unsuspecting-author trial or render was run in this job",
    "felt_evidence": "none"
   },
@@ -5144,7 +5144,7 @@
    "fix_job": "bd1125-r3-fix-talk-points",
    "commit": "657b68a",
    "guard": {
-    "test": "skills/talk/tests/test_r3_points.py::test_a_point_at_the_outcome_of_a_plain_sequence_lights_the_verdict",
+    "test": "plugins/talk/skills/talk/tests/test_r3_points.py::test_a_point_at_the_outcome_of_a_plain_sequence_lights_the_verdict",
     "removed_runs": "## REMOVED run1 test_a_point_at_the_outcome_of_a_plain_sequen\nE       AssertionError: assert {'flow': [[],...:a'], [], []]} == {'flow': [[],...me:end'], []]}\nE         \nE         Differing items:\n## REMOVED run1 test_a_point_at_a_node_named_by_its_label_lig\nE       assert ['point not s...thing in \"G\"'] == ['point not s...thing in \"G\"']\nE         \nE         At index 0 diff: 'point not shown: no node Gateway in \"G\"' != 'point not shown: no node nothing in \"G\"'\n## REMOVED run1 test_points_after_a_table_written_without_a_t\nE       AssertionError: assert ['point not s...]] next time'] == ['table shown...]] next time']\nE         \nE         At index 0 diff: 'point not shown: no board has been shown yet' != 'table shown without a tag; wrap it in [[show table | title]] next time'\n## REMOVED run1 test_a_separator_row_with_the_wrong_cell_coun\nE       AssertionError: assert 1 == 0\nE        +  where 1 = <function table_count at 0x1079258a0>('| a | b | c |\\n|---|---|\\n| 1 | 2 | 3 |')\nE        +    where <function table_count at 0x1079258a0> = talk.table_count\n## REMOVED run2 test_a_point_at_the_outcome_of_a_plain_sequen\nE       AssertionError: assert {'flow': [[],...:a'], [], []]} == {'flow': [[],...me:end'], []]}\nE         \nE         Differing items:\n## REMOVED run2 test_a_point_at_a_node_named_by_its_label_lig\nE       assert ['point not s...thing in \"G\"'] == ['point not s...thing in \"G\"']\nE         \nE         At index 0 diff: 'point not shown: no node Gateway in \"G\"' != 'point not shown: no node nothing in \"G\"'\n## REMOVED run2 test_points_after_a_table_written_without_a_t\nE       AssertionError: assert ['point not s...]] next time'] == ['table shown...]] next time']\nE         \nE         At index 0 diff: 'point not shown: no board has been shown yet' != 'table shown without a tag; wrap it in [[show table | title]] next time'\n## REMOVED run2 test_a_separator_row_with_the_wrong_cell_coun\nE       AssertionError: assert 1 == 0\nE        +  where 1 = <function table_count at 0x10b5898a0>('| a | b | c |\\n|---|---|\\n| 1 | 2 | 3 |')\nE        +    where <function table_count at 0x10b5898a0> = talk.table_count\n",
     "restored_runs": "## RESTORED run1 test_a_point_at_the_outcome_of_a_plain_sequen\n1 passed in 0.37s\n## RESTORED run1 test_a_point_at_a_node_named_by_its_label_lig\n1 passed in 0.33s\n## RESTORED run1 test_points_after_a_table_written_without_a_t\n1 passed in 0.33s\n## RESTORED run1 test_a_separator_row_with_the_wrong_cell_coun\n1 passed in 0.31s\n## RESTORED run2 test_a_point_at_the_outcome_of_a_plain_sequen\n1 passed in 0.32s\n## RESTORED run2 test_a_point_at_a_node_named_by_its_label_lig\n1 passed in 0.38s\n## RESTORED run2 test_points_after_a_table_written_without_a_t\n1 passed in 0.35s\n## RESTORED run2 test_a_separator_row_with_the_wrong_cell_coun\n1 passed in 0.32s\n"
    },
@@ -5207,7 +5207,7 @@
    "fix_job": "bd1125-r4-fix-lanes",
    "commit": "466ce63",
    "guard": {
-    "test": "skills/stage/tests/test_r4_lanes.py::test_a_call_to_itself_on_a_phone_has_its_chip_over_the_loop_its_note_under_it_and_its_number_in_the_gutter",
+    "test": "plugins/talk/skills/stage/tests/test_r4_lanes.py::test_a_call_to_itself_on_a_phone_has_its_chip_over_the_loop_its_note_under_it_and_its_number_in_the_gutter",
     "file": "see notes",
     "notes": "run alone, fix removed (fails) then restored (passes): ~/projects/dashboard/.scratch/bulldozer-talk-bd1125/evidence/f3/guard-proof.txt"
    },

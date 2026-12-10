@@ -1,6 +1,6 @@
 ---
 name: audit-demo
-description: Audit the talk stage demo (`skills/talk/demo.md`, the gear's Stage demo and `talk.py --demo`) against the boards it exists to show — that every board kind and every way to steer one appears, that its narration tells the truth about the code it puts on the stage, and that board features added since the demo last changed are shown in it. Finds a code board whose pointed lines no longer hold what the voice says, a change board whose revision no longer diffs, a claim about talk the code contradicts, and stage features the demo never shows. Reports in plain English. Use when the user says "/audit-demo", "check the demo", or after work on the stage's boards.
+description: Audit the talk stage demo (`plugins/talk/skills/talk/demo.md`, the gear's Stage demo and `talk.py --demo`) against the boards it exists to show — that every board kind and every way to steer one appears, that its narration tells the truth about the code it puts on the stage, and that board features added since the demo last changed are shown in it. Finds a code board whose pointed lines no longer hold what the voice says, a change board whose revision no longer diffs, a claim about talk the code contradicts, and stage features the demo never shows. Reports in plain English. Use when the user says "/audit-demo", "check the demo", or after work on the stage's boards.
 user-invocable: true
 ---
 
@@ -15,13 +15,13 @@ The stage demo is talk's tutorial: the gear's **Stage demo** opens it in a tab, 
 
 ## Covering tests — read these first, do not duplicate them
 
-- `skills/talk/tests/test_demo.py::test_every_demo_answer_goes_through_the_reply_parser_without_a_board_problem` — every answer parses with no `board:` problem, and the demo shows code, change, sequence, flowchart and table.
-- `skills/talk/tests/test_demo.py::test_the_demo_shows_every_board_kind_and_every_way_to_steer_one` — every kind in talk's `BOARD_KINDS` (but Mermaid's `diagram`), every point form (lines, row or cell, node, step), and the `next`, `+` and `key` tags all appear. Do not re-report a missing kind or form; run the test instead.
-- `skills/talk/tests/test_demo.py` also covers next, again, back and start over, and the gear's demo being reused.
+- `plugins/talk/skills/talk/tests/test_demo.py::test_every_demo_answer_goes_through_the_reply_parser_without_a_board_problem` — every answer parses with no `board:` problem, and the demo shows code, change, sequence, flowchart and table.
+- `plugins/talk/skills/talk/tests/test_demo.py::test_the_demo_shows_every_board_kind_and_every_way_to_steer_one` — every kind in talk's `BOARD_KINDS` (but Mermaid's `diagram`), every point form (lines, row or cell, node, step), and the `next`, `+` and `key` tags all appear. Do not re-report a missing kind or form; run the test instead.
+- `plugins/talk/skills/talk/tests/test_demo.py` also covers next, again, back and start over, and the gear's demo being reused.
 
 ## Step 1 — inventory
 
-Read `skills/talk/demo.md`, `skills/talk/SKILL.md` (its board table, pointing forms, verbs and the sentences on how each board draws), and the board renderers: `skills/stage/static/lanes.js`, `map.js`, `stage.js` (`paintTable`, `paintFrame`), `stage.css`, `skills/stage/scene.py`, and the board code in `skills/talk/talk.py`. Then `git log --format='%h %ad %s' --date=short -- skills/talk/demo.md | head -1` for when the demo last changed, and `git log --format='%h %ad %s' --date=short <that commit>..HEAD -- skills/stage/static skills/stage/scene.py skills/talk/talk.py` for every board change since.
+Read `plugins/talk/skills/talk/demo.md`, `plugins/talk/skills/talk/SKILL.md` (its board table, pointing forms, verbs and the sentences on how each board draws), and the board renderers: `plugins/talk/skills/stage/static/lanes.js`, `map.js`, `stage.js` (`paintTable`, `paintFrame`), `stage.css`, `plugins/talk/skills/stage/scene.py`, and the board code in `plugins/talk/skills/talk/talk.py`. Then `git log --format='%h %ad %s' --date=short -- plugins/talk/skills/talk/demo.md | head -1` for when the demo last changed, and `git log --format='%h %ad %s' --date=short <that commit>..HEAD -- plugins/talk/skills/stage/static plugins/talk/skills/stage/scene.py plugins/talk/skills/talk/talk.py` for every board change since.
 
 ## The rules
 
@@ -29,7 +29,7 @@ Read `skills/talk/demo.md`, `skills/talk/SKILL.md` (its board table, pointing fo
 - **Rule 2 — a change board still diffs.** Every `[[show change: path since <rev>]]` must name a revision that exists (`git rev-parse <rev>`) with a non-empty diff for that path, and its pointed lines must fall in the new side of a hunk that holds what the voice describes. A missing revision or an empty diff is **Critical**; pointed lines that moved is **Critical** under Rule 1's test.
 - **Rule 3 — what it says about talk is true.** A sentence in the demo that states how talk or the stage behaves (the engines' speed and cost, what launchd does, what a page is, how a map draws loops) and that `SKILL.md` or the code contradicts is **Critical**. Check each against its source.
 - **Rule 4 — a board feature since the demo is shown.** For each board change in the Step 1 log that adds something a reader can see or a reply can ask for (a new field drawn, a new point form, a new verb, a new layout behaviour), the demo should show it. A new pointing form or verb that `SKILL.md` documents and the demo never uses is **Medium**. A change that may or may not need showing (a layout tweak, a size change) is a **Decision**: name the commit and ask.
-- **Rule 5 — it plays.** Run `uv run -q --with-requirements requirements-test.txt python -m pytest skills/talk/tests/test_demo.py -q -n 0`. A failure is **Critical**; quote it.
+- **Rule 5 — it plays.** Run `uv run -q --with-requirements requirements-test.txt python -m pytest plugins/talk/skills/talk/tests/test_demo.py -q -n 0`. A failure is **Critical**; quote it.
 
 ## Closed allowlist — never flag these
 
@@ -73,7 +73,7 @@ Want detail on any item? Say "explain N" and I'll show the lines and the fix. "f
 
 ## After delivering the report
 
-Stop and wait. `explain N` quotes the demo's sentence and the code or commit beside it. `fix N` edits `skills/talk/demo.md`, reruns `skills/talk/tests/test_demo.py`, and says which answer to play again (the gear's Stage demo, then "back" or "start over"). A false positive means fixing this skill's allowlist first.
+Stop and wait. `explain N` quotes the demo's sentence and the code or commit beside it. `fix N` edits `plugins/talk/skills/talk/demo.md`, reruns `plugins/talk/skills/talk/tests/test_demo.py`, and says which answer to play again (the gear's Stage demo, then "back" or "start over"). A false positive means fixing this skill's allowlist first.
 
 ## Anti-patterns (do not do these)
 

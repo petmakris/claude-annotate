@@ -85,13 +85,13 @@ The round dock shows edits with ✎ and a count. A row reads "§N title" with th
 
 | Unit | Where | Does |
 |------|-------|------|
-| `editor/` source | `skills/annotate/editor/src/` | Copies of the author's task app's `mdLivePreview.ts`, `mdSource.ts` and `mdCommands.ts`, adapted. The ticket-key and task-body imports are replaced with annotate-neutral stubs. An `index.ts` exposes `window.AnnotateEditor.mount(host, {doc, mode, onSave, onDone, onChange})` returning `{getText, setMode, focusAt(offset), destroy}`. |
-| `editor` build | `skills/annotate/editor/package.json` + `build.mjs` | esbuild bundles the source with pinned CodeMirror versions (the same ones the author's task app uses) into one IIFE file. |
+| `editor/` source | `plugins/pages/skills/annotate/editor/src/` | Copies of the author's task app's `mdLivePreview.ts`, `mdSource.ts` and `mdCommands.ts`, adapted. The ticket-key and task-body imports are replaced with annotate-neutral stubs. An `index.ts` exposes `window.AnnotateEditor.mount(host, {doc, mode, onSave, onDone, onChange})` returning `{getText, setMode, focusAt(offset), destroy}`. |
+| `editor` build | `plugins/pages/skills/annotate/editor/package.json` + `build.mjs` | esbuild bundles the source with pinned CodeMirror versions (the same ones the author's task app uses) into one IIFE file. |
 | `static/vendor/editor.min.js` | committed build output | Loaded lazily by `edit.js` the first time an editor opens. It is not in `entry.js`'s eager list, so pages that never edit don't pay for it. |
-| `edit.js` | `skills/annotate/static/` | Opening, closing and the edit bar. It registers ✎ with the selection menu and binds `e`. It also handles the save path, `mine` computation, holds, the conflict prompt and painting `mine`. |
+| `edit.js` | `plugins/pages/skills/annotate/static/` | Opening, closing and the edit bar. It registers ✎ with the selection menu and binds `e`. It also handles the save path, `mine` computation, holds, the conflict prompt and painting `mine`. |
 | `subunits.js` | existing | Gains `edit` marks in the round (merge rule above), the ✎ dock rows, and the wire field mapping (`before`, `after`). |
 | daemon | webcompanion | `PUT /s/{sid}/items/<anchor>` accepts `If-Match: <version>` and returns `412` with the current version when it differs. A new owner route releases one hold by beacon. |
-| `claude-annotate` writers | `skills/annotate/*.py` (the push and update paths) | Refuse to write a block listed in `__holds__`, with a message Claude acts on. |
+| `claude-annotate` writers | `plugins/pages/skills/annotate/*.py` (the push and update paths) | Refuse to write a block listed in `__holds__`, with a message Claude acts on. |
 | `references/handling-events.md` | docs | The `edit` reaction and the `mine` rule (§4.2). |
 
 ### 4.2 What Claude reads

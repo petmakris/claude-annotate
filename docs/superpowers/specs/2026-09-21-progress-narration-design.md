@@ -12,11 +12,11 @@ terminal, which defeats the point of the page.
 
 This is not a missing feature. It is a regression with a precise cause.
 
-`skills/annotate/static/script.js:3043` defines `applyProgress(progress)`, which
+`plugins/pages/skills/annotate/static/script.js:3043` defines `applyProgress(progress)`, which
 captions the busy ribbon and each block's "updating" overlay with a live label.
 `script.js:3611` calls it on every delta: `applyProgress(data.progress)`.
 
-`data` is synthesised by `skills/annotate/static/compat.js:211`:
+`data` is synthesised by `plugins/pages/skills/annotate/static/compat.js:211`:
 
 ```js
 handler({ finished: false, busy: busyLocal, consumed: [], blocks, threads }, before);
@@ -25,7 +25,7 @@ handler({ finished: false, busy: busyLocal, consumed: [], blocks, threads }, bef
 There is no `progress` key. There never is one. `applyProgress` has been
 receiving `undefined` and returning immediately since the daemon cutover.
 
-The thing that used to produce those labels, `skills/annotate/hooks/progress_publish.py`,
+The thing that used to produce those labels, `plugins/pages/skills/annotate/hooks/progress_publish.py`,
 says so itself in its first line: **"DORMANT since annotate moved onto the
 webcompanion daemon."** Nothing registers it — there is no `hooks.json` in that
 directory at all — and the registry it reads, `~/.claude/annotate/pending-*.json`,
@@ -141,7 +141,7 @@ Claude is doing, and a panel that shows it.
 
 ## The narration contract
 
-`skills/annotate/references/handling-events.md` describes each event type as a
+`plugins/pages/skills/annotate/references/handling-events.md` describes each event type as a
 numbered list of steps. Narration becomes numbered steps in those lists — the
 same standing as acknowledging the event or re-pushing the document, not an
 aside in prose.
@@ -179,11 +179,11 @@ contract header and the write token.
 
 ## Components
 
-**`skills/annotate/progress.py`** (new) — `note(sid, text)` appends a step;
+**`plugins/pages/skills/annotate/progress.py`** (new) — `note(sid, text)` appends a step;
 `finish(sid)` flips `state` and stamps the total. Reads the current item,
 appends, writes back with `PUT`. One clear job, no knowledge of blocks.
 
-**`skills/annotate/static/progress.js`** (new) — reads the `__progress__` item
+**`plugins/pages/skills/annotate/static/progress.js`** (new) — reads the `__progress__` item
 out of the delta stream, renders the panel, pins to the newest line, collapses
 on `done`, and renders nothing at all under `body.read-only`. Mounted like the
 other page modules, from `entry.js`'s `JS` list.

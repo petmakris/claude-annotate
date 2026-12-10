@@ -17,7 +17,7 @@ Two additions to the annotate reading page:
 
 ## 1. Chord shortcuts
 
-**Behavior.** A global `keydown` listener in `skills/annotate/static/script.js`
+**Behavior.** A global `keydown` listener in `plugins/pages/skills/annotate/static/script.js`
 implements a two-step chord:
 
 - **⌘K** arms the chord. `preventDefault()` fires immediately so Chrome does

@@ -168,7 +168,7 @@ class Stage:
 
     def show_diff(self, out_cast=None):
         """Run the real show-diff.sh; answer VS Code's one-time URI question."""
-        cmd = ["bash", str(REPO_ROOT / "skills" / "show-diff" / "show-diff.sh"),
+        cmd = ["bash", str(REPO_ROOT / "plugins" / "claude-ide-review" / "skills" / "show-diff" / "show-diff.sh"),
                str(SHOP), "main", "checkout-retry", TITLE]
         log = RUN / "show-diff.out"
         if out_cast:

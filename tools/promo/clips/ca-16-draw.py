@@ -39,7 +39,7 @@ from encode import encode  # noqa: E402
 
 DX = 310   # the sketch sits left of centre, so the terminal inset leaves it whole
 SESSION = "00000000-0000-4000-8000-0000000000d1"   # a made-up Claude session id
-DRAW = REPO / "skills" / "draw" / "draw.py"
+DRAW = REPO / "plugins" / "pages" / "skills" / "draw" / "draw.py"
 REPLY = ("A sign-in screen: a title, email, password and one button.",
          "Want the button full width, and a 'Forgot password' link?")
 

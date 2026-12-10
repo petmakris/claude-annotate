@@ -22,14 +22,14 @@ six shipped files (a seventh mention is documentation):
 
 | File | Sites | What breaks |
 |---|---|---|
-| `skills/walkthrough/SKILL.md` | 10 | Bootstrap, server URL, step writes, event ack |
+| `plugins/claude-ide-review/skills/walkthrough/SKILL.md` | 10 | Bootstrap, server URL, step writes, event ack |
 | `skills/interactive_review/SKILL.md` | 8 | Same shape |
-| `skills/annotate/references/pushing.md` | 6 | Plugin-root bootstrap, workspace lookup, watcher arming |
+| `plugins/pages/skills/annotate/references/pushing.md` | 6 | Plugin-root bootstrap, workspace lookup, watcher arming |
 | `skills/_shared/web_companion/ensure_server.sh` | 3 | `expected_fp()` — server never starts |
-| `skills/annotate/references/resuming.md` | 1 | Resume flow |
+| `plugins/pages/skills/annotate/references/resuming.md` | 1 | Resume flow |
 | `hooks/hooks.json` | 1 | A red line per tool call, forever |
 | **Runtime total** | **29** | |
-| `skills/walkthrough/README.md` | 1 | Documentation only — `python3 -m pytest`, not a runtime path |
+| `plugins/claude-ide-review/skills/walkthrough/README.md` | 1 | Documentation only — `python3 -m pytest`, not a runtime path |
 
 The 25 markdown sites are the dangerous ones: Claude runs them as bash while
 following a skill, so on a python-less machine every snippet in the flow fails

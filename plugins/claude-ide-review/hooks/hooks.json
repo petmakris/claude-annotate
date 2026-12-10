@@ -1,0 +1,16 @@
+{
+  "description": "At session start the settings bridge hands this plugin's settings to commands run through the Bash tool, as the variables named in settings-env.json.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/settings_bridge.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

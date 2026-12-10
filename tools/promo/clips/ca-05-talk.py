@@ -6,7 +6,7 @@
 
 A real /talk call plays an invented answer about shop-app's checkout retry:
 a sequence board, a before-and-after board with its verdict, and a code board
-that points at three ranges of api/retry.py. tools/talk_render/render.py does
+that points at three ranges of api/retry.py. plugins/talk/tools/talk_render/render.py does
 the playing (its own talk server, the silent stand-in voice, no microphone,
 no Azure); this script only adds a shot at the start of each sentence, so the
 lit word and the caption move along, and fronts the Key points board at the end.

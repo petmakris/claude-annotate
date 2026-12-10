@@ -37,7 +37,7 @@ from termcast import Serve, capture, page as cast_page  # noqa: E402
 from encode import encode  # noqa: E402
 
 REPO = HERE.parents[3]
-SLIDES = REPO / "skills" / "slides"
+SLIDES = REPO / "plugins" / "pages" / "skills" / "slides"
 FIX = HERE.parents[1] / "fixtures" / "ca-10"
 DECK = "2026.12.03-retries"
 CMD_SHOWN = "python3 audit.py %s.html" % DECK

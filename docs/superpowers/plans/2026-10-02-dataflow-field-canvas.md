@@ -35,8 +35,8 @@
 ### Task 1: Spec validation and the new knobs
 
 **Files:**
-- Modify: `skills/dataflow/fields/render.py` (add `validate(spec)` called first in `render`)
-- Test: `skills/dataflow/tests/test_fields.py`
+- Modify: `plugins/pages/skills/dataflow/fields/render.py` (add `validate(spec)` called first in `render`)
+- Test: `plugins/pages/skills/dataflow/tests/test_fields.py`
 
 **Interfaces:**
 - Produces: `render.validate(spec: dict) -> None`, raising `KeyError` for an edge naming an undeclared card or field, `ValueError` for an edge whose target slot is not greater than its source slot, an unknown `lane` (allowed: `"above"`, `"below"`), or an unknown card `rows` (allowed: `"real"`, `"follow"`).
@@ -69,7 +69,7 @@ def test_unknown_rows_mode_is_refused():
 
 - [ ] **Step 2: Run, expect 3 failures**
 
-Run: `uv run -q --with pytest --with pytest-xdist --with playwright python -m pytest skills/dataflow/tests/test_fields.py -n 0 -q`
+Run: `uv run -q --with pytest --with pytest-xdist --with playwright python -m pytest plugins/pages/skills/dataflow/tests/test_fields.py -n 0 -q`
 
 - [ ] **Step 3: Implement `validate`**
 
@@ -106,11 +106,11 @@ def validate(spec: dict) -> None:
 ### Task 2: The engine and the canvas page
 
 **Files:**
-- Create: `skills/dataflow/fields/engine.js`
-- Create: `skills/dataflow/fields/canvas.html`
-- Create: `skills/dataflow/fields/example-bypass.json`
-- Modify: `skills/dataflow/fields/render.py` (replace `Card`, `layout`, `draw_*`, `TEMPLATE` with template inlining)
-- Test: `skills/dataflow/tests/test_fields_browser.py`
+- Create: `plugins/pages/skills/dataflow/fields/engine.js`
+- Create: `plugins/pages/skills/dataflow/fields/canvas.html`
+- Create: `plugins/pages/skills/dataflow/fields/example-bypass.json`
+- Modify: `plugins/pages/skills/dataflow/fields/render.py` (replace `Card`, `layout`, `draw_*`, `TEMPLATE` with template inlining)
+- Test: `plugins/pages/skills/dataflow/tests/test_fields_browser.py`
 
 **Interfaces:**
 - Consumes: `render.validate`.
@@ -135,7 +135,7 @@ The report, computed from `samples` after layout:
 - [ ] **Step 1: Write the failing browser tests**
 
 ```python
-# skills/dataflow/tests/test_fields_browser.py
+# plugins/pages/skills/dataflow/tests/test_fields_browser.py
 import json
 from pathlib import Path
 import pytest
@@ -226,7 +226,7 @@ def test_layout_is_deterministic(browser):
 
 - [ ] **Step 2: Run, expect failures** (`__layoutReport` never appears; `example-bypass.json` missing).
 
-Run: `uv run -q --with pytest --with pytest-xdist --with playwright python -m pytest skills/dataflow/tests/test_fields_browser.py -n 0 -q`
+Run: `uv run -q --with pytest --with pytest-xdist --with playwright python -m pytest plugins/pages/skills/dataflow/tests/test_fields_browser.py -n 0 -q`
 
 - [ ] **Step 3: Write `example-bypass.json`, `canvas.html`, `engine.js`, and rewrite `render.render` as specified above.** `canvas.html` carries the mockup's CSS minus the mode bar, ask panel, toast, pins and acts; its body is the stage SVG, title chip, About panel, legend strip, help line and navigator, with `<script type="application/json" id="spec">/*SPEC*/</script>` and `<script>/*ENGINE*/</script>`.
 
@@ -241,9 +241,9 @@ Run: `uv run -q --with pytest --with pytest-xdist --with playwright python -m py
 ### Task 3: `render.py --check`
 
 **Files:**
-- Create: `skills/dataflow/fields/check.py`
-- Modify: `skills/dataflow/fields/render.py` (`main`)
-- Test: `skills/dataflow/tests/test_fields_browser.py`
+- Create: `plugins/pages/skills/dataflow/fields/check.py`
+- Modify: `plugins/pages/skills/dataflow/fields/render.py` (`main`)
+- Test: `plugins/pages/skills/dataflow/tests/test_fields_browser.py`
 
 **Interfaces:**
 - Consumes: the page's `window.__layoutReport` and `window.__layout`.
@@ -278,8 +278,8 @@ def test_check_writes_png_and_reports(tmp_path):
 ### Task 4: The skill step
 
 **Files:**
-- Modify: `skills/dataflow/SKILL.md` (Field mode: steps, spec format, failure modes)
-- Test: `skills/dataflow/tests/test_skill_doc.py`
+- Modify: `plugins/pages/skills/dataflow/SKILL.md` (Field mode: steps, spec format, failure modes)
+- Test: `plugins/pages/skills/dataflow/tests/test_skill_doc.py`
 
 - [ ] **Step 1: Write the failing test**
 

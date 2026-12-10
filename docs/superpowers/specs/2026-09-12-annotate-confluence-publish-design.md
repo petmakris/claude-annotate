@@ -23,11 +23,11 @@ problem, and the design that treats them separately builds the renderer twice.
 
 | Thing | Where | Why it matters here |
 |---|---|---|
-| Drift-tolerant anchors | `snippet` is identity, `line` is a hint; ±40-line search — `skills/annotate/anchors.py:239` (`_locate`) | This is *already* the mechanism that keeps a citation correct while code moves. Re-resolving against a different ref is the same algorithm with a different byte source. |
-| Blocks rendered once, at push time | `skills/annotate/render.py:23` (`render_block`) | The stored item body already holds finished SVG for every picture. The publisher does not re-run the diagram layout engine. |
-| The document model | `skills/annotate/blocks.py` (`BlocksDoc`, `BLOCK_KEYS`) | The publisher's input is a `BlocksDoc`, not a scrape of the live page. |
+| Drift-tolerant anchors | `snippet` is identity, `line` is a hint; ±40-line search — `plugins/pages/skills/annotate/anchors.py:239` (`_locate`) | This is *already* the mechanism that keeps a citation correct while code moves. Re-resolving against a different ref is the same algorithm with a different byte source. |
+| Blocks rendered once, at push time | `plugins/pages/skills/annotate/render.py:23` (`render_block`) | The stored item body already holds finished SVG for every picture. The publisher does not re-run the diagram layout engine. |
+| The document model | `plugins/pages/skills/annotate/blocks.py` (`BlocksDoc`, `BLOCK_KEYS`) | The publisher's input is a `BlocksDoc`, not a scrape of the live page. |
 | Item storage on disk | `~/.claude/webcompanion/workspaces/annotate/<sid>/items/*.json` | A published document can be read without the daemon running. |
-| "Interactive nodes are removed, never hidden" | `skills/annotate/static/export.js:10-14` | The existing Share export settled which parts of a card are the document and which are scaffolding. The Confluence renderer makes the same cut. |
+| "Interactive nodes are removed, never hidden" | `plugins/pages/skills/annotate/static/export.js:10-14` | The existing Share export settled which parts of a card are the document and which are scaffolding. The Confluence renderer makes the same cut. |
 | Per-block error containment | the error-pill branches in `render.py:57` and `:108` | One bad block must never take the page down. The publisher follows it: one unrenderable block becomes a visible marker, not a failed publish. |
 
 ## Decisions taken
@@ -87,7 +87,7 @@ problem, and the design that treats them separately builds the renderer twice.
 
 ## Architecture
 
-A new package, `skills/annotate/confluence/`, and one new reference,
+A new package, `plugins/pages/skills/annotate/confluence/`, and one new reference,
 `references/publishing.md`. Each unit is independently testable, and none of
 them talks to Confluence — see "Who talks to Confluence" below.
 

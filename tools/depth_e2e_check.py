@@ -12,7 +12,7 @@ Three links, each run with its real code, joined by the messages one records for
   a. talk, in process: a `talk.Call` with `--code` set reads a reply holding [[show depth: ...]] and six sentences
      carrying [[go: ...]] tags (the root, one branch, one deep node, a node of another branch, a container, `all`),
      and compiles the scene. No problem may be raised.
-  b. the stage, in node: the real stage.js under the DOM shim (skills/stage/tests/stage_page.py) shows the board with
+  b. the stage, in node: the real stage.js under the DOM shim (plugins/talk/skills/stage/tests/stage_page.py) shows the board with
      that scene and is sent a `stage:frame` per frame; the `depth:camera` messages it posts to the iframe are recorded.
   c. the page, in Chromium: a throwaway http.server on an ephemeral port serves the built page folder and a harness
      that hosts it in a same-origin iframe; the recorded messages are replayed into it. After each: `depth:arrived`
@@ -21,7 +21,7 @@ Three links, each run with its real code, joined by the messages one records for
      frame must post `depth:user`.
 
 It starts no webcompanion daemon, opens no call, restarts no server and touches no running call.
-`--stub` runs the same chain against skills/stage/tests/fixtures/depth_stub.html (and the invented house-tour manifest
+`--stub` runs the same chain against plugins/talk/skills/stage/tests/fixtures/depth_stub.html (and the invented house-tour manifest
 when no --manifest is given): the page-side measures, which need the real engine's DOM, are then skipped.
 Prints the message log; exit 1 on any failure. Playwright's Chromium must be installed (`playwright install chromium`).
 """
@@ -37,13 +37,14 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-SKILLS = REPO / "skills"
-sys.path.insert(0, str(REPO))
-sys.path.insert(0, str(SKILLS / "talk"))
-sys.path.insert(0, str(REPO / "skills" / "stage" / "tests"))
+TALK = REPO / "plugins" / "talk"
+PAGES = REPO / "plugins" / "pages"
+sys.path.insert(0, str(TALK))
+sys.path.insert(0, str(TALK / "skills" / "talk"))
+sys.path.insert(0, str(TALK / "skills" / "stage" / "tests"))
 
-STUB_PAGE = SKILLS / "stage" / "tests" / "fixtures" / "depth_stub.html"
-MINI = SKILLS / "canvas" / "tests" / "fixtures" / "depth-mini.json"
+STUB_PAGE = TALK / "skills" / "stage" / "tests" / "fixtures" / "depth_stub.html"
+MINI = PAGES / "skills" / "canvas" / "tests" / "fixtures" / "depth-mini.json"
 # The flight is clamped to 450 to 1800 ms in the page; the harness times it from the post to the reply, so allow 100 ms of message latency.
 MIN_TEXT_PX, MIN_FLIGHT_MS, MAX_FLIGHT_MS = 11.5, 450, 1900
 # How the engine's DOM names a node and its tier; written here once so Verify can adjust them in one place.

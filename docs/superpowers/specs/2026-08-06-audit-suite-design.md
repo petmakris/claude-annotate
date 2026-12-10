@@ -100,9 +100,9 @@ It also owns the collision surface between the three skills, which nothing
 currently checks. Each skill calls the engine's `run()` with a `PORT_RANGE` and
 a `skill_name`, and both are collision keys:
 
-- The ranges must stay disjoint — `skills/annotate/server.py:43` (3080),
+- The ranges must stay disjoint — `plugins/pages/skills/annotate/server.py:43` (3080),
   `skills/interactive_review/server.py:27` (54620–54640),
-  `skills/walkthrough/server.py:25` (54660–54680).
+  `plugins/claude-ide-review/skills/walkthrough/server.py:25` (54660–54680).
 - `skill_name` determines `~/.claude/<skill_name>/server.json`, which carries
   the live port and the write token. Two skills passing the same name would
   overwrite each other's connection details, and each would intermittently
@@ -150,7 +150,7 @@ is one inert hook. A second one that is not inert would be a Violation.
 
 ### audit-docs-truth
 
-`test_skill_structure.py` guards progressive disclosure for `skills/annotate/`
+`test_skill_structure.py` guards progressive disclosure for `plugins/pages/skills/annotate/`
 only. The other two skills have no equivalent. This audit extends that check to
 all three, and then does the thing no test does: reads the prose and asks
 whether it is true of the tree as it now stands.

@@ -84,7 +84,7 @@ def build_project(root: Path) -> Path:
     # `stage` on the PATH is the skill's own CLI, so the typed line is what ran
     bindir = root / "bin"
     bindir.mkdir(exist_ok=True)
-    (bindir / "stage").write_text('#!/bin/sh\nexec uv run -q --script "%s" "$@"\n' % (REPO / "skills" / "stage" / "stage.py"))
+    (bindir / "stage").write_text('#!/bin/sh\nexec uv run -q --script "%s" "$@"\n' % (REPO / "plugins" / "talk" / "skills" / "stage" / "stage.py"))
     os.chmod(bindir / "stage", 0o755)
     return proj
 

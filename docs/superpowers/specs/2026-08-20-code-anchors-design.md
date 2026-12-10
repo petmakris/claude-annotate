@@ -23,11 +23,11 @@ neither is worth building.
 | Thing | Where | Why it matters here |
 |---|---|---|
 | Workspace stores its repo root | `dirs["_cwd"] = str(cwd)` — `skills/_shared/web_companion/server.py:250` | The server can read the real file; the anchor need not carry code text. |
-| Anchor shape `{file, line, snippet}` | `skills/walkthrough/steps.py:10-12` | An anchor format already shipped in this repo. Extend it; do not invent a second one. |
-| Source pane paired to a picture | `.pflow` — `skills/annotate/static/style.css:1428` | Establishes the visual language for "explanation beside its source", including that the pane is a **reading aid**, not a click target. |
-| Per-block error pill | `sequence` / `flowchart` / `diagram` branches — `skills/annotate/server.py:823-912` | One malformed block must never blank the page. Anchors follow the same rule. |
+| Anchor shape `{file, line, snippet}` | `plugins/claude-ide-review/skills/walkthrough/steps.py:10-12` | An anchor format already shipped in this repo. Extend it; do not invent a second one. |
+| Source pane paired to a picture | `.pflow` — `plugins/pages/skills/annotate/static/style.css:1428` | Establishes the visual language for "explanation beside its source", including that the pane is a **reading aid**, not a click target. |
+| Per-block error pill | `sequence` / `flowchart` / `diagram` branches — `plugins/pages/skills/annotate/server.py:823-912` | One malformed block must never blank the page. Anchors follow the same rule. |
 | Jump-to-source href | `jetbrains://idea/navigate/reference?project=…&path=…:<line>` — `references/block-kinds/flowchart.md` | The IDE link form is settled; reuse it verbatim. |
-| Export snapshots the live DOM | `skills/annotate/static/export.js:1-14` | Panes survive export and share for free — **provided** the code is inlined server-side, not fetched client-side. |
+| Export snapshots the live DOM | `plugins/pages/skills/annotate/static/export.js:1-14` | Panes survive export and share for free — **provided** the code is inlined server-side, not fetched client-side. |
 
 ## Decisions taken
 
@@ -93,9 +93,9 @@ A new optional `code` field, valid on a block of **any** kind:
 - `mockup` blocks take no anchors (a sandboxed iframe has nowhere to put a
   pane). An anchor on one is a check failure.
 
-## Resolution — new module `skills/annotate/anchors.py`
+## Resolution — new module `plugins/pages/skills/annotate/anchors.py`
 
-Called from `_render_block_for_raw` (`skills/annotate/server.py:801`), whose
+Called from `_render_block_for_raw` (`plugins/pages/skills/annotate/server.py:801`), whose
 signature gains the repo root. `serve_data` already receives `dirs`, which
 carries `_cwd`, so no plumbing beyond passing it down.
 
@@ -222,17 +222,17 @@ already uses for block kinds. `references/pushing.md` gains a pointer.
 ## Files
 
 **New**
-- `skills/annotate/anchors.py` — resolve, confine, read, drift
-- `skills/annotate/references/code-anchors.md` — the authoring contract
+- `plugins/pages/skills/annotate/anchors.py` — resolve, confine, read, drift
+- `plugins/pages/skills/annotate/references/code-anchors.md` — the authoring contract
 - tests per the table above
 
 **Changed**
-- `skills/annotate/server.py` — `_render_block_for_raw` takes the repo root and resolves anchors
-- `skills/annotate/versions.py` — `_block_hash` folds in `code`
-- `skills/annotate/static/style.css` — split card, pane, promotion, conditional width
-- `skills/annotate/static/script.js` — render panes, promotion toggle and persistence
-- `skills/annotate/SKILL.md` — the rule in the block menu
-- `skills/annotate/references/pushing.md` — pointer to the new reference
+- `plugins/pages/skills/annotate/server.py` — `_render_block_for_raw` takes the repo root and resolves anchors
+- `plugins/pages/skills/annotate/versions.py` — `_block_hash` folds in `code`
+- `plugins/pages/skills/annotate/static/style.css` — split card, pane, promotion, conditional width
+- `plugins/pages/skills/annotate/static/script.js` — render panes, promotion toggle and persistence
+- `plugins/pages/skills/annotate/SKILL.md` — the rule in the block menu
+- `plugins/pages/skills/annotate/references/pushing.md` — pointer to the new reference
 
 ## Explicitly out of scope
 
@@ -271,7 +271,7 @@ check named exactly the one bad anchor and nothing else.
 
 2. **Prose-about-the-skill can anchor too.** The block stating the authoring
    rule carried no anchor, and its empty slot looked slightly wrong — the rule
-   *does* live in a file (`skills/annotate/SKILL.md`). Anchors are not only for
+   *does* live in a file (`plugins/pages/skills/annotate/SKILL.md`). Anchors are not only for
    source code; any repo file the prose asserts something about is fair game.
    Worth saying explicitly in `references/code-anchors.md`, because the instinct
    is to reach for anchors only when discussing `.py`/`.js`.

@@ -15,10 +15,10 @@ Success, seen on a live call:
 
 ## What exists today
 
-- `skills/annotate/diagrams/`: `sequence.py` (an SVG grid plus an HTML key), `flowchart.py` (SVG, laid out by ELK through Node, with a pure-Python fallback), `flowchart_layout.py`, `elk_layout.py`, `elk_driver.mjs`, `flavours.py`, `views.py`, `text_metrics.py`, `font_metrics.py`, and `vendor/elk.bundled.js`. Their only import from the rest of annotate is `skills.annotate.atomic.write_text_atomic`.
-- Their look is the sequence and flowchart rules of `skills/annotate/static/diagram.css`, written against annotate's colour tokens (`--text-dim`, `--text-strong`, `--diagram-ground`, `--border`, `--t-*`) and fonts (Bricolage Grotesque, Monaspace Radon).
-- `skills/stage/scene.py` compiles talk's verbs into frames over keys (`node:`, `edge:`, `group:`, `line:`, `row#`). `_reveal` brings in an edge's two ends, but revealing two nodes never brings in the edge between them, so a stepped diagram's arrows only arrive with the rest frame.
-- `skills/stage/static/scene.js` finds keys through three adapters: lines, rows and Mermaid flowcharts (`svg_keys.js`).
+- `plugins/pages/skills/annotate/diagrams/`: `sequence.py` (an SVG grid plus an HTML key), `flowchart.py` (SVG, laid out by ELK through Node, with a pure-Python fallback), `flowchart_layout.py`, `elk_layout.py`, `elk_driver.mjs`, `flavours.py`, `views.py`, `text_metrics.py`, `font_metrics.py`, and `vendor/elk.bundled.js`. Their only import from the rest of annotate is `skills.annotate.atomic.write_text_atomic`.
+- Their look is the sequence and flowchart rules of `plugins/pages/skills/annotate/static/diagram.css`, written against annotate's colour tokens (`--text-dim`, `--text-strong`, `--diagram-ground`, `--border`, `--t-*`) and fonts (Bricolage Grotesque, Monaspace Radon).
+- `plugins/talk/skills/stage/scene.py` compiles talk's verbs into frames over keys (`node:`, `edge:`, `group:`, `line:`, `row#`). `_reveal` brings in an edge's two ends, but revealing two nodes never brings in the edge between them, so a stepped diagram's arrows only arrive with the rest frame.
+- `plugins/talk/skills/stage/static/scene.js` finds keys through three adapters: lines, rows and Mermaid flowcharts (`svg_keys.js`).
 - Talk reads `flowchart` as another name for a Mermaid diagram (`KIND_ALIASES` in `talk.py`).
 - The webcompanion daemon serves a session's assets only from inside its registered root, and refuses symlinks that point out of it.
 
@@ -39,7 +39,7 @@ The `diagrams/` modules move to `skills/_shared/visuals/`, with `vendor/` and `e
 
 Annotate never passes `keyed`, so its output does not change.
 
-**Typefaces.** `text_metrics` takes a face profile. `annotate` (the default) keeps Bricolage Grotesque and Monaspace Radon. `stage` measures Geist and Geist Mono. `tools/gen_font_metrics.py` generates both tables into `font_metrics.py`. `render` and `render_key` take `face: str = "annotate"`, and the stage passes `face="stage"`. Geist and Geist Mono (OFL) ship as woff2 in `skills/_shared/static/fonts/`, with a checked copy in `skills/stage/static/fonts/`, and the stage loads them from there instead of from Google Fonts.
+**Typefaces.** `text_metrics` takes a face profile. `annotate` (the default) keeps Bricolage Grotesque and Monaspace Radon. `stage` measures Geist and Geist Mono. `tools/gen_font_metrics.py` generates both tables into `font_metrics.py`. `render` and `render_key` take `face: str = "annotate"`, and the stage passes `face="stage"`. Geist and Geist Mono (OFL) ship as woff2 in `skills/_shared/static/fonts/`, with a checked copy in `plugins/talk/skills/stage/static/fonts/`, and the stage loads them from there instead of from Google Fonts.
 
 **CSS.** `skills/_shared/static/visuals.css` holds the sequence and flowchart rules, written against the token names annotate already uses. As with every shared page asset, annotate and stage each keep a checked-in copy in their own `static/`, and `skills/tests/test_shared_static_copies.py` fails when a copy differs. Annotate's `diagram.css` drops those rules and its page loads `visuals.css` beside it. The stage loads its copy, and maps annotate's token names onto its own colours in `stage.css`, for light and dark. Font families in `visuals.css` are variables, `--vis-sans` and `--vis-mono`, defaulting to annotate's fonts. The stage sets them to Geist.
 

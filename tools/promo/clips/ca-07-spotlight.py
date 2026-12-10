@@ -7,7 +7,7 @@
     uv run tools/promo/clips/ca-07-spotlight.py [--port 19162]
 
 Draws the invented shop-app screen (fixtures/ca-07/draw_screen.py), builds the
-page with the real skills/spotlight/build.py from fixtures/ca-07/spotlight.json,
+page with the real plugins/pages/skills/spotlight/build.py from fixtures/ca-07/spotlight.json,
 serves it on its own port and records: the opening part, Next (the first ring
 and its dashed line), two Right-arrow presses (ring, line and progress bar move),
 then the same page in a 560 px window, where it stacks. Near-lossless, so
@@ -36,7 +36,7 @@ def build(site):
     subprocess.run([sys.executable, str(FIX / "draw_screen.py"), str(site)], check=True,
                    stdout=subprocess.DEVNULL)
     (site / "spotlight.json").write_text((FIX / "spotlight.json").read_text())
-    subprocess.run([sys.executable, str(REPO / "skills/spotlight/build.py"), str(site / "spotlight.json")],
+    subprocess.run([sys.executable, str(REPO / "plugins/pages/skills/spotlight/build.py"), str(site / "spotlight.json")],
                    check=True, stdout=subprocess.DEVNULL)
     return "orders-spotlight.html"
 

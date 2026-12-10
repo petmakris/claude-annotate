@@ -9,16 +9,16 @@ Four diagrams, drawn the same way everywhere Claude draws: this repo's skills, t
 | **graph** | a commit graph or a tree, and what a change does to it, before and after | `nodes`, `edges` | `skills/_shared/visuals/graph_svg.py` |
 | **lane sequence** | a request over time: who calls whom, with what, and what each check decides | `actors`, `steps` | `skills/_shared/visuals/sequence_svg.py` |
 
-The map and the lane sequence read three ways from one SVG (bars and graph are drawn in the same look for the stage and a talk call, and are not in `tools/vz.py`): whole, for a page, a PNG or a slide; built up one step at a time; and followed one request step by step. The reveal is something the reader starts; at rest the diagram is complete.
+The map and the lane sequence read three ways from one SVG (bars and graph are drawn in the same look for the stage and a talk call, and are not in `plugins/pages/tools/vz.py`): whole, for a page, a PNG or a slide; built up one step at a time; and followed one request step by step. The reveal is something the reader starts; at rest the diagram is complete.
 
 ## Commands
 
-    python3 tools/vz.py svg SPEC.json -o out.svg          # the drawing alone
-    python3 tools/vz.py html A.json B.json -o page.html   # one self-contained page with the player
-    python3 tools/vz.py html A.json --theme high-contrast -o page.html   # the theme: light (the default), dark, high-contrast, or system to follow the reader's dark mode
-    python3 tools/vz.py fragment SPEC.json                # the player, for a page that loads vz.css and vz-reveal.js
-    uv run tools/vz_check.py check out.svg                # Chromium: every fault, in every frame, light and dark PNGs
-    uv run tools/vz_check.py frames out.svg --out DIR --mode build|route   # one PNG per step, for slides
+    python3 plugins/pages/tools/vz.py svg SPEC.json -o out.svg          # the drawing alone
+    python3 plugins/pages/tools/vz.py html A.json B.json -o page.html   # one self-contained page with the player
+    python3 plugins/pages/tools/vz.py html A.json --theme high-contrast -o page.html   # the theme: light (the default), dark, high-contrast, or system to follow the reader's dark mode
+    python3 plugins/pages/tools/vz.py fragment SPEC.json                # the player, for a page that loads vz.css and vz-reveal.js
+    uv run plugins/pages/tools/vz_check.py check out.svg                # Chromium: every fault, in every frame, light and dark PNGs
+    uv run plugins/pages/tools/vz_check.py frames out.svg --out DIR --mode build|route   # one PNG per step, for slides
 
 A drawing is done when `vz_check.py check` reports 0 faults and its light and dark PNGs look right.
 
@@ -87,7 +87,7 @@ A drawing is done when `vz_check.py check` reports 0 faults and its light and da
 
 ## Lane sequence spec
 
-The sequence spec of `kind: "sequence"` (`skills/annotate/references/block-kinds/sequence.md`), read as it is, plus:
+The sequence spec of `kind: "sequence"` (`plugins/pages/skills/annotate/references/block-kinds/sequence.md`), read as it is, plus:
 
 - `role` on an actor: a second line in its head (`"one runner"`, `"the app's chat"`).
 - `tone` takes the four colours above; the older tones still work (`edge` and `service` are blue, `internal` amber, `hot` red, `good` green).
@@ -104,13 +104,13 @@ Load `skills/_shared/static/vz.css` (the look, light and dark, every colour a `-
 
 ## On the stage
 
-During a talk call both diagrams step with the voice. A map is `[[show map | Title]]` with a map spec (or `stage.py show map:-`): it is drawn by `map_svg.render(..., keyed=True)`, which stamps a `data-key` on every part, and the voice builds it in its build order and then follows its route. A lane sequence is `[[show sequence | Title]]`: the stage draws it as its lanes (`skills/stage/static/lanes.js`) in this same look, because the lanes also fit a phone, open a popup on each step and fold its boxes. `sequence_svg.render(..., keyed=True)` keys a sequence's steps and actors the same way, for any page that steps one.
+During a talk call both diagrams step with the voice. A map is `[[show map | Title]]` with a map spec (or `stage.py show map:-`): it is drawn by `map_svg.render(..., keyed=True)`, which stamps a `data-key` on every part, and the voice builds it in its build order and then follows its route. A lane sequence is `[[show sequence | Title]]`: the stage draws it as its lanes (`plugins/talk/skills/stage/static/lanes.js`) in this same look, because the lanes also fit a phone, open a popup on each step and fold its boxes. `sequence_svg.render(..., keyed=True)` keys a sequence's steps and actors the same way, for any page that steps one.
 
 The stage draws no Mermaid. `stage.py show diagram:-` turns a Mermaid graph or state diagram into a flowchart, drawn as a map, and a `sequenceDiagram` into a lane sequence (`scene.mermaid_spec`, `scene.mermaid_sequence_spec`); any other kind is refused with the JSON kinds to write instead.
 
 ## In a slide deck
 
-`python3 tools/vz.py deck SPEC.json --mode build|route -o part.svg` writes the drawing for a `/slides` deck: every part with a step becomes a `.frag`, so in present mode each click adds the next step, and the PDF and PNG exports show the whole. The slide's title states the claim, so the drawing leaves its own title out. `skills/slides/references/components.md` says where it goes; `framework/inline.py` adds the look to the deck.
+`python3 plugins/pages/tools/vz.py deck SPEC.json --mode build|route -o part.svg` writes the drawing for a `/slides` deck: every part with a step becomes a `.frag`, so in present mode each click adds the next step, and the PDF and PNG exports show the whole. The slide's title states the claim, so the drawing leaves its own title out. `plugins/pages/skills/slides/references/components.md` says where it goes; `framework/inline.py` adds the look to the deck.
 
 ## Safety
 

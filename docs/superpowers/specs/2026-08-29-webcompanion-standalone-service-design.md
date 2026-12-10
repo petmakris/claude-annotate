@@ -65,10 +65,10 @@ D2 was originally written as "skills upload HTML with `data-wc-block`
 attributes and the daemon swaps `innerHTML`". Review found that describes a
 page shape none of the five views have — annotate returns an empty
 `<main class="prose">` and ships blocks as JSON markdown rendered
-client-side (`skills/annotate/server.py:467-573`, `:600-630`); dataflow
+client-side (`plugins/pages/skills/annotate/server.py:467-573`, `:600-630`); dataflow
 returns `<div id="app"></div>` and draws its diagram in JS
-(`skills/dataflow/server.py:104`); deck mounts an iframe per slide over the
-user's own `.html` file (`skills/deck/server.py:106-141`). The daemon
+(`plugins/pages/skills/dataflow/server.py:104`); deck mounts an iframe per slide over the
+user's own `.html` file (`plugins/pages/skills/deck/server.py:106-141`). The daemon
 therefore addresses **opaque JSON items**, not HTML, and swaps nothing.
 
 Both reviewers recommended keeping the filesystem as the content channel for
@@ -89,7 +89,7 @@ It owns exactly one thing that looks skill-shaped, and does so deliberately:
 **code anchors**. An item may declare `{file, line, lines}`, and the daemon
 reads that file when the item is requested. This exists because annotate's
 anchors are resolved at read time against the live working tree by design —
-`skills/annotate/anchors.py:1-10` states the rule, and `/raw` refetches once
+`plugins/pages/skills/annotate/anchors.py:1-10` states the rule, and `/raw` refetches once
 per second per open tab. Claude edits the repository *during* a session, so
 an anchor snapshotted at push time is a lie within one turn. Resolving at
 request time is not an annotate concept; dataflow and walkthrough want it
@@ -107,7 +107,7 @@ naming. `interactive_review` shells out to `gh pr diff` inside
 the skill, which means the daemon can no longer reject a session on a bad PR
 ref, and the 5MB diff limit at `:262-266` becomes the CLI's job or it
 evaporates. `deck`'s `create_session_extra` resolves and stats a
-user-supplied path (`skills/deck/server.py:84-105`); same move.
+user-supplied path (`plugins/pages/skills/deck/server.py:84-105`); same move.
 
 `/api/open` stays server-side — a browser cannot launch an editor — so the
 daemon keeps exactly one subprocess capability, already `_cwd`-contained at
@@ -135,7 +135,7 @@ returns every kind for that cwd and the row shape carries no discriminator,
 so the walkthrough panel would latch an annotate session and poll it forever.
 
 `supersede` replaces the per-skill `supersede_by_claude_session` class
-attribute (annotate `True`, deck `False` — `skills/deck/server.py:80`).
+attribute (annotate `True`, deck `False` — `plugins/pages/skills/deck/server.py:80`).
 
 ### Items
 
@@ -147,7 +147,7 @@ attribute (annotate `True`, deck `False` — `skills/deck/server.py:80`).
 
 `version` is derived by the daemon, never sent by the client. It is the
 length of a per-anchor hash chain over the canonical-JSON body — the
-mechanism already in `skills/annotate/versions.py`, which is server-derived,
+mechanism already in `plugins/pages/skills/annotate/versions.py`, which is server-derived,
 normalises cosmetic noise, and contains no annotate concepts. It moves into
 the package unchanged in behaviour.
 
@@ -185,7 +185,7 @@ SSE emits two generic frames and no others:
 This replaces `stream.py`'s `extra` hook, which takes **a Python callable**
 so each skill can add its own frames on the shared loop — walkthrough's
 `steps-changed`, dataflow's `flow-changed` recomputed per tick
-(`skills/dataflow/server.py:156-186`). A standalone daemon cannot call into
+(`plugins/pages/skills/dataflow/server.py:156-186`). A standalone daemon cannot call into
 skill code, and every one of those frames is really "X changed to version N".
 The hook is deleted. Frame names must be checked against
 `SseClient.Parser` (`ide-plugin/.../SseClient.java:23-55`) and
@@ -380,7 +380,7 @@ against a contract that no longer exists.
 
 ## The fifth consumer
 
-`skills/annotate/hooks/progress_publish.py` runs in the Claude Code hook
+`plugins/pages/skills/annotate/hooks/progress_publish.py` runs in the Claude Code hook
 process, outside the model loop. It reads
 `~/.claude/annotate/pending-<session_id>.json` (`:94`) and writes directly
 into `state_dir/progress/` (`:128`), hard-coding the annotate state layout

@@ -30,7 +30,7 @@ The Service requests are the same on both sides.
 - No change to a single sequence (a spec without `compare`). Its drawing, its scene and its tests stay as they are.
 - No change to the `compare` input an answer writes. Existing answers and the demo's input still work.
 - `phases`, `groups`, `outcome` and `captions` stay unsupported with `compare`, as today.
-- The annotate page, `sequence_svg` and `tools/vz.py` do not draw `compare`, as today.
+- The annotate page, `sequence_svg` and `plugins/pages/tools/vz.py` do not draw `compare`, as today.
 
 ## Anti-goals
 
@@ -153,10 +153,10 @@ nothing more is needed (my call).
 
 ## Docs and demo
 
-- `skills/talk/SKILL.md` "Before and after": rewrite for the side-by-side board. Keep the input format, explain
+- `plugins/talk/skills/talk/SKILL.md` "Before and after": rewrite for the side-by-side board. Keep the input format, explain
   the matching rules above, the gap, the marks and `[[point: before|after|both]]`.
-- `skills/annotate/references/block-kinds/sequence.md`: the short `compare` paragraph says side by side.
-- `skills/talk/demo.md`: the example answer becomes the the example flow, written from the description above.
+- `plugins/pages/skills/annotate/references/block-kinds/sequence.md`: the short `compare` paragraph says side by side.
+- `plugins/talk/skills/talk/demo.md`: the example answer becomes the the example flow, written from the description above.
 - The project `CLAUDE.md`: one paragraph on the compare board (where matching lives, rows of equal height,
   gaps), so later sessions do not rebuild a merged view.
 
@@ -170,7 +170,7 @@ Each new behaviour gets a guard test, shown failing without the change and passi
 - `test_stage_page.py` (node, no layout): a compare board draws two panes with the same number of rows, a gap
   row where a side has no step, the gutter marks, the tags on removed and new actors, and `mode:before` dimming
   the after pane.
-- `skills/talk/tests/test_call.py`: `[[point: both]]` and `[[point: merged]]` resolve; a row said lights one key.
+- `plugins/talk/skills/talk/tests/test_call.py`: `[[point: both]]` and `[[point: merged]]` resolve; a row said lights one key.
 - A single sequence's tests stay unchanged and pass.
 
 The full suite runs once at the end. The result is checked in Playwright headless on a real talk board with the

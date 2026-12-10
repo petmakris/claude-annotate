@@ -37,7 +37,7 @@
 
 ### Task 2: Move the generators
 
-- [ ] `git mv skills/annotate/diagrams skills/_shared/visuals`; `git mv skills/annotate/atomic.py skills/_shared/atomic.py`.
+- [ ] `git mv plugins/pages/skills/annotate/diagrams skills/_shared/visuals`; `git mv plugins/pages/skills/annotate/atomic.py skills/_shared/atomic.py`.
 - [ ] Rewrite every `skills.annotate.diagrams` import and patch target to `skills._shared.visuals`, and every `skills.annotate.atomic` to `skills._shared.atomic`.
 - [ ] Move the diagram test modules into `skills/_shared/visuals/tests/`.
 - [ ] Update `tools/gen_font_metrics.py`'s target path and every doc that names the old path.

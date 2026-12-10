@@ -2,7 +2,7 @@
 
 A bulldozer run reviews talk and the stage from every side, keeps only the findings three skeptics fail to refute, fixes them in a few batch jobs per round, and goes on while a round confirms at least 5 new serious findings (at most 3 rounds). The method is lomem's bulldozer (`~/projects/lomem/.claude/skills/bulldozer/`), without its lomem parts.
 
-What makes it work here is the **trials**: a session that does not know it is tested answers a question that needs heavy visuals, `tools/talk_render/` renders that answer in a real browser exactly as a call shows it (silent speech, no Azure), and a viewer who sees only the screenshots and the spoken words says what it learned and what confused it. An analyst traces each problem to the code or to the guidance.
+What makes it work here is the **trials**: a session that does not know it is tested answers a question that needs heavy visuals, `plugins/talk/tools/talk_render/` renders that answer in a real browser exactly as a call shows it (silent speech, no Azure), and a viewer who sees only the screenshots and the spoken words says what it learned and what confused it. An analyst traces each problem to the code or to the guidance.
 
 ## Running one
 
@@ -19,7 +19,7 @@ What makes it work here is the **trials**: a session that does not know it is te
 3. Then the finishing pass, which fixes every entry the rounds left `confirmed`:
    `Workflow({name: "bulldozer-talk-stage-finish", args: {run: "$RUN", name: "<name>"}})`.
    bd1125 needed it for 63 entries: a judge batches only part of a round's findings.
-4. Fast-forward main to the run branch, push (the pre-push hook runs the suite), `uv run --script skills/talk/talk.py --restart`, remove the worktree and the branch.
+4. Fast-forward main to the run branch, push (the pre-push hook runs the suite), `uv run --script plugins/talk/skills/talk/talk.py --restart`, remove the worktree and the branch.
 
 The workflows are `.claude/workflows/bulldozer-talk-stage.js` and `bulldozer-talk-stage-finish.js`.
 

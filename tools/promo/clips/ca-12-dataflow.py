@@ -6,7 +6,7 @@
 
     uv run tools/promo/clips/ca-12-dataflow.py [--port 19165]
 
-Renders the dataflow skill's own public example, skills/dataflow/fields/
+Renders the dataflow skill's own public example, plugins/pages/skills/dataflow/fields/
 example-order.json (Order -> OrderDto -> order.json), with
 `python -m skills.dataflow.fields.render <spec> --check <out.html>`, which also
 lays the page out in a browser and fails on a bad layout. The page is served on
@@ -36,7 +36,7 @@ from termcast import Serve  # noqa: E402
 from encode import encode  # noqa: E402
 
 REPO = HERE.parents[3]
-SPEC = REPO / "skills" / "dataflow" / "fields" / "example-order.json"
+SPEC = REPO / "plugins" / "pages" / "skills" / "dataflow" / "fields" / "example-order.json"
 
 
 def node(fid):

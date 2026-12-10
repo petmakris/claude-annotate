@@ -3,7 +3,7 @@
     python3 audit.py <deck.html> [--port 19164]
 
 The deck is read over the clip's own http server on 127.0.0.1:<port>. The audit is
-skills/slides/references/layout-audit.js, evaluated as it is in a headless Chromium
+plugins/pages/skills/slides/references/layout-audit.js, evaluated as it is in a headless Chromium
 at 1280x720; this prints the `overflow` field of its report, one slide per line,
 and exits 1 when any slide overflows. Needs playwright (the clip runs it under uv).
 """

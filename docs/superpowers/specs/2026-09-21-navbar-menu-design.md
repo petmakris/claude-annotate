@@ -6,7 +6,7 @@
 ## The problem
 
 The bar carries twelve controls. The comment above `SETTINGS`
-(`skills/annotate/static/script.js:845`, the spec itself at `:861`) tells the
+(`plugins/pages/skills/annotate/static/script.js:845`, the spec itself at `:861`) tells the
 story of how it got there: four
 preferences that each used to be their own header control were folded into one
 gear, and that took the bar "down from twelve controls to nine". It is back at
@@ -97,9 +97,9 @@ All four `.header-sep` spans go. There is nothing left to separate.
    shows what you chose — that is per-block state, not a score.
 
 8. **All new CSS goes in `style.css`, never `core.css`.** Annotate's
-   `skills/annotate/static/core.css` is a deliberately diverged copy of
+   `plugins/pages/skills/annotate/static/core.css` is a deliberately diverged copy of
    `skills/_shared/web_companion/static/core.css`, and its own header block
-   lists the three divergences and says not to re-sync. `skills/deck` holds a
+   lists the three divergences and says not to re-sync. `plugins/pages/skills/deck` holds a
    third copy. Adding menu rules to annotate's copy would widen that divergence
    for a feature only annotate has. This change therefore only **removes**
    annotate-only rules from `core.css` and adds nothing to it. No other skill's
@@ -221,8 +221,8 @@ and rects.
   assertion rather than a count.
 - **`entry.js`'s watcher polling is the least test-covered thing being
   rewired.** It has no browser test today. Adding one is in scope.
-- **The working tree is not clean.** `skills/annotate/explain.py` and
-  `skills/annotate/tests/test_explain.py` carry uncommitted edits that arrived
+- **The working tree is not clean.** `plugins/pages/skills/annotate/explain.py` and
+  `plugins/pages/skills/annotate/tests/test_explain.py` carry uncommitted edits that arrived
   during the design session and belong to something else. Implementation must
   start from a committed tree, or acceptance will be measured against changes
   nobody in this plan made.

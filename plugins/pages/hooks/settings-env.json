@@ -1,0 +1,5 @@
+{
+  "backdrop": "CLAUDE_ANNOTATE_BACKDROP",
+  "decks_dir": "SLIDES_DECKS_DIR",
+  "slides_theme": "SLIDES_THEME"
+}

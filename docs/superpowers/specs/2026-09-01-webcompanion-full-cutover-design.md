@@ -31,7 +31,7 @@ the daemon's migration tool cannot convert those — they were never items to be
 | Generic event queue + ack | `POST /s/{sid}/api/submit` (returns `event_id`), `webcompanion ack --sid --event-id` (CLI, no HTTP ack route) | Replaces `events.py` + the local `.ack` file convention. |
 | Generic watcher | `webcompanion watch --kind <kind> --sid <sid>` | Replaces `watcher.sh` — confirmed in production use for `annotate` today. |
 | SSE vocabulary | `connected`, `item-changed`, `thread-changed`, `thread-deleted`, `session-ended`, `heartbeat` (contract.md) | Already what the IDE plugin and every skill's own JS consumes; no client-side rewrite needed for the base events. |
-| The "push at push-time, not serve-time" pattern | `skills/annotate/push.py` (commits `8c18997`, `b0ba2c4`, `8ebf419`) | The proven shape: the client computes/renders, the daemon only stores. Every migration below follows it. |
+| The "push at push-time, not serve-time" pattern | `plugins/pages/skills/annotate/push.py` (commits `8c18997`, `b0ba2c4`, `8ebf419`) | The proven shape: the client computes/renders, the daemon only stores. Every migration below follows it. |
 | IDE dual discovery | `ide-plugin/.../ServerDiscovery.java` | Already daemon-first, legacy-fallback, already shipped (TODO.md's "Plan 2" is done, not pending as that file's date implies). |
 | The plugin's zero-pip-dependency rule | claude-annotate's own bootstrap messaging ("needs Python 3.9+ — standard library only, nothing to pip install") | Binding on everything here. `webcompanion` itself is only `pipx`-installed (confirmed: `python3 -c "import webcompanion"` fails on the plain interpreter) — so no skill imports it. A client is written once, in stdlib, inside claude-annotate. |
 
@@ -135,7 +135,7 @@ same remedy text `push.py` already writes (`webcompanion doctor` / `pipx install
   the daemon's `item-changed {anchor: "__flow__", version}` frame carries the same information
   (a new version exists); `dataflow.js` is updated to treat that as the regenerate signal
   instead of a bespoke frame name.
-- `push.py` (new, `skills/dataflow/push.py`): built on the shared client, mirrors
+- `push.py` (new, `plugins/pages/skills/dataflow/push.py`): built on the shared client, mirrors
   `annotate/push.py`'s `push()` shape — resolve-or-create session, `put_items(sid, {"__flow__": doc})`.
 
 ### `walkthrough` (Phase 3)
@@ -144,7 +144,7 @@ same remedy text `push.py` already writes (`webcompanion doctor` / `pipx install
 - Threads: unchanged (`step:<id>` anchors), moved to daemon routes.
 - `steps-changed` SSE frame: same treatment as dataflow's `flow-changed` — `item-changed` on
   `__steps__` carries the same signal.
-- `push.py` (new, `skills/walkthrough/push.py`), following Phase 1/2's proven shape.
+- `push.py` (new, `plugins/claude-ide-review/skills/walkthrough/push.py`), following Phase 1/2's proven shape.
 - **The IDE-plugin Java client needs real rework, not a port** — this is the phase's real
   weight, unlike its small Python side. `WalkthroughSessionClient.java` today: (a) parses
   `GET /api/sessions?cwd=...` as a raw JSON array with a `state_dir` field per row — the
@@ -179,12 +179,12 @@ the daemon's two content primitives fits it directly:
   symlinks *before* its containment check (`target = (root / relpath).resolve()`, then
   `target.is_relative_to(root)`), specifically to stop a registered root from being used to
   escape to files outside it — so a `static_root` full of symlinks pointing at the plugin's real
-  `skills/deck/static/` files and the user's real deck path elsewhere would be rejected as an
+  `plugins/pages/skills/deck/static/` files and the user's real deck path elsewhere would be rejected as an
   escape attempt, correctly. `static_root` itself has no path restriction (any resolvable
   directory is accepted, per `server.py:748-763`), but it must be one real directory containing
   real files, not a directory of links into others.
 - **The resolution: `push.py` copies, into one directory it controls.** Assets have no 2 MB cap
-  — only items do — so the fix is for `skills/deck/push.py` to maintain a small directory (under
+  — only items do — so the fix is for `plugins/pages/skills/deck/push.py` to maintain a small directory (under
   the session's own workspace, or a scratch dir it owns) holding a copy of the plugin's
   `deck.js`/`deck.css`/`entry.js` *and* a fresh copy of the user's current deck `.html`,
   re-copying the deck file on every push (including after Claude edits it), and registering
@@ -216,7 +216,7 @@ What is still expected to hold:
   no daemon equivalent: `/poll` and the SSE frames carry no `busy`/`queued` concept at all. This
   needs the same client-side reconstruction `annotate/static/compat.js` already built for its
   own busy-state ("lock on submit, unlock when an item actually changes").
-- `push.py` (new, `skills/deck/push.py`) — its exact shape depends on how the size question above
+- `push.py` (new, `plugins/pages/skills/deck/push.py`) — its exact shape depends on how the size question above
   resolves.
 
 ### `interactive-review` (Phase 4)
@@ -292,8 +292,8 @@ After all four phases are merged and each skill's `SKILL.md` documents the daemo
   `http.server` fixture, matching the pattern `skills/_shared/web_companion/tests/` already
   uses for its own server) — no real daemon required for the test suite.
 - Each skill's `push.py`: unit tests with the client mocked. **Verified during this design
-  pass: `skills/annotate/push.py` itself has no dedicated unit test file today** — the only
-  hits for "push" in `skills/annotate/tests/` are assertions about `references/pushing.md`'s
+  pass: `plugins/pages/skills/annotate/push.py` itself has no dedicated unit test file today** — the only
+  hits for "push" in `plugins/pages/skills/annotate/tests/` are assertions about `references/pushing.md`'s
   *prose* (`test_skill_structure.py:90`, `test_smoke_read_only.py:100-107`), not about
   `push.py`'s HTTP logic. There is no prior art to mirror; this program adds the first real
   one, for `webcompanion_client.py` and every skill's `push.py` alike — a genuine gap worth

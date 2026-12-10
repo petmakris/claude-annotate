@@ -7,7 +7,7 @@
 The map is real: `fixtures/ca-13/make_repo.py` builds an invented 13-module
 Gradle repo, `app_map check` and `build` (with APP_MAP_HOME in the scratch
 folder) turn `fixtures/ca-13/source.json` into `top.svg`, `orders.svg` and
-`map.json`, and `tools/vz_check.py` finds 0 faults in both drawings.
+`map.json`, and `plugins/pages/tools/vz_check.py` finds 0 faults in both drawings.
 
 The lighting is drawn by this script. The app map is shown by the IntelliJ
 plugin (Cmd+Shift+M), which has no browser page; this page is a stand-in that
@@ -194,7 +194,7 @@ def page(built: Path, site: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=19166)
-    ap.add_argument("--check", action="store_true", help="also run tools/vz_check.py on the drawings")
+    ap.add_argument("--check", action="store_true", help="also run plugins/pages/tools/vz_check.py on the drawings")
     a = ap.parse_args()
     scratch = scratch_root() / "ca-13"
     built = build_map(scratch, a.check)

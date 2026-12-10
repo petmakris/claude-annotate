@@ -1,0 +1,27 @@
+{
+  "name": "claude-ide-review",
+  "description": "Ask Claude questions on a PR diff line or a code walkthrough step in IntelliJ, open any local diff in VS Code and ask on its lines, or open a GitHub PR's diff in the IntelliJ window that has its branch checked out (/pr-diff). Requires Python 3.9+ on PATH and uv, and either the companion IntelliJ plugin (/ask-diff, /walkthrough) or the vscode-plugin extension (/show-diff). /ask-diff and /walkthrough also need the separately-installed webcompanion daemon, as do /show-diff's per-line comments (run /doctor to check or install it); only /show-diff's read-only diff opens without it. /app-map draws a map of the application for the IntelliJ key Cmd+Shift+M and needs no daemon.",
+  "author": {
+    "name": "Petros Makris"
+  },
+  "userConfig": {
+    "app_map_home": {
+      "type": "string",
+      "title": "App map folder",
+      "description": "The folder where /app-map keeps one folder per application map. A leading ~ means your home folder.",
+      "default": "~/.config/claude-annotate/app-map"
+    },
+    "ask_diff_local_exclude": {
+      "type": "string",
+      "title": "Files left out of a local PR diff",
+      "description": "Comma-separated file patterns /ask-diff leaves out when it builds the diff from the local checkout.",
+      "default": "*.json"
+    },
+    "show_diff_history": {
+      "type": "string",
+      "title": "Show-diff review log",
+      "description": "The file where /show-diff records each branch it opened, to show what moved since. A leading ~ means your home folder.",
+      "default": "~/.show-diff-reviews.jsonl"
+    }
+  }
+}

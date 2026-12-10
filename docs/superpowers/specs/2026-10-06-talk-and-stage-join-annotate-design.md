@@ -35,10 +35,10 @@ This design answers both. The launch profiles add claude-annotate, and talk's ma
 
 ### 1. Layout in claude-annotate
 
-- `skills/talk/` and `skills/stage/` come over from `env/claude/skills/` unchanged, with their `tests/`, `static/` and `hooks/`.
+- `plugins/talk/skills/talk/` and `plugins/talk/skills/stage/` come over from `env/claude/skills/` unchanged, with their `tests/`, `static/` and `hooks/`.
 - Stage drops its trimmed `webcompanion_client.py` and imports `skills/_shared/webcompanion_client.py`. The shared client gains the calls only the copy has today: `finish_session`, `register_mount`, `delete_item`, `slugify` and `_rows`. Where both define a function, the shared one is kept. Any difference in behaviour is resolved in the shared client, and stage's tests prove it.
 - `.claude-plugin/marketplace.json` lists `./skills/talk` and `./skills/stage` under the `claude-annotate` plugin. The description says that `/stage` and `/talk` need the webcompanion daemon, and that `/talk` also needs `uv`, Python 3.11+ and a speech engine (an Azure key or the VoiceStudio app).
-- The plugin's `hooks/hooks.json` registers `skills/talk/hooks/talk-activity.sh` for PreToolUse, PostToolUse, PostToolUseFailure, PermissionDenied, Stop and StopFailure. The script exits at once when no talk server runs. Today it is registered nowhere, so the call page never shows the session's tool calls. This fixes that.
+- The plugin's `hooks/hooks.json` registers `plugins/talk/skills/talk/hooks/talk-activity.sh` for PreToolUse, PostToolUse, PostToolUseFailure, PermissionDenied, Stop and StopFailure. The script exits at once when no talk server runs. Today it is registered nowhere, so the call page never shows the session's tool calls. This fixes that.
 
 ### 2. Public plugin readiness
 
@@ -48,7 +48,7 @@ This design answers both. The launch profiles add claude-annotate, and talk's ma
 | `speech.py` falls back to `@secrets read azure-speech` | `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION`, else `TALK_AZURE_KEY_COMMAND`: a command whose output is the key, and `TALK_AZURE_REGION` for the region |
 | VoiceStudio fallback | unchanged; `talk.py --doctor` names the missing engine when there is neither |
 
-No text in `skills/talk` or `skills/stage` names `@devdomains`, `@secrets`, a machine name or an employer. A test greps for those words.
+No text in `plugins/talk/skills/talk` or `plugins/talk/skills/stage` names `@devdomains`, `@secrets`, a machine name or an employer. A test greps for those words.
 
 ### 3. The env repo
 

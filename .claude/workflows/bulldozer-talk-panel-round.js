@@ -56,7 +56,7 @@ Start the calls for trial "${p.key}" on the run branch and report them: run TRIA
 const seedPrompt = (p, call) => `${PRE}
 ${HARNESS}
 
-Prepare an earlier conversation on a voice call page ("talk"), so that a user who comes back later finds it there. Read ${ROOT}/skills/talk/SKILL.md and skim skills/talk/references/boards.md for the reply format and board tags. Write ${T}/${p.key}/seed.json: a list of ${p.seed.n} objects {"q": what the user typed, "a": the session's answer in talk's reply format}. ${p.seed.what}
+Prepare an earlier conversation on a voice call page ("talk"), so that a user who comes back later finds it there. Read ${ROOT}/skills/talk/SKILL.md and skim plugins/talk/skills/talk/references/boards.md for the reply format and board tags. Write ${T}/${p.key}/seed.json: a list of ${p.seed.n} objects {"q": what the user typed, "a": the session's answer in talk's reply format}. ${p.seed.what}
 Mix answer lengths (some 2 sentences, some 10 to 14), include at least 4 boards and a few [[key: ...]] lines. Then make it real for a returning user: open the call in the persona's browser profile first if the harness keeps profiles (the user saw the start of it), seed it with TRIAL_DIR=${T} ${H}/callctl seed r${R}-${p.key} --call ${call.id} ${T}/${p.key}/seed.json, and, if the harness can age the visit (a profile's last-seen time, a clock offset), make the user's last visit ${p.seed.away_hours} hours ago. Fix and re-run a failed turn. Return the questions and any board: lines.`
 
 const personaPrompt = (p, calls) => `You are role-playing a real person. Stay in character the whole time.
@@ -209,10 +209,10 @@ Instructions:
 ${b.instructions}
 
 1. Worktree: git -C ${ROOT} worktree add ${RUN}/wt-r${R}-${b.key} -b ${NAME}-r${R}-${b.key} ${NAME}. Work only there. Split independent parts across sub-agents if it helps; you own the result.
-2. A change a person can see: shoot before (from ${ROOT}) and after (your worktree) at 1440 px, 390 px and dark into ${RUN}/evidence/<entry id>/ (before-1440.png, after-1440.png, before-390.png, after-390.png, after-dark.png), with tools/talk_render or a small Playwright script on the checkout's own talk server (tools/talk_render/serve.py, free port). Look at them. Load the petros-skills:house-style skill before changing UI.
+2. A change a person can see: shoot before (from ${ROOT}) and after (your worktree) at 1440 px, 390 px and dark into ${RUN}/evidence/<entry id>/ (before-1440.png, after-1440.png, before-390.png, after-390.png, after-dark.png), with plugins/talk/tools/talk_render or a small Playwright script on the checkout's own talk server (plugins/talk/tools/talk_render/serve.py, free port). Look at them. Load the petros-skills:house-style skill before changing UI.
 3. Each bug gets a browser-free guard test with exact values, run alone twice with PYTHONDONTWRITEBYTECODE=1: failing with the fix removed, passing with it restored; paste the last lines of both into guard_proof. Layout-only fixes proved by shots get guard "none: <why>".
 4. An entry that truly needs no change is propose-close with the reason (a panel of three votes); never to skip work.
-5. Update CLAUDE.md, skills/talk/SKILL.md, references and demo.md (line numbers) in the same commits when the change touches what they say.
+5. Update CLAUDE.md, plugins/talk/skills/talk/SKILL.md, references and demo.md (line numbers) in the same commits when the change touches what they say.
 6. Full suite once at the end in your worktree (uv run -q --with-requirements requirements-test.txt python -m pytest skills -q); fix what you broke.
 7. One-line commits on your branch, staged by path; do not merge.`
 const fixed = (await parallel(judge.batches.map((b) => () => agent(fixPrompt(b), { label: `fix:${b.key}`, phase: 'Fix', schema: RESULT, effort: 'high' })))).filter(Boolean)
@@ -243,7 +243,7 @@ Land branch ${r.branch} (worktree ${r.worktree}) on ${NAME}: rebase it onto ${NA
 phase('Check')
 const check = await agent(`${PRE}
 
-Round ${R}'s fixes have landed on ${NAME}. In a worktree of your own (git -C ${ROOT} worktree add ${RUN}/wt-r${R}-check -b ${NAME}-r${R}-check ${NAME}): run the full suite once and fix failures; render one answer with tools/talk_render at 1440, 390 and dark and look; fix what two batches broke together. Then git -C ${ROOT} merge --ff-only ${NAME}-r${R}-check, remove the worktree and branch. Then you alone update ${RUN}/ledger.json from the fix results below (state fixed with commit remapped by the landers' pairs, guard, guard_proof, felt, notice, shots; propose-close entries whose panel closed them become rejected with the reason and the votes, the others stay confirmed with a note; confirmed stays confirmed with its reason). The file must parse. Count states.
+Round ${R}'s fixes have landed on ${NAME}. In a worktree of your own (git -C ${ROOT} worktree add ${RUN}/wt-r${R}-check -b ${NAME}-r${R}-check ${NAME}): run the full suite once and fix failures; render one answer with plugins/talk/tools/talk_render at 1440, 390 and dark and look; fix what two batches broke together. Then git -C ${ROOT} merge --ff-only ${NAME}-r${R}-check, remove the worktree and branch. Then you alone update ${RUN}/ledger.json from the fix results below (state fixed with commit remapped by the landers' pairs, guard, guard_proof, felt, notice, shots; propose-close entries whose panel closed them become rejected with the reason and the votes, the others stay confirmed with a note; confirmed stays confirmed with its reason). The file must parse. Count states.
 
 Fix results: ${JSON.stringify(fixed.map((f) => ({ branch: f.branch, entries: f.entries })))}
 Closures: ${JSON.stringify(closures.map((c) => ({ id: c.id, closed: c.closed, reason: c.reason, votes: c.votes })))}

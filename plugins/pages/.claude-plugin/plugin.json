@@ -1,0 +1,61 @@
+{
+  "name": "pages",
+  "description": "Read Claude's long answers in a browser and comment on any block; Claude rewrites that block in place (/annotate). Also explains a user interface part by part as one HTML page (/spotlight), builds and reviews slide decks (/slides, /deck), draws a feature's data flow (/dataflow), shows one Java object filled with real values (/specimen), shows a set of screenshots as one canvas that pans and zooms (/canvas, /journey) and gives you one drawing pad at a fixed link (/draw). Requires Python 3.9+ on PATH and uv; most skills also need the separately-installed webcompanion daemon (run /annotate-doctor to check or install it). /slides does not use the daemon.",
+  "author": {
+    "name": "Petros Makris"
+  },
+  "userConfig": {
+    "backdrop": {
+      "type": "string",
+      "title": "Backdrop look",
+      "description": "The ground the spotlight and side pages sit on. Light looks: mist, haze, frost, snow. Darker looks: slate, storm, dusk, graphite, slate-night, abyss. The same setting as petros-skills' backdrop.",
+      "default": "mist",
+      "options": [
+        "mist",
+        "haze",
+        "frost",
+        "snow",
+        "slate",
+        "storm",
+        "dusk",
+        "graphite",
+        "slate-night",
+        "abyss"
+      ]
+    },
+    "annotate_mode": {
+      "type": "string",
+      "title": "Annotate mode when none is asked",
+      "description": "How long an /annotate page is when the request does not say: compact (at most five blocks, a two-minute read) or detailed.",
+      "default": "compact",
+      "options": [
+        "compact",
+        "detailed"
+      ]
+    },
+    "decks_dir": {
+      "type": "string",
+      "title": "Slide decks folder",
+      "description": "The folder /slides and /deck keep decks in. Empty: the decks_dir in ~/.config/slides/config.json."
+    },
+    "slides_theme": {
+      "type": "string",
+      "title": "Slide theme",
+      "description": "The theme a new deck uses when none is named. Empty: the theme in ~/.config/slides/config.json, else default."
+    },
+    "slides_audit_port": {
+      "type": "number",
+      "title": "Slide layout check port",
+      "description": "The local port /slides serves a deck on while it checks the layout in a browser.",
+      "default": 8777,
+      "min": 1024,
+      "max": 65535
+    },
+    "specimen_profiles": {
+      "type": "string",
+      "title": "Specimen profile folders",
+      "description": "Where /specimen looks for per-repository profiles; several folders are separated by colons. SPECIMEN_PROFILES, when set, wins.",
+      "default": "~/.config/specimen/profiles"
+    }
+  }
+}
