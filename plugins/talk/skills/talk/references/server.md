@@ -11,7 +11,7 @@
 
 - Every call keeps `notes/<call id>/` under the talk data folder (`TALK_DATA_DIR`, else `$XDG_DATA_HOME/talk`, else `~/.local/share/talk`): `note.json` (kind, title, first words, times, state, the Claude session and folder that answer it), `state.json` (the call's record, with no token), `transcript.md`, `prompt.txt` once there is a prompt, and `audio/`.
 - Closing or ending a call never removes the folder. `GET /api/notes` lists the notes by scanning the `note.json` files; `GET /api/notes/<id>` reads one; `/notes` is the page, `/n/<id>` a past note read-only.
-- A page opened at `/` has no call: the first microphone press or typed Send makes one (`POST /api/start`) with no Claude session behind it and no stage. The words in its message field are saved with the note (`POST /api/field`), so words never sent are not lost.
+- A page opened at `/` has no call: the first microphone press, typed Send or Hands-free switch makes one (`POST /api/start`) with no Claude session behind it and no stage. The new note takes the floor (the answer carries `floor_n`), so another call's hold never stops the recording the press begins. The words in its message field are saved with the note (`POST /api/field`), so words never sent are not lost.
 - `TALK_ATTACH_COMMAND` is the line a note's menu and the page's attach line give to continue its Claude session in a terminal, with `{id}` and `{folder}` filled in (default `cd {folder} && claude --resume {id}`). `TALK_OTHER_NOTES_URL` is the link to the other computer's Notes.
 
 ## Claude answers a note no session owns

@@ -76,7 +76,7 @@ What is typed and not sent is kept per call in the tab's session storage (`talk.
 The gear opens one sheet over the panel, grouped like a phone's settings:
 
 - **Voice**: the voice (with Azure, each with a sample), the speed, the language.
-- **Listening**: play new answers by themselves, the stage follows the voice, **When I stop talking** (three toggle buttons: Send on pause, Stop on pause, Manual; see "How a turn ends" below), the delay (1 to 10 s, default 5) for the first two, **To talk** (Tap to start and stop, Hold Space, Hold the mic) for Manual, and in Send on pause how speech interrupts the voice.
+- **Listening**: play new answers by themselves, the stage follows the voice, **Dark cover while hands-free** (on by default, see "Hands-free"), **When I stop talking** (three toggle buttons: Send on pause, Stop on pause, Manual; see "How a turn ends" below), the delay (1 to 10 s, default 5) for the first two, **To talk** (Tap to start and stop, Hold Space, Hold the mic) for Manual, and in Send on pause how speech interrupts the voice.
 - **Display**: Light, Dark or Auto; the **Background**, one of the backdrop library's ten presets (each a ground for the light theme and its partner for the dark, class `bd-preset-<id>`), listed with a half-light, half-dark swatch; Mist until changed. The library is Petros's, copied as `static/backdrop.min.css` because npm is not available; the panel on the left or the right; text size Desk or TV (`?screen=tv` in the address does the same).
 - **Keyboard shortcuts** (also `?`), **Stage demo**, and **End call** at the bottom.
 
@@ -114,6 +114,26 @@ Return sends from anywhere on the page while words wait (a button or link keeps 
 - **Microphone** in Settings > Listening lists the inputs once the page may use the microphone. The one picked is kept; while none is picked, an input whose name holds "USB" or "Wireless" (a clip-on receiver) is used before the system's choice. A kept input that is unplugged falls back to the system's choice.
 - "slower", "faster" and "say that again slower" are spoken commands for the voice speed, acted on by the page.
 
+## Hands-free
+
+One switch, **Hands-free**, sits in the strip beside the microphone. It is off at load and the page never turns it on; it is per call and kept nowhere, so a reload, End call, or the end of the microphone turns it off. Pressing it on the page with no call makes the call, as the first microphone press does.
+
+- On, it is Live mode (Send on pause, cut-in, the headset button) with four things set for this call only: the turn ends on a pause, answers play by themselves, the tab need not be in front, and a screen wake lock is held (`navigator.wakeLock`, asked for again on each return to the tab, since the browser drops it while the tab is hidden). The page listens again after each answer because live mode never closes the microphone. The user's own settings (When I stop talking, play new answers, listen only while this tab is in front) come back as they were when it ends; those rows are disabled while it is on. A microphone that was already open when it was switched on stays open when it is switched off.
+- The **dark cover** (Settings > Listening, on by default) is a full-page dark screen with one state word (Listening, Hearing you, Thinking, Speaking, Paused), the last words in large type, the pause counting down as a ring, a line saying the screen stays on (or that the browser would not keep it on), and **Hold to leave**. Leaving is a press held for 0.8 s, never a tap, so a stray touch in a car mount does not end it; Escape leaves at once. A warning that the line above the field would show (a failed recording, a microphone held back) is said on the cover too, with its button. Resting still covers it.
+- It ends by itself when live mode does: ten minutes with no one speaking (an answer being said or Claude at work is not quiet), the microphone lost, the call ended. A microphone moved to another input in Settings keeps it on. A microphone that would not open leaves it off and says why (see below).
+- Screen on only: a page cannot listen with the screen off (Chrome keeps background capture off), so pocket use is not what this is.
+
+## Trouble lines
+
+A failure is said in the line above the field, amber, with the one button that puts it right; the page never tries the fix by itself, and the line stays until the button is pressed or the next try succeeds (`setTrouble` in `call-wait.js`):
+
+- A recording the server could not turn into words (a failed `/api/listen`): "Your recording was not turned into words: <why>" with **Try again**, which sends the kept recording once more.
+- A microphone that would not open (permission, no device): "No microphone: <why>" with **Try again**; for Hands-free "Hands-free is off. No microphone: <why>" with **Try again**.
+- The newest answer's voice was not made: "The voice was not made: <why>" with **Make the voice again** (`POST /api/speak`). The words are on the page either way.
+- A turn nobody picked up, or Claude failing to start (command not found, not signed in, an error result), is the thinking line: "Not picked up: <why>" with **Send again**.
+
+While the dark cover is up the line is under it, so the cover repeats any amber line with its button.
+
 ## Speech engines
 
 - Azure is used when its key is found: `AZURE_SPEECH_KEY`, else the output of `TALK_AZURE_KEY_COMMAND`.
@@ -134,3 +154,4 @@ Return sends from anywhere on the page while words wait (a button or link keeps 
 - A board the reader picked by hand stays in front until **Back to the voice**, which returns to the board the voice showed last (Key points, which no cue fronts, never keeps the stage). While it stays, the strip under it names its answer ("Answer 2:") and dims when that answer did not put the board up.
 - The stage's own words (its toolbar, board counter, Copy, step control, Key points) follow the page's language, English or Greek.
 - A tap on a part of a board offers Ask about this and Play from here.
+- A note made from the page, and a past note, have no stage until a board comes. On a phone the stage's share of the screen would hold only "Nothing on the stage yet", so the panel takes the whole page (`data-nostage` on `.app`), the state ring is drawn round the page's edge, and the stage comes back above the panel when a board is put up. On a wide screen the stage area stays, since it is where boards and the reader go.
