@@ -28,7 +28,7 @@ HEAVY = ("card", "card-compact", "hero")
 BOX = {"card": (320, 96), "card-compact": (320, 76), "hero": (320, 236), "medallion": (132, 150), "step": (140, 150), "bead": (88, 22)}
 TILE_W = {1: 120, 2: 150, 3: 190, 4: 225, 5: 260}
 TILE_H = {1: 120, 2: 130, 3: 150, 4: 165, 5: 180}
-DEFAULT_SHAPE = {"flow": "card", "hub": "medallion", "stack": "tile", "loop": "medallion", "lanes": "step", "timeline": "card", "field": "tile"}
+DEFAULT_SHAPE = {"flow": "card", "hub": "medallion", "stack": "tile", "loop": "medallion", "lanes": "step", "timeline": "card-compact", "field": "tile"}
 SLOT_KEYS = {
     "flow": {"col", "row", "order"}, "hub": {"side", "group", "order"}, "stack": {"band", "order", "weight"}, "loop": {"order"},
     "lanes": {"lane", "step", "order"}, "timeline": {"order"}, "field": {"group", "weight", "order"},
@@ -764,7 +764,10 @@ class Scene:
         if not rail:
             self.problem("field: a rail is required")
             return
+        have = {l["from"] for l in self.lay["links"] if l["kind"] == "rail"}
         for c in self.lay.get("clusters", []):
+            if c["id"] in have:
+                continue
             x, top = c["x"] + c["w"] / 2, c["y"] + c["h"]
             pts = [(x, top), (x, RAIL_Y)]
             self.lay["links"].append({"i": -1, "from": c["id"], "to": "rail", "kind": "rail", "c": path_of(pts), "d": path_of(pts), "w0": 2.0, "w1": 2.0, "dur": 0, "s0": None, "s1": None, "bead": None})

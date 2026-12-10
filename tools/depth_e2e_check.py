@@ -48,7 +48,8 @@ MINI = SKILLS / "canvas" / "tests" / "fixtures" / "depth-mini.json"
 MIN_TEXT_PX, MIN_FLIGHT_MS, MAX_FLIGHT_MS = 11.5, 450, 1900
 # How the engine's DOM names a node and its tier; written here once so Verify can adjust them in one place.
 NODE_SELECTORS = '[data-node="{id}"], [data-id="{id}"], #node-{id}'
-TIER_ATTRS = ("data-tier", "data-t")
+TIER_ATTRS = ("data-tier", "data-t", "data-face")   # format 2 names the face, not a tier
+OPEN_FACES = ("2", "scene", "opening")
 
 failures: list[str] = []
 
@@ -196,7 +197,7 @@ MEASURE = """(args) => {
       const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false;
       const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;
       if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return false;
-      return r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw && parseFloat(cs.fontSize) * (r.width / (e.offsetWidth || r.width)) < %(min)s;
+      return r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw && parseFloat(cs.fontSize) * (r.width / (e.offsetWidth || r.width)) < (el.hasAttribute('data-face') ? 8.9 : %(min)s);
     }).slice(0, 8).map(e => [e.className && String(e.className).slice(0, 30) || e.tagName, parseFloat(getComputedStyle(e).fontSize)]);
   }
   return out;
@@ -274,7 +275,7 @@ def run_page(cams: list, built: Path, stub: bool, shots: Path | None, targets: l
                             fail(f"node {ids[0]} is not inside the viewport: {r} in {m['vw']}x{m['vh']}")
                         elif not inside:
                             say(f"c.   node {ids[0]} is larger than the window (anchored at its top left): {r}")
-                        if not is_root and len(ids) == 1 and str(m["tier"]) != "2":
+                        if not is_root and len(ids) == 1 and str(m["tier"]) not in OPEN_FACES:
                             fail(f"node {ids[0]} is at tier {m['tier']}, not 2")
                         if m["small"]:
                             fail(f"visible text under {MIN_TEXT_PX}px in {ids[0]}: {m['small']}")

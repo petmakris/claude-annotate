@@ -76,6 +76,8 @@ so the canvas is rebuilt rather than maintained. The format is in `$SKILL_DIR/ca
 
 ## Depth mode: explain a topic that has depth
 
+For a topic that is a flow, a hub, layers or a lifecycle, write `depth.format: 2` (scenes drawn as connected pictures, not cards of text): `references/depth-contract.md` section 3b. What follows is format 1, the outline of claims.
+
 Use when someone wants to understand a topic, not see a diagram. The reader zooms: the whole document is one sentence, and each step
 in refines it into the claims under it, down to one claim with its proof (code, a link, a quote, a figure). The manifest holds a
 `depth` outline instead of `groups` or `nodes`; the page lays it out, so the file has no coordinates, zoom levels or colours.

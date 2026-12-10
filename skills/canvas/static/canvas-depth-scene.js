@@ -181,6 +181,9 @@ var SCENE = (function () {
     var open = e.n.parent ? Math.round(it.open * 50) / 50 : 1;
     if (open !== e.open) { e.el.style.setProperty('--open', String(open)); e.open = open; }
     if (it.opened && !e.frame) frame(e);
+    // A scene that has grown past the window gives way to the one inside it: its furniture fades, so a bead of the parent is never a giant on the child's page.
+    var fade = Math.round((it.fade == null ? 1 : it.fade) * 20) / 20;
+    if (fade !== e.fade) { e.el.style.setProperty('--fade', String(fade)); e.el.classList.toggle('hush', fade <= 0); e.fade = fade; }
     if (it.opened) { var ps = Math.round(1 / it.s * 20) / 20; if (ps !== e.ps) { e.el.style.setProperty('--ps', String(ps)); e.ps = ps; } }
     if (!!it.anim !== !!e.anim) { e.el.classList.toggle('anim', !!it.anim); e.anim = !!it.anim; }
   }

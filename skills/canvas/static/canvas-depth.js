@@ -386,7 +386,15 @@ if (DEPTH) (function () {
         return { id: e.n.id, tier: e.tier, s: e.s, x: e.x, y: e.y, w: lay.W * e.s, h: e.n.H * e.s, face: e.fa };
       });
     },
-    layout: function () { return { W: lay.W, rootH: lay.rootH, portrait: lay.portrait, maxDepth: lay.maxDepth, minS: lay.minS, range: range() }; },
+    layout: function () { return { W: lay.W, rootH: lay.rootH, portrait: lay.portrait, maxDepth: lay.maxDepth, minS: lay.minS, range: range(), v2: !!lay.v2 }; },
+    // Format 2: a container's scene as the page holds it, for the browser check.
+    scene: function (id) {
+      var n = lay.byId[id], sc = n && n.node.scene;
+      if (!sc) return null;
+      return { kind: sc.kind, parts: n.children.map(function (c) { return { id: c.id, shape: c.shape, leaf: c.leaf, alias: !!c.node.opens }; }),
+        links: (sc.links || []).map(function (l) { return { from: l.from, to: l.to, kind: l.kind || 'ribbon' }; }), rail: ((sc.rail && sc.rail.members) || []).slice(),
+        railLinks: (sc.lay.links || []).filter(function (l) { return l.kind === 'rail'; }).length };
+    },
     node: function (id) { var n = lay.byId[id]; return n && { id: n.id, S: n.S, ox: n.ox, oy: n.oy, H: n.H, openS: n.openS, k: n.k, cols: n.cols }; }
   };
 })();

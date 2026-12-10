@@ -49,6 +49,7 @@ def main() -> int:
     b.add_argument("--out", type=Path, help="the folder to write (default: the manifest's)")
     c = sub.add_parser("check", help="validate a manifest")
     c.add_argument("manifest", type=Path)
+    c.add_argument("--layout", action="store_true", help="format 2: also print each scene's kind, parts, links and crossings from the layout")
     o = sub.add_parser("outline", help="print a depth manifest's nodes")
     o.add_argument("manifest", type=Path)
     og = o.add_mutually_exclusive_group()
@@ -73,6 +74,16 @@ def main() -> int:
     if a.what == "check":
         for w in depth.warnings(m):
             print(f"warning: {w}", file=sys.stderr)
+        if a.layout and (m.get("depth") or {}).get("format") == 2:
+            from skills.canvas import scene_layout
+            stack = [m["depth"]["root"]]
+            while stack:
+                n = stack.pop()
+                if n.get("scene"):
+                    res = scene_layout.layout(n)
+                    b, af = res["crossings"]
+                    print(f"{n['id']}: {n['scene']['kind']}, {len(n['children'])} parts, {len(res['lay']['links'])} links, crossings {b} -> {af}")
+                stack += list(reversed(n.get("children") or []))
         print("ok")
         return 0
     if a.what == "outline":
@@ -85,6 +96,11 @@ def main() -> int:
             while stack:
                 n = stack.pop()
                 roll = n["rollup"]
+                if "name" in n and "title" not in n:   # format 2
+                    note = "" if n["leaf"] else f"  [{n['scene']['kind']}" + (f", {roll['n']} {roll['state']}" if roll.get("n") else "") + "]"
+                    print("  " * n["depth"] + f"{n['id']}: {n['name']}" + (f" ({n['state']})" if n.get("state") else "") + note)
+                    stack += list(reversed(n.get("children") or []))
+                    continue
                 note = "" if n["leaf"] else f"  [{roll['tone']}" + (f", {roll['open']} open" if roll["open"] else "") + "]"
                 tone = f" ({n['tone']})" if n["leaf"] and n.get("tone", "neutral") != "neutral" else ""
                 print("  " * n["depth"] + f"{n['id']}: {n['title']}{tone}{note}")

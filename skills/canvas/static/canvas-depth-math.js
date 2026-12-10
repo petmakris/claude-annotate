@@ -270,7 +270,8 @@ var DepthMath = (function () {
       if (x > W || y > H || x + wpx < 0 || y + hpx < top) continue;
       var face = s <= big;
       n.fi = f.fi; n.face = f.face; n.tier = f.fi;
-      out.push({ n: n, s: s, x: x, y: y, wpx: wpx, tier: f.fi, face: face, fa: f.face, open: f.open, opened: opened, anim: false });
+      out.push({ n: n, s: s, x: x, y: y, wpx: wpx, tier: f.fi, face: face, fa: f.face, open: f.open, opened: opened, anim: false,
+        fade: opened ? 1 - smoothstep(1.5 * W, 2.5 * W, wpx) : 1 });
       if (opened || !face) for (var i = 0; i < n.children.length; i++) q.push(n.children[i]);
     }
     // Only the frames nearest the centre animate their dots, and no more than MAX_ANIM paths in all.

@@ -169,6 +169,7 @@ The core guide (`SKILL.md`) says which board to pick and shows one example each.
 A depth board is a document read by zooming: one outline of claims whose layers open as the camera goes in (canvas's `depth` manifest, `$SKILL_DIR/../canvas/references/depth-contract.md`). It is for an answer that is a whole argument, with a claim, the findings under it and the proof under each. Make the manifest before the call and check it with `tools/canvas.py check`; `tools/canvas.py outline MANIFEST --index` prints each node's id, depth, tone, title and summary, which is what you steer by.
 
 - `[[show depth: docs/tour/depth.json | The tour]]` puts it up: a one-line tag, the manifest is a file under `--code`, and no body follows. A manifest the canvas refuses is not shown, and a `board:` line quotes why.
+  The manifest may be `depth.format: 2` (scenes drawn as flows, hubs, stacks, loops, lanes and timelines, `canvas/references/depth-contract.md` section 3b): `[[go: id]]` takes the same ids, which are the nodes' `id`s, and a go to an alias lands on the part it stands for.
 - `[[go: finding-legacy-imports]]` flies the camera to that node and its text opens. It goes to the board named last, or the one that holds the id; `[[point: node ID]]` does the same.
 - `[[go: task-java-code, task-java-fix]]` fits several nodes at once. `[[go: all]]` goes back to the whole document (the root).
 - `[[go The tour: why-disagreed]]` names the board; the ids follow the last colon.

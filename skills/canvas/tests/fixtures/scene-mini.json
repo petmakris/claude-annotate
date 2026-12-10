@@ -61,12 +61,20 @@
       "title": "sources"
      },
      {
+      "id": "buying",
+      "title": "importers"
+     },
+     {
       "id": "roasting",
       "title": "roaster"
      },
      {
+      "id": "packaging",
+      "title": "packers"
+     },
+     {
       "id": "shipping",
-      "title": "channels"
+      "title": "carriers"
      }
     ],
     "rail": {
@@ -173,7 +181,7 @@
       ]
      },
      "slot": {
-      "col": "sourcing"
+      "col": "buying"
      },
      "state": "ready",
      "pill": "In transit"
@@ -493,7 +501,7 @@
      "line": "250 g and 1 kg bags",
      "icon": "box",
      "slot": {
-      "col": "shipping"
+      "col": "packaging"
      },
      "state": "ok",
      "pill": "Live",
@@ -758,7 +766,6 @@
          }
         ]
        },
-       "shape": "card",
        "slot": {
         "order": 1
        },
@@ -783,7 +790,6 @@
          }
         ]
        },
-       "shape": "card",
        "slot": {
         "order": 2
        },
@@ -808,7 +814,6 @@
          }
         ]
        },
-       "shape": "card",
        "slot": {
         "order": 3
        },
@@ -833,7 +838,6 @@
          }
         ]
        },
-       "shape": "card",
        "slot": {
         "order": 4
        },

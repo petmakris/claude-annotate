@@ -82,7 +82,7 @@ Where the engine differs from the design's text; the code wins.
 | `summary` | Required. The node's whole content at its altitude. At most 200 characters. Not equal to its title and not equal to a sibling's summary. |
 | `tone` | Leaves only: `real`, `withdrawn`, `ok`, `ready`, `open`, `neutral` (default). Shown as colour plus a word. Mapping to the existing state classes of `canvas-nodes.css:15-21`: real = bad, withdrawn = idle, ok = ok, ready = ready, open = warn with a dashed outline, neutral = none. |
 | `glyph` | Optional. A name in the `GLYPHS` set (`canvas-nodes.js:25-50`). |
-| `refs` | Optional list of node ids this node depends on. Shown as chips that fly to the target. No drawn curves in v1. |
+| `refs` | Optional list of node ids this node depends on. Shown as chips that fly to the target. No drawn curves in format 1 (format 2 draws every link: section 3b). |
 | `body` | Optional list of blocks. Allowed on a container too (see 3.3). |
 | `children` | Absent, or 2 to 7 nodes. One child is an error ("merge it into the parent"). Depth of the tree at most 7. |
 
@@ -116,6 +116,30 @@ For each node: `parent`, `depth`, `leaf`, and `rollup: {"tone", "open"}`, where 
 Worked example: see `skills/canvas/tests/fixtures/depth-mini.json` (invented, 9 nodes, 4 layers).
 
 ---
+
+## 3b. The scene format (`depth.format: 2`)
+
+Format 1 (above) is an outline of cards: the page lays the children out as a grid. Format 2 draws every level as a **picture of one idea**: a flow, a hub, a stack, a loop, lanes, a timeline. A part has a name, an icon, a state and one short line; the relations between parts are drawn as ribbons, calls and triggers with beads on them; zooming into a part opens ITS picture in place. Text is one short line per part; paragraphs, code and tables live only on a leaf's plate. `depth.format` absent (or 1) means format 1, untouched. A document is one or the other, never both.
+
+```
+depth = { format: 2, root: Node, start?: id, icons: { key: "data:image/..;base64,.." }, states?: { ok|ready|warn|bad|idle: { word } } }
+Node  = { id, name, line?, say?, icon?, shape?, state?, pill?, badge?, count?, slot?, n?, opens?, scene?, children?, plate? }
+Scene = { kind: flow|hub|stack|loop|lanes|timeline|field, caption?, cols?, lanes?, steps?, bands?, groups?, rail?, links, legend? }
+Link  = { from, to, kind: ribbon|call|trigger|rail, bead?, weight?: 1..6, state?, via?: { from?, to? } }
+Plate = { caption?, blocks: [1..3 blocks, one of them the proof] }   // the v1 blocks plus `ref` and `tree`
+```
+
+- **Names, not sentences.** `name` is a noun (28 characters; an identifier such as `knowledge-funnel.yml` 40, wrapped at `-`, `_`, `/`; none of is, are, was, were, has, have; never a sentence or "steps 3 to 6"). `line` 48, `pill` 22, `badge` 6 (mono), `say` 200 (the claim: talk and stage read it as the summary). `outline_index` returns `title = name`, `summary = say or line`, `tone` from `state`, and leaves out aliases.
+- **A node is a container (a `scene` and 2 to 28 `children`), a leaf (a `plate`), or an alias (`opens: <id>`, drawn with a corner arrow, a click or a `[[go]]` lands on the owner).** Depth is at most 8 layers.
+- **Nobody writes x or y.** `x y w h levels scale lay` are refused: `scene_layout.py` places every part at build time in a 1600 x 1000 space (su): flow (at most 5 sub-columns, ribbons merged into trunks of at most 48, a barycentre sweep against crossings), hub (one `hero` centred, parts on two arcs), stack (2 to 5 bands), loop (3 to 8 parts on an ellipse, the last linked back to the first), lanes (2 to 5 lanes, 3 to 7 steps), timeline (stations alternate about an axis), field (clusters of tiles sized by `slot.weight`, a rail required, level 2 or deeper, at most 4 in a document: the last resort). `slot` holds only what the parent's kind reads: `col row lane step band group side order weight`.
+- **Every part is connected.** In every kind but `field` each part is touched by a link or stands in the `rail`; a flow has no ribbon running right to left and is never a pure chain of more than 5; a hub's links all touch its hero; a stack's bands are linked to their neighbours; a lanes scene has a link that crosses lanes.
+- **Shapes.** `card` 320 x 96, `card-compact` 320 x 76, `hero` 320 x 236, `medallion` 132 x 150, `step` (a disc), `tile` (by weight), `bead`. A scene holds at most 12 heavy parts (card, hero) and 16 light ones, at most 18 links, at most 140 words in view (a scene over 140 words drops lines, never the picture). Two heavy parts or medallions of one scene never share an icon.
+- **Cross-level links.** A link lives on the lowest common scene and may carry `via: { from?, to? }` naming a deep id; `prepare` derives a port on the frame edge of every scene down that chain (left for incoming, right for outgoing; more than six merge into "+N"). A click on a port flies to the other end.
+- **Faces by size on screen.** The card of a part is a dot (under 28 px), a token (icon), a label (icon and name), a glance (icon, name, pill, line) and, from 520 px wide, opens into its scene (smoothstep 520 to 760 px) or plate. A container's face shows a peek of its children (a hero shows their icons, others a row of state dots). Only the part under the centre of the view opens among equally big siblings; a scene wider than the window fades its own furniture as the one inside takes over.
+- **Dots are state.** `ok` 2.4 s a cycle, `ready` 5.6 s, anything else stands still; they stop while the view moves and under `prefers-reduced-motion`; at most 40 animated paths. A trigger is a bolt bead and a pulse, never dashed.
+- **Baked data** (`prepare`, deterministic): `lay {x,y,w,h,shape}` on each child, `scene.lay {heads, legend, rail, bands, lanes, clusters, axis, ticks, track, links:[{from,to,kind,c,d,w0,w1,s0,s1,dur,bead,arrow}], ports}`, `peek`, `rollup {state, n}`.
+- **Check.** `tools/canvas.py check` runs `check_depth` (`depth_v2.py`) including the layout's capacity and margins. `tools/depth_check.py PAGE --from A --to B` detects a format 2 page and checks it as pictures (connections, words, images, text size, animated paths, text-to-picture area, the root's first view) at 1440 x 900 and 390 x 844, light and dark; `--sample N`, `--text-hidden`.
+- **Talk and stage** are unchanged: `[[show depth: file]]` and `[[go: id]]` use `outline_index`; the protocol messages are the same.
 
 ## 5. The camera API and its messages (the page)
 
