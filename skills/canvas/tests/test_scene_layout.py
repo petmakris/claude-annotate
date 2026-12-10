@@ -110,7 +110,15 @@ def test_the_bead_lies_on_the_curve():
             continue
         v = nums(l["c"])
         pts = list(zip(v[0::2], v[1::2]))
-        d = min(math.hypot(x - l["bead"]["x"], y - l["bead"]["y"]) for x, y in pts)
+        bx, by = l["bead"]["x"], l["bead"]["y"]
+
+        def to_segment(a, b):
+            (ax, ay), (cx, cy) = a, b
+            q = (cx - ax) ** 2 + (cy - ay) ** 2
+            t = max(0.0, min(1.0, ((bx - ax) * (cx - ax) + (by - ay) * (cy - ay)) / q)) if q else 0.0
+            return math.hypot(bx - ax - t * (cx - ax), by - ay - t * (cy - ay))
+
+        d = min(to_segment(a, b) for a, b in zip(pts, pts[1:]))   # a straight run is written as its two ends
         assert d < 6, (l["from"], l["to"], d)
 
 

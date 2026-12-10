@@ -40,7 +40,7 @@ POSTER_BELOW = 270                                       # a card narrower than 
 EM = 0.54                                                # average glyph width in em, the estimator the page's maths uses
 MIN_FS = 11.6                                            # 9 px at the 0.774 px/su of a fit view of 1440 x 900
 MAX_TRUNK = 48.0
-SAMPLES = 28
+SAMPLES = 20
 
 
 def r1(v: float) -> float:
@@ -275,7 +275,10 @@ def ribbon_polygon(pts: list[tuple[float, float]], w0: float, w1: float) -> list
 
 
 def path_of(pts: list[tuple[float, float]], close: bool = False) -> str:
-    s = "M" + " L".join(f"{r1(x)} {r1(y)}" for x, y in pts)
+    # A point on the straight line between its neighbours draws nothing, and a whole number needs no ".0": a large document
+    # carries a thousand of these paths, and they were a third of its page.
+    keep = [p for i, p in enumerate(pts) if i in (0, len(pts) - 1) or abs((pts[i + 1][0] - pts[i - 1][0]) * (p[1] - pts[i - 1][1]) - (pts[i + 1][1] - pts[i - 1][1]) * (p[0] - pts[i - 1][0])) > 0.12 * (abs(pts[i + 1][0] - pts[i - 1][0]) + abs(pts[i + 1][1] - pts[i - 1][1]) + 1)]
+    s = "M" + " L".join(f"{r1(x):g} {r1(y):g}" for x, y in keep)
     return s + (" Z" if close else "")
 
 
@@ -643,7 +646,7 @@ class Scene:
         for _ in range(3):
             x0, x1 = MARGIN + w / 2 + 6, SCENE_W - MARGIN - w / 2 - 6
             step = (x1 - x0) / max(1, n - 1)
-            w = int(min(320, 2 * step - GUTTER) // 2 * 2)
+            w = int(min(250, 2 * step - GUTTER) // 2 * 2)      # under 270, so a card along the axis stands up: its picture over its words
         x0, x1 = MARGIN + w / 2 + 6, SCENE_W - MARGIN - w / 2 - 6
         step = (x1 - x0) / max(1, n - 1)
         self.lay["axis"] = {"y": axis_y, "x0": MARGIN, "x1": SCENE_W - MARGIN}
@@ -986,7 +989,7 @@ class Scene:
         if x is None:
             return None
         pts = [(x, top + 8), (x, RAIL_Y)]
-        o = {"i": -1, "from": cid, "to": "rail", "kind": "rail", "c": path_of(pts), "d": path_of(pts), "w0": 2.0, "w1": 2.0, "dur": 0, "s0": None, "s1": None, "bead": None}
+        o = {"i": -1, "from": cid, "to": "rail", "kind": "rail", "c": path_of(pts), "w0": 2.0, "w1": 2.0, "dur": 0, "s0": None, "s1": None, "bead": None}
         if l.get("bead"):
             o["bead"] = {"x": r1(x), "y": r1((top + 8 + RAIL_Y) / 2), "text": l["bead"], "glyph": None}
         return o
@@ -1029,7 +1032,7 @@ class Scene:
                 continue
             x, top = c["x"] + c["w"] / 2, c["y"] + c["h"]
             pts = [(x, top), (x, RAIL_Y)]
-            self.lay["links"].append({"i": -1, "from": c["id"], "to": "rail", "kind": "rail", "c": path_of(pts), "d": path_of(pts), "w0": 2.0, "w1": 2.0, "dur": 0, "s0": None, "s1": None, "bead": None})
+            self.lay["links"].append({"i": -1, "from": c["id"], "to": "rail", "kind": "rail", "c": path_of(pts), "w0": 2.0, "w1": 2.0, "dur": 0, "s0": None, "s1": None, "bead": None})
 
     # ── legend, ports, checks ──
     def legend(self) -> None:
