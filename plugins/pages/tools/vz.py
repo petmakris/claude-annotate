@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
-# dependencies = ["webcompanion>=1.4"]
+# dependencies = ["webcompanion>=1.5"]
 # ///
 """Draw maps and lane sequences from their JSON specs (webcompanion.visuals).
 

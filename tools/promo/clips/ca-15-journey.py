@@ -77,9 +77,9 @@ def build_canvas(d: Daemon, http_port: int) -> Path:
     }
     (canvas / "canvas.json").write_text(json.dumps(manifest, indent=1))
     env = {"JOURNEY_APPS": str(FIX / "apps.json")}
-    d.run(["uv", "run", "-q", "--with", "webcompanion>=1.4", "webcompanion-canvas", "build",
+    d.run(["uv", "run", "-q", "--with", "webcompanion>=1.5", "webcompanion-canvas", "build",
            str(canvas / "canvas.json"), "--out", str(canvas)], env=env)
-    d.run(["uv", "run", "-q", "--with", "webcompanion>=1.4", "webcompanion-journey", "register", "shop",
+    d.run(["uv", "run", "-q", "--with", "webcompanion>=1.5", "webcompanion-journey", "register", "shop",
            "--name", "checkout-dana", "--checkout", str(work), "--canvas", str(canvas)], env=env)
     return work
 
@@ -120,7 +120,7 @@ def main():
                 print(p.evaluate("()=>[...document.querySelectorAll('[data-board],[id^=board]')].slice(0,8).map(e=>e.id+' '+JSON.stringify(e.getBoundingClientRect()))"))
                 return
             run_clip(r)
-        batches = d.run(["uv", "run", "-q", "--with", "webcompanion>=1.4", "webcompanion-journey", "--json", "batches", KEY],
+        batches = d.run(["uv", "run", "-q", "--with", "webcompanion>=1.5", "webcompanion-journey", "--json", "batches", KEY],
                         env=env).stdout
         (scratch_root() / "work" / "ca-15" / "batches.json").write_text(batches)
         got = json.loads(batches)

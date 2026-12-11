@@ -1,9 +1,10 @@
 ---
 name: canvas
-description: Show a set of screenshots (an app's screens, every state of a UI, a journey's boards, before and after) as one Figma-like canvas that pans and zooms, with comments pinned on the shots. Use whenever a session would otherwise hand-write an HTML page of screenshots, or when the user says "/canvas", "put the screenshots on a canvas", or asks to see a set of captured screens side by side. Also the Zoomable: a topic explained as connected pictures you zoom into (a system, a repo, a pipeline), driven in a talk with [[go: id]]; use when the user says "zoomable", "depth", or wants to understand a topic by zooming. Only shows; each project keeps its own capture.
-argument-hint: "<manifest.json> [--out DIR]"
+description: Show a set of screenshots (an app's screens, every state of a UI, a journey's boards, before and after) as one Figma-like canvas that pans and zooms, with comments pinned on the shots. Use whenever a session would otherwise hand-write an HTML page of screenshots, or when the user says "/canvas", "put the screenshots on a canvas", "/canvas attach <slug>" (attach this session to a canvas and answer the comments its person sends), or asks to see a set of captured screens side by side. Also the Zoomable: a topic explained as connected pictures you zoom into (a system, a repo, a pipeline), driven in a talk with [[go: id]]; use when the user says "zoomable", "depth", or wants to understand a topic by zooming. Only shows; each project keeps its own capture.
+argument-hint: "<manifest.json> [--out DIR] | attach [<slug>]"
 allowed-tools:
   - Bash
+  - Monitor
 ---
 
 # /canvas — screenshots on one canvas
@@ -46,21 +47,57 @@ the same way.
    Leave `session` and `comments` out unless pins on the shots are wanted. With a `session` the
    canvas lives in a webcompanion session (found or made at build, the folder registered as its
    page) and its comments are that session's threads. Its link is the session's page
-   (`https://<webcompanion host>/s/<slug>/`), so build it outside `~/Outbox`. `reruns` adds Send, Re-run per group (its `id`) and Re-run all, for a
-   canvas a Claude session answers (`/journey`). Send keeps the comments as one batch until a
-   session is attached; Claude's pill says whether one is, and how to attach one. Never reuse another canvas's `canvas` id.
+   (`https://<webcompanion host>/s/<slug>/`), so build it outside `~/Outbox`. Comments and Send come
+   with the session; Send keeps the comments as one batch until a Claude session is attached, and
+   Claude's pill says whether one is and the command that attaches one: `session.attach`, else
+   `/journey <slug>` for kind `journey` and `/canvas attach <slug>` for any other kind. Use kind
+   `canvas` unless the canvas is an app's journey. `reruns` adds Re-run per group (its `id`) and
+   Re-run all, for a canvas whose boards a command can capture again (a journey). Never reuse
+   another canvas's `canvas` id or slug.
 
 2. **Check and build** (Pillow makes the thumbnails):
 
    ```bash
-   uv run -q --with "webcompanion>=1.4" webcompanion-canvas check canvas.json
-   uv run -q --with "webcompanion>=1.4" webcompanion-canvas build canvas.json --out ~/Outbox/<name>
+   uv run -q --with "webcompanion>=1.5" webcompanion-canvas check canvas.json
+   uv run -q --with "webcompanion>=1.5" webcompanion-canvas build canvas.json --out ~/Outbox/<name>
    ```
 
    `--out` gets `index.html`, the images and `thumbs/`. Without it, the manifest's folder does.
 
 3. **Share** the folder's page: `@devdomains share` on the first build. A later build goes to the
    same `~/Outbox/<name>` folder, so the link stays the same; never share it again under a new name.
+
+## `/canvas attach <slug>` — answer what the person sends
+
+Any canvas built with a `session` can be answered by the Claude Code session the person attaches;
+`/journey` is the same thing for an app's journey canvas, plus Re-run. `C` below is
+`uv run -q --with "webcompanion>=1.5" webcompanion-canvas`; every command prints JSON.
+
+- `/canvas attach` with no slug: `C list` (each canvas built on this machine, who is attached, batches
+  waiting, its link) and ask nothing more.
+- `/canvas attach <slug>`:
+  1. `C attach <slug>`: this session answers the canvas from now on (its id comes from
+     `CLAUDE_CODE_SESSION_ID`). `previous` set: another session was attached; its watch ends by itself.
+  2. Arm the watch with the `Monitor` tool (`ToolSearch` `select:Monitor` if needed): `command`
+     `C watch <slug>`, `description` `canvas-wait <slug>`, `timeout_ms` `1800000`. When its time runs
+     out, arm it again at once; when it ends with `CANVAS_SUPERSEDED`, do not: another session is
+     attached now (say so in one line).
+  3. `C pending <slug>`: the `events` not acked, the `batches` waiting (oldest first, each comment in
+     full with its board, point, thread and image files) and `not_sent` (comments not sent yet: leave
+     them). Ack each `comments` event (`C ack <slug> <event id>`), then handle every batch.
+  4. Give the person the link and what waits, in a few lines, and end the turn: the watch brings the
+     next Send.
+- **A watch event** starts `WEBCOMPANION_EVENT ... event_id=<id>`: a doorbell only. `C event <slug> <id>`
+  reads it. `comments` (a Send): `C ack <slug> <id>` at once, then `C pending <slug>` and handle each batch.
+  Anything else: ack it and do nothing. `WEBCOMPANION_FINISHED` or `WEBCOMPANION_CANCELLED`: the session
+  was ended by hand; build the canvas again, then attach and arm the watch again.
+- **A batch** is one piece of work, never one task per comment. Read every comment, its thread and
+  **every image** at its point (fractions across and down). Group the comments by what they are
+  about, show the person the groups (send time, comment numbers, boards, one line each), answer pure
+  questions in their threads (`C reply <slug> <comment id> -` with the text on stdin), and do the rest
+  as the canvas's purpose says: a design review becomes a mock-up the person is shown, a set of
+  changes becomes one Lungo plan. Then reply once on every comment you acted on, one or two plain
+  lines naming what you did; a replied comment leaves the batch.
 
 **Semantic zoom (nodes).** For something that is not screenshots (a pipeline, a funnel, an architecture), the manifest has
 `nodes` instead of `groups`: frames, cards and edges placed in world pixels. Each card has three faces and the zoom picks one,
@@ -72,7 +109,7 @@ into one stream, with dots that travel along them; `variants` add a Today and Ta
 The page only draws: write a generator that fills the manifest from the source of truth, pictures as data URIs (`icons get <ref>
 --as data-uri`, one family) and code as lines of `[text, colour]` tokens painted by Shiki (`tools/shiki`, GitHub Dark Default),
 so the canvas is rebuilt rather than maintained. The format is in `webcompanion/canvas/canvas.py` in the webcompanion package, and the real-browser check is
-`uv run -q --with "webcompanion>=1.4" --with playwright webcompanion-canvas nodes-check PAGE --wide NODE_ID`.
+`uv run -q --with "webcompanion>=1.5" --with playwright webcompanion-canvas nodes-check PAGE --wide NODE_ID`.
 
 ## Zoomable: explain a topic that has depth
 
@@ -93,8 +130,8 @@ leaf's plate. Pictures first, text last.
    words hidden), `tools/depth_e2e_check.py`, and look yourself at the root and two deep scenes at 1440 and 390 px.
 
 ```bash
-uv run -q --with "webcompanion>=1.4" webcompanion-canvas check zoomable.json
-uv run -q --with "webcompanion>=1.4" webcompanion-canvas build zoomable.json --out ~/Outbox/<name>
+uv run -q --with "webcompanion>=1.5" webcompanion-canvas check zoomable.json
+uv run -q --with "webcompanion>=1.5" webcompanion-canvas build zoomable.json --out ~/Outbox/<name>
 uv run -q --script "$SKILL_DIR/../../tools/depth_check.py" ~/Outbox/<name>/index.html --from DEEP-A --to DEEP-B --text-hidden
 ```
 
@@ -107,4 +144,4 @@ The page: one surface for every board at one size, 4 to 6 to a line under each g
 two fingers or the wheel pan, a pinch or Ctrl + wheel zooms round the pointer, Fit all and 100 %
 are buttons, the view is remembered, a toggle shows one shot label alone. A click on a shot opens
 nothing; a tall shot shows its first screen, marked with an arrow. A project that cannot reach this repo vendors the empty page from
-`uv run -q --with "webcompanion>=1.4" webcompanion-canvas template -o viewer.html` and puts its data in itself.
+`uv run -q --with "webcompanion>=1.5" webcompanion-canvas template -o viewer.html` and puts its data in itself.

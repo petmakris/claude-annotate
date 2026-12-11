@@ -230,7 +230,7 @@ def test_boards_with_ids_may_repeat_numbers_and_carry_their_id_to_the_page(tmp_p
 def test_a_session_canvas_carries_its_session_group_ids_and_build_time_to_the_page(tmp_path, no_daemon):
     page = canvas.build(journey(tmp_path), tmp_path / "out")
     d = page_data(page)
-    assert d["session"] == {"sid": "s-1", "slug": "shop", "kind": "journey", "url": "https://wc.example/s/s-1/", "reruns": True}
+    assert d["session"] == {"sid": "s-1", "slug": "shop", "kind": "journey", "url": "https://wc.example/s/s-1/", "reruns": True, "attach": "/journey shop"}
     assert d["groups"][0]["id"] == "account"
     assert d["comments"]["canvas"] == "shop"
     assert d["built"].endswith("Z")

@@ -72,12 +72,13 @@ def test_a_malformed_config_is_a_daemon_error(bad_config):
     assert "config.json" in str(info.value)
 
 
-def test_a_config_without_a_port_is_a_daemon_error(tmp_path, monkeypatch):
+def test_a_config_without_a_port_reads_the_daemons_default_port(tmp_path, monkeypatch):
+    # webcompanion 1.5 reads a config as the daemon does, so the two never talk past each other.
+    from webcompanion import config as wc_config
     cfg = tmp_path / "config.json"
     cfg.write_text(json.dumps({"token": "tok"}))
     monkeypatch.setattr(wc, "_CONFIG_PATH", cfg)
-    with pytest.raises(wc.DaemonConfigInvalid):
-        wc.put_items("s1", {}, kind="dataflow")
+    assert wc.load_config()["port"] == wc_config.DEFAULT_PORT
 
 
 def test_every_failure_class_shares_the_base():
