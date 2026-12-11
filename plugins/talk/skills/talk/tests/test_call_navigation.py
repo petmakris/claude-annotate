@@ -58,19 +58,22 @@ async def _note(client):
 def test_talks_address_opens_the_note_this_browser_had_open_while_it_is_open_and_new_starts_one():
     async def go():
         async with running_server() as (client, server, fake):
-            call_id = await _note(client)
-            first = await client.get("/", allow_redirects=False)   # this browser has opened no note page yet
-            await client.get(f"/c/{call_id}")                       # the note's page: the browser remembers it
+            call_id = await _note(client)    # started on the home page, as the first press of the mic does: its page never loads
             back = await client.get("/", allow_redirects=False)
+            client.session.cookie_jar.clear()
+            first = await client.get("/", allow_redirects=False)   # a browser that has no note open
+            await client.get(f"/c/{call_id}")                       # the note's own page also tells the browser
+            again = await client.get("/", allow_redirects=False)
             new = await client.get("/?new=1", allow_redirects=False)
             picked = await client.get("/p/claude", allow_redirects=False)
             server.calls[call_id].end("ended from the page")
             after_end = await client.get("/", allow_redirects=False)
-            return call_id, first.status, back.status, back.headers.get("Location"), new.status, picked.status, after_end.status
+            return (call_id, first.status, back.status, back.headers.get("Location"), again.headers.get("Location"),
+                    new.status, picked.status, after_end.status)
 
-    call_id, first, back, where, new, picked, after_end = run(go())
+    call_id, first, back, where, where_again, new, picked, after_end = run(go())
     assert first == 200
-    assert (back, where) == (302, f"/c/{call_id}")
+    assert (back, where, where_again) == (302, f"/c/{call_id}", f"/c/{call_id}")
     assert (new, picked, after_end) == (200, 200, 200)
 
 

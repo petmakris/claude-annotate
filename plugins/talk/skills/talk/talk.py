@@ -4446,8 +4446,12 @@ def build_app(server: Server):
         # The person who pressed the microphone is talking here now: this note holds the floor, so the poll of the page that made it
         # never finds another call holding it and stops the recording it has just begun.
         floor_n = server.take_floor(call)
-        return web.json_response({"call": call.id, "token": call.token, "path": f"/c/{call.id}", "topic": call.topic,
+        resp = web.json_response({"call": call.id, "token": call.token, "path": f"/c/{call.id}", "topic": call.topic,
                                   "voice": call.voice, "floor_n": floor_n, "persona": call.persona_view()})
+        # A note started on the home page never loads its own page (the address is only rewritten), so the browser is told here
+        # which note it has open: Talk's address opens it again.
+        resp.set_cookie(LAST_COOKIE, call.id, max_age=30 * 86400, httponly=True, samesite="Lax", path="/")
+        return resp
 
     async def make_note(language: str, voice: str | None, topic: str, kind: str, folder: Path | None = None,
                         persona: talk_personas.Persona | None = None, asker: str = ""):
