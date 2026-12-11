@@ -4658,7 +4658,21 @@ def build_app(server: Server):
             return web.json_response({"stream": False})
         # The words heard so far, for the page to show in the user's bubble while they speak.
         so_far = getattr(held["rec"], "heard_so_far", None)
-        return web.json_response({"ok": True, "partial": so_far()} if so_far else {"ok": True})
+        if not so_far:
+            return web.json_response({"ok": True})
+        partial = so_far()
+        out = {"ok": True, "partial": partial}
+        if "interrupted" in q:  # live speech over an answer: are the words so far real speech, which may stop the voice?
+            out["speech"] = real_speech_over(call, partial, q.get("interrupted"), q.get("at"))
+        return web.json_response(out)
+
+    def real_speech_over(call: Call, text: str, entry_id, at) -> bool:
+        """Words heard while the user speaks over an answer that the server would take as the user's own speech: not empty, not
+        the answer's own words heard back (an echo), not "mm-hm" and not a spoken command (the page acts on that at the end).
+        The page stops the voice on this and on nothing else: a sound alone never does."""
+        if not text.strip() or call.echo_of(text, entry_id, at) or is_backchannel(text) or command_of(text):
+            return False
+        return True
 
     async def heard_meanwhile(call: Call, q, wav: bytes, language) -> str:
         """The words of a recording: from its recogniser, which heard it while the user spoke, when every piece reached it;

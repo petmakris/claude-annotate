@@ -270,7 +270,9 @@ class Listener:
             raise _failure(self.sdk, self.problem[0], "speech to text")
         if not finished:
             raise SpeechError(f"Azure speech to text did not finish within {timeout:g} s")
-        return " ".join(self.said)
+        # A last phrase Azure was still guessing at when the stream closed was shown to the user as it came (heard_so_far): it is
+        # words, not nothing, so it is returned too and never dropped between the screen and the field.
+        return " ".join([*self.said, self.partial]).strip()
 
     def cancel(self) -> None:
         try:

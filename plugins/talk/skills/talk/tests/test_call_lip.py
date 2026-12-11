@@ -109,10 +109,10 @@ def test_with_the_camera_check_off_speech_is_kept(tmp_path):
     assert p.run() == [[1, 0, "off"]]
 
 
-def test_a_shut_mouth_does_not_interrupt_an_answer_but_speech_with_no_face_does(tmp_path):
+def test_a_shut_mouth_does_not_hold_an_answer_but_speech_with_no_face_does(tmp_path):
     held = "[!!held, audio.volume]"
     talk = "for (let i = 0; i < 4; i++) { see(FACE, 0.03); chunk(0.002); } for (let i = 0; i < 3; i++) { see(FACE, 0.03); chunk(0.3); }"
-    for face, expected in (("true", [[False, 1], [True, 0.2]]), ("false", [[True, 0.2], [True, 0.2]])):
+    for face, expected in (("true", [[False, 1], [True, 1]]), ("false", [[True, 1], [True, 1]])):
         p = live_on(page(tmp_path / face, ("One two three. Four five six.",), start=1, seconds=9.0)).js(UTTER + CAMERA_ON)
         p.js("document.body.dispatchEvent(new ShimEvent('keydown', {key: ' ', bubbles: true})); await settle();")
         p.js(talk.replace("FACE", face)).check(held)

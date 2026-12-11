@@ -93,6 +93,6 @@ Three records explain an answer whose voice stopped before its end. All three li
 
 - `server.log`, `listen:` lines: every utterance the microphone sent during a call, with the answer playing (`interrupted`), how far in (`at`), and the words recognised.
 - `server.log`, `trace:` lines: one for each answer that stopped more than 0.15 s before its end. `by` names who called `pause()` (a short stack), or `browser` when no code did (the headset, the system, the media keys).
-- `trace.jsonl`: the same stop with the page's flight recorder, the last 80 events of the voice and the microphone (`call-player.js`, `tl()`): sources set, play, waiting, stalled, volume (ducking), seeks, each `pause()` with its caller, speech starting and ending, the server's reply to each utterance, commands, mute and settle.
+- `trace.jsonl`: the same stop with the page's flight recorder, the last 80 events of the voice and the microphone (`call-player.js`, `tl()`): sources set, play, waiting, stalled, volume, seeks, each `pause()` with its caller, speech starting and ending, the server's reply to each utterance, commands, mute and settle.
 
 Read the last one with `tail -1 ~/.local/share/talk/run/trace.jsonl | python3 -m json.tool`.

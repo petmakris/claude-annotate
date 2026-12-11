@@ -105,7 +105,7 @@ let talkMode = endMode === "send" && !DICTATE ? "live" : "manual";   // live: th
 if (DICTATE) endMode = "manual";
 let barge = store.get("barge", "talk") === "keyword" ? "keyword" : "talk";    // how live speech interrupts an answer
 let live = null;            // the open microphone of live mode, while it listens
-let held = null;            // the answer the user's speech is over: ducked, paused, or waiting after a cue word
+let held = null;            // the answer the user's speech is over: playing on, paused by words heard, or waiting after a cue word
 let deferred = null;        // a new answer that came while the user was talking: it plays once they are done
 let liveNote = "";          // why live mode is not listening, when it stopped by itself
 let liveFlash = null;       // a short-lived line: {text, until}

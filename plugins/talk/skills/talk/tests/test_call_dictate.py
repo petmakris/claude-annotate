@@ -119,6 +119,7 @@ def test_the_stopped_line_is_gone_once_the_words_are_sent_or_refined(tmp_path):
 def test_nothing_was_heard_has_a_try_again_button_that_starts_the_recording_again(tmp_path):
     page = idle_page(tmp_path).js(MIC)
     page.js("const f3 = globalThis.fetch; globalThis.fetch = async (p, o = {}) => String(p).startsWith('/api/listen?') ? respond({text: ''}) : f3(p, o);")
+    page.js("partial = '';   // the engine heard no words while it was said either")
     page.js("await startRecording(); speak(); await advance(300); await sendRecording(); await advance(200);")
     page.check("[$('note').hidden, $('notetext').textContent.slice(0, 17), $('notefix').hidden, $('notefix').textContent, !!recorder]")
     page.js("$('notefix').click(); await advance(300);").check("[!!recorder, $('notefix').hidden, $('notetext').textContent]")

@@ -417,11 +417,11 @@ function sendPieces(r) {
     if (!r.streaming) return;
     try {
       if (!CFG.token) await ensureCall();
-      const q = new URLSearchParams({rid: r.rid, seq: String(seq), lang: language});
+      const q = new URLSearchParams({rid: r.rid, seq: String(seq), lang: language, ...(r.over ? r.over() : {})});   // `over`: the answer the speech is over, so the server can judge the words
       const resp = await api("/api/listen/piece?" + q, {method: "POST", body: pcm.buffer, headers: {"Content-Type": "application/octet-stream"}});
       const b = await resp.json().catch(() => ({}));
       if (!resp.ok || b.stream === false) r.streaming = false;
-      else if (typeof b.partial === "string" && r.streaming && !r.closed) heardLive(b.partial, r);
+      else if (typeof b.partial === "string" && r.streaming && !r.closed) { r.heard = b.partial; heardLive(b.partial, r); if (b.speech === true && r.onSpeech) r.onSpeech(b.partial); }
     } catch { r.streaming = false; }
   });
 }
@@ -473,6 +473,7 @@ async function sendRecording() {
   await r.chain;
   const wav = toWav(r.chunks, r.ctx.sampleRate);
   wav.heard = {seconds: r.chunks.reduce((n, c) => n + c.length, 0) / r.ctx.sampleRate, peak: r.peak || 0};  // kept with the recording, for the note when it comes back empty
+  wav.live = r.heard || "";   // the words shown while the user spoke: kept if the whole recording comes back with none
   wav.base = r.base;   // the field's words before it: the words heard replace what the recording showed live, never add to it
   r.closed = true;   // the field takes the words now; no later piece paints the bubble again
   await sendWav(wav, r.streaming && r.seq ? {rid: r.rid, pieces: r.seq} : null, r.auto ? "rec.stopped.pause" : "rec.stopped");
@@ -507,6 +508,7 @@ async function sendWav(wav, heard = null, stoppedNote = "") {
       hideHeard();
       const body = await resp.json().catch(() => ({}));
       if (!resp.ok) { if (![410, 413].includes(resp.status)) keepRecording(wav, body.error || t("send.http", {code: resp.status})); else showError(body.error || t("send.http", {code: resp.status})); }
+      else if (!body.text && wav.live) { writeOut(wav.live, DICTATE ? wav.base : undefined); if (stoppedNote) noteSend(t(stoppedNote)); }   // what was shown while speaking is never wiped
       else if (!body.text) { if (DICTATE && wav.base !== undefined) restoreField(wav.base); showMicNote(micNoteText(wav.heard)); }
       else { writeOut(body.text, DICTATE ? wav.base : undefined); if (stoppedNote) noteSend(t(stoppedNote)); }
       break;

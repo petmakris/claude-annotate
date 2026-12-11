@@ -191,7 +191,7 @@ function traceStop(kind) {
   const e = view.entries.find(x => x.id === current.id) || current;
   api("/api/trace", {method: "POST", keepalive: true, headers: {"Content-Type": "application/json"}, body: JSON.stringify({
     kind, answer: current.id, at: +at.toFixed(2), length: +len.toFixed(2), speech: e.speech, src: (audio.currentSrc || "").slice(-24),
-    held: held ? {ducked: held.ducked, paused: held.paused} : null, live: typeof live !== "undefined" && !!live,
+    held: held ? {paused: held.paused} : null, live: typeof live !== "undefined" && !!live,
     speaking: !!(typeof live !== "undefined" && live && live.speech), elsewhere, queued: queued ? queued.id : null,
     volume: audio.volume, visible: document.visibilityState, by, readyState: audio.readyState, networkState: audio.networkState,
     error: audio.error ? audio.error.code : null, page: typeof PAGE_ID !== "undefined" ? PAGE_ID : "", ua: navigator.userAgent, record: TL.slice()})}).catch(() => {});

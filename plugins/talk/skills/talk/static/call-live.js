@@ -1,13 +1,14 @@
 // ---- live mode: the microphone stays open --------------------------------------------
 // A loudness detector notices speech, keeping the moment before it so the first syllable is kept, and
 // sends it after a pause. Only voiced time counts, against a noise floor that follows the room.
-// Speech over an answer holds it (`held`): with "By talking" the voice drops at once and stops after
-// LIVE.pauseMs of real speech; with cue words it plays on unless the words start with "wait",
-// "listen" and the like, and a cue alone stops it and waits. Whatever was said settles the hold: a
-// turn leaves the answer stopped, nothing (a cough, "mm-hm", its own echo) resumes it from the start
-// of its sentence. One page listens per call and one call per browser: the others park.
+// Speech over an answer holds it (`held`), but sound alone never stops it: with "By talking" the voice plays on until the speech
+// engine, hearing the utterance in pieces while it is said, returns words the server takes as real speech (not empty, not the voice's
+// own echo, not "mm-hm"; `speech: true` in the reply to a piece), and then it pauses at once, before the utterance ends; with cue
+// words it plays on unless the words start with "wait", "listen" and the like, and a cue alone stops it and waits. Whatever was said
+// settles the hold: a turn leaves the answer stopped, nothing (a cough, "mm-hm", its own echo) resumes it from the start of its
+// sentence. One page listens per call and one call per browser: the others park.
 const LIVE = {chunk: 2048, preMs: 400, minRms: 0.012, startMs: 160, startOverMs: 320, overGain: 1.8, minSpeechMs: 350,
-              floorMs: 8000, pauseMs: 700, duck: 0.2, maxMs: 60000, hardMs: 420000, armedMs: 6000, sleepMs: 600000,
+              floorMs: 8000, maxMs: 60000, hardMs: 420000, armedMs: 6000, sleepMs: 600000,
               flatRms: 0.0005, flatMs: 10000};   // a stream flat at zero this long is a muted or dead microphone, not a quiet room
 const liveQueue = [];
 let liveSending = false, wokeAt = 0;
@@ -61,10 +62,16 @@ function dropSpeech(l) {
   const p = l.piece; l.piece = null;
   if (p) { clearInterval(p.timer); dropPieces(p); }
 }
-// Mute keeps the stream, the floor and this page's claim, and sends nothing: what is being said is dropped, a held answer goes on.
+// Pressing the mic (or anything that closes the microphone) in the middle of a sentence never loses it: the sentence ends there and
+// goes as it would after its pause (a cough is still dropped, as always). Resting and parked speech is not the user's to send.
+function endSpeechNow(l) {
+  if (live === l && l.speech && !l.resting && !l.parked) speechEnds();
+}
+// Mute keeps the stream, the floor and this page's claim, and sends nothing more: the sentence being said is sent first, a held answer goes on.
 function setMuted(on) {
   tl("mic.muted", {on});
   const l = live; if (!l || l.muted === on) return;
+  if (on) endSpeechNow(l);
   l.muted = on;
   const track = l.stream.getAudioTracks()[0]; if (track) track.enabled = !on;
   if (on) { dropSpeech(l); l.loud = 0; levels.fill(0); setLvl(null); settle(); }
@@ -82,12 +89,13 @@ function setResting(on) {
 }
 function stopLive(note = "") {
   tl("live.stop", {note});
-  const l = live; live = null;
+  const l = live;
   if (!l) return;
+  endSpeechNow(l);                // the sentence being said goes, and what is queued still goes: closing the microphone loses no words
+  live = null;
   dropSpeech(l);
   l.node.disconnect(); l.source.disconnect(); l.stream.getTracks().forEach(track => track.stop()); l.ctx.close();
   levels.fill(0); setLvl(null);
-  liveQueue.length = 0;           // said but not yet sent: dropped with the microphone
   liveNote = note;
   if (held) held.armed = false;
   settle();                       // an answer the speech was holding goes on
@@ -183,7 +191,6 @@ function liveChunk(d) {
     l.floorTaken = true;
     if (view.floor_call !== CFG.call) takeFloor(null);
   }
-  if (held && held.ducked && !held.paused && l.voiced >= LIVE.pauseMs) { tl("live.pause", {why: "pauseMs", voiced: l.voiced}); audio.pause(); held.paused = true; paintAll(); }
   // A long turn is cut only at a pause in it, past the cap; the hard cap keeps the recording under the server's limit.
   // Send on pause: the whole wait is the chosen delay, and a turn kept open (Esc, a tap on the ring) waits for more speech or Return.
   if (!l.kept && (l.quiet >= endDelay * 1000 || (l.ms >= LIVE.maxMs && l.quiet > 0)) || l.ms >= LIVE.hardMs) speechEnds();
@@ -231,24 +238,35 @@ function speechStarts() {
   // The utterance goes to the server in pieces while it is said (sendPieces, call-input.js), so its words show as they come.
   if (l.piece) clearInterval(l.piece.timer);
   l.piece = {rid: "u" + Math.random().toString(36).slice(2, 12), chunks: l.chunks, sent: 0, seq: 0, chain: Promise.resolve(), streaming: true,
-             ctx: {sampleRate: l.rate}};
+             ctx: {sampleRate: l.rate},
+             over: () => (barge === "talk" && held && !held.armed && !l.resting ? {interrupted: held.id, at: held.at} : {}),   // the server judges the words against the answer
+             onSpeech: () => wordsInterrupt(l)};
   { const p = l.piece; p.timer = setInterval(() => sendPieces(p), PIECE_MS); } l.voiced = l.loud; l.quiet = 0; l.loud = 0; l.floorTaken = false;
   l.lastVoice = performance.now();
   l.mouthMs = lipSees(l.lastVoice) ? l.voiced : 0;
   l.facedMs = lipFaceNow(l.lastVoice) ? l.voiced : 0;
   l.gated = false;
-  if (l.resting) { paintAll(); return; }   // resting: no answer is held, nothing is ducked
+  if (l.resting) { paintAll(); return; }   // resting: no answer is held, nothing is interrupted
   if (lipShutNow(l.lastVoice)) { l.gated = true; paintAll(); return; }   // the camera sees a shut mouth: no interruption yet
   holdFor(l);
 }
-// Speech holds the answer that plays: ducked with "By talking", or after a cue word the question that follows.
+// Speech holds the answer that plays, and sound alone does nothing to it: the volume stays and the voice plays on. With "By talking"
+// the answer stops only in wordsInterrupt (real words heard meanwhile); with a cue word, after the turn comes back (sendLive).
 function holdFor(l) {
   if (held && held.armed) { clearTimeout(held.armTimer); held.armTimer = 0; }   // the question after a cue word
   else if (!held && current && !audio.paused) {
-    held = {id: current.id, at: heardAt(), from: sentenceStart(), ducked: false, paused: false, armed: false, armTimer: 0};
+    held = {id: current.id, at: heardAt(), from: sentenceStart(), paused: false, armed: false, armTimer: 0};
   }
-  if (held && barge === "talk" && !held.ducked && !held.paused && !audio.paused) { audio.volume = LIVE.duck; held.ducked = true; tl("live.duck", {answer: held.id, at: tlAt()}); }
   paintAll();
+}
+// The speech engine returned words, while the user still speaks, that the server takes as real speech: the answer stops now and goes on
+// from the start of its sentence if the utterance turns out to be nothing (settle). Only "By talking"; the camera gate (holdFor is not
+// reached while a shut mouth holds the speech back) decides before it.
+function wordsInterrupt(l) {
+  if (live !== l || !l.speech || l.gated || l.resting || barge !== "talk") return;
+  if (!held || held.paused || held.armed || audio.paused) return;
+  tl("live.pause", {why: "words", at: tlAt()});
+  audio.pause(); held.paused = true; paintAll();
 }
 function speechEnds() {
   const l = live;
@@ -257,7 +275,7 @@ function speechEnds() {
   const voiced = l.voiced, mouthMs = l.mouthMs || 0, facedMs = l.facedMs || 0;
   const piece = l.piece; l.piece = null;
   if (piece) { clearInterval(piece.timer); sendPieces(piece); u.piece = piece; }
-  tl("mic.end", {voiced, ms: l.ms, over: u.over, gate: u.gate, held: held ? {ducked: held.ducked, paused: held.paused} : null});
+  tl("mic.end", {voiced, ms: l.ms, over: u.over, gate: u.gate, held: held ? {paused: held.paused} : null});
   l.speech = false; l.kept = false; l.chunks = []; l.ms = 0; l.voiced = 0; l.quiet = 0; l.mouthMs = 0; l.facedMs = 0; l.gated = false;
   paintRing();
   if (voiced < LIVE.minSpeechMs) { dropPieces(piece); settle(); return; }   // a click or a breath: nothing to send
