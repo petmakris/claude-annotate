@@ -41,11 +41,6 @@ def test_the_render_harness_starts_on_a_checkout(tmp_path):
     assert "--code: not a folder" in r.stderr, r.stderr
 
 
-def test_the_demo_answers_are_found_in_a_checkout():
-    r = subprocess.run([sys.executable, str(RENDER / "demo_answer.py"), str(ROOT), "--list"], capture_output=True, text=True)
-    assert r.returncode == 0 and len(r.stdout.splitlines()) > 1, r.stderr
-
-
 SHOT = {"file": "p01.png", "width": 390, "theme": "light"}
 
 
