@@ -62,6 +62,19 @@ function wordSpans(e) {
   out.push(document.createTextNode(e.text.slice(pos)));
   return out;
 }
+// A code block under a slim head: its language and Copy. Both are drawn from data attributes (CSS), so the answer's own text,
+// which the voice reads word by word, holds nothing more than the code.
+function codeBox(block, lang) {
+  const box = document.createElement("div"), head = document.createElement("div"), copy = document.createElement("button");
+  box.className = "mdcode"; head.className = "mdch"; head.dataset.lang = lang;
+  copy.type = "button"; copy.className = "mdcopy"; copy.dataset.label = tr("code.copy"); copy.setAttribute("aria-label", tr("code.copy"));
+  copy.onclick = ev => {
+    ev.stopPropagation();
+    copyWords(block.textContent).then(ok => { copy.dataset.label = tr(ok ? "code.copied" : "code.copy"); setTimeout(() => { copy.dataset.label = tr("code.copy"); }, 1600); });
+  };
+  head.append(copy); box.append(head, block);
+  return box;
+}
 // The answer drawn as the markdown it was written in (e.marks, from md_marks in talk.py): headings, lists, code blocks, bold,
 // italic, inline code and links, over the same plain text, so every word is still one span in order (the voice lights
 // spans[i] for word i, and a tap plays from it). Text is only ever set as text: nothing the answer says becomes HTML.
@@ -99,17 +112,18 @@ function richNodes(e) {
     }
   };
   const out = [], ends = m.lines.map(([start]) => { const k = text.indexOf("\n", start); return k < 0 ? text.length : k; });
-  let para = null, list = null, pre = null;
+  let para = null, list = null, pre = null, fenceLang = "";
   m.lines.forEach(([start, kind, num], n) => {
     const end = ends[n];
     if (kind !== "p") para = null;
     if (kind !== "ul" && kind !== "ol") list = null;
     if (kind !== "pre") pre = null;
-    if (kind === "fence") {   // a fence's own line is not drawn; a word in it keeps its place as a hidden span
-      const box = document.createElement("span"); box.hidden = true; fill(box, start, end); out.push(box); return;
+    if (kind === "fence") {   // a fence's own line is not drawn; a word in it keeps its place as a hidden span. It names the block's language.
+      const box = document.createElement("span"); box.hidden = true; fill(box, start, end); out.push(box);
+      fenceLang = (/^\s*(?:`{3,}|~{3,})\s*([\w+#.-]*)/.exec(text.slice(start, end)) || [])[1] || ""; return;
     }
     if (kind === "pre") {
-      if (!pre) { const block = document.createElement("pre"); pre = document.createElement("code"); block.append(pre); out.push(block); }
+      if (!pre) { const block = document.createElement("pre"); pre = document.createElement("code"); block.append(pre); out.push(codeBox(block, fenceLang)); fenceLang = ""; }
       else pre.append(document.createTextNode("\n"));
       fill(pre, start, end); return;
     }

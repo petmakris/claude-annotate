@@ -32,7 +32,7 @@ def test_the_keys_sheet_lists_every_shortcut_in_the_order_of_the_key_table(tmp_p
          "message = Alt M / Go to the message field", "player = Alt P / Go to the player", "voice = Alt V / Follow the voice again",
          "keys = ? / Show this list", "close = Esc / Close the open window", "send = Enter / Send what is waiting",
          "newline = Shift Enter / New line in the message", "keep = Esc / Keep going: cancel the countdown, or discard a recording",
-         "hold = Space / Hold to talk (Manual, Hold Space)", "talk = Alt T / Talk, or Done while recording"],
+         "hold = Space / Hold to talk (Manual, Hold Space)", "talk = Alt T / Talk, or Stop while recording"],
         ["Listening", "Moving around", "Talking", "Send with"],
         [3, "Every key has a button. Letters go to the message field, so the shortcuts use Alt."]]
 
@@ -347,13 +347,20 @@ def test_the_page_with_no_call_shows_the_voices_to_choose_from():
     assert idle and all("#voices" not in ln for ln in idle)
 
 
-def test_who_answers_shares_the_row_with_hands_free_and_every_pill_on_it_is_one_height():
-    strip = HTML[HTML.index('id="strip"'):HTML.index('id="handsfree"')]
-    assert 'id="whoseg"' in strip   # who answers, hands-free and the microphone and camera: one row
+def test_who_answers_has_its_row_and_hands_free_the_microphone_and_the_camera_have_their_places():
+    """Since 12 December 2026 (the final design of the controls): who answers keeps a row of its own above the field, the microphone
+    sits in the field, and hands-free and the camera are rows of the tools behind +."""
+    strip = HTML[HTML.index('id="strip"'):HTML.index('id="hfline"')]
+    assert 'id="whoseg"' in strip and 'id="handsfree"' not in strip
+    tools = HTML[HTML.index('id="pTools"'):HTML.index('id="pill"')]
+    for row in ("handsfree", "toolplay", "camopen", "attachbtn", "actcopy"):
+        assert f'id="{row}"' in tools, row
+    pill = HTML[HTML.index('id="pill"'):HTML.index('id="notebar"')]
+    for el in ("tools", "clear", "acts", "text", "converse", "player"):
+        assert f'id="{el}"' in pill, el
     css = CSS["call-panel.css"]
-    for rule in (".hfsw{", ".seg{", ".whoseg{"):
-        body = css[css.index(rule):css.index("}", css.index(rule))]
-        assert "var(--ctl)" in body, rule
+    body = css[css.index(".whoseg{"):css.index("}", css.index(".whoseg{"))]
+    assert "var(--ctl)" in body
 
 
 # ---- layout the page keeps, pinned by the stylesheets (no box measures under node; tools/talk_render shows them) ---------------

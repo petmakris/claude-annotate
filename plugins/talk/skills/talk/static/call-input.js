@@ -684,7 +684,7 @@ function paintMic() {
   if (b.getAttribute("aria-label") !== label) { b.setAttribute("aria-label", label); b.title = label + (liveMode ? "" : " · Alt+T"); }
   b.classList.toggle("live", liveMode); b.classList.toggle("muted", liveMode && !listening());
   {
-    // The microphone in the strip stands for the mic, so the small one in the field goes.
+    // The microphone in the slim row (call-drawer.js) stands for the mic: the old one in the field stays hidden.
     const cv = $("converse"), on = liveMode && !!live && !live.muted && !live.resting && !live.suspended;
     const state = rec ? "rec" : !liveMode || !live ? "start" : live.muted ? "muted" : live.resting || live.suspended ? "start" : "on";
     cv.hidden = ended; b.hidden = true;
@@ -705,6 +705,7 @@ function paintMic() {
   if (!answering && !rec) { const ph = t(waitActive() ? "ph.wait" : liveMode && listening() ? "ph.on" : liveMode && live && live.muted ? "ph.muted" : "ph.talk"); if ($("text").placeholder !== ph) $("text").placeholder = ph; }
   if (ended) clearDraft();
   paintActs();
+  if (typeof paintDrawer === "function") paintDrawer();   // the drawer follows the words (call-drawer.js)
   $("rest").hidden = !(live && live.resting && !live.muted);
 }
 // The page's own layers, registered with the core: the gear, and the Keys sheet from its row in the gear and the ? key.

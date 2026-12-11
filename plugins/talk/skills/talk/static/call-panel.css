@@ -31,7 +31,7 @@
 .callsbtn[data-need="stalled"] .dot{background:var(--warn);color:var(--panel)}
 
 /* ---- the conversation ---- */
-.convo{flex:1;min-height:0;overflow:auto;padding:8px 18px 20px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.convo{flex:1;min-height:0;overflow:auto;padding:8px 20px 20px;font-size:calc(16px * var(--tv));scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .turns{display:flex;flex-direction:column;gap:22px}
 .turn{display:flex;flex-direction:column;gap:12px}
 .turn:empty{display:none}
@@ -52,8 +52,18 @@
 .a .at.md .mdl li{margin:.2em 0}
 .a .at.md .mdl.ol{list-style:none;padding-left:.4em}
 .a .at.md code{font-family:var(--mono);font-size:.9em;padding:.05em .3em;border-radius:.3em;background:var(--bubble)}
-.a .at.md pre{margin:0 0 .7em;padding:10px 12px;border-radius:10px;background:var(--bubble);overflow-x:auto;white-space:pre;line-height:1.45}
-.a .at.md pre code{padding:0;background:none;font-size:.85em}
+.a .at.md pre{margin:0;padding:10px 14px 12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.a .at.md pre code{padding:0;background:none;font-size:.82em}
+/* a code block: a slim head with its language and Copy (call-shell.js codeBox), the code wrapped, never scrolled sideways */
+.a .at.md .mdcode{margin:0 0 .8em;border-radius:12px;background:color-mix(in srgb,var(--bubble) 55%,var(--panel));box-shadow:0 0 0 1px var(--line);overflow:hidden}
+.a .at.md .mdch{display:flex;align-items:center;justify-content:space-between;min-height:34px;padding:0 6px 0 14px;border-bottom:1px solid var(--line);font:500 .76em var(--mono);color:var(--muted)}
+.a .at.md .mdch::before{content:attr(data-lang)}
+.mdcopy{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 8px;border-radius:8px;color:var(--muted);font:500 1em var(--sans)}
+.mdcopy:hover{background:var(--shade);color:var(--ink)}
+.mdcopy::before{content:"";width:14px;height:14px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z'/%3E%3C/svg%3E") center/contain no-repeat}
+.mdcopy::after{content:attr(data-label)}
 .a .at.md a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
 .a .w{cursor:pointer;border-radius:.25em;transition:color .2s,background-color .2s}
 .a .w:hover{background:var(--shade)}
@@ -79,7 +89,7 @@
 .thinking .act{flex:none}
 
 /* ---- the foot: the line, the player, the field ---- */
-.foot{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;padding:6px 14px 14px}
+.foot{--fx:14px;position:relative;flex:none;display:flex;flex-direction:column;gap:8px;padding:6px var(--fx) var(--fx)}
 .foot{container:foot/inline-size}   /* the strip below fits its row to the panel's width, not the window's */
 .jump{position:absolute;z-index:2;right:18px;bottom:calc(100% + 8px);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
   color:var(--ink);background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.18)}
@@ -103,21 +113,71 @@
 #seek::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:var(--ink)}
 .time{min-width:3.2em;text-align:right;font-size:.8em;color:var(--muted);font-variant-numeric:tabular-nums}
 
-.compose{display:flex;align-items:flex-end;gap:4px;min-height:calc(42px * var(--tv));padding:3px;border-radius:21px;background:var(--bubble)}
-.compose textarea{flex:1;min-width:0;resize:none;border:0;outline:0;background:transparent;color:var(--ink);font:400 1em/1.45 var(--sans);
-  padding:8px 6px 8px 12px;max-height:140px;align-self:center}
+/* ---- the message drawer (call-drawer.js): one grid, laid out by its height (data-h) ----
+   At rest: Tools, then the field (a pale pill holding the words, the countdown ring and the mic). Open: the toolbar on top (Tools and
+   Clear left, Refine and Send right), the words under it at the full width. Recording: Discard, the level and Stop on top. */
+.compose{position:relative;display:grid;align-items:center;gap:0;
+  grid-template-columns:auto auto minmax(0,1fr) auto auto;grid-template-areas:"tools draft text ring mic"}
+.compose>*{min-width:0}
+.compose>:is(#clear,#acts,#sendtext,#cancel,#wave,#send,#player,.draftb,#talk){display:none}
+.compose .ib{width:44px;height:44px;color:var(--ink)}
+.compose .ib svg{width:22px;height:22px}
+.compose>#tools{grid-area:tools;margin-right:6px;color:var(--muted)}
+.compose>.dfield{grid-column:2/6;grid-row:1;align-self:stretch;min-height:calc(46px * var(--tv));border-radius:24px;background:var(--bubble)}
+#pill[data-draft]>.draftb{grid-area:draft;display:block;margin-left:12px;padding:2px 8px;border-radius:7px;background:var(--acc-soft);color:var(--acc);font:600 .72em/1.6 var(--sans);cursor:pointer}
+.compose textarea{grid-area:text;min-width:0;resize:none;border:0;outline:0;background:transparent;color:var(--ink);font:400 1em/1.5 var(--sans);
+  padding:10px 6px 10px 16px;max-height:none;overflow:hidden}
+#pill[data-draft] textarea{padding-left:8px;white-space:nowrap;overflow:hidden}
 .compose textarea::placeholder{color:var(--faint)}
-.compose .ib{width:calc(36px * var(--tv));height:calc(36px * var(--tv))}
-.ib.go,.ib.mic{color:var(--on-acc);background:var(--acc)}
-.ib.go:hover:not(:disabled),.ib.mic:hover:not(:disabled){color:var(--on-acc);background:color-mix(in srgb,var(--acc) 85%,white)}
-.ib.mic{color:var(--muted);background:transparent}
-.ib.mic:hover:not(:disabled){color:var(--ink);background:var(--shade)}
-.ib.mic .spin{display:none}
-.ib.mic.busy svg{display:none}
-.ib.mic.busy .spin{display:block}
-.ib.mic.live{color:var(--on-acc);background:var(--good);box-shadow:0 0 0 calc(2px + var(--lvl,0) * 8px) color-mix(in srgb,var(--good) 22%,transparent)}
-.ib.mic.live.muted{background:var(--faint);box-shadow:none}
-.wave{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:10px;align-self:center;overflow:hidden;height:36px}
+.compose>#ring{grid-area:ring}
+.compose>#converse{grid-area:mic;margin-right:1px}
+/* an answer under way: the slim row is its line, with its pause, and the mic stays beside it */
+.compose[data-speaking][data-h="rest"]>:is(#tools,.dfield,.draftb,textarea,#ring){display:none}
+.compose[data-speaking][data-h="rest"]>#player{grid-column:1/4;grid-row:1;display:flex}
+#player{align-items:center;gap:10px;min-height:calc(46px * var(--tv));padding:3px 14px 3px 3px;margin-right:6px;border-radius:24px;background:var(--acc-soft)}
+#player .pp{width:40px;height:40px;color:var(--on-acc);background:var(--acc)}
+#player .pp svg{width:16px;height:16px;margin:0}
+#player .pp.making{background:var(--shade);color:var(--muted)}
+#player #seek,#player .time{display:none}
+.ppl{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:8px;text-align:left;cursor:text}
+.ppt{color:var(--acc);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pph{flex:none;font-size:.78em;color:var(--muted);white-space:nowrap}
+@container foot (max-width:400px){.pph{display:none}}
+/* open: a drawer over the conversation, its toolbar on top; the toolbar is what a finger swipes, so the page never scrolls under it */
+.compose:not([data-h="rest"]){grid-template-columns:auto auto minmax(0,1fr) auto auto auto;grid-template-areas:"tools clear . ring acts send" "text text text text text text";
+  margin:0 calc(-1 * var(--fx)) calc(-1 * var(--fx));padding:6px 10px 0;border-radius:22px 22px 0 0;background:var(--panel);
+  box-shadow:0 -1px 0 var(--line),0 -10px 28px -18px rgba(15,23,42,.35);touch-action:none}
+.compose:not([data-h="rest"])>:is(.dfield,.draftb,#converse,#player){display:none}
+.compose:not([data-h="rest"])>#tools{margin:0}
+.compose:not([data-h="rest"])>#clear{grid-area:clear;display:grid;color:var(--muted)}
+.compose:not([data-h="rest"])>#acts{grid-area:acts;display:flex;gap:6px}
+.compose:not([data-h="rest"])>#sendtext{grid-area:send;display:grid;margin-left:6px}
+.compose:not([data-h="rest"]) textarea{grid-column:1/-1;grid-row:2;margin-top:6px;padding:12px 6px 14px;border-top:1px solid var(--line);font-size:1.07em;line-height:1.55;
+  overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+.compose:not([data-h="rest"]) #actrefine{color:var(--muted)}
+.compose .ib.go,.compose .act.go{color:var(--on-acc);background:var(--acc);box-shadow:0 2px 8px -2px color-mix(in srgb,var(--acc) 60%,transparent)}
+.compose .ib.go:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,white)}
+.compose .act{min-height:0;padding:0;border-radius:50%;background:transparent;font-size:inherit}
+.compose .act:hover:not(:disabled){background:var(--shade)}
+/* the whole panel: after a swipe up the drawer covers the title and the conversation */
+.app[data-drawer="full"] .foot{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;padding:0 var(--fx) var(--fx);background:var(--panel)}
+.app[data-drawer="full"] .foot>:not(.compose){display:none}
+.compose[data-h="full"]{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr);border-radius:0;box-shadow:none;padding-top:max(6px,env(safe-area-inset-top))}
+.compose[data-h="full"] textarea{align-self:stretch;height:auto!important;border-top-color:transparent}
+/* recording by hand: Discard, the level and the time, and the red Stop on top; the words fill the drawer under them */
+.compose[data-rec]{grid-template-areas:"cancel wave wave wave wave mic" "text text text text text text"}
+.compose[data-rec]>:is(#tools,#clear,#acts,#sendtext,#send,#ring){display:none}
+.compose[data-rec]>#cancel{grid-area:cancel;display:grid;color:var(--muted)}
+.compose[data-rec]>#wave{grid-area:wave;display:flex}
+.compose[data-rec]>#converse{grid-area:mic;display:grid}
+.compose[data-rec] textarea{color:var(--muted)}
+/* the tip the first few times, and a long press's word */
+.dtip,.ltip{position:absolute;z-index:3;pointer-events:none;padding:4px 12px;border-radius:999px;font:500 .8em var(--sans);white-space:nowrap}
+.dtip{left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);color:var(--muted);background:var(--panel);box-shadow:0 0 0 1px var(--line),0 4px 14px -6px rgba(0,0,0,.25)}
+.ltip{transform:translate(-50%,-100%);color:var(--panel);background:var(--ink)}
+@media (hover:hover) and (pointer:fine){.dtip{display:none}}
+.ib.mic{display:none}
+.wave{min-width:0;display:flex;align-items:center;justify-content:center;gap:10px;overflow:hidden;height:44px}
 .bars{display:flex;align-items:center;gap:3px;height:28px}
 .bars i{width:3px;height:4px;border-radius:2px;background:var(--rec);transition:height .08s}
 .rectime{font-size:.85em;color:var(--rec);font-variant-numeric:tabular-nums}
@@ -226,8 +286,8 @@ a.callrow:hover{background:var(--shade)}
   .panel,.app[data-side="left"] .panel{order:0;border:0}
   .grip{display:none}
   .phead{min-height:44px;padding-left:14px}
-  .convo{padding:4px 14px 12px}
-  .foot{padding:4px 10px 10px}
+  .convo{padding:4px 20px 14px;font-size:17px}
+  .foot{--fx:10px;padding:4px var(--fx) var(--fx)}
   .ib,.compose .ib{width:44px;height:44px}
   .segc.wide button{min-height:44px}
   .segc button{min-height:36px}
@@ -247,30 +307,21 @@ button{-webkit-user-select:none;user-select:none}
 @media (prefers-reduced-motion:reduce){.sheet,.thinking .dots i{animation:none}.a .w,.hf-words .w{transition:none}.bars i{transition:none}}
 
 /* With the talker on: one large button starts the conversation, shows that it listens, and mutes it. */
-/* The strip: the player on the left, the microphone and the camera as one two-part switch on the right. Each control is
-   32 px: they switch a mode, so they need no more room than that. */
-.strip{--ctl:calc(36px * var(--tv));display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:var(--ctl);padding:0 2px}   /* --ctl: the one height of every pill on the row */
-/* A panel too narrow for all of it (a 320 px phone, a panel dragged thin) gives the player a row of its own, never under the switch. */
-.strip .player{flex:none;min-width:0;padding:0}
-/* The player in the row is one round button the height of the pills beside it: play, pause, the voice being made. There is no
-   bar and no time: a tap on a word plays from its sentence, and the arrow keys move a sentence back or on. */
-.strip #seek,.strip .time{display:none}
-.strip .pp{width:var(--ctl);height:var(--ctl);color:var(--ink);background:var(--bubble)}
-.strip .pp:hover:not(:disabled){opacity:1;background:var(--shade)}
-.strip .pp.playing{color:var(--on-acc);background:var(--acc)}
-.seg{display:flex;gap:2px;padding:2px;margin-left:auto;border-radius:calc(var(--ctl) / 2);background:var(--bubble);flex:none}
-.seg button{position:relative;width:calc(var(--ctl) - 2px);height:calc(var(--ctl) - 4px);padding:0;margin:0;border:0;border-radius:calc(var(--ctl) / 2 - 2px);display:grid;place-items:center;
-  background:transparent;color:var(--muted);cursor:pointer;transition:background .15s,color .15s,box-shadow .08s}
-.seg button[hidden]{display:none}
-.seg button:hover{background:var(--shade);color:var(--ink)}
-.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+/* The strip: before a note exists, who answers it. */
+.strip{--ctl:calc(36px * var(--tv));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 2px}
+.strip:not(:has(.whoseg:not([hidden]))){display:none}
+/* The microphone in the slim row: a round button in the field. Live, it is green while it hears; recording, a red Stop. */
+.converse{position:relative;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--ink);cursor:pointer;
+  transition:background .15s,color .15s,box-shadow .08s}
+.converse svg{width:22px;height:22px}
+.converse:hover{background:var(--shade)}
+.converse:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .converse .i-micoff,.converse .i-stop,.converse.muted .i-mic{display:none}
 .converse.muted .i-micoff{display:block}
 .converse.on,.converse.on:hover{background:var(--good);color:#fff;box-shadow:0 0 0 calc(var(--lvl,0) * 5px) color-mix(in srgb,var(--good) 30%,transparent)}
 .converse.muted{color:var(--rec)}
-/* Recording by hand (Stop on pause, Manual): the mic becomes a stop button, red, its halo following the voice; held, it grows. */
 .converse.rec .i-mic,.converse.rec .i-micoff{display:none}
-.converse.rec .i-stop{display:block}
+.converse.rec .i-stop{display:block;width:18px;height:18px}
 .converse.rec,.converse.rec:hover{background:var(--rec);color:var(--on-acc);box-shadow:0 0 0 calc(2px + var(--lvl,0) * 5px) color-mix(in srgb,var(--rec) 28%,transparent)}
 .converse.held{transform:scale(1.18)}
 .lockchip{align-self:flex-end;display:flex;align-items:center;gap:6px;margin:0 6px 4px auto;width:max-content;padding:5px 12px;border-radius:999px;background:var(--bubble);color:var(--muted);font-size:.8em;font-weight:500}
@@ -366,9 +417,8 @@ button{-webkit-user-select:none;user-select:none}
 /* ---- a note made from this page (call-dictate.js) ---- */
 .notesbtn{color:var(--muted);text-decoration:none}
 .notesbtn:hover{background:var(--shade);color:var(--ink)}
-/* Copy, Refine and Send while the field holds words: one row of pills, the send in the accent, as the stop card's buttons are. */
-.acts,.notebar{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-.acts[hidden]{display:none}
+/* The buttons of a card, the note line and a past note's copies: pills, the one that goes on in the accent. */
+.notebar{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .act{min-height:calc(36px * var(--tv));padding:0 16px;border-radius:999px;border:0;background:var(--bubble);color:var(--ink);font:500 .87em var(--sans);cursor:pointer}
 .act:hover:not(:disabled){background:var(--shade)}
 .act:disabled{color:var(--faint);cursor:default}
@@ -379,13 +429,6 @@ button{-webkit-user-select:none;user-select:none}
 .notebar .act{flex:1 1 auto}
 .app[data-readonly] .notebar{display:flex}
 @media (max-width:760px){.act{min-height:44px}}
-/* While a dictation records, the field shows the words as they come and the level and time sit above it. */
-.compose[data-rec] textarea{color:var(--muted)}
-.app[data-dictate] .compose[data-rec]{flex-wrap:wrap;border-radius:18px;row-gap:0}
-.app[data-dictate] .compose[data-rec] #cancel{order:0}
-.app[data-dictate] .compose[data-rec] .wave{order:1;flex:1 1 0}
-.app[data-dictate] .compose[data-rec] #send{order:2}
-.app[data-dictate] .compose[data-rec] #text{order:3;flex:1 0 100%;min-height:2.9em;padding-top:4px}
 /* A dictated note is one recording ended by Done: the rows that choose how a turn ends do not apply, and are not shown. */
 .app[data-dictate] :is(#endrow,#delayrow,#howrow,#endhelp){display:none}
 /* The page with no call yet has nothing to end. Its voices stay: the one chosen goes with the first press. */
@@ -416,18 +459,27 @@ button{-webkit-user-select:none;user-select:none}
 .pacts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
 
 /* ---- hands-free: the switch in the strip, and the dark cover (call-handsfree.js) ---- */
-.hfsw{flex:none;display:inline-flex;align-items:center;gap:8px;height:var(--ctl);padding:0 5px 0 12px;margin-left:auto;border-radius:calc(var(--ctl) / 2);background:var(--bubble);
-  color:var(--muted);font:500 .82em var(--sans);white-space:nowrap}
-/* The strip is as wide as the panel: with the player in it the word gives way to the icon (the title still says it), as a narrow list shows icons. */
-.hfsw+.seg{margin-left:0}
-.hfsw[hidden]+.seg{margin-left:auto}
-/* A narrow panel choosing who answers: hands-free gives up its word (the title still says it), so the row stays one row. */
-@container foot (max-width:440px){.strip:has(.whoseg:not([hidden])) .hfsw .hfl{display:none}.strip:has(.whoseg:not([hidden])) .hfsw{padding-left:10px;gap:6px}}
-.hfsw:hover{background:var(--shade);color:var(--ink)}
-.hfsw:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.hfsw[aria-checked="true"]{color:var(--ink)}
+/* The tools behind +: a card over the foot, one row per tool, each with its icon in a disc. */
+.toolsheet{left:4px;right:4px;bottom:calc(100% + 2px);display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:22px;background:var(--panel);
+  box-shadow:0 0 0 1px var(--line),0 16px 44px -14px rgba(15,23,42,.4);animation:sheet .18s cubic-bezier(.2,.8,.2,1)}
+.trow{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:5px 10px 5px 6px;border-radius:16px;text-align:left;color:var(--ink);font:500 1em var(--sans)}
+.trow:hover{background:var(--shade)}
+.trow>span:nth-child(2){flex:1;min-width:0}
+.trow .tic{position:relative;flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--bubble);color:var(--ink)}
+.trow .tic svg{width:22px;height:22px}
+.trow .tst{color:var(--muted);font-size:.88em}
+.trow .cbadge{top:-2px;right:-2px}
+.hfsw[aria-checked="true"] .tic{background:color-mix(in srgb,var(--good) 14%,var(--panel));color:var(--good);box-shadow:inset 0 0 0 1.5px var(--good)}
 .hfsw[aria-checked="true"] .sw{background:var(--on)}
 .hfsw[aria-checked="true"] .sw::after{transform:translateX(16px)}
+/* Hands-free on with the cover off: the bottom is one green line, its state, and Stop. */
+.hfline{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 6px 6px 6px;border-radius:28px;color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--panel))}
+.hfline .hfi{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px currentColor}
+.hft{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.hft b{font-weight:600;color:var(--ink)}
+.hft span{font-size:.86em}
+.hfstop{flex:none;min-height:44px;padding:0 20px;border-radius:22px;background:var(--panel);color:var(--ink);font-weight:600}
+.app[data-handsfree] .compose{display:none}
 /* The cover is dark in both themes: it is for a phone in a mount or on a desk, glanced at. Its colours are the dark theme's tokens. */
 .hfcover{--c-bg:#121212;--c-ink:#E8EAED;--c-muted:#A8ABB0;--c-line:#3C4043;--st:#81C995;
   position:fixed;inset:0;z-index:38;display:flex;flex-direction:column;align-items:center;gap:18px;padding:max(28px,6vh) max(20px,5vw) max(20px,4vh);

@@ -4,7 +4,8 @@
 // conversation shows Claude thinking (#thinking): three dots, the step in a few words, a clock, and one way out.
 let noteNow = null;         // {text, warn, until}: what just happened, for a few seconds
 // `fades`: the words are about the question in flight ("Sent again"), so they go when no question is in flight any more.
-function noteSend(text, tone, fades) { noteNow = {text, warn: tone === "warn", fades: !!fades, until: Date.now() + 7000}; paintNote(); setTimeout(paintNote, 7100); }
+// `fix`: {label, run}, one button beside the words while they show (Undo after Clear).
+function noteSend(text, tone, fades, fix) { noteNow = {text, warn: tone === "warn", fades: !!fades, until: Date.now() + 7000, ...(fix ? {fix} : {})}; paintNote(); setTimeout(paintNote, 7100); }
 // A turn went: what the line said before it ("Stopped · check the words, then Send", "Copied.") is about words that are sent now, so it goes.
 function clearNoteLine() { noteNow = null; paintNote(); }
 function showMicNote(text) { micNote = text || ""; paintNote(); if (text) announce(text); }
@@ -53,7 +54,7 @@ function paintNote() {
   if ($("notetext").textContent !== n.text) $("notetext").textContent = n.text;
   const fix = $("notefix"), label = n.fix ? n.fix.label : "";
   fix.hidden = !n.fix; if (fix.textContent !== label) fix.textContent = label;
-  fix.onclick = n.fix ? () => { const run = n.fix.run; if (trouble && trouble.run === run) trouble = null; paintNote(); run(); } : null;
+  fix.onclick = n.fix ? () => { const run = n.fix.run; if (trouble && trouble.run === run) trouble = null; if (noteNow === n) noteNow = null; paintNote(); run(); } : null;
   el.classList.toggle("warn", !!n.warn);
   $("wave").hidden = !recorder;
 }
@@ -116,9 +117,10 @@ async function sendText(replace = false) {
   sendingText = false;
   $("sendtext").disabled = !$("text").value.trim();
 }
-// The text field grows with what is typed, up to a few lines, and Send waits for something to send.
+// The text field grows with what is typed, as far as the drawer lets it (call-drawer.js drawerCap), and Send waits for something to send.
 function fitText() {
-  const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px";
+  const t = $("text"), cap = typeof drawerCap === "function" ? drawerCap() : 120;
+  t.style.height = "auto"; t.style.height = cap === Infinity ? "" : Math.min(t.scrollHeight, cap) + "px";
   if (!t.value.trim()) spoken = false;
   $("sendtext").disabled = !t.value.trim();
   saveDraft(); fieldChanged();

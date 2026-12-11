@@ -113,7 +113,7 @@ def test_the_pause_means_nothing_in_manual_and_the_microphone_stays_open_until_i
     p.js("await startRecording(); speak(6); hush(900); await settle();").check("[!!recorder, $('note').textContent, $('converse').classList.contains('rec'), $('converse').getAttribute('aria-label')]")
     p.js("$('converse').click(); await settle();").check("[!!recorder, $('text').value, SAYS(), $('note').textContent]")
     p.js("$('converse').click(); await settle();").check("[!!recorder, $('converse').classList.contains('rec')]")
-    assert p.run() == [[True, "Recording · tap the mic or Done to stop", True, "Stop"],
+    assert p.run() == [[True, "Recording · press Stop and every word stays", True, "Stop"],
                        [False, "heard words", [], "Stopped · check the words, then Send"], [True, True]]
 
 

@@ -131,12 +131,12 @@ def test_nothing_was_heard_has_a_try_again_button_that_starts_the_recording_agai
 def test_the_actions_show_only_while_the_field_holds_words_and_nothing_records(tmp_path):
     html, states = served(tmp_path, [])
     page = CallPage(with_cfg(html, kind="dictated"), states[:1]).js(MIC)
-    page.check("[$('acts').hidden, [...document.querySelectorAll('#acts .act')].map(b => b.textContent)]")
-    page.js("$('text').value = 'a note'; $('text').dispatchEvent(new ShimEvent('input'));").check("[$('acts').hidden, $('sendtext').hidden]")
+    page.check("[$('acts').hidden, [...document.querySelectorAll('#acts .act')].map(b => b.textContent), $('actcopy').hidden]")
+    page.js("$('text').value = 'a note'; $('text').dispatchEvent(new ShimEvent('input'));").check("[$('acts').hidden, $('sendtext').hidden, $('actcopy').hidden]")
     page.js("await startRecording(); await advance(100);").check("$('acts').hidden")
     page.js("$('cancel').click(); await advance(100);").check("$('acts').hidden")
     page.js("$('text').value = ''; $('text').dispatchEvent(new ShimEvent('input'));").check("$('acts').hidden")
-    assert page.run() == [[True, ["Copy", "Refine", "Send"]], [False, True], True, False, True]
+    assert page.run() == [[True, ["Refine", "Send"], True], [False, True, False], True, False, True]   # Copy is a row of the tools behind +
 
 
 def test_copy_puts_the_words_on_the_clipboard_says_so_and_keeps_them_with_the_note(tmp_path):

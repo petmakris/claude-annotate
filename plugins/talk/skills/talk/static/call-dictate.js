@@ -41,7 +41,7 @@ function ensureCall() {
     clearDraft();   // the words are this call's from here: kept for the page with no call, the next new note would open with them
     CFG.call = b.call; CFG.token = b.token; CFG.topic = b.topic || CFG.topic; if (b.voice) { CFG.voice = b.voice; voice = b.voice; }
     $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = tabName(CFG.topic);
-    try { history.replaceState(null, "", b.path); } catch {}   // a reload is now this call's page
+    try { history.replaceState(history.state, "", b.path); } catch {}   // a reload is now this call's page; a layer's step stays its own
     $("app").removeAttribute("data-idle");
     startPoll();
     if (trouble && trouble.call) clearTrouble();   // the call that could not be made is made now
@@ -186,6 +186,7 @@ function paintActs() {
   paintAttach(); paintAsk(); paintWho();
   $("actrefine").hidden = !!personaOf();   // Refine is Talk's own Claude run: a persona's note has none
   const on = actsOn(), el = $("acts");
+  $("actcopy").hidden = !on;   // Copy is a row of the tools behind + (call-drawer.js)
   if (el.hidden === !on) return;
   el.hidden = !on;
 }

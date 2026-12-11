@@ -14,6 +14,8 @@
 //   call-input.js   I: settings, the theme, the panel, keys, the Type / Talk / Live switch, recording
 //   call-live.js    I: live mode (the open microphone)
 //   call-handsfree.js  H: the hands-free switch for one call: the wake lock, the dark cover (after call-lip.js)
+//   call-dictate.js M: a note made from this page: dictating, Refine, Copy and Send, a past note, the attach line
+//   call-drawer.js  M: the message drawer: the slim row, the drawer and its heights, the tools behind +, the hands-free line
 //   call-boot.js    core: starts the page
 // A file declares its own state with let/const at its top, adds its markup to the slots call.html names, and reaches
 // another file's part only through the hook functions listed under "hooks" in the design: a hook is an empty or tiny
@@ -148,7 +150,7 @@ function appState() {
 // The foot's and the rail's controls, each part painted by its owner: the mic and the text field (call-input.js), the
 // player (call-shell.js), the Calls button (call-calls.js).
 function paintPill() {
-  paintMic(); paintTransport(); paintCallsButton(); paintJump(); paintHf();
+  paintMic(); paintTransport(); paintCallsButton(); paintJump(); paintHf(); paintDrawer();
 }
 function paintAll() {
   if (view.ended && live) { stopLive(); return; }  // stopLive paints again
