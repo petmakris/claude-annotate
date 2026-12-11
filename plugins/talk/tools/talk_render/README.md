@@ -6,7 +6,7 @@ Renders one /talk answer the way a user sees it, from any glasshouse checkout, w
         [--question "what the user asked"] [--topic T] [--pace 1.0] [--no-phone] [--no-dark]
 
 - `--answer`: the answer text in talk's tag language (`[[show table | T]] ... [[/show]]`, `[[point: ...]]`, `[[next]]`, `[[key: ...]]`).
-  `answers/` holds demo.md answers (`demo_answer.py <repo> --list` lists them; `demo_answer.py <repo> N` prints one).
+  `answers/` holds sample answers.
 - `--code`: the folder boards read from (`talk.py --code`); the stage's session is created for it.
 - `--question`: typed on the call first, so the answer is a reply to that turn (doorbell + reply). Without it the answer goes in with `talk_client.py say`.
 - `--pace`: speaking-time scale of the silent voice (1.0 about 0.4 s a word; 0.6 is quick and still readable).

@@ -122,7 +122,7 @@ def note_event(call, event: str, **fields) -> None:
     say(f"talk: event {call.id} {event} " + " ".join(f"{k}={json.dumps(v) if isinstance(v, str) and ' ' in v else v}"
                                                    for k, v in fields.items()))
     folder = call.note_dir or call.out_dir
-    if folder is None or call.demo is not None:
+    if folder is None:
         return
     try:
         Path(folder).mkdir(parents=True, exist_ok=True)
@@ -269,33 +269,9 @@ class SpeechLane(concurrent.futures.Executor):
         self.queue.drop(self)
 
 
-
-
 # ---------------------------------------------------------------------------
 # Speech normalisation and the board
 # ---------------------------------------------------------------------------
-
-
-DEMO_FILE = SKILL_DIR / "demo.md"
-
-
-def load_demo(path: Path = None) -> list[str]:
-    """The stage demo's answers: demo.md without its opening comment, split on lines holding only ---."""
-    text = (path or DEMO_FILE).read_text()
-    text = re.sub(r"\A\s*<!--.*?-->\s*", "", text, flags=re.DOTALL)
-    return [a.strip() for a in re.split(r"(?m)^---\s*$", text) if a.strip()]
-
-
-def demo_move(said: str, at: int, count: int) -> int:
-    """Which demo answer a turn asks for: again, back, start over, or else the next one."""
-    words = " ".join(spoken_words(said))
-    if re.search(r"\b(start over|from the start|restart|from the beginning)\b", words):
-        return 0
-    if re.search(r"\b(again|repeat|replay|once more)\b", words):
-        return max(at, 0)
-    if re.search(r"\b(back|previous|go back)\b", words):
-        return max(at - 1, 0)
-    return min(at + 1, count - 1)
 
 
 def slugify(text: str) -> str:
@@ -573,7 +549,6 @@ def speakable(text: str) -> str:
     text = re.sub(r"[*#>|~]", "", text)
     text = re.sub(r"(?<=\w)/(?=\w)", " or ", text)
     return re.sub(r"\s+", " ", text).strip()
-
 
 
 def align_words(text: str, start: int, end: int, heard: list, duration: float, offset: float) -> list[list]:
@@ -2296,7 +2271,6 @@ class Board:
             self.on_add(item)
 
 
-
 # ---------------------------------------------------------------------------
 # The call: what was said, what is on the stage, and the audio of every answer
 # ---------------------------------------------------------------------------
@@ -2334,9 +2308,6 @@ class Call:
         self.audio_dir = out_dir / "audio"
         self.audio_dir.mkdir(parents=True, exist_ok=True)
         self.live_held: dict | None = None   # a live thought left hanging, waiting for its end
-        self.demo: list[str] | None = None    # a demo call: these answers play instead of a Claude session's
-        self.demo_at = -1                     # the demo answer played last
-        self.demo_starting = False
         self.said_lines: dict[int, dict] = {}  # entry id -> its line in the turn queue, to take it back
         self.turn_of: dict[int, str] = {}  # entry id -> the turn id its line was offered in (TurnQueue.resolve follows merges)
         self.talker_backlog: list[dict] = []  # turns the talker answered alone, sent with the next turn
@@ -2400,7 +2371,7 @@ class Call:
         self.player: str | None = None
         self.player_at = 0.0
         self.live_revive: dict | None = None  # a hanging thought carried over from the last server
-        # The note this call is: a folder kept after the call ends (talk_notes.py). None for a call that leaves none (a demo).
+        # The note this call is: a folder kept after the call ends (talk_notes.py). None for a call that leaves none.
         self.note_dir: Path | None = None
         self.kind = "talked"        # how far the note got: dictated (words only), refined (a prompt made), talked (a conversation)
         self.field = ""             # the words in the page's message field, not sent: kept so a reload or a restart never loses them
@@ -2437,7 +2408,6 @@ class Call:
                 "stage": {"cwd": self.stage_cwd, "slug": self.stage_slug, "sid": self.stage_sid, "url": self.stage_url},
                 "view_names": [[list(k) if isinstance(k, tuple) else k, v] for k, v in list(self.view_names.items())],
                 "keys": list(self.keys), "board": list(self.board.items), "heard_upto": self.heard_upto,
-                "demo": self.demo_at if self.demo is not None else None,
                 "picks": list(self.picks), "said_lines": [[k, v] for k, v in self.said_lines.items()],
                 "turn_of": [[k, v] for k, v in self.turn_of.items()],
                 "talker_held": sorted(self.talker_held), "leads": [[k, v] for k, v in self.leads.items()],
@@ -2470,8 +2440,6 @@ class Call:
         call.owner_session = state.get("owner_session") or ""
         call.started = float(state.get("started") or call.started)
         call.last_seen = float(state.get("last_seen") or 0.0)
-        if state.get("demo") is not None:
-            call.demo, call.demo_at = load_demo(), int(state["demo"])
         call.last_turn = float(state.get("last_turn") or call.last_turn)
         stage = state.get("stage") or {}
         call.stage_cwd, call.stage_slug, call.stage_sid = stage.get("cwd"), stage.get("slug"), stage.get("sid")
@@ -2604,9 +2572,6 @@ class Call:
         if self.turns.working:  # said while Claude works on the last turn: an addition to it, not a new question
             said["while_working"] = True
         self.said_lines[entry["id"]] = said
-        if self.demo is not None:  # no Claude session: what is said picks the demo's next answer
-            asyncio.get_running_loop().create_task(self.demo_play(demo_move(text, self.demo_at, len(self.demo))))
-            return entry
         self.turn_of[entry["id"]] = f"t{self.turn_count}"
         if talker.enabled():
             # The talker answers first, in seconds; the turn reaches the session only when the talker hands it on.
@@ -2644,11 +2609,6 @@ class Call:
             self.changed()
         self.turns.offer(turn_id, lines)
         self.wake()
-
-    async def demo_play(self, i: int) -> None:
-        """Play demo answer i, as a Claude session's reply would come: boards, voice and all."""
-        self.demo_at = i
-        await self.answer(self.demo[i])
 
     def pick(self, answer: int, question: str, picked: str, right: str | None) -> dict:
         """A choice picked on a [[guess]] stop. The answer plays on, so it is no turn: it goes to Claude with
@@ -2699,7 +2659,7 @@ class Call:
 
     def turn_state(self, entry: dict) -> str | None:
         """Where what the user said stands: 'sent' (no doorbell has collected it), 'picked' (the session has it, no
-        answer yet), or None (answered, taken back, replaced, or a line of no turn, as a demo's)."""
+        answer yet), or None (answered, taken back, replaced, or a line of no turn)."""
         if entry.get("withdrawn") or entry.get("cancelled") or entry.get("superseded"):
             return None
         turn = self.turn_of.get(entry["id"])
@@ -3788,7 +3748,7 @@ class Server:
     def wake(self, call: Call) -> None:
         """A turn was offered on `call`: when no session owns the note, Claude is run for it. One run at a time for a
         call; a turn sent meanwhile is picked up when the run ends."""
-        if not call.self_answered or call.ended or call.demo is not None or self.handing_over or self.stop.is_set():
+        if not call.self_answered or call.ended or self.handing_over or self.stop.is_set():
             return
         task = self.answerers.get(call.id)
         if task is not None and not task.done():
@@ -4078,7 +4038,7 @@ class Server:
 
     def adopt(self, call: Call, state: dict) -> Call:
         """Carry on a call a previous server on this port left open: same id, token, record and stage."""
-        if call.note_dir is None and call.demo is None:  # opened by code from before notes: it becomes one from here on
+        if call.note_dir is None:  # opened by code from before notes: it becomes one from here on
             call.note_dir = talk_notes.note_dir(DATA_DIR / "notes", call.id)
         self.add(call, call.id, call.token, call.stage_url)
         if call.self_answered and not call.ended:
@@ -4280,7 +4240,7 @@ def build_app(server: Server):
 
     def page_config(**own) -> dict:
         """What every page of the app knows before it asks: the speech settings, never a call."""
-        return {"topic": "", "token": "", "call": "", "stageUrl": None, "demo": False, "language": "auto",
+        return {"topic": "", "token": "", "call": "", "stageUrl": None, "language": "auto",
                 "languages": list(speech.LANGUAGES), "engine": speech.name(wait=False), "voice": speech.default_voice(wait=False),
                 "voices": speech.voices(wait=False), "talker": talker.enabled(), "machine": machine_name(), **own}
 
@@ -4325,7 +4285,7 @@ def build_app(server: Server):
         if request.query.get("new") or request.match_info.get("persona"):
             return None
         call = server.calls.get(request.cookies.get(LAST_COOKIE, ""))
-        if call is None or call.ended or call.demo is not None or (call.persona or "") != (app or ""):
+        if call is None or call.ended or (call.persona or "") != (app or ""):
             return None
         return call
 
@@ -4531,7 +4491,7 @@ def build_app(server: Server):
         call = by_link(request)
         if call is None:
             return await gone(request)
-        config = {"topic": call.topic, "token": call.token, "call": call.id, "stageUrl": call.stage_url, "demo": call.demo is not None,
+        config = {"topic": call.topic, "token": call.token, "call": call.id, "stageUrl": call.stage_url,
                   "language": call.args.language, "languages": list(speech.LANGUAGES),
                   "engine": speech.name(wait=False), "voice": call.voice, "voices": speech.voices(wait=False),
                   "talker": talker.enabled(), "kind": call.kind,
@@ -4542,8 +4502,7 @@ def build_app(server: Server):
             "__CONFIG__", script_json(config))
         resp = web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
         resp.set_cookie(HOME_COOKIE, server.home_key, max_age=30 * 86400, httponly=True, samesite="Lax", path="/")
-        if call.demo is None:
-            resp.set_cookie(LAST_COOKIE, call.id, max_age=30 * 86400, httponly=True, samesite="Lax", path="/")
+        resp.set_cookie(LAST_COOKIE, call.id, max_age=30 * 86400, httponly=True, samesite="Lax", path="/")
         return resp
 
     async def audio(request):
@@ -4653,10 +4612,6 @@ def build_app(server: Server):
             call.player_at = call.last_seen
         if page and request.query.get("stage") in ("0", "1"):  # whether a stage fits on this page, said with every poll
             call.report_stage(page, request.query["stage"] == "1")
-        if call.demo is not None and call.demo_at < 0 and not call.demo_starting:
-            # A demo starts once its page is open, so the first answer plays by itself.
-            call.demo_starting = True
-            asyncio.get_running_loop().create_task(call.demo_play(0))
         since = request.query.get("v")
         v, _ = server.stamp(call)
         if since is not None and since == v:
@@ -4815,24 +4770,6 @@ def build_app(server: Server):
         answering = q.get("answering", "").strip()[:400] or None  # live: the [[say back]] question it answers
         return web.json_response({"text": text, "entry": call.offer(text, typed=False, interrupted=interrupted, live=live,
                                                                     answering=answering)})
-
-    async def demo(request):
-        """The gear's Stage demo: the demo call that is open, else a new one, for the page to open in a tab."""
-        call = call_of(request)
-        if call is None:
-            return refused(request)
-        ready = next((c for c in server.calls.values() if c.demo is not None and not c.ended), None)
-        if ready:
-            return web.json_response({"path": f"/c/{ready.id}", "call": ready.id})
-        base = urllib.parse.urlsplit(call.stage_url or "")
-        resp = await _register_call(server, {
-            "topic": "Stage demo", "demo": True, "code": str(SKILL_DIR.parents[1]),
-            "out": str(SESSIONS_DIR / f"{dt.datetime.now():%Y%m%d-%H%M%S}-stage-demo"), "voice": call.args.voice,
-            "language": call.args.language, "stage_base": f"{base.scheme}://{base.netloc}" if base.netloc else None})
-        body = json.loads(resp.text)
-        if resp.status != 200:
-            return web.json_response({"error": body.get("error", "the demo did not open")}, status=resp.status)
-        return web.json_response({"path": body["path"], "call": body["call"]})
 
     async def withdraw(request):
         """Undo: take back what was said, while Claude does not have it yet."""
@@ -5277,7 +5214,6 @@ def build_app(server: Server):
         web.post("/api/speak", speak_again),
         web.post("/api/withdraw", withdraw),
         web.post("/api/cancel", cancel),
-        web.post("/api/demo", demo),
         web.post("/api/floor", floor),
         web.post("/api/player", player),
         web.post("/api/trace", trace),
@@ -5305,8 +5241,8 @@ async def watch(call: Call) -> None:
         if not call.ended:
             idle = call.args.idle_minutes * 60
             # An open page is someone there: a call is quiet only when no turn, no doorbell and no page poll has come.
-            if (call.demo is None and now - max(call.last_turn, call.last_doorbell, call.last_seen) > idle
-                and not call.turns.waiters and not call.busy(idle)):  # a demo stays ready: it never goes idle
+            if (now - max(call.last_turn, call.last_doorbell, call.last_seen) > idle
+                and not call.turns.waiters and not call.busy(idle)):
                 call.end(f"nothing was said and no session listened for {call.args.idle_minutes} minutes")
         elif now - call.ended_at > LINGER_S or (now - call.last_seen > PAGE_GONE_S if call.last_seen
                                                  else now - call.ended_at > PAGE_GONE_S):
@@ -5344,7 +5280,7 @@ def open_call(args, topic: str, out_dir: Path | None, cwd: Path, stage_base: str
     """Make a call: its record, a stage of its own and its voice. Blocks, so a server runs it off the loop.
     Returns the call and the lines its launch prints.
 
-    `out_dir` None: the call's files go in its note folder (`notes/<call id>`), which every call but a demo keeps
+    `out_dir` None: the call's files go in its note folder (`notes/<call id>`), which a call keeps
     after it ends. `staged` False: no stage until a board needs one (a note made from the page's microphone)."""
     call_id = new_call_id()
     note_dir = talk_notes.note_dir(DATA_DIR / "notes", call_id) if noted else None
@@ -5416,12 +5352,9 @@ async def _register_call(server: Server, body: dict):
         out = Path(body["out"]) if body.get("out") else None
         call, lines = await loop.run_in_executor(
             None, lambda: open_call(args, topic, out, Path(body.get("cwd") or Path.cwd()), body.get("stage_base"),
-                                    kind=str(body.get("kind") or "talked"), staged=body.get("staged") is not False,
-                                    noted=not body.get("demo")))
+                                    kind=str(body.get("kind") or "talked"), staged=body.get("staged") is not False))
     except CallError as err:
         return refuse(502, str(err))
-    if body.get("demo"):
-        call.demo = load_demo()
     server.add(call)
     path = f"/c/{call.id}"
     server.write_call_file(call)
@@ -5837,7 +5770,7 @@ def launch(args) -> int:
     body = {"topic": args.topic, "code": str(args.code) if args.code else None,
             "out": str(args.out.resolve()) if args.out else None,  # none: the call's files go in its note folder
             "voice": args.voice, "language": args.language, "idle_minutes": args.idle_minutes,
-            "stage_base": args.stage_base, "cwd": str(Path.cwd()), "demo": bool(getattr(args, "demo", False))}
+            "stage_base": args.stage_base, "cwd": str(Path.cwd())}
     try:
         got = server_request(info, "POST", "/api/calls", body, timeout=REGISTER_S)
     except urllib.error.HTTPError as err:
@@ -5958,8 +5891,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-open", action="store_true", help="don't open the page in the default browser")
     parser.add_argument("--idle-minutes", type=int, default=60, help="end the call after this long with no turn and no doorbell")
     parser.add_argument("--doctor", action="store_true", help="check the speech engine with a round trip, and the stage")
-    parser.add_argument("--demo", action="store_true",
-                        help="open a call that shows every board of the stage, played from demo.md, with no Claude session")
     parser.add_argument("--restart", action="store_true",
                         help="replace the running server with one on this code, keeping its open calls")
     parser.add_argument("--serve", action="store_true",
@@ -5988,9 +5919,6 @@ def main() -> int:
             parser.error(f"--code: not a folder: {args.code}")
     if args.doctor:
         return doctor(args)
-    if args.demo:
-        args.topic = args.topic or "Stage demo"
-        args.code = args.code or SKILL_DIR.parents[1]  # the demo's boards show this repository
     if not args.topic:
         parser.error("--topic is required")
     return launch(args)

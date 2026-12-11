@@ -374,11 +374,11 @@ button{-webkit-user-select:none;user-select:none}
 .app[data-dictate] .compose[data-rec] #text{order:3;flex:1 0 100%;min-height:2.9em;padding-top:4px}
 /* A dictated note is one recording ended by Done: the rows that choose how a turn ends do not apply, and are not shown. */
 .app[data-dictate] :is(#endrow,#delayrow,#howrow,#endhelp){display:none}
-/* The page with no call yet has nothing to end and no demo to open. Its voices stay: the one chosen goes with the first press. */
-.app[data-idle] :is(#end,#demo){display:none}
+/* The page with no call yet has nothing to end. Its voices stay: the one chosen goes with the first press. */
+.app[data-idle] #end{display:none}
 .app[data-idle] #end{pointer-events:none}
 /* A past note has no player and no way to end it; its conversation and its copies are all it holds. */
-.app[data-readonly] :is(.strip,#callsbtn,#end,#demo){display:none}
+.app[data-readonly] :is(.strip,#callsbtn,#end){display:none}
 
 /* ---- Claude answers this note: the attach line, a question card, the refined prompt ---- */
 .attach{display:flex;align-items:center;gap:8px;min-width:0}

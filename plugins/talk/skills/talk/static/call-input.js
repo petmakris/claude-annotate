@@ -661,19 +661,6 @@ $("converse").addEventListener("pointercancel", endMicPress);
 $("rest").onclick = () => setResting(false);   // a click on the resting screen listens again
 $("send").onclick = sendRecording;
 $("cancel").onclick = () => { dropPieces(stopRecording()); setMode("idle"); };
-// The stage demo, the call's tutorial: the tab opens at once (a tab opened after the server answers would
-// be blocked as a pop-up), then goes to the demo call the server keeps ready.
-$("demo").hidden = !!CFG.demo;  // the demo's own page needs no button to itself
-$("demo").onclick = async () => {
-  const tab = window.open("", "_blank");
-  try {
-    const r = await api("/api/demo", {method: "POST"});
-    const b = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(b.error || t("http", {code: r.status}));
-    if (tab) tab.location = b.path; else location.assign(b.path);
-  } catch (err) { if (tab) tab.close(); showError(t("demo.failed", {why: err.message})); }
-  showPop(null);
-};
 $("end").onclick = () => {
   if (!view.ended) { 
     api("/api/stop", {method: "POST"}).then(r => { if (r.status >= 500) throw new Error("HTTP " + r.status); view.v = -1; if (wake) wake(); })

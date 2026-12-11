@@ -85,7 +85,7 @@ The gear opens one sheet over the panel, grouped like a phone's settings:
 - **Voice**: the voice (with Azure, each with a sample), the speed, the language.
 - **Listening**: play new answers by themselves, the stage follows the voice, **Dark cover while hands-free** (on by default, see "Hands-free"), **When I stop talking** (three toggle buttons: Send on pause, Stop on pause, Manual; see "How a turn ends" below), the delay (1 to 10 s, default 5) for the first two, **To talk** (Tap to start and stop, Hold Space, Hold the mic) for Manual, and in Send on pause how speech interrupts the voice.
 - **Display**: Light, Dark or Auto; the **Background**, one of the backdrop library's ten presets (each a ground for the light theme and its partner for the dark, class `bd-preset-<id>`), listed with a half-light, half-dark swatch; Mist until changed. The library is Petros's, copied as `static/backdrop.min.css` because npm is not available; the panel on the left or the right; text size Desk or TV (`?screen=tv` in the address does the same).
-- **Keyboard shortcuts** (also `?`), **Stage demo**, and **End call** at the bottom.
+- **Keyboard shortcuts** (also `?`) and **End call** at the bottom.
 
 The panel is as wide as it is dragged. Keys: Space (play and pause; with Manual and Hold Space chosen it holds to talk instead), ← →, Alt+S next speed, Alt+M the field, Alt+P the player, Alt+V follow the voice again, Alt+T Talk or Done, ? the keys, Esc closes a sheet (else keeps a counting-down turn open, else discards a recording), Return sends what is waiting from anywhere on the page (see "Keys for every mode"). Two skip links, the first stops of the page, go to the field and the player; a third reads the board in front as text.
 

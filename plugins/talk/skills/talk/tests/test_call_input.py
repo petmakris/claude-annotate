@@ -343,7 +343,7 @@ def test_the_voice_is_described_in_plain_words_with_no_machine_or_profile(tmp_pa
 
 def test_the_page_with_no_call_shows_the_voices_to_choose_from():
     """The voice chosen before the first press goes with it (ensureCall), so the page with no call offers the voices too."""
-    idle = [ln for ln in CSS["call-panel.css"].splitlines() if ln.startswith(".app[data-idle] :is(")]
+    idle = [ln for ln in CSS["call-panel.css"].splitlines() if ln.startswith(".app[data-idle] ")]
     assert idle and all("#voices" not in ln for ln in idle)
 
 
@@ -380,7 +380,8 @@ def decls(css, selector):
 
 def test_end_call_is_the_last_row_of_the_settings_sheet_which_scrolls_in_its_body():
     pop = HTML[HTML.index('id="pGear"'):HTML.index('id="pKeys"')]
-    assert pop.index('class="sheethead"') < pop.index('class="sheetbody"') < pop.index('id="follow"') < pop.index('id="keysrow"') < pop.index('id="demo"') < pop.index('id="end"')
+    assert pop.index('class="sheethead"') < pop.index('class="sheetbody"') < pop.index('id="follow"') < pop.index('id="keysrow"') < pop.index('id="end"')
+    assert 'id="demo"' not in HTML   # the Stage demo is gone (11 December 2026)
     assert pop.count("</div>") == pop.count("<div")
     panel = CSS["call-panel.css"]
     assert decls(panel, ".sheet")["inset"] == "0" and decls(panel, ".sheet")["flex-direction"] == "column"

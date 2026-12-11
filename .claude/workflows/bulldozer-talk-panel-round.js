@@ -212,7 +212,7 @@ ${b.instructions}
 2. A change a person can see: shoot before (from ${ROOT}) and after (your worktree) at 1440 px, 390 px and dark into ${RUN}/evidence/<entry id>/ (before-1440.png, after-1440.png, before-390.png, after-390.png, after-dark.png), with plugins/talk/tools/talk_render or a small Playwright script on the checkout's own talk server (plugins/talk/tools/talk_render/serve.py, free port). Look at them. Load the petros-skills:house-style skill before changing UI.
 3. Each bug gets a browser-free guard test with exact values, run alone twice with PYTHONDONTWRITEBYTECODE=1: failing with the fix removed, passing with it restored; paste the last lines of both into guard_proof. Layout-only fixes proved by shots get guard "none: <why>".
 4. An entry that truly needs no change is propose-close with the reason (a panel of three votes); never to skip work.
-5. Update CLAUDE.md, plugins/talk/skills/talk/SKILL.md, references and demo.md (line numbers) in the same commits when the change touches what they say.
+5. Update CLAUDE.md, plugins/talk/skills/talk/SKILL.md and references in the same commits when the change touches what they say.
 6. Full suite once at the end in your worktree (uv run -q --with-requirements requirements-test.txt python -m pytest skills -q); fix what you broke.
 7. One-line commits on your branch, staged by path; do not merge.`
 const fixed = (await parallel(judge.batches.map((b) => () => agent(fixPrompt(b), { label: `fix:${b.key}`, phase: 'Fix', schema: RESULT, effort: 'high' })))).filter(Boolean)

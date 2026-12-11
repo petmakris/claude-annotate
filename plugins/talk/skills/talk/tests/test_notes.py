@@ -133,13 +133,11 @@ def test_a_launch_with_no_out_folder_keeps_its_files_in_the_note_folder_and_an_e
         async with running_server() as (client, server, fake):
             default = await talk.register_call(server, {"topic": "T", "staged": False})
             named = await talk.register_call(server, {"topic": "U", "staged": False, "out": str(tmp_path / "mine")})
-            demo = await talk.register_call(server, {"topic": "D", "staged": False, "demo": True, "out": str(tmp_path / "demo")})
-            return [json.loads(r.text)["call"] for r in (default, named, demo)], server
+            return [json.loads(r.text)["call"] for r in (default, named)], server
 
-    (a, b, c), server = run(go())
+    (a, b), server = run(go())
     assert server.calls[a].out_dir == notes_root() / a
     assert server.calls[b].out_dir == tmp_path / "mine" and (notes_root() / b / "note.json").is_file()
-    assert server.calls[c].out_dir == tmp_path / "demo" and not (notes_root() / c).exists()  # a demo leaves no note
 
 
 # ---- the list ------------------------------------------------------------------------------------------------------

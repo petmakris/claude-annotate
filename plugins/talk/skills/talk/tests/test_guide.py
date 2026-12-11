@@ -34,9 +34,8 @@ def test_a_list_of_line_ranges_in_one_point_is_not_read_as_two_ranges(tmp_path):
     assert call.board.problems, "a multi-range point is refused, so the guide says one point per range"
 
 
-def test_no_example_in_the_guide_or_demo_uses_internal_jargon_as_a_label():
-    demo = (talk.SKILL_DIR / "demo.md").read_text()
-    for text in (GUIDE, demo):
+def test_no_example_in_the_guide_uses_internal_jargon_as_a_label():
+    for text in (GUIDE,):
         assert '"label": "Doorbell"' not in text and "TALK_TURN" not in "".join(re.findall(r"\[\[show.*?\[\[/show\]\]", text, re.S))
         assert "draft=1" not in text.split("### Teaching with the board")[-1]
     assert '"label": "Claude waits for the turn", "sub": "talk_client.py"' in GUIDE

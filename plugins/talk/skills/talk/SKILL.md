@@ -180,8 +180,6 @@ Before a table, ask: could the viewer say what each column measures, and would t
 
 ### Teaching with the board
 
-To see every board move with the voice without a session answering, `uv run --script "$SKILL_DIR/talk.py" --demo` plays `demo.md`: one answer per thing the user says (next, again, back, start over), written exactly as you write yours.
-
 Board tags are taken out of the speech and drawn on the stage beside the conversation, one board per title, with the latest in front and the rest one click back.
 
 | Board | Use it for | Tag |

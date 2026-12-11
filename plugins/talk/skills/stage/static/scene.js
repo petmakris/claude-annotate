@@ -137,5 +137,5 @@ export function settled(scene) {
   return { ...scene, frames };
 }
 
-// (an import runs first wherever it stands; it is kept here so the demo's line numbers into this file hold)
+// (an import runs first wherever it stands)
 import { w as wd, wn as wdn } from "./words.js";

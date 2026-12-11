@@ -27,7 +27,7 @@ ${b.instructions}
 1. Make your own worktree: git -C ${WT} worktree add ${RUN}/fix-f-${i + 1} -b ${NAME}-f-${i + 1} ${NAME}. Work only there.
 2. A change a person can see: render before (from ${WT}) and after (from your worktree) with the harness into ${RUN}/evidence/<entry id>/ and look at both.
 3. Each bug gets a browser-free guard test with exact values, proven by running it alone with the fix removed (fails) and restored (passes); paste both into the entry's guard notes. A layout-only fix proven by harness shots gets guard {none: why}.
-4. Update the docs the change touches in the same commits (CLAUDE.md, SKILL.md files, demo.md and its line numbers).
+4. Update the docs the change touches in the same commits (CLAUDE.md, SKILL.md files).
 5. Run the full suite once at the end in your worktree; fix what you broke.
 6. Commit on your branch, one line per commit, no body, no attribution. Do not merge into ${NAME}.
 7. Update your entries in ${RUN}/ledger.json (fixed with commit, guard, felt, notice, felt_evidence; or confirmed with a reason when you truly could not), re-reading it right before writing; it must parse.`, {
