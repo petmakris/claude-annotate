@@ -38,8 +38,15 @@ def test_sound_alone_never_ducks_or_pauses_the_answer_however_long_it_lasts(tmp_
 def test_words_heard_while_the_user_is_still_speaking_leave_the_answer_playing_and_pieces_name_no_answer(tmp_path):
     p = over(tmp_path)
     p.js("reply = {ok: true, partial: 'wait, what is a pending id?', speech: true}; await talkOver(10);").check(STATE)
-    p.check("[pieces.length > 0, pieces.some((s) => /interrupted=/.test(s))]")
-    assert p.run() == [[False, 1, True, True], [True, False]]
+    p.check("[pieces.length > 0, pieces.every((s) => /interrupted=\\d+/.test(s))]")
+    assert p.run() == [[False, 1, True, True], [True, True]]
+
+
+def test_words_the_server_calls_the_voices_own_echo_are_never_shown_as_the_users(tmp_path):
+    p = over(tmp_path)
+    p.js("reply = {ok: true, partial: 'four five six', echo: true}; await talkOver(10);").check("[audio.paused, $('heardnow').hidden]")
+    p.js("reply = {ok: true, partial: 'why is that'}; await talkOver(6);").check("[audio.paused, $('heardnow').hidden]")
+    assert p.run() == [[False, True], [False, False]]
 
 
 END = "sendLive = realSend; chime = () => {}; for (let i = 0; i < 60 && live.speech; i++) chunk(0); await advance(400); await settle();"

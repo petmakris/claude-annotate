@@ -425,11 +425,14 @@ function sendPieces(r) {
     if (!r.streaming) return;
     try {
       if (!CFG.token) await ensureCall();
-      const q = new URLSearchParams({rid: r.rid, seq: String(seq), lang: language});
+      const q = new URLSearchParams({rid: r.rid, seq: String(seq), lang: language, ...(r.over ? r.over() : {})});
       const resp = await api("/api/listen/piece?" + q, {method: "POST", body: pcm.buffer, headers: {"Content-Type": "application/octet-stream"}});
       const b = await resp.json().catch(() => ({}));
       if (!resp.ok || b.stream === false) r.streaming = false;
-      else if (typeof b.partial === "string" && r.streaming && !r.closed) { r.heard = b.partial; heardLive(b.partial, r); }
+      else if (typeof b.partial === "string" && r.streaming && !r.closed) {
+        if (b.echo === true) { r.heard = ""; hideHeard(); }   // the loudspeaker's own voice heard back: never shown as the user's words
+        else { r.heard = b.partial; heardLive(b.partial, r); }
+      }
     } catch { r.streaming = false; }
   });
 }

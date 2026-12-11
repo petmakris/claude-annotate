@@ -236,7 +236,8 @@ function speechStarts() {
   // The utterance goes to the server in pieces while it is said (sendPieces, call-input.js), so its words show as they come.
   if (l.piece) clearInterval(l.piece.timer);
   l.piece = {rid: "u" + Math.random().toString(36).slice(2, 12), chunks: l.chunks, sent: 0, seq: 0, chain: Promise.resolve(), streaming: true,
-             ctx: {sampleRate: l.rate}};
+             ctx: {sampleRate: l.rate},
+             over: () => (held && !l.resting ? {interrupted: held.id, at: heardAt()} : {})};   // so the server can tell the voice's own echo
   { const p = l.piece; p.timer = setInterval(() => sendPieces(p), PIECE_MS); } l.voiced = l.loud; l.quiet = 0; l.loud = 0; l.floorTaken = false;
   l.lastVoice = performance.now();
   l.mouthMs = lipSees(l.lastVoice) ? l.voiced : 0;

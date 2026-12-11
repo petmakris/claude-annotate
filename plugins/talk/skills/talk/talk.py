@@ -4728,7 +4728,11 @@ def build_app(server: Server):
         so_far = getattr(held["rec"], "heard_so_far", None)
         if not so_far:
             return web.json_response({"ok": True})
-        return web.json_response({"ok": True, "partial": so_far()})
+        partial = so_far()
+        out = {"ok": True, "partial": partial}
+        if "interrupted" in q:  # said over an answer: the page shows the words only when they are not the voice's own echo
+            out["echo"] = bool(partial.strip()) and call.echo_of(partial, q.get("interrupted"), q.get("at"))
+        return web.json_response(out)
 
     async def heard_meanwhile(call: Call, q, wav: bytes, language) -> str:
         """The words of a recording: from its recogniser, which heard it while the user spoke, when every piece reached it;
