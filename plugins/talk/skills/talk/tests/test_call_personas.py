@@ -57,7 +57,7 @@ def test_choosing_a_persona_says_who_it_is_names_the_field_and_the_first_send_ma
     page.js("$('actsend').click(); await advance(2000);")
     page.check("[starts.map(s => s.body.persona), $('whoseg').hidden, $('whoabout').hidden, $('pchip').hidden, $('pchip').textContent, $('text').placeholder]")
     chosen, acts, sent = page.run()
-    assert chosen == [[["Claude", "false", None], ["Guide", "true", None]], "Guide answers this note. Knows the walking routes; Has read 12 pages.",
+    assert chosen == [[["Claude", "false", None], ["Guide", "true", None]], "Knows the walking routes",   # one line: what it is; what it has read is the tooltip
                       False, "Guide", "Ask Guide", 0]   # choosing starts nothing
     assert acts == [False, True]   # Copy and Send; Refine is Claude's
     assert sent == [["guide"], True, True, False, "Guide", "Ask Guide"]

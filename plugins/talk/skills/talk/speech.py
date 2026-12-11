@@ -133,8 +133,16 @@ def name(wait: bool = True) -> str:
         return f"none ({err})"
 
 
-def default_voice() -> str:
-    return engine().DEFAULT_VOICE
+def default_voice(wait: bool = True) -> str:
+    """The voice answers are read in unless one is chosen. With wait=False an engine still being chosen gives ""."""
+    if not wait and _engine is None:
+        return ""
+    try:
+        return engine().DEFAULT_VOICE
+    except SpeechError:
+        if wait:
+            raise
+        return ""
 
 
 def ensure_running(say=print) -> dict:

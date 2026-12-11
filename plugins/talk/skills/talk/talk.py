@@ -4245,7 +4245,7 @@ def build_app(server: Server):
     def page_config(**own) -> dict:
         """What every page of the app knows before it asks: the speech settings, never a call."""
         return {"topic": "", "token": "", "call": "", "stageUrl": None, "demo": False, "language": "auto",
-                "languages": list(speech.LANGUAGES), "engine": speech.name(wait=False), "voice": "",
+                "languages": list(speech.LANGUAGES), "engine": speech.name(wait=False), "voice": speech.default_voice(wait=False),
                 "voices": speech.voices(wait=False), "talker": talker.enabled(), **own}
 
     def page_html(config: dict, stage_url: str | None = None) -> str:
@@ -4508,9 +4508,20 @@ def build_app(server: Server):
     async def voice_sample(request):
         """A few words in one of the offered voices, made once and kept: each one made is billed."""
         call = by_link(request)
+        if call is None:
+            return web.Response(status=404)
+        return await make_sample(request.match_info["voice"], call.speech_pool)
+
+    async def home_voice_sample(request):
+        """The same sample for the page with no call yet, whose settings offer the voices too: only for those who may
+        open that page."""
+        if not may_open(request):
+            return refused(request)
+        return await make_sample(request.match_info["voice"], None)
+
+    async def make_sample(voice: str, pool):
         offered = {v["id"]: v for v in speech.voices()}
-        voice = request.match_info["voice"]
-        if call is None or voice not in offered:
+        if voice not in offered:
             return web.Response(status=404)
         folder = DATA_DIR / "voices"
         found = sorted(folder.glob(f"{voice}.*")) if folder.is_dir() else []
@@ -4518,7 +4529,7 @@ def build_app(server: Server):
             name = offered[voice]["name"]
             try:
                 made = await asyncio.get_running_loop().run_in_executor(
-                    call.speech_pool, speech.speak, f"Hi, I am {name}. Γεια σας, με λένε {name}.", voice)
+                    pool, speech.speak, f"Hi, I am {name}. Γεια σας, με λένε {name}.", voice)
             except speech.SpeechError as err:
                 return web.json_response({"error": str(err)}, status=502)
             folder.mkdir(parents=True, exist_ok=True)
@@ -5156,6 +5167,7 @@ def build_app(server: Server):
         web.get("/c/{call}", page),
         web.get("/c/{call}/audio/{name}", audio),
         web.get("/c/{call}/voice/{voice}", voice_sample),
+        web.get("/voice/{voice}", home_voice_sample),
         web.get("/c/{call}/ack/{voice}/{name}", ack),
         web.get("/static/{name}", static),
         web.get("/api/state", state),

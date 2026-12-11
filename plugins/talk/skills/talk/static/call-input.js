@@ -3,7 +3,9 @@
 function engineText() {
   if (CFG.engine === "Azure") {
     const ava = /^[a-z]{2}-[A-Z]{2}-([A-Z][a-z]+)/.exec(CFG.voice || "");
-    return ((CFG.voices || []).length ? "" : (ava ? ava[1] : CFG.voice) + ", ") + t("voice.cloud");
+    const words = t("voice.cloud");
+    if ((CFG.voices || []).length) return words.charAt(0).toUpperCase() + words.slice(1);   // under the list: a sentence of its own
+    return (ava ? ava[1] : CFG.voice) + ", " + words;
   }
   return t("voice.local");
 }
@@ -21,7 +23,7 @@ function paintVoices() {
 }
 function chooseVoice(id, send = true) {
   voice = id; store.set("voice", id); paintVoices();
-  if (send) api("/api/voice", {method: "POST", body: JSON.stringify({voice: id}), headers: {"Content-Type": "application/json"}})
+  if (send && CFG.token) api("/api/voice", {method: "POST", body: JSON.stringify({voice: id}), headers: {"Content-Type": "application/json"}})
     .then(r => { if (!r.ok) showError(t("voice.failed")); }).catch(() => showError(t("voice.failed")));
 }
 if (VOICES.length) {
@@ -35,7 +37,7 @@ if (VOICES.length) {
     hear.dataset.name = v.name; relabelHear(hear);
     hear.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>';
     hear.onclick = () => {
-      sample.src = location.pathname.replace(/\/$/, "") + "/voice/" + encodeURIComponent(v.id);
+      sample.src = (CFG.call ? "/c/" + encodeURIComponent(CFG.call) : "") + "/voice/" + encodeURIComponent(v.id);   // no call yet: the home route
       sample.play().catch(() => showError(t("voice.sample")));
     };
     row.append(pick, hear); $("voices").append(row);

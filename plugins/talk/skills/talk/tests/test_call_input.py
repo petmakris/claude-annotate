@@ -348,7 +348,22 @@ def test_the_voice_is_described_in_plain_words_with_no_machine_or_profile(tmp_pa
         page.js(f"CFG.engine = {engine!r}; CFG.voice = {voice!r}; CFG.voices = {json.dumps(voices)};").check("engineText()")
     assert page.run() == ["A voice made on this computer: free, a little slower to start",
                           "Ava, a cloud voice: quick to start, billed per character",
-                          "a cloud voice: quick to start, billed per character"]
+                          "A cloud voice: quick to start, billed per character"]   # under the list it is a sentence of its own
+
+
+def test_the_page_with_no_call_shows_the_voices_to_choose_from():
+    """The voice chosen before the first press goes with it (ensureCall), so the page with no call offers the voices too."""
+    idle = [ln for ln in CSS["call-panel.css"].splitlines() if ln.startswith(".app[data-idle] :is(")]
+    assert idle and all("#voices" not in ln for ln in idle)
+
+
+def test_who_answers_shares_the_row_with_hands_free_and_every_pill_on_it_is_one_height():
+    strip = HTML[HTML.index('id="strip"'):HTML.index('id="handsfree"')]
+    assert 'id="whoseg"' in strip   # who answers, hands-free and the microphone and camera: one row
+    css = CSS["call-panel.css"]
+    for rule in (".hfsw{", ".seg{", ".whoseg{"):
+        body = css[css.index(rule):css.index("}", css.index(rule))]
+        assert "var(--ctl)" in body, rule
 
 
 # ---- layout the page keeps, pinned by the stylesheets (no box measures under node; tools/talk_render shows them) ---------------

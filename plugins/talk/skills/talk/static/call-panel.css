@@ -66,6 +66,7 @@
 
 /* ---- the foot: the line, the player, the field ---- */
 .foot{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;padding:6px 14px 14px}
+.foot{container:foot/inline-size}   /* the strip below fits its row to the panel's width, not the window's */
 .jump{position:absolute;z-index:2;right:18px;bottom:calc(100% + 8px);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
   color:var(--ink);background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .note{margin:0 4px;font-size:.82em;color:var(--muted);display:flex;flex-wrap:nowrap;align-items:center;column-gap:10px}
@@ -161,7 +162,7 @@ button.row:hover:not(:disabled){background:var(--shade)}
 .voices{display:flex;flex-direction:column}
 .voices>*+*{box-shadow:inset 0 1px 0 var(--sep)}
 .vrow{display:flex;align-items:center;gap:4px;padding-right:8px}
-.vpick{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;min-height:calc(46px * var(--tv));padding:6px 16px;text-align:left}
+.vpick{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:calc(46px * var(--tv));padding:6px 16px;text-align:left}
 .vpick small{font-size:.8em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vpick[aria-checked="true"]{color:var(--acc);font-weight:500}
 .vpick[aria-checked="true"]::after{content:"✓";margin-left:auto;color:var(--acc)}
@@ -215,11 +216,11 @@ a.callrow:hover{background:var(--shade)}
 /* With the talker on: one large button starts the conversation, shows that it listens, and mutes it. */
 /* The strip: the player on the left, the microphone and the camera as one two-part switch on the right. Each control is
    32 px: they switch a mode, so they need no more room than that. */
-.strip{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:34px;padding:0 2px}
+.strip{--ctl:calc(36px * var(--tv));display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:var(--ctl);padding:0 2px}   /* --ctl: the one height of every pill on the row */
 /* A panel too narrow for all of it (a 320 px phone, a panel dragged thin) gives the player a row of its own, never under the switch. */
 .strip .player{flex:1 1 calc(132px * var(--tv));min-width:calc(132px * var(--tv));padding:0}
-.seg{display:flex;gap:2px;padding:2px;margin-left:auto;border-radius:17px;background:var(--bubble);flex:none}
-.seg button{position:relative;width:34px;height:30px;padding:0;margin:0;border:0;border-radius:15px;display:grid;place-items:center;
+.seg{display:flex;gap:2px;padding:2px;margin-left:auto;border-radius:calc(var(--ctl) / 2);background:var(--bubble);flex:none}
+.seg button{position:relative;width:calc(var(--ctl) - 2px);height:calc(var(--ctl) - 4px);padding:0;margin:0;border:0;border-radius:calc(var(--ctl) / 2 - 2px);display:grid;place-items:center;
   background:transparent;color:var(--muted);cursor:pointer;transition:background .15s,color .15s,box-shadow .08s}
 .seg button[hidden]{display:none}
 .seg button:hover{background:var(--shade);color:var(--ink)}
@@ -348,8 +349,8 @@ a.callrow:hover{background:var(--shade)}
 .app[data-dictate] .compose[data-rec] #text{order:3;flex:1 0 100%;min-height:2.9em;padding-top:4px}
 /* A dictated note is one recording ended by Done: the rows that choose how a turn ends do not apply, and are not shown. */
 .app[data-dictate] :is(#endrow,#delayrow,#howrow,#endhelp){display:none}
-/* The page with no call yet has nothing to end, no voice to choose and no demo to open. */
-.app[data-idle] :is(#voices,#end,#demo){display:none}
+/* The page with no call yet has nothing to end and no demo to open. Its voices stay: the one chosen goes with the first press. */
+.app[data-idle] :is(#end,#demo){display:none}
 .app[data-idle] #end{pointer-events:none}
 /* A past note has no player and no way to end it; its conversation and its copies are all it holds. */
 .app[data-readonly] :is(.strip,#callsbtn,#end,#demo){display:none}
@@ -374,13 +375,15 @@ a.callrow:hover{background:var(--shade)}
 .pacts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
 
 /* ---- hands-free: the switch in the strip, and the dark cover (call-handsfree.js) ---- */
-.hfsw{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 8px 0 14px;margin-left:auto;border-radius:20px;background:var(--bubble);
+.hfsw{flex:none;display:inline-flex;align-items:center;gap:8px;height:var(--ctl);padding:0 5px 0 12px;margin-left:auto;border-radius:calc(var(--ctl) / 2);background:var(--bubble);
   color:var(--muted);font:500 .82em var(--sans);white-space:nowrap}
 /* The strip is as wide as the panel: with the player in it the word gives way to the icon (the title still says it), as a narrow list shows icons. */
 .strip:has(.player:not([hidden])) .hfsw .hfl{display:none}
 .strip:has(.player:not([hidden])) .hfsw{padding-left:12px;gap:7px}
 .hfsw+.seg{margin-left:0}
 .hfsw[hidden]+.seg{margin-left:auto}
+/* A narrow panel choosing who answers: hands-free gives up its word (the title still says it), so the row stays one row. */
+@container foot (max-width:440px){.strip:has(.whoseg:not([hidden])) .hfsw .hfl{display:none}.strip:has(.whoseg:not([hidden])) .hfsw{padding-left:10px;gap:6px}}
 .hfsw:hover{background:var(--shade);color:var(--ink)}
 .hfsw:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .hfsw[aria-checked="true"]{color:var(--ink)}
@@ -417,20 +420,19 @@ a.callrow:hover{background:var(--shade)}
 @media (prefers-reduced-motion:reduce){.hf-leave.holding .hf-fill{transition:none}}
 /* a phone: a finger's targets (40 px or more) for the strip's microphone and camera, which hands-free sits beside */
 @media (max-width:760px){
-  .strip .seg{border-radius:22px}
-  .strip .seg button{width:44px;height:40px;border-radius:20px}
+  .strip{--ctl:44px}
 }
 
 /* Who answers (call-dictate.js): the row of toggle buttons before a note exists, the quiet line on the persona chosen, the chip
    beside the title on a persona's note, and under a persona's answer its sources as links and what it kept. */
-.whoseg{display:flex;flex-wrap:wrap;gap:2px;align-self:flex-start;max-width:100%;padding:3px;border-radius:21px;background:var(--bubble)}
+.whoseg{flex:none;display:flex;gap:2px;max-width:100%;padding:2px;border-radius:calc(var(--ctl) / 2);background:var(--bubble)}
 .whoseg[hidden]{display:none}
-.whoseg button{min-height:calc(34px * var(--tv));padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--muted);font:500 .87em var(--sans);cursor:pointer}
+.whoseg button{height:calc(var(--ctl) - 4px);padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--muted);font:500 .87em var(--sans);cursor:pointer}
 .whoseg button[aria-checked="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.16)}
 :root[data-theme="dark"] .whoseg button[aria-checked="true"]{background:#4A4D50;box-shadow:none}   /* lifted above the row, as in light */
 .whoseg button[aria-disabled="true"]{color:var(--faint);cursor:default}
 .whoseg button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.whoabout{margin:0 4px;font-size:.85em;line-height:1.45;color:var(--muted)}
+.whoabout{margin:0 4px;font-size:.85em;line-height:1.45;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pchip{flex:none;max-width:45%;margin:0 auto 0 8px;padding:3px 10px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font:600 .78em var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pchip[hidden]{display:none}
 .phead:has(.pchip:not([hidden])) .topic{flex:0 1 auto}
@@ -440,4 +442,3 @@ a.callrow:hover{background:var(--shade)}
 .srcs a small{margin-left:5px;font-size:1em;color:var(--muted)}
 .kept{margin:8px 0 0;font-size:.82em;color:var(--muted)}
 .app[data-readonly] :is(.whoseg,.whoabout){display:none}
-@media (max-width:640px){.whoseg button{min-height:40px}}

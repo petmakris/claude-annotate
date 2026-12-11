@@ -149,13 +149,15 @@ function paintWho() {
   };
   row.replaceChildren(button("", t("who.claude")), ...whoCards().map(c => button(c.id, c.name, c.available ? "" : c.why || " ")));
   const picked = whoCards().find(c => c.id === pickedPersona), down = whoCards().find(c => !c.available);
-  let line = "";
+  // One quiet line under the row: what the persona is (the toggle already says who answers). What it has read is the tooltip.
+  let line = "", tip = "";
   if (picked) {
-    const about = [picked.about, picked.holds].map(x => String(x || "").trim().replace(/[.;]+$/, "")).filter(Boolean).join("; ");
-    line = t("who.about", {who: picked.name, about: about ? about + "." : ""}).trim();
+    const clean = x => String(x || "").trim().replace(/[.;]+$/, "");
+    line = clean(picked.about) || picked.name;
+    tip = [clean(picked.about), clean(picked.holds)].filter(Boolean).join("; ");
   }
-  else if (down) line = t("who.down", {who: down.name, why: down.why || ""});
-  about.hidden = !line; about.textContent = line;
+  else if (down) line = tip = t("who.down", {who: down.name, why: down.why || ""});
+  about.hidden = !line; about.textContent = line; about.title = tip;
 }
 // A persona's sources under its answer: links, opened in a tab of their own and never read aloud. Only http and https links are drawn.
 function buildSources(list) {

@@ -298,6 +298,16 @@ def test_the_page_names_its_app_icon_and_serves_it(tmp_path):
     assert icons == [(200, "image/png")] * len(icons) and touch == 200
 
 
+def test_the_page_with_no_call_asks_samples_at_its_own_route_and_a_voice_not_offered_is_never_made(tmp_path):
+    """The settings of the page with no call play a voice's few words through /voice/<id>: each one made is billed."""
+    async def go():
+        async with running_app(tmp_path) as (client, call, fake):
+            await client.get(f"/c/{CALL}")
+            unknown = await client.get("/voice/no-such-voice")
+            return unknown.status
+    assert run(go()) == 404
+
+
 def test_an_edited_page_file_changes_the_code_version(tmp_path, monkeypatch):
     skill = tmp_path / "talk"
     (skill / "static").mkdir(parents=True)
