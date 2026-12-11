@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.9"
-# dependencies = ["playwright==1.55.0", "webcompanion>=1.5.3"]
+# dependencies = ["playwright==1.55.0", "webcompanion>=1.6.1"]
 # ///
 """Check a map or lane sequence (svg.vz) in Chromium, and export it as PNG.
 

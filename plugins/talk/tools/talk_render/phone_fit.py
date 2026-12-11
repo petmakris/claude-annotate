@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """390 px fit check for the graph, map and table boards (from bulldozer run bd1125).
 
-    uv run --with playwright --with 'webcompanion>=1.5.3' python tools/talk_render/phone_fit.py --repo <checkout> --answer <file> --code <folder> --out <dir>
+    uv run --with playwright --with 'webcompanion>=1.6.1' python tools/talk_render/phone_fit.py --repo <checkout> --answer <file> --code <folder> --out <dir>
 
 Runs render.py's phone pass only (with --all-widths: every pass) (the desktop page just sends the answer) and, at every shot, probes the stage frame:
   - the board does not pan sideways (a short table whole: 16 cells or fewer),

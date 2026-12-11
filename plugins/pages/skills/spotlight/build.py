@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
-# dependencies = ["webcompanion>=1.5.3"]
+# dependencies = ["webcompanion>=1.6.1"]
 # ///
 """Build a spotlight: a JSON spec plus its screens -> one self-contained HTML file.
 

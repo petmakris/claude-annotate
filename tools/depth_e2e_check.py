@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["playwright", "pytest", "aiohttp>=3.10,<4", "webcompanion>=1.5.3", "pillow"]
+# dependencies = ["playwright", "pytest", "aiohttp>=3.10,<4", "webcompanion>=1.6.1", "pillow"]
 # ///
 """End to end, with no live call and no daemon: a talk board of kind `depth` moves the camera of a depth page.
 

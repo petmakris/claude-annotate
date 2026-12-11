@@ -56,9 +56,9 @@ Write format 2. Format 1 stays in the engine only for documents already written 
 5. **Check, then look.**
 
 ```bash
-uv run -q --with "webcompanion>=1.5.3" webcompanion-canvas check zoomable.json          # 0 errors: capacity, beads, columns, links
-uv run -q --with "webcompanion>=1.5.3" webcompanion-canvas outline zoomable.json --tree   # read the names one level at a time
-uv run -q --with "webcompanion>=1.5.3" webcompanion-canvas build zoomable.json --out ~/Outbox/<name>
+uv run -q --with "webcompanion>=1.6.1" webcompanion-canvas check zoomable.json          # 0 errors: capacity, beads, columns, links
+uv run -q --with "webcompanion>=1.6.1" webcompanion-canvas outline zoomable.json --tree   # read the names one level at a time
+uv run -q --with "webcompanion>=1.6.1" webcompanion-canvas build zoomable.json --out ~/Outbox/<name>
 uv run -q --script "$SKILL_DIR/../../tools/depth_check.py" ~/Outbox/<name>/index.html --from DEEP-A --to DEEP-B --text-hidden
 ```
 

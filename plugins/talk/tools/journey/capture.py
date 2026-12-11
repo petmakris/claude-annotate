@@ -41,7 +41,7 @@ import render  # noqa: E402  (the same checkout's harness: server start, silent 
 
 def _uv_python(args: list[str], env: dict, **kw) -> subprocess.Popen:
     """render.py's server start, with every package talk.py itself asks for (its stage module needs webcompanion)."""
-    return subprocess.Popen(["uv", "run", "-q", "--python", "3.12", "--with", "aiohttp", "--with", "webcompanion>=1.5.3",
+    return subprocess.Popen(["uv", "run", "-q", "--python", "3.12", "--with", "aiohttp", "--with", "webcompanion>=1.6.1",
                              "python", str(render.HERE / "serve.py"), *args], env=env, stdin=subprocess.DEVNULL, **kw)
 
 
@@ -698,7 +698,7 @@ def manifest(taken: dict[str, dict[str, dict]], skipped: dict[str, str], kinds=(
 
 def build(shots: Path, out: Path, doc: dict, file: str = "canvas.json") -> None:
     (shots / file).write_text(json.dumps(doc, indent=1))
-    wc = ["uv", "run", "-q", "--with", "webcompanion>=1.5.3", "webcompanion-canvas"]
+    wc = ["uv", "run", "-q", "--with", "webcompanion>=1.6.1", "webcompanion-canvas"]
     check = subprocess.run([*wc, "check", str(shots / file)], capture_output=True, text=True)
     if check.returncode:
         raise SystemExit(f"canvas check failed:\n{check.stdout}{check.stderr}")
