@@ -562,3 +562,33 @@ def test_start_work_with_several_matches_asks_and_the_choice_starts_it(claude, m
     asked, chosen = run(go())
     assert sorted(asked["ask"]["choices"]) == ["web-admin", "webshop"] and chosen["folder"] == "web-admin"
     assert Path(claude.runs()[0]["cwd"]).parts[-2:] == ("projects", "web-admin")
+
+
+def test_a_notes_events_say_when_claude_started_and_finished_and_when_the_page_got_the_answer(claude, monkeypatch):
+    """events.jsonl in the note's folder is how a note that looked stuck on a phone is explained afterwards."""
+    async def go():
+        async with running_server() as (client, server, fake):
+            call, headers = await note(client, server)
+            await client.get("/api/state?page=p1", headers=headers)
+            claude.says("Noted.")
+            await say(client, headers, "Remember the quince.")
+            await until(lambda: answers(call))
+            await client.get("/api/state?page=p1", headers=headers)
+            await client.get("/api/state?page=p1", headers=headers)  # nothing new: no second page.got
+            call.last_seen -= talk.PAGE_QUIET_S + 5
+            await until(lambda: call.page_gone_told)
+            await client.get("/api/state?page=p1", headers=headers)
+            return call
+
+    call = run(go())
+    events = [json.loads(line) for line in (talk.DATA_DIR / "notes" / call.id / "events.jsonl").read_text().splitlines()]
+    names = [e["event"] for e in events]
+    assert names[0] == "page.back"
+    for name in ("claude.start", "claude.done", "page.got", "page.gone"):
+        assert name in names, names
+    assert names.index("claude.start") < names.index("claude.done") < names.index("page.got") < names.index("page.gone")
+    assert names.count("page.got") == 1 and names[-1] == "page.back"
+    said = [e for e in events if e["event"] == "entry" and e["who"] == "claude"]
+    assert said and said[0]["entry"] == next(e for e in events if e["event"] == "page.got")["entry"]
+    done = next(e for e in events if e["event"] == "claude.done")
+    assert done["session"] == call.session_id and "error" not in done

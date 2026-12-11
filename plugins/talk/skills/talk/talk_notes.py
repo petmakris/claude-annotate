@@ -4,6 +4,7 @@
         note.json       kind, title, first words, times, state, the Claude session and folder that answer it
         state.json      the call's record as the server saves it (entries, boards, turns), with no token
         transcript.md   the conversation as plain text, written as it happens
+        events.jsonl    what happened and when (a line said, Claude started and finished, the page got the answer or went quiet), from talk.note_event
         prompt.txt      the refined prompt, once there is one
         audio/          the answers' speech
 

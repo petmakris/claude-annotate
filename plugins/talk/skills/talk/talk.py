@@ -109,6 +109,28 @@ def say(line: str) -> None:
     print(line, flush=True)
 
 
+PAGE_QUIET_S = 75.0  # a page that has not polled for this long is counted gone in the note's events (a background tab polls about once a minute)
+
+
+def note_event(call, event: str, **fields) -> None:
+    """What happened to a note and when, so a note that looked stuck can be explained afterwards: one JSON line in
+    the note's events.jsonl, and the same as one `talk: event` line in the server log, which can be followed live
+    (`journalctl --user -u talk -f | grep 'talk: event'`). Events: entry (a line said, answered, a status), claude.start,
+    claude.follow, claude.retry, claude.done, turn.not_picked, page.back, page.got, page.gone, server.carried."""
+    fields = {k: (v[:80] if isinstance(v, str) else v) for k, v in fields.items() if v is not None}
+    say(f"talk: event {call.id} {event} " + " ".join(f"{k}={json.dumps(v) if isinstance(v, str) and ' ' in v else v}"
+                                                   for k, v in fields.items()))
+    folder = call.note_dir or call.out_dir
+    if folder is None or call.demo is not None:
+        return
+    try:
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        with open(Path(folder) / "events.jsonl", "a", encoding="utf-8") as out:
+            out.write(json.dumps({"time": round(time.time(), 3), "event": event, **fields}) + "\n")
+    except OSError as err:
+        say(f"talk: could not write events.jsonl for {call.id}: {err}")
+
+
 def attach_line(session: str | None, folder: str | None = None) -> str | None:
     """What to type in a terminal to continue a note's Claude session. `TALK_ATTACH_COMMAND` is the machine's own
     line, with `{id}` and `{folder}`; the default goes to the note's folder first, since a session is found from there."""
@@ -2340,6 +2362,8 @@ class Call:
         self.closed = asyncio.Event()
         self.started = time.time()
         self.last_seen = 0.0  # the page's last poll
+        self.page_gone_told = False  # the note's events say the page went quiet; the next poll says it is back
+        self.page_got = -1  # the last entry a page's poll was given, for the note's events
         self.last_turn = time.time()  # the last entry of any kind: the idle clock
         self.last_doorbell = time.time()  # a doorbell's last poll: its session is still listening
         self.stage_cwd: str | None = None  # set by open_call(); None in tests means "no stage"
@@ -2515,6 +2539,8 @@ class Call:
             self.entries.append(entry)
             self.last_turn = entry["at"]
             self.changed()
+        note_event(self, "entry", who=who, entry=entry["id"], words=len(text.split()),
+                   text=text if who in ("status", "system") else None)
         return entry
 
     def record(self, label: str, text: str) -> None:
@@ -3805,6 +3831,7 @@ class Server:
         turns.last_activity = float("-inf")
         call.not_picked = why
         say(f"talk: call {call.id}: not picked up: {why}")
+        note_event(call, "turn.not_picked", turn=event.get("id"), why=why)
         call.changed()
         self.save_state(call)
         return False
@@ -3857,7 +3884,9 @@ class Server:
                 held = talk_answerer.begin(plan, run_dir)
             except OSError as err:
                 return self.not_picked(call, event, f"{argv[0]} did not start: {err.strerror or err}")
-        else:  # words added after the run began: the run answers its own, the rest is the next turn
+            note_event(call, "claude.start", turn=turn_id, pid=held.record.get("pid"), session=plan.session)
+        else:
+            note_event(call, "claude.follow", turn=turn_id, pid=held.record.get("pid"), session=held.record.get("session"))  # words added after the run began: the run answers its own, the rest is the next turn
             known = [t.strip() for t in held.record.get("said") or []]
             extra = [line for line in said if line.get("who") in (None, "you") and str(line.get("text") or "").strip() not in known]
             own = [line for line in said if line not in extra]
@@ -3886,7 +3915,11 @@ class Server:
             except OSError as err:
                 return self.not_picked(call, event, f"{argv[0]} did not start: {err.strerror or err}")
             restarted = True
+            note_event(call, "claude.retry", turn=turn_id, pid=held.record.get("pid"), session=again.session)
             result = await follow()
+        note_event(call, "claude.done", turn=turn_id, session=result.session, error=result.error,
+                   died=result.died or None, words=len(result.text.split()),
+                   secs=round(time.time() - float(held.record.get("started") or time.time())))
         if result.session and not result.error:  # a run that failed leaves no session worth resuming
             call.session_id, call.account = result.session, account
         if turn_id in call.turns.cancelled_ids:  # the user took the turn back while Claude worked: the answer is dropped
@@ -4069,6 +4102,8 @@ class Server:
             entry.update(speech="pending", speech_started=None, speech_estimate=None)
             loop.create_task(call.speak(entry))
         say(f"talk: call {call.id} carried over{' (ended, kept for its page)' if call.ended else ''}: {call.topic}")
+        note_event(call, "server.carried", pid=os.getpid(), entries=len(call.entries),
+                   page_seen_ago=round(time.time() - call.last_seen) if call.last_seen else None)
         return call
 
     async def hand_over(self) -> None:
@@ -4584,7 +4619,13 @@ def build_app(server: Server):
         call = call_of(request)
         if call is None:
             return refused(request)
-        call.last_seen = time.time()
+        now = time.time()
+        if call.page_gone_told or not call.last_seen or now - call.last_seen > PAGE_QUIET_S:
+            note_event(call, "page.back", page=request.query.get("page"),
+                       gap=round(now - call.last_seen) if call.last_seen else None,
+                       agent=request.headers.get("User-Agent", "")[:80])
+            call.page_gone_told = False
+        call.last_seen = now
         call.touch_stage()
         page = request.query.get("page")
         if page and call.player == page:  # the playing page's poll keeps its claim
@@ -4599,6 +4640,12 @@ def build_app(server: Server):
         v, _ = server.stamp(call)
         if since is not None and since == v:
             return web.json_response({"v": v, "same": True})
+        last = len(call.entries) - 1
+        if last > call.page_got:
+            got = [e for e in call.entries[call.page_got + 1:] if e["who"] == "claude"]
+            if got:  # the page now holds an answer: whether an answer reached the phone can be read from the events
+                note_event(call, "page.got", entry=got[-1]["id"], page=request.query.get("page"))
+            call.page_got = last
         return web.json_response(server.view(call))
 
     async def listen_piece(request):
@@ -5238,6 +5285,10 @@ async def watch(call: Call) -> None:
     while not call.closed.is_set():
         await asyncio.sleep(1)
         now = time.time()
+        if call.last_seen and not call.page_gone_told and now - call.last_seen > PAGE_QUIET_S:
+            call.page_gone_told = True
+            note_event(call, "page.gone", quiet=round(now - call.last_seen),
+                       working=bool(call.turns.open_ids or call.turns.pending_id) or None)
         if not call.ended:
             idle = call.args.idle_minutes * 60
             # An open page is someone there: a call is quiet only when no turn, no doorbell and no page poll has come.

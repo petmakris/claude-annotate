@@ -121,7 +121,7 @@ def test_closing_a_call_keeps_its_note_folder():
     call_id, held, run_state = run(go())
     folder = notes_root() / call_id
     assert held == {} and run_state is None  # the server let go of it, as before
-    assert sorted(p.name for p in folder.iterdir()) == ["audio", "note.json", "state.json", "transcript.md"]
+    assert sorted(p.name for p in folder.iterdir()) == ["audio", "events.jsonl", "note.json", "state.json", "transcript.md"]
     note = json.loads((folder / "note.json").read_text())
     assert (note["state"], note["ended"]) == ("ended", "ended from the page")
     assert "buy oat milk" in (folder / "transcript.md").read_text()  # words never sent are in the transcript
