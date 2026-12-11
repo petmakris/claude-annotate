@@ -269,13 +269,14 @@ async function sendWords(text, extra = {}) {
 }
 
 // ---- the attach line -----------------------------------------------------------------------------------------------
-// Once a Claude session answers this note, the exact line that continues it in a terminal, with Copy.
+// Once a Claude session answers this note, a button in the header copies the exact line that continues it in a terminal. It is
+// used now and then, so it takes no room above the message field.
 function paintAttach() {
-  const line = (!CFG.readonly && view.attach) || "", bar = $("attachbar");
-  bar.hidden = !line;
-  if (line && $("attachcode").textContent !== line) { $("attachcode").textContent = line; $("attachcode").title = line; }
+  const line = (!CFG.readonly && view.attach) || "", btn = $("attachbtn");
+  btn.hidden = !line;
+  btn.dataset.line = line;
 }
-$("attachcopy").onclick = () => { const line = $("attachcode").textContent; if (line) copyWords(line).then(ok => noteSend(t(ok ? "act.copied" : "act.copyfail"), ok ? "" : "warn")); };
+$("attachbtn").onclick = () => { const line = $("attachbtn").dataset.line; if (line) copyWords(line).then(ok => noteSend(t(ok ? "act.copiedattach" : "act.copyfail"), ok ? "" : "warn")); };
 
 // ---- a question card -----------------------------------------------------------------------------------------------
 // [[ask: question | choice | choice]] ends an answer with a card under it. A press is the reader's next turn, so the card is

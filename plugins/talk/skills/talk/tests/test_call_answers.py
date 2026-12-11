@@ -24,14 +24,14 @@ def page_with(tmp_path, entries, cfg=None, **view):
     return CallPage(with_cfg(html, kind="dictated", **(cfg or {})), [state], before=CLIP.replace("const copied", "globalThis.copied"))
 
 
-def test_the_attach_line_shows_once_a_session_answers_and_copy_puts_it_on_the_clipboard(tmp_path):
+def test_the_terminal_button_shows_in_the_header_once_a_session_answers_and_copies_the_line(tmp_path):
     line = "cd /work/home && claude --resume 1234"
     page = page_with(tmp_path, [YOU, claude(1, "Done.")], attach=line, session="1234")
-    page.js("await advance(1500);").check("[$('attachbar').hidden, $('attachcode').textContent]")
-    page.js("$('attachcopy').click(); await advance(300);").check("[copied, $('note').textContent]")
-    none = page_with(tmp_path, [YOU], attach=None).js("await advance(1500);").check("$('attachbar').hidden")
+    page.js("await advance(1500);").check("[$('attachbtn').hidden, $('attachbtn').dataset.line, !!document.getElementById('attachbar')]")
+    page.js("$('attachbtn').click(); await advance(300);").check("[copied, $('note').textContent]")
+    none = page_with(tmp_path, [YOU], attach=None).js("await advance(1500);").check("$('attachbtn').hidden")
     shown, clip, hidden = page.run() + none.run()
-    assert shown == [False, line] and clip == [[line], "Copied."] and hidden is True
+    assert shown == [False, line, False] and clip == [[line], "Copied. Paste it in a terminal to continue this session."] and hidden is True
 
 
 def test_a_question_card_stands_under_the_newest_answer_and_a_press_is_the_next_turn(tmp_path):

@@ -87,7 +87,7 @@ def test_a_personas_answer_shows_its_sources_as_links_and_what_it_kept_and_never
     page.js("await advance(1500);")
     page.check("[...document.querySelectorAll('#turns .srcs a')].map(a => [a.textContent, a.href, a.target, a.rel])")
     page.check("[...document.querySelectorAll('#turns .kept')].map(p => p.textContent)")
-    page.check("[$('pchip').hidden, $('pchip').textContent, $('whoseg').hidden, $('text').placeholder, $('attachbar').hidden]")
+    page.check("[$('pchip').hidden, $('pchip').textContent, $('whoseg').hidden, $('text').placeholder, $('attachbtn').hidden]")
     links, kept, head = page.run()
     assert links == [["Route 4page, v3", "https://example.org/routes/4", "_blank", "noopener noreferrer"]]
     assert kept == ["Kept in Guide's memory as note 21."]
