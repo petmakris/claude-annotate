@@ -1,6 +1,7 @@
 """One talk server holds every call of the machine: a launch opens a call on it, each session reaches
 its own call, and the user talks in one call at a time (the floor)."""
 import asyncio
+import json
 import threading
 import time
 from types import SimpleNamespace
@@ -277,6 +278,24 @@ def test_the_page_loads_its_styles_and_code_from_static_files(tmp_path):
     assert (css_status, css_type, tok) == (200, "text/css", 200)
     assert "window.CFG" in js and "__CONFIG__" not in js
     assert (missing, escape, other) == (404, 404, 404)
+
+
+def test_the_page_names_its_app_icon_and_serves_it(tmp_path):
+    """A home screen link to Talk (Chrome's Add to Home screen) takes the manifest's icons; without them it is a grey square."""
+    async def go():
+        async with running_app(tmp_path) as (client, call, fake):
+            html = await (await client.get(f"/c/{CALL}")).text()
+            manifest = await client.get("/static/manifest.webmanifest")
+            body = json.loads(await manifest.text())
+            icons = [await client.get(i["src"]) for i in body["icons"]]
+            touch = await client.get("/static/apple-touch-icon.png")
+            return html, manifest.content_type, body, [(r.status, r.content_type) for r in icons], touch.status
+
+    html, kind, body, icons, touch = run(go())
+    assert '<link rel="manifest" href="/static/manifest.webmanifest"' in html and 'rel="apple-touch-icon"' in html
+    assert kind == "application/manifest+json" and body["start_url"] == "/"
+    assert {i["sizes"] for i in body["icons"]} >= {"192x192", "512x512"}
+    assert icons == [(200, "image/png")] * len(icons) and touch == 200
 
 
 def test_an_edited_page_file_changes_the_code_version(tmp_path, monkeypatch):

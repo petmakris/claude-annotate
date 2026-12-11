@@ -101,7 +101,8 @@ REGISTER_S = 180.0  # how long a launch waits for its call: the local engine may
 HOME_COOKIE = "talk_home"
 SKILL_DIR = Path(__file__).resolve().parent
 STATIC_DIR = SKILL_DIR / "static"
-STATIC_TYPES = {".css": "text/css", ".js": "text/javascript"}
+STATIC_TYPES = {".css": "text/css", ".js": "text/javascript", ".png": "image/png",
+                ".webmanifest": "application/manifest+json"}  # the PNGs and the manifest are Talk's app icon (icons: shared-glossy/microphone)
 
 
 def say(line: str) -> None:
