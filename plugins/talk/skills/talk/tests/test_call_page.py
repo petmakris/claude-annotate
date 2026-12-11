@@ -160,6 +160,21 @@ def test_a_voice_picked_in_the_settings_is_sent_and_kept(tmp_path):
                           ["en-US-AvaMultilingualNeural:false", "el-GR-AthinaNeural:true"]]
 
 
+def test_the_voice_row_names_the_voice_opens_its_list_in_place_and_a_choice_folds_it(tmp_path):
+    html, states = served(tmp_path, [], voices=VOICES)
+    page = CallPage(html, states)
+    state = "[$('voicerow').hidden, $('voicecur').textContent, $('voices').hidden, $('voicerow').getAttribute('aria-expanded')]"
+    page.check(state)
+    page.js("$('voicerow').click();").check(state)
+    page.js("document.querySelector('#voices .vpick[data-voice=el-GR-AthinaNeural]').click();").check(state)
+    page.js("await advance(300);").check(state)
+    closed, opened, picked, folded = page.run()
+    assert closed == [False, "", True, "false"]   # a call with no voice of its own yet ticks none
+    assert opened == [False, "", False, "true"]
+    assert picked == [False, "Athina", False, "true"]   # the tick is seen first
+    assert folded == [False, "Athina", True, "false"]
+
+
 SEQ_ANSWER = ('[[show sequence | Turn]] {"actors": [{"id": "p", "label": "Page"}, {"id": "s", "label": "Server"}], "steps": ['
               '{"id": "s1", "from": "p", "to": "s", "arrow": "request", "label": "send"},'
               '{"id": "s2", "from": "s", "to": "p", "arrow": "event", "label": "answer", "reply_to": "s1"}]} [[/show]] '

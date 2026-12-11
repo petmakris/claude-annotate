@@ -153,19 +153,27 @@ button.row:hover:not(:disabled){background:var(--shade)}
 .bdopt:hover{background:var(--shade)}
 .bdopt[aria-checked="true"]{color:var(--acc);font-weight:600}
 .bdopt[aria-checked="true"]::after{content:"";margin-left:auto;width:12px;height:7px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-2px) rotate(-45deg)}
-#bdrow[aria-expanded="true"] .chev{transform:rotate(90deg)}
+#bdrow[aria-expanded="true"] .chev,#voicerow[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.row .chev{transition:transform .2s ease}
+/* Voice: the row says the voice chosen; its list opens below it, sliding in as the iPhone's inline pickers do */
+.vcur{margin-left:auto;margin-right:6px;color:var(--muted);font-size:.9em}
+#voicerow{gap:8px}
+.voices:not([hidden]),.bdlist:not([hidden]){animation:unfold .2s ease}
+@keyframes unfold{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.voices:not([hidden]),.bdlist:not([hidden]){animation:none}.row .chev{transition:none}}
 .segc{flex:none;display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--shade)}
 .segc button{padding:4px 10px;border-radius:7px;font-size:.82em;font-weight:500;color:var(--ink);white-space:nowrap}
 .segc button[aria-pressed="true"]{background:var(--group);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 :root[data-theme="dark"] .segc button[aria-pressed="true"]{background:#5A5A5E}
 .engine{margin:0;padding:10px 16px;font-size:.85em;color:var(--muted)}
-.voices{display:flex;flex-direction:column}
+.voices{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.voices[hidden]{display:none}
 .voices>*+*{box-shadow:inset 0 1px 0 var(--sep)}
 .vrow{display:flex;align-items:center;gap:4px;padding-right:8px}
 .vpick{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:calc(46px * var(--tv));padding:6px 16px;text-align:left}
 .vpick small{font-size:.8em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vpick[aria-checked="true"]{color:var(--acc);font-weight:500}
-.vpick[aria-checked="true"]::after{content:"✓";margin-left:auto;color:var(--acc)}
+.vpick[aria-checked="true"]::after{content:"";flex:none;margin-left:auto;width:12px;height:7px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-2px) rotate(-45deg)}   /* the same tick as Background's */
 /* the microphone picker: its name, then one row for each input, the one that opens ticked */
 .microw>span{display:block;padding:10px 16px 2px;color:var(--muted);font-size:.93em}
 .mics{display:flex;flex-direction:column}

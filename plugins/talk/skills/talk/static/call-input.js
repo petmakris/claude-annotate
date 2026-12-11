@@ -20,7 +20,12 @@ const sample = new Audio();
 function relabelHear(b) { const text = t("voice.hear", {name: b.dataset.name}); b.setAttribute("aria-label", text); b.title = text; }
 function paintVoices() {
   for (const b of $("voices").querySelectorAll(".vpick")) b.setAttribute("aria-checked", String(b.dataset.voice === voice));
+  const v = VOICES.find(x => x.id === voice);
+  $("voicecur").textContent = v ? v.name : "";
 }
+// The Voice row opens its list in place and a choice closes it, as a picker in the iPhone's Settings does.
+function openVoices(open) { $("voices").hidden = !open; $("voicerow").setAttribute("aria-expanded", String(open)); }
+$("voicerow").onclick = () => openVoices($("voices").hidden);
 function chooseVoice(id, send = true) {
   voice = id; store.set("voice", id); paintVoices();
   if (send && CFG.token) api("/api/voice", {method: "POST", body: JSON.stringify({voice: id}), headers: {"Content-Type": "application/json"}})
@@ -32,7 +37,7 @@ if (VOICES.length) {
     const pick = document.createElement("button"); pick.type = "button"; pick.className = "vpick"; pick.dataset.voice = v.id;
     pick.setAttribute("role", "radio"); pick.append(v.name);
     const note = document.createElement("small"); note.textContent = v.note; pick.append(note);
-    pick.onclick = () => chooseVoice(v.id);
+    pick.onclick = () => { chooseVoice(v.id); setTimeout(() => openVoices(false), 220); };   // the tick is seen, then the list folds
     const hear = document.createElement("button"); hear.type = "button"; hear.className = "ib";
     hear.dataset.name = v.name; relabelHear(hear);
     hear.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>';
@@ -42,7 +47,7 @@ if (VOICES.length) {
     };
     row.append(pick, hear); $("voices").append(row);
   }
-  $("voices").hidden = false;
+  $("voicerow").hidden = false;
   const kept = store.get("voice", null);
   if (kept && kept !== voice && VOICES.some(v => v.id === kept)) chooseVoice(kept, !!CFG.token);   // no call yet: ensureCall sends it
   paintVoices();

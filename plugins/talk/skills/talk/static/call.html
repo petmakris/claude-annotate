@@ -90,6 +90,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
       <div class="sheetbody" id="gearbody">
         <h3 data-t="set.voice">Voice</h3>
         <div class="group">
+          <button class="row" id="voicerow" type="button" aria-expanded="false" aria-controls="voices" hidden><span data-t="set.voice">Voice</span><span class="vcur" id="voicecur"></span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><!-- the voice chosen; opens the list in place, as Background does -->
           <div class="voices" id="voices" role="radiogroup" aria-label="Voice" data-t-aria="set.voice" hidden></div>
           <p class="engine" id="engine" hidden></p>
           <div class="row"><span data-t="set.speed">Speed</span><div class="segc" id="speeds" role="group" aria-label="Voice speed" data-t-aria="set.speed"></div></div>
