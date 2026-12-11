@@ -4246,11 +4246,16 @@ def build_app(server: Server):
         """What every page of the app knows before it asks: the speech settings, never a call."""
         return {"topic": "", "token": "", "call": "", "stageUrl": None, "demo": False, "language": "auto",
                 "languages": list(speech.LANGUAGES), "engine": speech.name(wait=False), "voice": speech.default_voice(wait=False),
-                "voices": speech.voices(wait=False), "talker": talker.enabled(), **own}
+                "voices": speech.voices(wait=False), "talker": talker.enabled(), "machine": machine_name(), **own}
 
-    def page_html(config: dict, stage_url: str | None = None) -> str:
-        return PAGE.replace("__PRECONNECT__", stage_preconnect(stage_url)).replace(
-            "__CONFIG__", script_json(config))
+    def page_html(config: dict, stage_url: str | None = None, app: str = "") -> str:
+        """`app` is the persona the address is for: the page is then that persona's app, by its name and icon."""
+        html = PAGE.replace("__PRECONNECT__", stage_preconnect(stage_url)).replace("__CONFIG__", script_json(config))
+        if app:
+            html = html.replace("/static/apple-touch-icon.png", "/static/persona-apple-touch-icon.png").replace(
+                "/static/manifest.webmanifest", f"/app/{app}.webmanifest").replace(
+                "<title>Talk</title>", f"<title>{html_escape(config.get('app') or app)}</title>")
+        return html
 
     async def personas_config(chosen: str = "") -> dict:
         """The personas a new note may be answered by, each with its card as its service gives it now (asked when
@@ -4266,10 +4271,29 @@ def build_app(server: Server):
         the same page with that persona chosen to answer the note the first press makes."""
         if not may_open(request):
             return locked()
-        chosen = str(request.match_info.get("persona") or "").lower()
-        config = page_config(idle=True, kind="dictated", topic="New note", notes="/notes", **await personas_config(chosen))
-        return with_cookie(web.Response(text=page_html(config), content_type="text/html",
+        app = host_persona(request.host)
+        chosen = str(request.match_info.get("persona") or app).lower()
+        personas = await personas_config(chosen)
+        if app:
+            personas["app"] = next((p["name"] for p in personas.get("personas", []) if p["id"] == app), app.title())
+        config = page_config(idle=True, kind="dictated", topic="New note", notes="/notes", **personas)
+        return with_cookie(web.Response(text=page_html(config, app=app), content_type="text/html",
                                         headers={"Cache-Control": "no-store"}))
+
+    async def app_manifest(request):
+        """A persona's own app: Talk's manifest under the persona's name and icon, for a home screen link to its address."""
+        persona = talk_personas.find(str(request.match_info["persona"]).lower())
+        if persona is None:
+            return web.Response(status=404)
+        card = next((p for p in await talk_personas.cards() if p.id == persona.id), persona)
+        name = card.name or persona.id.title()
+        manifest = {**json.loads(STATIC["manifest.webmanifest"]), "name": name, "short_name": name,
+                    "description": card.about or f"Ask {name}.", "background_color": "#6d48dd", "theme_color": "#6d48dd",
+                    "icons": [{"src": "/static/persona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                              {"src": "/static/persona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                              {"src": "/static/persona-maskable-512.png", "sizes": "512x512", "type": "image/png",
+                               "purpose": "maskable"}]}
+        return web.json_response(manifest, content_type="application/manifest+json")
 
     def asker_of(request) -> str:
         """Who a persona is told is asking: the login the proxy vouches for, else this machine's user."""
@@ -5153,6 +5177,7 @@ def build_app(server: Server):
     app.add_routes([
         web.get("/", home),
         web.get("/p/{persona}", home),
+        web.get("/app/{persona}.webmanifest", app_manifest),
         web.get("/notes", notes_page),
         web.get("/api/notes", notes_list),
         web.get("/api/notes/{id}", note_get),
@@ -5891,6 +5916,20 @@ def main() -> int:
     if not args.topic:
         parser.error("--topic is required")
     return launch(args)
+
+
+def machine_name(environ=None) -> str:
+    """The name of this machine as Talk's page shows it beside the title, so the pages of two machines are told apart:
+    TALK_MACHINE_NAME, else the host's short name."""
+    env = os.environ if environ is None else environ
+    return (env.get("TALK_MACHINE_NAME") or "").strip()[:24] or socket.gethostname().split(".")[0]
+
+
+def host_persona(host: str, environ=None) -> str:
+    """The persona an address is for: the first label of the host names a persona that is set up (`mandy.mac...` opens
+    Talk on Mandy, as `/p/mandy` does, and is installed as Mandy's own app). Any other host: none."""
+    label = (host or "").split(":")[0].split(".")[0].lower()
+    return label if label and talk_personas.find(label, environ) else ""
 
 
 GONE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

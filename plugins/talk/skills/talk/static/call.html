@@ -30,6 +30,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
     <div class="grip" id="grip" role="separator" aria-orientation="vertical" aria-label="Resize the panel" data-t-aria="panel.resize" title="Drag to resize" data-t-title="panel.drag"></div>
     <header class="phead">
       <h1 class="topic" id="topic"></h1>
+      <span class="mchip" id="mchip" hidden></span><!-- the machine this Talk runs on (call.js) -->
       <span class="pchip" id="pchip" hidden></span><!-- the persona that answers this note, named (call-dictate.js) -->
       <a class="ib notesbtn" id="notesbtn" href="/notes" target="_blank" rel="noopener" aria-label="Notes" data-t-aria="head.notes" data-tip="Notes" data-t-tip="head.notes"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></a>
       <button class="ib callsbtn" id="callsbtn" type="button" aria-label="Calls" data-t-aria="head.calls" data-tip="Calls" data-t-tip="head.calls" aria-expanded="false" aria-controls="pCalls" hidden><span class="cglyph" id="callsglyph"></span><span class="dot" id="callsdot" hidden aria-hidden="true"></span></button>

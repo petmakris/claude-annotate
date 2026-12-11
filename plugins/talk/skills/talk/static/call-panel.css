@@ -444,6 +444,12 @@ a.callrow:hover{background:var(--shade)}
 .pchip{flex:none;max-width:45%;margin:0 auto 0 8px;padding:3px 10px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font:600 .78em var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pchip[hidden]{display:none}
 .phead:has(.pchip:not([hidden])) .topic{flex:0 1 auto}
+/* the machine this Talk runs on: a quiet outlined chip beside the title, so the Mac's page and main's are told apart */
+.mchip{flex:none;margin:0 auto 0 8px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font:500 .74em var(--sans);white-space:nowrap}
+.mchip[hidden]{display:none}
+.phead:has(.mchip:not([hidden])) .topic{flex:0 1 auto}
+.mchip:has(+ .pchip:not([hidden])){margin-right:0}
+.mchip:not([hidden]) + .pchip{margin-left:6px}
 .srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .srcs a{max-width:100%;padding:4px 10px;border-radius:999px;background:var(--bubble);color:var(--acc);font:500 .8em var(--sans);text-decoration:none;overflow-wrap:anywhere}
 .srcs a:hover{background:var(--shade)}

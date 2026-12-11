@@ -384,6 +384,40 @@ def test_the_page_with_no_call_lists_the_personas_with_their_cards_and_an_addres
     assert live["personaOf"] == {"id": "guide", "name": "Guide"}
 
 
+def test_an_address_named_for_a_persona_opens_talk_on_it_as_that_persona_s_own_app(monkeypatch):
+    """`guide.mac.example` opens the page as `/p/guide` does, under the persona's name and icon, so a home screen link
+    to it is the persona's own app; any other address is Talk."""
+    async def go():
+        async with served_persona() as (fake, persona), running_server() as (client, server, speech):
+            monkeypatch.setenv("TALK_PERSONAS", f"guide={persona.url}")
+            own = await (await client.get("/", headers={"Host": "guide.mac.example:443"})).text()
+            talk = await (await client.get("/", headers={"Host": "talk.mac.example"})).text()
+            manifest = await client.get("/app/guide.webmanifest")
+            body = json.loads(await manifest.text())
+            icons = [(await client.get(i["src"])).status for i in body["icons"]]
+            nobody = (await client.get("/app/nobody.webmanifest")).status
+            return own, talk, manifest.content_type, body, icons, nobody
+
+    own, talk, kind, body, icons, nobody = run(go())
+    assert config_of(own)["persona"] == "guide" and config_of(own)["app"] == "Guide"
+    assert "<title>Guide</title>" in own and 'href="/app/guide.webmanifest"' in own and "persona-apple-touch-icon" in own
+    assert "persona" not in config_of(talk) and "app" not in config_of(talk) and "/static/manifest.webmanifest" in talk
+    assert kind == "application/manifest+json" and body["name"] == "Guide" and body["start_url"] == "/"
+    assert icons == [200] * len(icons) and nobody == 404
+
+
+def test_the_page_names_the_machine_it_runs_on(monkeypatch):
+    import talk
+    monkeypatch.setenv("TALK_MACHINE_NAME", "Mac")
+    assert talk.machine_name() == "Mac"
+    assert talk.machine_name({}) and "." not in talk.machine_name({})   # unset: the host's short name
+
+    async def go():
+        async with running_server() as (client, server, speech):
+            return config_of(await (await client.get("/")).text())
+    assert run(go())["machine"] == "Mac"
+
+
 def test_the_service_keeps_the_personas_setting_and_each_token_command(tmp_path):
     import talk_service
 

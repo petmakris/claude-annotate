@@ -40,7 +40,7 @@ function ensureCall() {
     if (b.persona) CFG.personaOf = {...b.persona, placeholder: ((CFG.personas || []).find(p => p.id === b.persona.id) || {}).placeholder || ""};
     clearDraft();   // the words are this call's from here: kept for the page with no call, the next new note would open with them
     CFG.call = b.call; CFG.token = b.token; CFG.topic = b.topic || CFG.topic; if (b.voice) { CFG.voice = b.voice; voice = b.voice; }
-    $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = "Talk · " + CFG.topic;
+    $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = tabName(CFG.topic);
     try { history.replaceState(null, "", b.path); } catch {}   // a reload is now this call's page
     $("app").removeAttribute("data-idle");
     startPoll();

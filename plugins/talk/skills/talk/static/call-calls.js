@@ -164,7 +164,7 @@ function tabState() {
   if (missed) return {key: "new", word: t("tab.new"), count: missed};
   return {key: "idle", word: "", count: 0};
 }
-function tabTitle(t, topic) { return t.key === "idle" ? "Talk · " + topic : (t.count ? "(" + t.count + ") " : "") + t.word + " · " + topic; }
+function tabTitle(t, topic) { return t.key === "idle" ? tabName(topic) : (t.count ? "(" + t.count + ") " : "") + t.word + " · " + topic; }
 // The icon is a 32 px disc in the state's colour with its glyph, drawn as SVG (nothing to fetch, nothing to measure).
 const FAV = {
   idle: ["#1967D2", '<circle cx="16" cy="16" r="5.2" fill="#fff"/>'],
