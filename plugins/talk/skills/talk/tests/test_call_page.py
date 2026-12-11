@@ -117,6 +117,14 @@ def test_an_answer_that_comes_while_the_tab_is_hidden_waits_and_plays_when_the_t
     assert page.run() == [[True, "/c/test-call-id/audio/0000.wav"], False]
 
 
+def test_with_hands_free_on_an_answer_plays_at_once_while_the_page_is_hidden_as_with_the_screen_off(tmp_path):
+    html, states = served(tmp_path, ["Said while the screen was off."])
+    page = CallPage(html, states)
+    page.js("hf = {was: {}, liveWas: false, lock: null, lockWhy: ''}; document.visibilityState = 'hidden'; await serve(1);")
+    page.check("[audio.paused, hiddenHeld]")
+    assert page.run() == [[False, None]]
+
+
 def test_an_answer_held_for_a_hidden_tab_stays_put_once_the_reader_played_something_else(tmp_path):
     html, states = served(tmp_path, ["The first answer.", "The second answer."])
     page = CallPage(html, states, start=1)

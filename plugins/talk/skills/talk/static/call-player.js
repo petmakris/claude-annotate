@@ -221,8 +221,9 @@ function maybeAutoplay() {
   if (userBusy()) { if (mine && autoplay) { deferred = lead || last; restAfter = lead ? last : null; } return; }  // played once they are done (settle)
   // An answer that comes while another plays waits its turn: it is announced in the foot and starts at the end.
   if (current && !audio.paused && !audio.ended) { if (mine && autoplay) queued = lead || last; if (lead && mine && autoplay) restAfter = last; return; }
-  // A tab out of sight never starts talking: the answer waits in the player and plays when the tab is back.
-  const away = document.visibilityState === "hidden";
+  // A tab out of sight never starts talking: the answer waits in the player and plays when the tab is back. Hands-free is the
+  // exception: the tab need not be in front there, and with the screen off (the page hidden) the answer is spoken at once.
+  const away = document.visibilityState === "hidden" && !hf;
   const other = mine && autoplay && !recorder && playingElsewhere();
   elsewhere = other;
   hiddenHeld = away && autoplay && !recorder && mine && !other ? (lead || last).id : null;

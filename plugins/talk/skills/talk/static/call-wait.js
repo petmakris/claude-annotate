@@ -172,7 +172,7 @@ function statusOnView() {
   if (e.speech !== "ready" || !e.audio) return;
   const answered = view.entries.some(x => x.who === "claude" && x.id > e.id && !x.lead);
   const mine = !view.floor_call || view.floor_call === CFG.call;
-  if (answered || !inflight().length || !autoplay || !mine || document.visibilityState === "hidden" || playingElsewhere()) return;
+  if (answered || !inflight().length || !autoplay || !mine || (document.visibilityState === "hidden" && !hf) || playingElsewhere()) return;
   if (cueBlocked()) return;
   if (cuePlaying()) { cueNext = e; return; }
   sayStatusNow(e);
