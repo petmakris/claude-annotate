@@ -639,7 +639,11 @@ def android_pass(pw, port: int, shots: Path, work: Path, want: set[str]) -> Walk
     page = None
     try:
         adb("reverse", f"tcp:{port}", f"tcp:{port}")
-        adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")   # the soft keyboard shows beside a hardware one
+        # The phone's own keyboard, docked under the page as on a real phone: no stylus handwriting toolbar (the emulator's
+        # pointer counts as a stylus) and no floating keyboard kept from a hardware one.
+        adb("shell", "settings", "put", "secure", "stylus_handwriting_enabled", "0", check=False)
+        adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0", check=False)
+        adb("shell", "am", "force-stop", "com.google.android.inputmethod.latin", check=False)
         if "chrome_devtools_remote" not in adb("shell", "cat", "/proc/net/unix", check=False):
             adb("shell", "am", "start", "-n", "com.android.chrome/com.google.android.apps.chrome.Main", check=False)
             time.sleep(4)
