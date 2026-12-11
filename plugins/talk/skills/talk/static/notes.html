@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="rgb(229 232 235)">
 <title>Talk notes</title>
 <script>/* the theme the call pages chose: talk.theme is "light", "dark" or "system" */
 try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
-  document.documentElement.dataset.theme = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light"; } catch {}</script>
+  document.documentElement.dataset.theme = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  /* the phone's status bar takes the page's ground (Mist), not the app icon's blue */
+  if (document.documentElement.dataset.theme === "dark") document.querySelector('meta[name="theme-color"]').content = "#2c2c2a"; } catch {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/backdrop.min.css">

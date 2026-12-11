@@ -46,24 +46,33 @@ function showPop(pop) {
   openPop = pop && openPop !== pop ? pop : null;
   for (const id of new Set(Object.values(POPS))) $(id).hidden = id !== openPop;
   for (const [btn, id] of Object.entries(POPS)) $(btn).setAttribute("aria-expanded", String(id === openPop));
-  popHistory(was, openPop);
+  if (openPop && !was) backOpen("pop", () => showPop(null));
+  else if (!openPop && was) backShut("pop");
   popChanged(openPop, was);
 }
-// The phone's Back button closes the open layer instead of leaving the page: opening one adds a step to the history, Back takes
-// it away (popstate), and closing it any other way (Escape, a tap outside, its button) takes the step back too.
-let popByBack = false;
-function popHistory(was, now) {
-  if (popByBack) return;
-  try {
-    if (now && !was) history.pushState({talkPop: now}, "");
-    else if (now && was) history.replaceState({talkPop: now}, "");
-    else if (!now && was && history.state && history.state.talkPop) history.back();
-  } catch { /* a page with no history to write (a test, a frame): Back simply leaves */ }
+// The phone's Back button closes what is open over the page (a layer, the camera window, the hands-free cover) instead of leaving
+// Talk: opening one adds a step to the history and Back takes it away (popstate), closing the newest. Closing one any other way
+// (Escape, a tap outside, its own button) takes its step back too, and that Back is not taken for another layer.
+const backStack = [];       // [{name, close}], the newest last
+let backByPop = false, backSkip = 0;
+function backOpen(name, close) {
+  if (backStack.some(b => b.name === name)) return;
+  backStack.push({name, close});
+  try { history.pushState({talkLayer: name}, ""); } catch { /* no history to write (a test, a frame): Back simply leaves */ }
+}
+function backShut(name) {
+  const at = backStack.findIndex(b => b.name === name);
+  if (at < 0) return;
+  backStack.splice(at, 1);
+  if (backByPop) return;
+  try { if (history.state && history.state.talkLayer) { backSkip++; history.back(); } } catch { /* as above */ }
 }
 window.addEventListener("popstate", () => {
-  if (!openPop) return;
-  popByBack = true;
-  try { showPop(null); } finally { popByBack = false; }
+  if (backSkip) { backSkip--; return; }
+  const top = backStack.pop();
+  if (!top) return;
+  backByPop = true;
+  try { top.close(); } finally { backByPop = false; }
 });
 // A button that opens a layer: call-calls.js registers the Calls button, call-input.js the gear and the Keys button.
 function registerPop(btn, id) { POPS[btn] = id; $(btn).onclick = ev => { ev.stopPropagation(); showPop(id); }; }

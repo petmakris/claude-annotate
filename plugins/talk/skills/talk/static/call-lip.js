@@ -198,11 +198,13 @@ function paintLip() {
 // and back to the camera button when it closes. Its title moves it; its corner sizes it (CSS resize).
 function camOpen() {
   $("camdlg").hidden = false; $("camopen").setAttribute("aria-expanded", "true");
+  backOpen("camera", camClose);   // the phone's Back closes the window
   paintLip(); $("camera").focus();
 }
 function camClose() {
   if ($("camdlg").hidden) return;
   $("camdlg").hidden = true; $("camopen").setAttribute("aria-expanded", "false");
+  backShut("camera");
   if (!view.ended) $("camopen").focus();
 }
 $("camopen").onclick = () => ($("camdlg").hidden ? camOpen() : camClose());

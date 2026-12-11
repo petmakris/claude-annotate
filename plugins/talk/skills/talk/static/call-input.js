@@ -57,9 +57,11 @@ if (VOICES.length) {
 // <html> always carries data-theme; the head script set it before the first paint. Until the user picks one, the page is light.
 const darkMq = matchMedia("(prefers-color-scheme: dark)");
 let theme = ["light", "dark", "system"].includes(store.get("theme", "light")) ? store.get("theme", "light") : "light";
+let bdReady = false;        // the backdrop list below is defined: the status bar colour can be read from it
 function applyTheme() {
   const t = theme === "dark" || (theme === "system" && darkMq.matches) ? "dark" : "light";
   document.documentElement.dataset.theme = t;
+  if (bdReady) paintBar();
   toStage({type: "stage:theme", theme: t});
   for (const b of $("theme").children) b.setAttribute("aria-pressed", String(b.dataset.choice === theme));
 }
@@ -73,11 +75,20 @@ const BD_PRESETS = [["mist", "rgb(229 232 235)", "#2c2c2a"], ["mist-lit", "rgb(2
   ["frost", "hsl(215 22% 94%)", "hsl(196 52% 4.8%)"], ["snow", "hsl(216 24% 97.5%)", "hsl(196 52% 4.8%)"], ["slate", "#BCC4CF", "#2F3542"],
   ["slate-lit", "#BCC4CF", "#2F3542"], ["storm", "#BCC4CF", "#4A5262"], ["night", "hsl(215 22% 94%)", "#0D0E13"], ["plain", "rgb(229 232 235)", "#2c2c2a"]];
 let bdPreset = BD_PRESETS.some(p => p[0] === store.get("bdPreset", "mist")) ? store.get("bdPreset", "mist") : "mist";
+bdReady = true;
+// The phone's status bar (meta theme-color) takes the page's ground in the theme shown, so the installed app is one surface, not
+// a blue bar over a grey page.
+function barColor() {
+  const p = BD_PRESETS.find(x => x[0] === bdPreset) || BD_PRESETS[0];
+  return document.documentElement.dataset.theme === "dark" ? p[2] : p[1];
+}
+function paintBar() { const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = barColor(); }
 const bdKey = id => "set.bg." + id.replace("-", "");   // each preset's name in the word table
 const bdSwatch = (el, p) => { el.style.background = `linear-gradient(90deg, ${p[1]} 50%, ${p[2]} 50%)`; };
 function applyBackdrop() {
   const keep = document.body.className.split(/\s+/).filter(c => c && !/^bd(-|$)/.test(c));
   document.body.className = keep.concat(["bd", "bd-preset-" + bdPreset]).join(" ");
+  paintBar();
   const list = $("bdlist");
   if (!list.children.length) for (const p of BD_PRESETS) {
     const b = document.createElement("button"); b.type = "button"; b.className = "bdopt"; b.dataset.choice = p[0]; b.setAttribute("role", "radio");
@@ -632,6 +643,7 @@ $("converse").addEventListener("pointerdown", ev => {
   if ($("converse").setPointerCapture && ev.pointerId !== undefined) { try { $("converse").setPointerCapture(ev.pointerId); } catch {} }
   startRecording("hold"); paintAll();
 });
+$("converse").addEventListener("contextmenu", ev => ev.preventDefault());   // a long press is a hold to talk, never the browser's menu
 $("converse").addEventListener("pointermove", ev => { if (holdFrom && holdFrom.y - ev.clientY >= LOCK_PX) lockHold(); });
 const endMicPress = () => {
   if (!holdFrom) return;

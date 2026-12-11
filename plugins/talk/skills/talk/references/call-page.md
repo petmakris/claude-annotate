@@ -71,6 +71,13 @@ The panel holds four things and nothing else. Every part must earn its place; an
 
 What is typed and not sent is kept per call in the tab's session storage (`talk.draft.<call>`). A typed command ("slower", "repeat that") is never sent to Claude. The field takes the focus on load on a screen wider than 700 px.
 
+## On a phone
+
+- The phone's Back closes what is open over the page, newest first: the settings, the Keys sheet, the Calls list, the camera window. On the hands-free cover it ends hands-free, as Escape does. With nothing open it leaves Talk. Opening one adds a step to the history (`backOpen` in call.js); closing it any other way takes its step back (`backShut`).
+- Talk's plain address opens the note this browser left open while it is still open (`talk_last` cookie); New note is `/?new=1`. Notes opens in the same window, so Back returns to the note.
+- The on-screen keyboard shrinks the page (`interactive-widget=resizes-content`), so the field sits on it. The status bar takes the page's ground in light and dark (`meta theme-color`).
+- The mic takes no scroll gesture and no long-press menu (it is held and slid up to lock). A pull at the top of a list never reloads the page. Under 760 px the Panel side row is hidden; on a touch-only device Keyboard shortcuts is hidden.
+
 ## Settings
 
 The gear opens one sheet over the panel, grouped like a phone's settings:

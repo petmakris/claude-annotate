@@ -78,3 +78,59 @@ def test_the_notes_page_new_note_button_starts_a_new_note():
     from pathlib import Path
     html = (Path(__file__).resolve().parent.parent / "static" / "notes.html").read_text()
     assert 'href="/"' not in html and html.count('href="/?new=1"') == 2
+
+
+# ---- Back over the camera window and the hands-free cover, and the phone's other app rules -----------------------------------
+
+@needs_node
+def test_back_closes_the_camera_window_instead_of_leaving_the_page(tmp_path):
+    from test_call_lip import FAKE_MARKER, live_on, page as lip_page
+    p = live_on(lip_page(tmp_path)).js(FAKE_MARKER + HISTORY)
+    p.js("$('camopen').click(); await settle();").check("[$('camdlg').hidden, steps.length]")
+    p.js("pressBack(); await settle();").check("[$('camdlg').hidden, steps.length]")
+    p.js("$('camopen').click(); await settle(); $('camclose').click(); await settle();").check("[$('camdlg').hidden, steps.length]")
+    assert p.run() == [[False, 2], [True, 1], [True, 1]]
+
+
+@needs_node
+def test_back_on_the_hands_free_cover_leaves_hands_free_as_escape_does(tmp_path):
+    from test_call_handsfree import switch_page
+    page = switch_page(tmp_path).js(HISTORY)
+    page.js("$('handsfree').click(); await advance(300);").check("[!!hf, $('hfcover').hidden, steps.length]")
+    page.js("pressBack(); await advance(100);").check("[!!hf, $('hfcover').hidden, steps.length, locks.map(l => l.released)]")
+    page.js("$('handsfree').click(); await advance(300); $('handsfree').click(); await advance(100);").check("[!!hf, steps.length]")
+    assert page.run() == [[True, False, 2], [False, True, 1, [True]], [False, 1]]
+
+
+@needs_node
+def test_a_layer_closed_by_hand_while_another_is_open_never_takes_the_other_ones_back(tmp_path):
+    from test_call_lip import FAKE_MARKER, live_on, page as lip_page
+    p = live_on(lip_page(tmp_path)).js(FAKE_MARKER + HISTORY)
+    p.js("$('camopen').click(); await settle(); $('gear').click(); await settle();").check("[$('camdlg').hidden, openPop, steps.length]")
+    p.js("$('camdlg').dispatchEvent(new ShimEvent('keydown', {key: 'Escape', bubbles: true})); await settle();").check("[$('camdlg').hidden, openPop, steps.length]")
+    p.js("pressBack(); await settle();").check("[openPop, steps.length]")
+    assert p.run() == [[False, "pGear", 3], [True, "pGear", 2], [None, 1]]
+
+
+@needs_node
+def test_the_status_bar_takes_the_pages_ground_in_light_and_dark(tmp_path):
+    page = page_with(tmp_path)
+    bar = "barColor()"
+    page.check(bar)
+    page.js("document.querySelector('#theme [data-choice=dark]').click();").check(bar)
+    assert page.run() == ["rgb(229 232 235)", "#2c2c2a"]
+
+
+def test_the_phone_rules_of_the_page_head_and_its_links():
+    from pathlib import Path
+    static = Path(__file__).resolve().parent.parent / "static"
+    call, notes = (static / "call.html").read_text(), (static / "notes.html").read_text()
+    # the on-screen keyboard shrinks the page, so the field sits above it with the conversation still in view
+    assert "interactive-widget=resizes-content" in call
+    assert 'name="theme-color"' in call and 'name="theme-color"' in notes
+    # Notes opens in the same window, so Back comes back to the note (a new tab has no way back in an installed app)
+    import re
+    notes_link = re.search(r'<a [^>]*id="notesbtn"[^>]*>', call).group(0)
+    assert "_blank" not in notes_link
+    css = (static / "call-panel.css").read_text()
+    assert ".converse{touch-action:none" in css and "overscroll-behavior-y:contain" in css

@@ -216,9 +216,20 @@ a.callrow:hover{background:var(--shade)}
   .foot{padding:4px 10px 10px}
   .ib,.compose .ib{width:44px;height:44px}
   .segc.wide button{min-height:44px}
+  .segc button{min-height:36px}
+  .converse{min-width:44px;min-height:44px}
+  .row:has(>#side){display:none}   /* the stage is not beside the panel on a phone: which side the panel sits on means nothing */
   .pp{width:40px;height:40px}
   .thinking .more{min-height:40px;padding:0 6px}
 }
+/* a finger, not a mouse: no keyboard to list shortcuts for */
+@media (hover:none) and (pointer:coarse){#keysrow{display:none}}
+/* a pull at the top of a list scrolls the list, never reloads the page (the browser's pull to refresh) */
+.convo,.sheetbody,.callspop{overscroll-behavior-y:contain}
+/* a long press on a button is the button, not a text selection; the mic is held and slid up to lock, so the browser must not take
+   that gesture for a scroll or open its menu */
+button{-webkit-user-select:none;user-select:none}
+.converse{touch-action:none;-webkit-touch-callout:none}
 @media (prefers-reduced-motion:reduce){.sheet,.thinking .dots i{animation:none}.a .w{transition:none}.bars i{transition:none}}
 
 /* With the talker on: one large button starts the conversation, shows that it listens, and mutes it. */

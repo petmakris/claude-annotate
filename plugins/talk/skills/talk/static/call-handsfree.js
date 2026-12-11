@@ -125,6 +125,8 @@ function paintHf() {
   if (on && live && (waitActive() || (current && !audio.paused))) live.lastVoice = performance.now();
   const cover = on && hfCoverOn, el = $("hfcover");
   if (el.hidden === cover) el.hidden = !cover;
+  // The phone's Back on the cover leaves hands-free, as Escape does, instead of leaving the page (which would end it anyway).
+  if (cover) backOpen("handsfree", () => { if (hf) hfEnd(); }); else backShut("handsfree");
   if (!cover) { hfSig = ""; return; }
   const state = hfState(), words = hfWords(state), why = hf.lockWhy ? t("hf.nolock") : t("hf.awake");
   // The line above the field is under the cover: what it warns of (a trouble and its button, the microphone held back) is said here too.
