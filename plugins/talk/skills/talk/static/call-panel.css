@@ -244,7 +244,7 @@ a.callrow:hover{background:var(--shade)}
    that gesture for a scroll or open its menu */
 button{-webkit-user-select:none;user-select:none}
 .converse{touch-action:none;-webkit-touch-callout:none}
-@media (prefers-reduced-motion:reduce){.sheet,.thinking .dots i{animation:none}.a .w{transition:none}.bars i{transition:none}}
+@media (prefers-reduced-motion:reduce){.sheet,.thinking .dots i{animation:none}.a .w,.hf-words .w{transition:none}.bars i{transition:none}}
 
 /* With the talker on: one large button starts the conversation, shows that it listens, and mutes it. */
 /* The strip: the player on the left, the microphone and the camera as one two-part switch on the right. Each control is
@@ -390,6 +390,8 @@ button{-webkit-user-select:none;user-select:none}
 .app[data-dictate] :is(#endrow,#delayrow,#howrow,#endhelp){display:none}
 /* The page with no call yet has nothing to end. Its voices stay: the one chosen goes with the first press. */
 .app[data-idle] #end{display:none}
+/* A phone shows no stage beside the conversation (data-voice, call-stage.js): the stage's follow switch has nothing to steer there. */
+.app[data-voice] #follow{display:none}
 .app[data-idle] #end{pointer-events:none}
 /* A past note has no player and no way to end it; its conversation and its copies are all it holds. */
 .app[data-readonly] :is(.strip,#callsbtn,#end){display:none}
@@ -438,6 +440,9 @@ button{-webkit-user-select:none;user-select:none}
 .hf-words{margin:0;flex:1;min-height:0;width:100%;max-width:26em;overflow:auto;display:flex;align-items:center;justify-content:center;
   font:500 clamp(22px,4.2vw,44px)/1.35 var(--sans);text-wrap:pretty;overflow-wrap:anywhere}
 .hf-words.empty{color:var(--c-muted)}
+.hf-words .w{color:var(--c-muted);border-radius:.2em;transition:color .2s,background-color .2s}
+.hf-words .w.said{color:var(--c-ink)}
+.hf-words .w.now-word{color:#121212;background:var(--st);box-shadow:0 0 0 .08em var(--st)}
 .hf-warn{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#FDD663;font:500 15px/1.4 var(--sans)}
 .hf-fix{min-height:44px;padding:0 18px;border-radius:999px;background:#FDD663;color:#121212;font:600 15px var(--sans)}
 .hf-fix:focus-visible,.hf-leave:focus-visible{outline:2px solid #8AB4F8;outline-offset:3px}

@@ -443,6 +443,7 @@ function showHeard(text) {
   const words = String(text || "").trim();
   el.hidden = !words; el.firstElementChild.textContent = words;
   if (words) el.scrollIntoView({block: "nearest"});
+  if (typeof paintHf === "function") paintHf();   // the hands-free cover hides this bubble: it shows the same words as they come
 }
 function hideHeard() { showHeard(""); }
 // A recording given up on (Cancel): the server stops hearing it.

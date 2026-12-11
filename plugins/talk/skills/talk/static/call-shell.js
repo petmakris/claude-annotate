@@ -278,6 +278,7 @@ function highlight() {
     lastK = -2;
   }
   lastTurn = turn;
+  if (typeof hfLight === "function") hfLight(k);   // the hands-free cover lights the same word (call-handsfree.js)
   const reading = !!turn && k >= 0;
   if (turn) turn.classList.toggle("reading", reading);
   if (!reading) k = -1;

@@ -382,6 +382,7 @@ def test_end_call_is_the_last_row_of_the_settings_sheet_which_scrolls_in_its_bod
     pop = HTML[HTML.index('id="pGear"'):HTML.index('id="pKeys"')]
     assert pop.index('class="sheethead"') < pop.index('class="sheetbody"') < pop.index('id="follow"') < pop.index('id="keysrow"') < pop.index('id="end"')
     assert 'id="demo"' not in HTML   # the Stage demo is gone (11 December 2026)
+    assert ".app[data-voice] #follow{display:none}" in CSS["call-panel.css"]   # no stage on a phone: no switch for it
     assert pop.count("</div>") == pop.count("<div")
     panel = CSS["call-panel.css"]
     assert decls(panel, ".sheet")["inset"] == "0" and decls(panel, ".sheet")["flex-direction"] == "column"

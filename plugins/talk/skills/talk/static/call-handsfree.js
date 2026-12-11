@@ -113,6 +113,37 @@ function hfWords(state) {
   return words.length > HF_WORDS_MAX ? words.slice(0, HF_WORDS_MAX).trimEnd() + "…" : words;
 }
 
+// Speaking: the sentence being said, in large type, its words lit as the voice says them, as the conversation lights them
+// (highlight() in call-shell.js calls hfLight with the word being said). hfSpoken holds the sentence on the cover.
+let hfSpoken = null;   // {id, from, to, spans: [[word index, span]]}
+function hfSentenceOf(e, k) {
+  const at = k >= 0 ? e.words[k][0] : 0, starts = [0, ...(e.starts || [])];
+  let from = 0;
+  for (const x of starts) if (x <= at) from = x;
+  const next = starts.find(x => x > from);
+  return [from, next === undefined ? e.text.length : next];
+}
+function hfSpeakingWords(e, k) {
+  const [from, to] = hfSentenceOf(e, k), box = document.createElement("span"), spans = [];
+  box.className = "hf-said";
+  let pos = from;
+  e.words.forEach((w, i) => {
+    if (w[0] < from || w[0] >= to) return;
+    if (w[0] > pos) box.append(e.text.slice(pos, w[0]));
+    const span = document.createElement("span"); span.className = "w"; span.textContent = e.text.slice(w[0], w[1]);
+    box.append(span); spans.push([i, span]); pos = w[1];
+  });
+  const tail = e.text.slice(pos, to).trimEnd(); if (tail) box.append(tail);
+  hfSpoken = {id: e.id, from, to, spans};
+  return box;
+}
+function hfLight(k) {
+  if (!hf || $("hfcover").hidden || !current) return;
+  const h = hfSpoken;
+  if (!h || h.id !== current.id || (k >= 0 && (current.words[k][0] < h.from || current.words[k][0] >= h.to))) { paintHf(); return; }
+  for (const [i, span] of h.spans) { span.classList.toggle("said", i < k); span.classList.toggle("now-word", i === k); }
+}
+
 let hfSig = "";
 function paintHf() {
   if (hf && view.ended) { hfEnd(); return; }
@@ -128,7 +159,10 @@ function paintHf() {
   // The phone's Back on the cover leaves hands-free, as Escape does, instead of leaving the page (which would end it anyway).
   if (cover) backOpen("handsfree", () => { if (hf) hfEnd(); }); else backShut("handsfree");
   if (!cover) { hfSig = ""; return; }
-  const state = hfState(), words = hfWords(state), why = hf.lockWhy ? t("hf.nolock") : t("hf.awake");
+  const state = hfState(), why = hf.lockWhy ? t("hf.nolock") : t("hf.awake");
+  const timed = state === "speaking" && current && current.words && current.words.length ? current : null;
+  const k = timed ? wordAt(timed, audio.currentTime) : -1, span = timed ? hfSentenceOf(timed, k) : null;
+  const words = timed ? "said:" + timed.id + ":" + span.join("-") + ":" + timed.words.length : hfWords(state);
   // The line above the field is under the cover: what it warns of (a trouble and its button, the microphone held back) is said here too.
   const n = noteText(), warn = n && n.warn ? n : null;
   const sig = [uiLang, state, words, why, warn ? warn.text + "|" + (warn.fix ? warn.fix.label : "") : ""].join("§");
@@ -136,7 +170,9 @@ function paintHf() {
   hfSig = sig;
   el.dataset.state = state;
   $("hfstate").textContent = t("hf.s." + state);
-  $("hfwords").textContent = words || (state === "listening" || state === "paused" ? t("hf.nowords") : "");   // "Say what you need" only when it is the user's turn
+  hfSpoken = null;
+  if (timed) { $("hfwords").replaceChildren(hfSpeakingWords(timed, k)); hfLight(k); }
+  else $("hfwords").textContent = words || (state === "listening" || state === "paused" ? t("hf.nowords") : "");   // "Say what you need" only when it is the user's turn
   $("hfwords").classList.toggle("empty", !words);
   $("hfawake").textContent = why; $("hfawake").classList.toggle("warn", !!hf.lockWhy);
   $("hfwarn").hidden = !warn; $("hfwarnt").textContent = warn ? warn.text : "";

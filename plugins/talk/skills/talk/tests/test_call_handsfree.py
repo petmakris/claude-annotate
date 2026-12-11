@@ -213,3 +213,32 @@ def test_a_note_with_no_stage_marks_the_page_so_a_phone_gives_the_panel_the_whol
     assert page.run() == [True, False]
     html, states = served(tmp_path, [])
     assert CallPage(html, states).check("$('app').hasAttribute('data-nostage')").run() == [False]   # a call with a stage keeps the split
+
+
+def test_the_cover_shows_the_words_heard_as_each_piece_comes_with_no_other_repaint(tmp_path):
+    """Petros on Android (11 December 2026): the words showed only at the end. The cover hides #heardnow and read it only
+    when something else repainted the page; showHeard now repaints the cover itself."""
+    page = switch_page(tmp_path)
+    page.js("$('handsfree').click(); await advance(300); live.speech = true; paintAll();")
+    page.js("showHeard('hello');").check("$('hfwords').textContent")
+    page.js("showHeard('hello there i am');").check("$('hfwords').textContent")
+    assert page.run() == ["hello", "hello there i am"]
+
+
+def test_the_cover_lights_each_word_of_the_sentence_being_said(tmp_path):
+    """Speaking: the cover shows the sentence being said, its word being said lit, as the conversation lights it."""
+    page = switch_page(tmp_path)
+    text = "Start with the soil. Then plant the beds."
+    words = [[0, 5, 0.0, 0.4], [6, 10, 0.5, 0.9], [11, 14, 1.0, 1.3], [15, 20, 1.4, 1.9],
+             [21, 25, 2.0, 2.4], [26, 31, 2.5, 2.9], [32, 35, 3.0, 3.3], [36, 41, 3.4, 3.9]]
+    entry = {"id": 2, "who": "claude", "text": text, "at": 2, "n": 1, "speech": "ready", "audio": "audio/0002.mp3",
+             "words": words, "starts": [21], "cues": []}
+    page.js("$('handsfree').click(); await advance(300);")
+    page.js(f"view = {{...view, entries: [{{id: 1, who: 'you', text: 'plan the garden', at: 1}}, {json.dumps(entry)}]}};"
+            " load(view.entries[1], true); await playTo(1.1);")
+    page.check("[hfState(), $('hfwords').textContent, [...document.querySelectorAll('#hfwords .w.now-word')].map(w => w.textContent),"
+               " [...document.querySelectorAll('#hfwords .w.said')].map(w => w.textContent)]")
+    page.js("await playTo(2.6);").check("[$('hfwords').textContent, [...document.querySelectorAll('#hfwords .w.now-word')].map(w => w.textContent)]")
+    first, second = page.run()
+    assert first == ["speaking", "Start with the soil.", ["the"], ["Start", "with"]]
+    assert second == ["Then plant the beds.", ["plant"]]
