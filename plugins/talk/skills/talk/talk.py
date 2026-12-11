@@ -4536,7 +4536,8 @@ def build_app(server: Server):
                   "engine": speech.name(wait=False), "voice": call.voice, "voices": speech.voices(wait=False),
                   "talker": talker.enabled(), "kind": call.kind,
                   "selfAnswered": bool(call.self_answered),   # Talk's own Claude answers it: no stage until a board needs one
-                  "personaOf": call.persona_view()}
+                  "personaOf": call.persona_view(),
+                  "machine": machine_name()}   # a note's own page names its machine too, as the page with no call does
         html = PAGE.replace("__PRECONNECT__", stage_preconnect(call.stage_url)).replace(
             "__CONFIG__", script_json(config))
         resp = web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})

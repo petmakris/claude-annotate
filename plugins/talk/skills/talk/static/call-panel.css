@@ -440,6 +440,10 @@ button{-webkit-user-select:none;user-select:none}
 /* a phone: a finger's targets (40 px or more) for the strip's microphone and camera, which hands-free sits beside */
 @media (max-width:760px){
   .strip{--ctl:44px}
+  /* the player takes a row of its own, so Hands-free keeps its word and the mic and camera keep their room */
+  .strip .player{flex-basis:100%}
+  .strip:has(.player:not([hidden])) .hfsw .hfl{display:inline}
+  .strip:has(.player:not([hidden])) .hfsw{padding-left:12px;gap:8px}
 }
 
 /* Who answers (call-dictate.js): the row of toggle buttons before a note exists, the quiet line on the persona chosen, the chip
