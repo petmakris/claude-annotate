@@ -237,7 +237,13 @@ button{-webkit-user-select:none;user-select:none}
    32 px: they switch a mode, so they need no more room than that. */
 .strip{--ctl:calc(36px * var(--tv));display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:var(--ctl);padding:0 2px}   /* --ctl: the one height of every pill on the row */
 /* A panel too narrow for all of it (a 320 px phone, a panel dragged thin) gives the player a row of its own, never under the switch. */
-.strip .player{flex:1 1 calc(132px * var(--tv));min-width:calc(132px * var(--tv));padding:0}
+.strip .player{flex:none;min-width:0;padding:0}
+/* The player in the row is one round button the height of the pills beside it: play, pause, the voice being made. There is no
+   bar and no time: a tap on a word plays from its sentence, and the arrow keys move a sentence back or on. */
+.strip #seek,.strip .time{display:none}
+.strip .pp{width:var(--ctl);height:var(--ctl);color:var(--ink);background:var(--bubble)}
+.strip .pp:hover:not(:disabled){opacity:1;background:var(--shade)}
+.strip .pp.playing{color:var(--on-acc);background:var(--acc)}
 .seg{display:flex;gap:2px;padding:2px;margin-left:auto;border-radius:calc(var(--ctl) / 2);background:var(--bubble);flex:none}
 .seg button{position:relative;width:calc(var(--ctl) - 2px);height:calc(var(--ctl) - 4px);padding:0;margin:0;border:0;border-radius:calc(var(--ctl) / 2 - 2px);display:grid;place-items:center;
   background:transparent;color:var(--muted);cursor:pointer;transition:background .15s,color .15s,box-shadow .08s}
@@ -397,8 +403,6 @@ button{-webkit-user-select:none;user-select:none}
 .hfsw{flex:none;display:inline-flex;align-items:center;gap:8px;height:var(--ctl);padding:0 5px 0 12px;margin-left:auto;border-radius:calc(var(--ctl) / 2);background:var(--bubble);
   color:var(--muted);font:500 .82em var(--sans);white-space:nowrap}
 /* The strip is as wide as the panel: with the player in it the word gives way to the icon (the title still says it), as a narrow list shows icons. */
-.strip:has(.player:not([hidden])) .hfsw .hfl{display:none}
-.strip:has(.player:not([hidden])) .hfsw{padding-left:12px;gap:7px}
 .hfsw+.seg{margin-left:0}
 .hfsw[hidden]+.seg{margin-left:auto}
 /* A narrow panel choosing who answers: hands-free gives up its word (the title still says it), so the row stays one row. */
@@ -440,10 +444,6 @@ button{-webkit-user-select:none;user-select:none}
 /* a phone: a finger's targets (40 px or more) for the strip's microphone and camera, which hands-free sits beside */
 @media (max-width:760px){
   .strip{--ctl:44px}
-  /* the player takes a row of its own, so Hands-free keeps its word and the mic and camera keep their room */
-  .strip .player{flex-basis:100%}
-  .strip:has(.player:not([hidden])) .hfsw .hfl{display:inline}
-  .strip:has(.player:not([hidden])) .hfsw{padding-left:12px;gap:8px}
 }
 
 /* Who answers (call-dictate.js): the row of toggle buttons before a note exists, the quiet line on the persona chosen, the chip

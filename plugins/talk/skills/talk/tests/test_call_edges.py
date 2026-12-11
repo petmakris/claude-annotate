@@ -361,13 +361,15 @@ process.stdout.write(JSON.stringify(out)); process.exit(0);""" % (json.dumps(SHI
 
 
 # ---- what must fit ------------------------------------------------------------------------------------------------------------------
-def test_a_narrow_panel_gives_the_player_its_own_row_and_a_long_card_scrolls():
+def test_the_player_in_the_row_is_one_button_with_no_bar_and_a_long_card_scrolls():
     """Measured in Chromium at 320 and 667 px wide and in a 300 px panel (10 December 2026): the time lay over the Hands-free switch,
-    and a long question card pushed the field below the screen. Nothing measures here, so the rules themselves are held."""
+    and a long question card pushed the field below the screen. Since 11 December 2026 the row's player is one button the height of
+    the pills, with no bar and no time. Nothing measures here, so the rules themselves are held."""
     css = (STATIC / "call-panel.css").read_text()
     rule = lambda sel: next(r.split("}")[0] for r in re.split(r"(?m)^", css) if r.startswith(sel + "{"))
     assert "flex-wrap:wrap" in rule(".strip")
-    assert re.search(r"min-width:calc\(\d{3}px", rule(".strip .player"))
+    assert "flex:none" in rule(".strip .player") and "display:none" in rule(".strip #seek,.strip .time")
+    assert "height:var(--ctl)" in rule(".strip .pp")
     assert "max-height" in rule(".stopcard") and "overflow:auto" in rule(".stopcard")
 
 
