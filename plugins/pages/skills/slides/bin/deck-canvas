@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["playwright", "pillow", "webcompanion>=1.5"]
+# dependencies = ["playwright", "pillow", "webcompanion>=1.5.3"]
 # ///
 """Put a deck on the canvas: one row per slide, one board per reveal step.
 

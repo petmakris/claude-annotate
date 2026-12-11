@@ -185,7 +185,9 @@ def test_the_changes_reach_the_page_and_the_earlier_images_get_no_thumbnails(tmp
     # Copied beside the new images, so the viewer can open them; no thumbnail of them.
     assert PIL.open(out / "previous" / "01-a.png").getpixel((0, 0)) == (10, 10, 10)
     assert sorted(p.name for p in (out / "thumbs").iterdir()) == sorted(
-        f"{s}.{t}.webp" for s in ("01-a", "01-a.phone", "02-b") for t in (1, 2))
+        [f"{s}.{t}.webp" for s in ("01-a", "01-a.phone", "02-b") for t in (1, 2)]
+        # The tall shots also get their whole image, for Whole page (webcompanion 1.5.2 and later).
+        + [f"{s}.full.{t}.webp" for s in ("01-a.phone", "02-b") for t in (1, 2)])
 
 
 def test_a_shots_marks_reach_the_page(tmp_path):

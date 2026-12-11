@@ -3,7 +3,7 @@
 #
 # Every version here supports Python 3.9, the declared floor the pre-push hook also compiles under.
 # The daemon client every skill imports (webcompanion.api); the same floor the skills run under uv with.
-webcompanion>=1.5
+webcompanion>=1.5.3
 pytest==8.4.2
 pytest-xdist==3.8.0
 # talk's server; its suite skips where Python is older than talk's 3.11 floor.

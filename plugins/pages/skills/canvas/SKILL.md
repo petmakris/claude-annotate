@@ -39,6 +39,13 @@ the same way.
    The page then outlines changed and new boards, adds Changed only (with the count) at the top
    right, and opens a changed shot now, before or side by side. The project does the comparing.
 
+   A full-page shot (taller than its `viewport`) can be drawn two ways, and the toolbar has a
+   switch between them: **First screen** (cut at the window's height, a ↓ opens the rest) and
+   **Whole page** (the whole image, so a board is as tall as its longest shot and every comment's
+   pin shows). The manifest's `"fit": "page"` starts the canvas in Whole page, `"screen"` (the
+   default) in First screen; the person's pick is kept. Use `"page"` for long pages someone
+   reviews and comments on.
+
    The page has no bar: the canvas fills the window and the controls float on it. Top left: the
    title, the status and a list of the groups. Top right: Changed only, Claude's state and a ☰
    menu with the rest (Send, Comment, Re-run all, the meta lines, Both/Desktop/Phone,
@@ -58,8 +65,8 @@ the same way.
 2. **Check and build** (Pillow makes the thumbnails):
 
    ```bash
-   uv run -q --with "webcompanion>=1.5" webcompanion-canvas check canvas.json
-   uv run -q --with "webcompanion>=1.5" webcompanion-canvas build canvas.json --out ~/Outbox/<name>
+   uv run -q --with "webcompanion>=1.5.3" webcompanion-canvas check canvas.json
+   uv run -q --with "webcompanion>=1.5.3" webcompanion-canvas build canvas.json --out ~/Outbox/<name>
    ```
 
    `--out` gets `index.html`, the images and `thumbs/`. Without it, the manifest's folder does.
@@ -71,7 +78,7 @@ the same way.
 
 Any canvas built with a `session` can be answered by the Claude Code session the person attaches;
 `/journey` is the same thing for an app's journey canvas, plus Re-run. `C` below is
-`uv run -q --with "webcompanion>=1.5" webcompanion-canvas`; every command prints JSON.
+`uv run -q --with "webcompanion>=1.5.3" webcompanion-canvas`; every command prints JSON.
 
 - `/canvas attach` with no slug: `C list` (each canvas built on this machine, who is attached, batches
   waiting, its link) and ask nothing more.
@@ -109,7 +116,7 @@ into one stream, with dots that travel along them; `variants` add a Today and Ta
 The page only draws: write a generator that fills the manifest from the source of truth, pictures as data URIs (`icons get <ref>
 --as data-uri`, one family) and code as lines of `[text, colour]` tokens painted by Shiki (`tools/shiki`, GitHub Dark Default),
 so the canvas is rebuilt rather than maintained. The format is in `webcompanion/canvas/canvas.py` in the webcompanion package, and the real-browser check is
-`uv run -q --with "webcompanion>=1.5" --with playwright webcompanion-canvas nodes-check PAGE --wide NODE_ID`.
+`uv run -q --with "webcompanion>=1.5.3" --with playwright webcompanion-canvas nodes-check PAGE --wide NODE_ID`.
 
 ## Zoomable: explain a topic that has depth
 
@@ -130,8 +137,8 @@ leaf's plate. Pictures first, text last.
    words hidden), `tools/depth_e2e_check.py`, and look yourself at the root and two deep scenes at 1440 and 390 px.
 
 ```bash
-uv run -q --with "webcompanion>=1.5" webcompanion-canvas check zoomable.json
-uv run -q --with "webcompanion>=1.5" webcompanion-canvas build zoomable.json --out ~/Outbox/<name>
+uv run -q --with "webcompanion>=1.5.3" webcompanion-canvas check zoomable.json
+uv run -q --with "webcompanion>=1.5.3" webcompanion-canvas build zoomable.json --out ~/Outbox/<name>
 uv run -q --script "$SKILL_DIR/../../tools/depth_check.py" ~/Outbox/<name>/index.html --from DEEP-A --to DEEP-B --text-hidden
 ```
 
@@ -144,4 +151,4 @@ The page: one surface for every board at one size, 4 to 6 to a line under each g
 two fingers or the wheel pan, a pinch or Ctrl + wheel zooms round the pointer, Fit all and 100 %
 are buttons, the view is remembered, a toggle shows one shot label alone. A click on a shot opens
 nothing; a tall shot shows its first screen, marked with an arrow. A project that cannot reach this repo vendors the empty page from
-`uv run -q --with "webcompanion>=1.5" webcompanion-canvas template -o viewer.html` and puts its data in itself.
+`uv run -q --with "webcompanion>=1.5.3" webcompanion-canvas template -o viewer.html` and puts its data in itself.
