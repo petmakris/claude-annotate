@@ -107,7 +107,6 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
           <p class="engine" id="endhelp"></p>
           <button class="row" id="focusonly" type="button" aria-pressed="true"><span data-t="set.focusonly">Listen only while this tab is in front</span><span class="sw" aria-hidden="true"></span></button>
           <button class="row" id="hfcoverrow" type="button" aria-pressed="true"><span data-t="set.hfcover">Dark cover while hands-free</span><span class="sw" aria-hidden="true"></span></button>
-          <div class="row sub" id="bargerow"><span data-t="set.barge">Interrupt the voice</span><div class="segc" id="barge" role="group" aria-label="Interrupt the voice" data-t-aria="set.barge"><button type="button" data-choice="talk" data-t="set.barge.talk">When I talk</button><button type="button" data-choice="keyword" data-t="set.barge.keyword">On a cue word</button></div></div>
           <div class="microw" id="microw" hidden><span data-t="set.mic">Microphone</span><div class="mics" id="mics" role="group" aria-label="Microphone" data-t-aria="set.mic"></div></div>
         </div>
         <h3 data-t="set.display">Display</h3>

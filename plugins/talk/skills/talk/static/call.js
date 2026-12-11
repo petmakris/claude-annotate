@@ -103,9 +103,8 @@ store.set("endMode", endMode); store.set("endDelay", endDelay);   // the old set
 if (DICTATE) talkHow = "tap";   // a dictated note is one recording ended by Done, whatever the Settings of a talked call say (never kept)
 let talkMode = endMode === "send" && !DICTATE ? "live" : "manual";   // live: the microphone stays open (Send on pause); a dictated note never is
 if (DICTATE) endMode = "manual";
-let barge = store.get("barge", "talk") === "keyword" ? "keyword" : "talk";    // how live speech interrupts an answer
 let live = null;            // the open microphone of live mode, while it listens
-let held = null;            // the answer the user's speech is over: playing on, paused by words heard, or waiting after a cue word
+let held = null;            // the answer the user's speech is over: it plays on until the speech comes back as a turn
 let deferred = null;        // a new answer that came while the user was talking: it plays once they are done
 let liveNote = "";          // why live mode is not listening, when it stopped by itself
 let liveFlash = null;       // a short-lived line: {text, until}

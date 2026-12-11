@@ -310,32 +310,22 @@ def test_the_words_that_start_and_stop_resting():
     assert not any(talk.wake_of(s) for s in ("listen to this song", "start", "I'm back at the hotel"))
 
 
-def test_a_piece_over_an_answer_says_whether_the_words_so_far_are_real_speech(tmp_path):
-    """The page stops the voice on this and on nothing else: not empty, not the answer's own words heard back, not "mm-hm"."""
+def test_a_piece_never_judges_the_words_so_far_since_nothing_stops_the_voice_before_a_turn_is_sent(tmp_path):
+    """The voice stops only when a turn is sent: a piece's reply carries the words heard so far and never a verdict on them."""
     from helpers import FakeListener
-
-    said = {"words": ""}
 
     class Guessing(FakeListener):
         def heard_so_far(self):
-            return said["words"]
+            return "wait, what is a pending id?"
 
     async def go():
         async with running_app(tmp_path) as (client, call, fake):
             fake.listens = True
             fake.listener_class = Guessing
             entry = await _answer(call)
-            at = ANSWER.index("The first") + 10
-            out = []
-            for k, words in enumerate(("", "Mm-hm", "the first sets the pending ID", "wait, what is a pending id?", "go on")):
-                said["words"] = words
-                r = await client.post(f"/api/listen/piece?rid=rec-{k}&seq=0&lang=en&interrupted={entry['id']}&at={at}",
-                                      data=b"\x01\x00" * 800, headers=AUTH)
-                out.append((await r.json()).get("speech"))
-            said["words"] = "wait"
-            plain = await (await client.post("/api/listen/piece?rid=rec-9&seq=0&lang=en", data=b"\x01\x00" * 800, headers=AUTH)).json()
-            return out, plain
+            r = await client.post(f"/api/listen/piece?rid=rec-1&seq=0&lang=en&interrupted={entry['id']}&at=10",
+                                  data=b"\x01\x00" * 800, headers=AUTH)
+            return await r.json()
 
-    out, plain = run(go())
-    assert out == [False, False, False, True, False]   # empty, a backchannel, an echo, real words, a spoken command (the page acts at the end)
-    assert "speech" not in plain   # not over an answer: the reply is as it was
+    got = run(go())
+    assert got.get("partial") == "wait, what is a pending id?" and "speech" not in got

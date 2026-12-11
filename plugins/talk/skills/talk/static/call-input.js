@@ -140,7 +140,6 @@ function paintSettings() {
   for (const id of ["autoplay", "focusonly"]) $(id).disabled = !!hf;   // hands-free sets both for its call; they are the user's again when it ends
   $("follow").setAttribute("aria-pressed", String(follow)); $("follow").disabled = !CFG.stageUrl;
   on("endmode", endMode); for (const b of $("endmode").children) b.disabled = !!recorder || !!hf;   // a recording ends first; hands-free holds it for its call
-  $("bargerow").hidden = endMode !== "send";
   $("delayrow").hidden = endMode === "manual"; $("howrow").hidden = endMode !== "manual";
   $("delaylabel").dataset.t = endMode === "stop" ? "set.delay.stop" : "set.delay.send"; $("delaylabel").textContent = t($("delaylabel").dataset.t);
   $("delayval").textContent = endDelay; $("delay").value = endDelay; $("delay").style.setProperty("--p", ((endDelay - 1) / 9 * 100) + "%");
@@ -148,7 +147,7 @@ function paintSettings() {
   $("endhelp").textContent = t(endMode === "send" ? "end.help.send" : endMode === "stop" ? "end.help.stop" : END_HELP[talkHow]);
   $("app").dataset.how = endMode === "manual" ? talkHow : "";
   if ($("sendkey")) on("sendkey", sendKey);
-  on("barge", barge); on("screen", screenMode);
+  on("screen", screenMode);
   $("endlbl").textContent = t(view.ended ? "set.close" : "set.end"); $("end").disabled = closed;
 }
 for (const s of SPEEDS) {
@@ -161,7 +160,6 @@ $("converse").onclick = () => { if (swallowClick) { swallowClick = false; return
 for (const b of $("endmode").children) b.onclick = () => setEndMode(b.dataset.choice);
 $("delay").oninput = () => { const v = Number($("delay").value); endDelay = Math.min(10, Math.max(1, Number.isFinite(v) ? Math.round(v) : DELAY_DEFAULT)); store.set("endDelay", endDelay); paintSettings(); paintAll(); };
 for (const b of $("talkhow").children) b.onclick = () => { talkHow = b.dataset.choice; store.set("talkHow", talkHow); paintAll(); };
-for (const b of $("barge").children) b.onclick = () => { barge = b.dataset.choice; store.set("barge", barge); paintSettings(); };
 $("geardone").onclick = ev => { ev.stopPropagation(); showPop(null); };
 // ---- the keys ----------------------------------------------------------------------
 // Every shortcut of the page is in this list, once: the Keys sheet (#pKeys) is built from it, and test_call_input.py presses
@@ -345,8 +343,7 @@ async function startRecording(how = "tap") {
   finally { starting = false; }
   clearTrouble();
   if (recorder) { stream.getTracks().forEach(track => track.stop()); return; }
-  takeFloor(null);
-  audio.pause();
+  takeFloor(null);   // the voice plays on while you record: it stops when what you said is sent
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const source = ctx.createMediaStreamSource(stream);
   const node = ctx.createScriptProcessor(4096, 1, 1);
@@ -417,11 +414,11 @@ function sendPieces(r) {
     if (!r.streaming) return;
     try {
       if (!CFG.token) await ensureCall();
-      const q = new URLSearchParams({rid: r.rid, seq: String(seq), lang: language, ...(r.over ? r.over() : {})});   // `over`: the answer the speech is over, so the server can judge the words
+      const q = new URLSearchParams({rid: r.rid, seq: String(seq), lang: language});
       const resp = await api("/api/listen/piece?" + q, {method: "POST", body: pcm.buffer, headers: {"Content-Type": "application/octet-stream"}});
       const b = await resp.json().catch(() => ({}));
       if (!resp.ok || b.stream === false) r.streaming = false;
-      else if (typeof b.partial === "string" && r.streaming && !r.closed) { r.heard = b.partial; heardLive(b.partial, r); if (b.speech === true && r.onSpeech) r.onSpeech(b.partial); }
+      else if (typeof b.partial === "string" && r.streaming && !r.closed) { r.heard = b.partial; heardLive(b.partial, r); }
     } catch { r.streaming = false; }
   });
 }

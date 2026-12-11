@@ -9,7 +9,7 @@ SCRIPTS = re.findall(r'<script src="/static/(call[\w-]*\.js)"></script>', HTML)
 SHEETS = re.findall(r'<link rel="stylesheet" href="/static/(call[\w-]*\.css)">', HTML)
 
 SLOTS = ["turns", "thinking", "empty", "note", "player", "playpause", "seek", "time", "pill", "text", "sendtext", "talk", "send",
-         "cancel", "wave", "jump", "stopcard", "gear", "pGear", "pKeys", "pCalls", "keysrow", "endmode", "delay", "talkhow", "ring", "lockchip", "barge",
+         "cancel", "wave", "jump", "stopcard", "gear", "pGear", "pKeys", "pCalls", "keysrow", "endmode", "delay", "talkhow", "ring", "lockchip",
          "nextwait", "announcer", "favicon", "toast", "audio", "gearbody", "boardtext"]
 
 

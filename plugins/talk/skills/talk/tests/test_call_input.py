@@ -142,16 +142,16 @@ def test_the_commands_the_server_hears_for_the_speed():
 def test_the_end_of_turn_setting_is_one_row_of_three_toggle_buttons_that_is_remembered_and_shows_what_belongs_to_each_mode(tmp_path):
     page = page_with(tmp_path)
     state = ("[endMode, talkMode, localStorage.getItem('talk.endMode'), [...document.querySelectorAll('#endmode button')].map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')),"
-             " [$('delayrow').hidden, $('bargerow').hidden, $('howrow').hidden], $('delaylabel').textContent, $('app').hasAttribute('data-live')]")
+             " [$('delayrow').hidden, $('howrow').hidden], $('delaylabel').textContent, $('app').hasAttribute('data-live')]")
     page.check(state)
     page.js("document.querySelector('#endmode [data-choice=stop]').click();").check(state)
     page.js("document.querySelector('#endmode [data-choice=manual]').click();").check(state)
     page.js("document.querySelector('#endmode [data-choice=send]').click();").check(state)
     assert page.run() == [
-        ["send", "live", '"send"', ["Send on pause:true", "Stop on pause:false", "Manual:false"], [False, False, True], "Pause before sending", False],
-        ["stop", "manual", '"stop"', ["Send on pause:false", "Stop on pause:true", "Manual:false"], [False, True, True], "Stop listening after a pause", False],
-        ["manual", "manual", '"manual"', ["Send on pause:false", "Stop on pause:false", "Manual:true"], [True, True, False], "Pause before sending", False],
-        ["send", "live", '"send"', ["Send on pause:true", "Stop on pause:false", "Manual:false"], [False, False, True], "Pause before sending", False]]
+        ["send", "live", '"send"', ["Send on pause:true", "Stop on pause:false", "Manual:false"], [False, True], "Pause before sending", False],
+        ["stop", "manual", '"stop"', ["Send on pause:false", "Stop on pause:true", "Manual:false"], [False, True], "Stop listening after a pause", False],
+        ["manual", "manual", '"manual"', ["Send on pause:false", "Stop on pause:false", "Manual:true"], [True, False], "Pause before sending", False],
+        ["send", "live", '"send"', ["Send on pause:true", "Stop on pause:false", "Manual:false"], [False, True], "Pause before sending", False]]
     # the old row and the select it never was are gone: the page has toggle buttons and one range
     html = (STATIC / "call.html").read_text()
     assert "<select" not in html and 'id="livemode"' not in html and 'id="endpause"' not in html
@@ -246,16 +246,6 @@ def test_a_stream_flat_at_zero_for_ten_seconds_is_no_sound_and_a_sound_clears_it
     # a quiet room is not a dead one: noise above the floor never counts
     page.js("for (let i = 0; i < 200; i++) liveChunk(new Float32Array(2048).fill(0.002));").check("[live.noSignal, live.flatMs]")
     assert page.run() == [[9984, False], [10112, True], [0, False], [False, 0]]
-
-
-def test_the_cue_word_option_is_a_segmented_control_shown_only_for_send_on_pause(tmp_path):
-    page = page_with(tmp_path)
-    state = ("[barge, localStorage.getItem('talk.barge'), [...document.querySelectorAll('#barge button')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.choice)]")
-    page.check("$('bargerow').hidden")
-    page.check(state)
-    page.js("document.querySelector('#barge [data-choice=keyword]').click();").check(state)
-    page.js("setEndMode('stop');").check("$('bargerow').hidden")
-    assert page.run() == [False, ["talk", None, ["talk"]], ["keyword", '"keyword"', ["keyword"]], True]
 
 
 # ---- a typed turn that is only a command to the player (S-tv-7) -------------------------------------------------------------
@@ -414,7 +404,7 @@ def test_the_page_has_the_settings_the_keys_row_and_no_mode_switch_or_rail():
     for gone in ("modechip", 'id="tmode"', 'id="liveopts"', 'id="modesw"', 'id="yourturn"', 'id="keyhint"', 'id="keysbtn"', 'id="speedchip"',
                  'id="collapse"', 'id="expand"', 'id="fullscreen"', 'id="tvoffer"', 'id="statestrip"', 'id="nowcard"', 'id="queuerow"', 'id="welcome"'):
         assert gone not in html, gone
-    for there in ("keysrow", "skipmsg", "skipplay", 'id="pKeys"', 'id="endmode"', 'id="delay"', 'id="talkhow"', 'id="barge"', 'id="geardone"'):
+    for there in ("keysrow", "skipmsg", "skipplay", 'id="pKeys"', 'id="endmode"', 'id="delay"', 'id="talkhow"', 'id="geardone"'):
         assert there in html, there
     assert "paintModeChip" not in (STATIC / "call.js").read_text() + (STATIC / "call-input.js").read_text()
 
