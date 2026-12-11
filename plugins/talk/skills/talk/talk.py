@@ -99,6 +99,7 @@ SERVER_START_S = 30.0  # how long a launch waits for a server it started to answ
 PORT_WAIT_S = 10.0
 REGISTER_S = 180.0  # how long a launch waits for its call: the local engine may download its models first
 HOME_COOKIE = "talk_home"
+LAST_COOKIE = "talk_last"  # the note this browser had open last: Talk's address opens it again while it is open
 SKILL_DIR = Path(__file__).resolve().parent
 STATIC_DIR = SKILL_DIR / "static"
 STATIC_TYPES = {".css": "text/css", ".js": "text/javascript", ".png": "image/png",
@@ -4307,6 +4308,9 @@ def build_app(server: Server):
         if not may_open(request):
             return locked()
         app = host_persona(request.host)
+        last = resumable(request, app)
+        if last is not None:  # coming back to Talk (the app's icon, the address) opens the note left open; ?new=1 starts one
+            raise web.HTTPFound(f"/c/{last.id}")
         chosen = str(request.match_info.get("persona") or app).lower()
         personas = await personas_config(chosen)
         if app:
@@ -4314,6 +4318,16 @@ def build_app(server: Server):
         config = page_config(idle=True, kind="dictated", topic="New note", notes="/notes", **personas)
         return with_cookie(web.Response(text=page_html(config, app=app), content_type="text/html",
                                         headers={"Cache-Control": "no-store"}))
+
+    def resumable(request, app) -> Call | None:
+        """The note this browser had open last, when Talk's plain address is opened again and that note is still open here:
+        not for `?new=1` (New note), not for `/p/<id>` (a persona picked by hand), not for a note of another persona's app."""
+        if request.query.get("new") or request.match_info.get("persona"):
+            return None
+        call = server.calls.get(request.cookies.get(LAST_COOKIE, ""))
+        if call is None or call.ended or call.demo is not None or (call.persona or "") != (app or ""):
+            return None
+        return call
 
     async def app_manifest(request):
         """A persona's own app: Talk's manifest under the persona's name and icon, for a home screen link to its address."""
@@ -4523,6 +4537,8 @@ def build_app(server: Server):
             "__CONFIG__", script_json(config))
         resp = web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
         resp.set_cookie(HOME_COOKIE, server.home_key, max_age=30 * 86400, httponly=True, samesite="Lax", path="/")
+        if call.demo is None:
+            resp.set_cookie(LAST_COOKIE, call.id, max_age=30 * 86400, httponly=True, samesite="Lax", path="/")
         return resp
 
     async def audio(request):

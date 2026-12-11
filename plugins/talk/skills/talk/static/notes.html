@@ -76,9 +76,9 @@ ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10p
 </style></head>
 <body class="bd bd-themed"><main>
 <div class="head"><div class="t"><h1>Notes</h1><p class="sub" id="count"></p></div>
-  <a class="btn go" href="/" id="new"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg><span>New note</span></a></div>
+  <a class="btn go" href="/?new=1" id="new"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg><span>New note</span></a></div>
 <ol id="list"></ol>
-<div class="empty" id="empty" hidden><p>No notes yet. A note starts the first time you press the microphone or send a message.</p><a class="btn go" href="/">Start a note</a></div>
+<div class="empty" id="empty" hidden><p>No notes yet. A note starts the first time you press the microphone or send a message.</p><a class="btn go" href="/?new=1">Start a note</a></div>
 <p class="err" id="err" role="status"></p>
 <p class="foot" id="other" hidden><a id="otherlink" target="_blank" rel="noopener">Notes on the other computer</a></p>
 <div class="toast" id="toast" role="status" hidden></div>

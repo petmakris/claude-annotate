@@ -46,8 +46,25 @@ function showPop(pop) {
   openPop = pop && openPop !== pop ? pop : null;
   for (const id of new Set(Object.values(POPS))) $(id).hidden = id !== openPop;
   for (const [btn, id] of Object.entries(POPS)) $(btn).setAttribute("aria-expanded", String(id === openPop));
+  popHistory(was, openPop);
   popChanged(openPop, was);
 }
+// The phone's Back button closes the open layer instead of leaving the page: opening one adds a step to the history, Back takes
+// it away (popstate), and closing it any other way (Escape, a tap outside, its button) takes the step back too.
+let popByBack = false;
+function popHistory(was, now) {
+  if (popByBack) return;
+  try {
+    if (now && !was) history.pushState({talkPop: now}, "");
+    else if (now && was) history.replaceState({talkPop: now}, "");
+    else if (!now && was && history.state && history.state.talkPop) history.back();
+  } catch { /* a page with no history to write (a test, a frame): Back simply leaves */ }
+}
+window.addEventListener("popstate", () => {
+  if (!openPop) return;
+  popByBack = true;
+  try { showPop(null); } finally { popByBack = false; }
+});
 // A button that opens a layer: call-calls.js registers the Calls button, call-input.js the gear and the Keys button.
 function registerPop(btn, id) { POPS[btn] = id; $(btn).onclick = ev => { ev.stopPropagation(); showPop(id); }; }
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && openPop) { showPop(null); ev.preventDefault(); } });
