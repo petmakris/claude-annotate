@@ -540,6 +540,8 @@ main.prose .block-body h1, main.prose .block-body h2, main.prose .block-body h3,
 main.prose .block-body h4, main.prose .block-body h5, main.prose .block-body h6 { padding-right: 12px; }
 .block-body > .block-content { padding: 0 0 4px; }
 .block-body > .block-content > :first-child { margin-top: 4px; }
+/* A picture in a block's markdown fits the column: a 3000px PNG drawn at its own size took over the page. */
+.block-content img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
 
 /* === Frames: pictures, questions, walked code ======================== */
 .block-frame { border: 1px solid var(--border); border-radius: 12px; background: var(--diagram-ground); margin: 14px 0 10px; overflow: hidden; }
