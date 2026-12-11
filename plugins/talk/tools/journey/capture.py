@@ -55,33 +55,36 @@ LABELS = {"phone": "Phone", "android": "Android", "desktop": "Desktop"}
 
 # id, group, title, caption, where: both (phone, Android and desktop) | phone (phone and Android) | desktop
 BOARDS = [
-    ("start/01-home", "Start", "Home, no note yet", "The page before the first press: who answers, Hands-free, the mic.", "both"),
+    ("start/01-home", "Start", "Home, no note yet", "The page before the first press: who answers, then the slim row of Tools, the field and the mic.", "both"),
     ("start/02-persona", "Start", "Home with a persona chosen", "Mandy picked to answer; her line under the field.", "both"),
     ("keyboard/01-focus", "Keyboard", "Tapping into the field", "The Message field focused; on a phone the keyboard comes up and the field sits above it.", "both"),
-    ("keyboard/02-typing", "Keyboard", "Typing a message", "Words in the field; Send shows.", "both"),
-    ("keyboard/03-multiline", "Keyboard", "A long message", "The field grows with the lines.", "both"),
+    ("keyboard/02-typing", "Keyboard", "Typing a message", "The drawer opens over the conversation: Tools and Clear, Refine and Send on top, the words under them.", "both"),
+    ("keyboard/03-multiline", "Keyboard", "A long message", "The drawer grows with the lines, up to half the screen.", "both"),
     ("keyboard/04-sent", "Keyboard", "Sent with the keyboard", "Enter on the keyboard sent it.", "both"),
     ("keyboard/05-over-answer", "Keyboard", "Typing with an answer shown", "A reply typed under an answer.", "both"),
+    ("keyboard/11-full", "Keyboard", "Full screen", "A swipe up on the toolbar: the drawer takes the whole screen.", "phone"),
+    ("keyboard/12-draft", "Keyboard", "Back keeps a draft", "Back closed the drawer; the words wait as a draft in the slim row.", "phone"),
     ("keyboard/06-shift-enter", "Keyboard", "Shift+Enter", "A new line in the field instead of sending.", "desktop"),
     ("keyboard/07-escape", "Keyboard", "Escape closes a layer", "Settings were open; Escape closed them.", "desktop"),
     ("keyboard/08-arrows", "Keyboard", "Arrow keys move a sentence", "ArrowRight moved the voice to the next sentence.", "desktop"),
     ("keyboard/09-space", "Keyboard", "Space plays and pauses", "Space started the voice.", "desktop"),
     ("keyboard/10-question", "Keyboard", "? opens the keys sheet", "The shortcut list, opened with ?.", "desktop"),
     ("conversation/01-working", "Conversation", "Claude working", "A turn sent; the status line says what Claude does.", "both"),
-    ("conversation/02-answer", "Conversation", "Question and answer", "The answer in, the player button idle.", "both"),
-    ("conversation/03-playing", "Conversation", "Answer playing", "The voice plays; the word being said is marked.", "both"),
+    ("conversation/02-answer", "Conversation", "Question and answer", "The answer in; the slim row at rest.", "both"),
+    ("conversation/03-playing", "Conversation", "Answer playing", "The voice plays: the slim row is its line with a pause; the word being said is marked.", "both"),
     ("conversation/04-long", "Conversation", "Long answer with code", "A list and a code block in the column.", "both"),
     ("conversation/05-ask", "Conversation", "Question card", "An answer that ends with choices.", "both"),
     ("conversation/06-prompt", "Conversation", "Refined prompt card", "A prompt ready to start, with Copy and Start work.", "both"),
     ("conversation/07-persona", "Conversation", "A persona's answer", "Mandy answers a note; her chip beside the title.", "both"),
     ("listening/01-handsfree", "Listening", "Hands-free on", "The dark cover while hands-free listens.", "both"),
     ("listening/02-live", "Listening", "Words while speaking", "Live mode: the words heard so far in the bubble.", "both"),
-    ("listening/03-recording", "Listening", "Recording by hand", "The mic pressed: the wave and Done.", "both"),
+    ("listening/03-recording", "Listening", "Recording by hand", "Recording by hand: Discard, the level and Stop on top; the words fill the drawer.", "both"),
     ("listening/04-camera", "Listening", "Camera window", "The camera that watches the mouth.", "both"),
     ("layers/01-settings", "Settings and layers", "Settings", "The gear open, top.", "both"),
     ("layers/02-settings-end", "Settings and layers", "Settings, scrolled", "The gear open, its last rows.", "both"),
     ("layers/03-voices", "Settings and layers", "Voices list", "The voice row open in place.", "both"),
     ("layers/04-keys", "Settings and layers", "Keyboard shortcuts", "The ? sheet; a keyboard only.", "desktop"),
+    ("layers/06-tools", "Settings and layers", "The tools behind +", "Hands-free, the last answer, the camera, a terminal.", "both"),
     ("layers/05-calls", "Settings and layers", "Calls list", "The other open notes of this server.", "both"),
     ("notes/01-list", "Notes", "Notes list", "Every note of this machine.", "both"),
     ("notes/02-past", "Notes", "A past note", "A note opened from the list, read only.", "both"),
@@ -166,6 +169,11 @@ class Driver:
         loc.first.click()
 
     def focus_field(self) -> None:
+        """Into the field as a person gets there: the field, or the draft in the slim row, or the line of an answer being said."""
+        for sel in ("#text", "#draftb", "#ppl"):
+            if self.visible(sel):
+                self.tap(sel)
+                return
         self.tap("#text")
 
     def type(self, text: str) -> None:
@@ -176,6 +184,20 @@ class Driver:
 
     def hide_keyboard(self) -> None:
         self.js("() => document.activeElement && document.activeElement.blur()")
+
+    def swipe(self, sel: str, dy: int) -> None:
+        """A finger's drag on an element, up (dy < 0) or down, as pointer events."""
+        box = self.page.locator(sel).first.bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        self.page.mouse.move(x, y); self.page.mouse.down()
+        for k in range(1, 7):
+            self.page.mouse.move(x, y + dy * k / 6)
+        self.page.mouse.up()
+        time.sleep(0.4)
+
+    def back(self) -> None:
+        self.page.go_back()
+        time.sleep(0.4)
 
     def shot(self, path: Path) -> tuple[int, int]:
         self.page.screenshot(path=str(path))
@@ -253,6 +275,17 @@ class AndroidDriver(Driver):
         code = {"Enter": "KEYCODE_ENTER", "Escape": "KEYCODE_ESCAPE", "Backspace": "KEYCODE_DEL"}.get(key, key)
         adb("shell", "input", "keyevent", code)
         time.sleep(0.3)
+
+    def swipe(self, sel: str, dy: int) -> None:
+        x, y = self.point(sel)
+        adb("shell", "input", "swipe", str(x), str(y), str(x), str(y + round(dy * self.dpr)), "250")
+        time.sleep(0.6)
+        self.off = None
+
+    def back(self) -> None:
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(0.6)
+        self.off = None
 
     def hide_keyboard(self) -> None:
         if "mInputShown=true" in adb("shell", "dumpsys", "input_method", check=False):
@@ -357,6 +390,7 @@ class Walk:
     def send(self, text: str) -> None:
         """A message as a person sends it: into the field (set, not typed, outside the keyboard boards), then Send."""
         n = self.count("you")
+        self.d.focus_field()
         self.js("(t) => { const f = $('text'); f.value = t; f.dispatchEvent(new Event('input', {bubbles: true})); }", text)
         time.sleep(0.3)
         for sel in ("#sendtext", "#actsend"):
@@ -402,6 +436,22 @@ def walk(w: Walk) -> None:
     w.shot("keyboard/02-typing", 0.6)
     d.type(" when I write a bigger message that goes on over several lines, the way a real question about the work often does")
     w.shot("keyboard/03-multiline", 0.6)
+    if w.kind != "desktop":
+        # the swipe up on the toolbar, then down, then Back (a step of the page's own history) leaves the words as a draft
+        d.swipe("#tools", -160)
+        time.sleep(0.8)
+        w.shot("keyboard/11-full", 0.2)
+        d.swipe("#tools", 160)
+        time.sleep(0.8)
+        d.hide_keyboard()
+        time.sleep(0.6)
+        if w.js("() => drawerH !== 'rest' && !!(history.state && history.state.talkLayer)"):
+            d.back()
+            time.sleep(0.8)
+        if w.js("() => drawerH") != "rest":
+            w.js("() => setDrawer('rest')")
+        w.shot("keyboard/12-draft", 0.4)
+        d.focus_field()
     n = w.count("you")
     d.key("Enter")
     try:
@@ -511,11 +561,14 @@ def walk(w: Walk) -> None:
     else:
         w.skip("layers/05-calls", "the Calls button shows only while another note needs you, and none did in this pass")
     # listening
+    d.tap("#tools")
+    w.shot("layers/06-tools", 0.6)
     if d.visible("#camopen"):
         d.tap("#camopen")
         w.shot("listening/04-camera", 1.5)
         w.js("() => { try { camClose(); } catch {} }")
     else:
+        w.close_layers()
         w.skip("listening/04-camera", "no camera button")
     if w.wanted("listening/02-live"):
         try:
@@ -538,9 +591,10 @@ def walk(w: Walk) -> None:
             w.shot("listening/03-recording", 1.5)
         except Exception as err:  # noqa: BLE001
             w.skip("listening/03-recording", f"the recording did not start: {err}")
-        w.js("() => { try { cancelRecording(); } catch { try { stopRecording(); } catch {} } }")
+        w.js("() => { try { $('cancel').click(); } catch {} }")
     if w.wanted("listening/01-handsfree"):
         try:
+            d.tap("#tools")
             d.tap("#handsfree")
             if isinstance(d, AndroidDriver):
                 d.allow_prompts()

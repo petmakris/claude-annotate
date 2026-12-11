@@ -45,10 +45,10 @@ comments are answered by the Claude session that ran `webcompanion-canvas attach
 | Group | Boards |
 |---|---|
 | start | home; home with a persona chosen |
-| keyboard | tapping into the field; typing; a long message growing the field; sent with Enter; typing with an answer shown. Desktop only: Shift+Enter, Escape closes a layer, arrow keys move a sentence, Space plays, ? opens the keys sheet |
+| keyboard | tapping into the field; typing (the drawer opens); a long message growing the drawer; a swipe up to full screen and Back leaving a draft (phone and Android); sent with Enter; typing with an answer shown. Desktop only: Shift+Enter, Escape closes a layer, arrow keys move a sentence, Space plays, ? opens the keys sheet |
 | conversation | Claude working; question and answer; answer playing; long answer with code; question card; refined prompt card; a persona's answer |
 | listening | hands-free cover; words while speaking; recording by hand; camera window |
-| layers | settings; settings scrolled; voices list; keyboard shortcuts (desktop); calls list |
+| layers | settings; settings scrolled; voices list; keyboard shortcuts (desktop); the tools behind +; calls list |
 | notes | notes list; a past note |
 | errors | error toast; call ended |
 
