@@ -535,6 +535,84 @@ def plain_shown(text: str) -> str:
     return "".join(out)
 
 
+_MD_LINK_TO = re.compile(r"(?<!!)\[([^\]\[]+)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_MD_LINE = re.compile(r"[ \t]*(?:(#{1,6})[ \t]+|([-*+\u2022])[ \t]+|(\d{1,3})[.)][ \t]+)?")
+
+
+def md_marks(written: str, shown: str) -> dict | None:
+    """How the page draws an answer as the markdown it was written in, while its words stay the plain text shown (the
+    voice's word timings point into that text). `written` is the reply as the session wrote it, `shown` the text the
+    entry keeps: every character of `shown` is one of `written`'s that survived (markers, tags, link targets and spaces
+    are only ever taken out), so each is matched to the next equal character. Returns {"lines": [[start, kind, n]],
+    "inline": [[start, end, styles, href]]} in `shown`'s positions: a line is "p", "h" (n: its level), "ul", "ol" (n: its
+    number), "pre" (inside a fenced block) or "fence" (a fence's own line, not drawn); styles is a string of b (bold),
+    i (italic), c (code) and a (a link, to href). None when the text cannot be matched, or holds no markdown."""
+    if not shown:
+        return None
+    # The attributes of every written character: its line's kind and its inline styles.
+    line_kind: list[tuple[str, int]] = []   # per written character
+    in_fence = False
+    for line in written.splitlines(keepends=True):
+        bare = line.strip()
+        if bare.startswith("```"):
+            kind, in_fence = ("fence", 0), not in_fence
+        elif in_fence:
+            kind = ("pre", 0)
+        else:
+            m = _MD_LINE.match(line)
+            kind = (("h", len(m.group(1))) if m.group(1) else ("ul", 0) if m.group(2) else ("ol", int(m.group(3)))
+                    if m.group(3) else ("p", 0))
+        line_kind.extend([kind] * len(line))
+    styles = [""] * len(written)
+    href: list[str | None] = [None] * len(written)
+    prose = [True] * len(written)
+    for f in _MD_FENCE.finditer(written):
+        for k in range(f.start(), f.end()):
+            prose[k] = False
+    for rx, mark in ((_MD_STRONG, "b"), (_MD_EM, "i"), (_MD_CODE, "c")):
+        for m in rx.finditer(written):
+            g = 1 if m.group(1) is not None else 2 if (m.lastindex or 0) >= 2 else 1
+            if not prose[m.start()]:
+                continue
+            for k in range(m.start(g), m.end(g)):
+                if mark not in styles[k]:
+                    styles[k] += mark
+    for m in _MD_LINK_TO.finditer(written):
+        if prose[m.start()] and re.match(r"https?://", m.group(2)):
+            for k in range(m.start(1), m.end(1)):
+                styles[k] += "a"
+                href[k] = m.group(2)
+    # Each shown character's written one.
+    at, where = 0, []
+    for ch in shown:
+        k = written.find(ch, at)
+        if k < 0:
+            return None
+        where.append(k)
+        at = k + 1
+    lines, start = [], 0
+    for n, ch in enumerate(shown + "\n"):
+        if ch == "\n":
+            if n > start:
+                kind, num = line_kind[where[start]]
+                lines.append([start, kind, num])
+            start = n + 1
+    inline, run = [], None
+    for n, k in enumerate(where):
+        key = ("".join(sorted(styles[k])), href[k]) if styles[k] and shown[n] != "\n" else None
+        if run and key == tuple(run[2:4]) and n == run[1]:
+            run[1] = n + 1
+            continue
+        if run:
+            inline.append(run)
+        run = [n, n + 1, *key] if key else None
+    if run:
+        inline.append(run)
+    if not inline and all(kind == "p" for _, kind, _ in lines):
+        return None
+    return {"lines": lines, "inline": [[a, b, st, h] for a, b, st, h in inline]}
+
+
 def speakable(text: str) -> str:
     """Make text safe to hand to a voice: EXTERNAL_ONLY -> 'external only', no markdown."""
     text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
@@ -3305,7 +3383,7 @@ class Call:
             if self.pending_ask:
                 extra["ask"] = self.pending_ask
             entry = self.add("claude", shown, audio=None, speech="pending", cues=self.reply_cues, words=[],
-                             speech_started=None, speech_estimate=None,
+                             speech_started=None, speech_estimate=None, marks=md_marks(text, shown),
                              starts=sentence_starts(shown), **extra)  # where each sentence after the first begins: the page reads these
         asyncio.get_running_loop().create_task(self.speak(entry, self.voice))  # the voice of the moment it was said
         return entry
@@ -3323,7 +3401,7 @@ class Call:
                                 speech_estimate=None, starts=sentence_starts(shown), superseded=True,
                                 superseded_kind=superseded, **extra)
             entry = self.add("claude", shown, audio=None, speech="pending", cues=[], words=[], speech_started=None,
-                             speech_estimate=None, starts=sentence_starts(shown), **extra)
+                             speech_estimate=None, starts=sentence_starts(shown), marks=md_marks(str(text or ""), shown), **extra)
         asyncio.get_running_loop().create_task(self.speak(entry, self.voice))
         return entry
 
@@ -3373,7 +3451,8 @@ class Call:
             return {}
         async with self.answer_lock:
             return self.add("claude", shown, audio=None, speech="skipped", cues=[], words=[], speech_started=None,
-                            speech_estimate=None, starts=sentence_starts(shown), superseded=True, superseded_kind=kind)
+                            speech_estimate=None, starts=sentence_starts(shown), superseded=True, superseded_kind=kind,
+                            marks=md_marks(text, shown))
 
     async def speak(self, entry: dict, voice: str | None = None) -> None:
         """Read the whole answer in one request, so it plays without a pause or a click between

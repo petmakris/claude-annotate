@@ -41,6 +41,20 @@
 .qt{padding:8px 14px;border-radius:18px 18px 4px 18px;background:var(--bubble);color:var(--ink);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .qt.clamped{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
 .a .at{line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+/* An answer drawn as its markdown (call-shell.js richNodes): paragraphs, headings, lists, code, links */
+.a .at.md{white-space:normal}
+.a .at.md .mdp{margin:0 0 .7em}
+.a .at.md > :last-child{margin-bottom:0}
+.a .at.md .mdh{font-weight:650;margin:.9em 0 .35em;line-height:1.35}
+.a .at.md .mdh1{font-size:1.25em}.a .at.md .mdh2{font-size:1.15em}.a .at.md .mdh3,.a .at.md .mdh4{font-size:1.05em}
+.a .at.md > .mdh:first-child{margin-top:0}
+.a .at.md .mdl{margin:0 0 .7em;padding-left:1.3em}
+.a .at.md .mdl li{margin:.2em 0}
+.a .at.md .mdl.ol{list-style:none;padding-left:.4em}
+.a .at.md code{font-family:var(--mono);font-size:.9em;padding:.05em .3em;border-radius:.3em;background:var(--bubble)}
+.a .at.md pre{margin:0 0 .7em;padding:10px 12px;border-radius:10px;background:var(--bubble);overflow-x:auto;white-space:pre;line-height:1.45}
+.a .at.md pre code{padding:0;background:none;font-size:.85em}
+.a .at.md a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
 .a .w{cursor:pointer;border-radius:.25em;transition:color .2s,background-color .2s}
 .a .w:hover{background:var(--shade)}
 .turn.reading .a .w{color:var(--muted)}

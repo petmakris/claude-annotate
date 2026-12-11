@@ -43,19 +43,92 @@ function lastAnswer() {
   return null;
 }
 function shownAnswer() { return current ? (view.entries.find(e => e.id === current.id) || current) : lastAnswer(); }
-// An answer's words, each a span a tap plays from. A tap that ends a text selection selects; it does not play.
+// An answer's words, each a span a tap plays from. A tap that ends a text selection selects; it does not play, and neither
+// does a tap on a link inside the word.
+function wordSpan(e, i) {
+  const w = e.words[i], span = document.createElement("span"); span.className = "w"; span.dataset.i = i;
+  span.onclick = (ev) => { if (String(getSelection() || "").trim() || (ev && ev.target && ev.target.closest && ev.target.closest("a"))) return; playFrom(e, w[2]); };
+  return span;
+}
 function wordSpans(e) {
   if (!e.words || !e.words.length) return [document.createTextNode(e.text)];
   const out = [];
   let pos = 0;
   e.words.forEach((w, i) => {
     if (w[0] > pos) out.push(document.createTextNode(e.text.slice(pos, w[0])));
-    const span = document.createElement("span"); span.className = "w"; span.dataset.i = i;
-    span.textContent = e.text.slice(w[0], w[1]);
-    span.onclick = () => { if (String(getSelection() || "").trim()) return; playFrom(e, w[2]); };
+    const span = wordSpan(e, i); span.textContent = e.text.slice(w[0], w[1]);
     out.push(span); pos = w[1];
   });
   out.push(document.createTextNode(e.text.slice(pos)));
+  return out;
+}
+// The answer drawn as the markdown it was written in (e.marks, from md_marks in talk.py): headings, lists, code blocks, bold,
+// italic, inline code and links, over the same plain text, so every word is still one span in order (the voice lights
+// spans[i] for word i, and a tap plays from it). Text is only ever set as text: nothing the answer says becomes HTML.
+function richNodes(e) {
+  const m = e.marks;
+  if (!m || !m.lines || !m.lines.length) return wordSpans(e);
+  const text = e.text, words = e.words || [], inline = m.inline || [];
+  let wi = 0, placed = -1;   // the next word to place, and the last one given its span
+  const styled = (str, st, href) => {
+    let node = document.createTextNode(str);
+    for (const c of st || "") {
+      const tag = c === "b" ? "strong" : c === "i" ? "em" : c === "c" ? "code" : c === "a" && href && /^https?:\/\//.test(href) ? "a" : null;
+      if (!tag) continue;
+      const el = document.createElement(tag); el.append(node); node = el;
+      if (tag === "a") { el.href = href; el.target = "_blank"; el.rel = "noopener noreferrer"; }
+    }
+    return node;
+  };
+  const styleAt = (k) => inline.find((r) => k >= r[0] && k < r[1]) || null;
+  // The characters [a, b) of one line, into `box`: cut at every word and style boundary.
+  const fill = (box, a, b) => {
+    const cuts = new Set([a, b]);
+    for (const r of inline) { if (r[0] > a && r[0] < b) cuts.add(r[0]); if (r[1] > a && r[1] < b) cuts.add(r[1]); }
+    for (const w of words) { if (w[0] > a && w[0] < b) cuts.add(w[0]); if (w[1] > a && w[1] < b) cuts.add(w[1]); }
+    const at = [...cuts].sort((x, y) => x - y);
+    let span = null;
+    for (let n = 0; n + 1 < at.length; n++) {
+      const s = at[n], t = at[n + 1], r = styleAt(s);
+      const piece = styled(text.slice(s, t), r ? r[2] : "", r ? r[3] : null);
+      while (wi < words.length && words[wi][1] <= s) { if (placed !== wi) { const lost = wordSpan(e, wi); lost.hidden = true; box.append(lost); } wi++; }
+      if (wi < words.length && words[wi][0] <= s && s < words[wi][1]) {
+        if (placed !== wi || !span) { span = wordSpan(e, wi); placed = wi; box.append(span); }
+        span.append(piece);
+      } else box.append(piece);
+    }
+  };
+  const out = [], ends = m.lines.map(([start]) => { const k = text.indexOf("\n", start); return k < 0 ? text.length : k; });
+  let para = null, list = null, pre = null;
+  m.lines.forEach(([start, kind, num], n) => {
+    const end = ends[n];
+    if (kind !== "p") para = null;
+    if (kind !== "ul" && kind !== "ol") list = null;
+    if (kind !== "pre") pre = null;
+    if (kind === "fence") {   // a fence's own line is not drawn; a word in it keeps its place as a hidden span
+      const box = document.createElement("span"); box.hidden = true; fill(box, start, end); out.push(box); return;
+    }
+    if (kind === "pre") {
+      if (!pre) { const block = document.createElement("pre"); pre = document.createElement("code"); block.append(pre); out.push(block); }
+      else pre.append(document.createTextNode("\n"));
+      fill(pre, start, end); return;
+    }
+    if (kind === "h") { const h = document.createElement("div"); h.className = "mdh mdh" + Math.min(num || 1, 4); fill(h, start, end); out.push(h); return; }
+    if (kind === "ul" || kind === "ol") {
+      if (!list || list.dataset.kind !== kind) { list = document.createElement("ul"); list.className = "mdl" + (kind === "ol" ? " ol" : ""); list.dataset.kind = kind; out.push(list); }
+      const li = document.createElement("li"); fill(li, start, end); list.append(li); return;
+    }
+    // A paragraph runs until a blank line or another kind of line; its lines are kept apart by a line break.
+    const prev = n ? m.lines[n - 1] : null;
+    if (para && prev && text.slice(ends[n - 1], start).includes("\n\n")) para = null;
+    if (!para) { para = document.createElement("p"); para.className = "mdp"; out.push(para); }
+    else para.append(document.createElement("br"));
+    fill(para, start, end);
+  });
+  // A word past the last line (none should be) still gets its span, so word i stays spans[i].
+  const rest = document.createElement("span"); rest.hidden = true;
+  while (wi < words.length) { if (placed !== wi) rest.append(wordSpan(e, wi)); wi++; }
+  if (rest.childNodes.length) out.push(rest);
   return out;
 }
 
@@ -102,7 +175,7 @@ function buildTurn(t) {
   const a = document.createElement("div"); a.className = "a"; a.setAttribute("role", "listitem");
   a.setAttribute("aria-label", tr("s.answer", {n: t.a.n}));
   const text = document.createElement("div"); text.className = "at" + (t.a.prompt ? " promptbody" : "");
-  if (t.a.prompt) { text.textContent = t.a.text; text.tabIndex = 0; text.setAttribute("aria-label", tr("prompt.name")); } else text.append(...wordSpans(t.a));
+  if (t.a.prompt) { text.textContent = t.a.text; text.tabIndex = 0; text.setAttribute("aria-label", tr("prompt.name")); } else { const nodes = richNodes(t.a); if (t.a.marks && t.a.marks.lines) text.classList.add("md"); text.append(...nodes); }
   a.append(text);
   if (t.a.prompt) a.append(buildPromptActs(t.a));   // Copy and Start work (call-dictate.js)
   if (t.a.sources && t.a.sources.length) a.append(buildSources(t.a.sources));   // a persona's sources, as links (call-dictate.js)
@@ -123,7 +196,7 @@ function buildTurn(t) {
   el.append(a);
   return {el, spans: [...text.querySelectorAll(".w")]};
 }
-const turnSig = (t) => [uiLang, t.a.text.length, t.a.prompt ? "p" : "", t.a.ask ? "a" : "", (t.a.sources || []).length + ":" + (t.a.stored || []).length, t.a.words?.length || 0, t.a.superseded ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
+const turnSig = (t) => [uiLang, t.a.text.length, t.a.prompt ? "p" : "", t.a.ask ? "a" : "", (t.a.sources || []).length + ":" + (t.a.stored || []).length, t.a.words?.length || 0, t.a.marks ? "m" : "", t.a.superseded ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
   t.q ? t.q.id + ":" + t.q.text.length + ":" + qOpen.has(t.q.id) : "", t.also.map((q) => q.id + ":" + qOpen.has(q.id)).join(",")].join("|");
 function paintConvo() {
   const {turns, open} = turnsOf(view.entries), list = $("turns");

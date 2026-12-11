@@ -54,7 +54,7 @@ def test_the_keys_the_table_builds_from_data_exist():
 
 ALLOWED = {  # literals in the routed files that are not words of the page: keys on the keyboard, protocol, class names, a name
     "Azure", "Content-Type", "Space", "Alt", "Esc", "Enter", "Shift", "Tab", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "English",
-    "ib kclose", "BroadcastChannel", "btn callsall", "btn callsnext", "Claude", "AbortError", "NotAllowedError", "NotSupportedError", "chip board", "ib nowcopy", "Escape", "Talk · ", "Add to your question",
+    "ib kclose", "BroadcastChannel", "btn callsall", "btn callsnext", "Claude", "AbortError", "NotAllowedError", "NotSupportedError", "chip board", "ib nowcopy", "Escape", "Talk · ", "Add to your question", "noopener noreferrer", "mdh mdh",
 }
 
 
