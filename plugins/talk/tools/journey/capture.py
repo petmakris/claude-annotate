@@ -671,11 +671,12 @@ def android_pass(pw, port: int, shots: Path, work: Path, want: set[str]) -> Walk
 
 # ---- the canvas -----------------------------------------------------------------------------------------------------------
 
-def manifest(taken: dict[str, dict[str, dict]], skipped: dict[str, str]) -> dict:
+def manifest(taken: dict[str, dict[str, dict]], skipped: dict[str, str], kinds=("phone", "android", "desktop"),
+             slug: str = "talk-ui", name: str = "Talk screens") -> dict:
     groups: dict[str, list] = {}
     for bid, group, title, caption, _where in BOARDS:
         shots = []
-        for key in ("phone", "android", "desktop"):
+        for key in kinds:
             s = taken.get(key, {}).get(bid)
             if s:
                 shots.append({"label": LABELS[key], "file": s["file"], "width": s["width"], "height": s["height"],
@@ -687,21 +688,21 @@ def manifest(taken: dict[str, dict[str, dict]], skipped: dict[str, str]) -> dict
     stamp = time.strftime("%Y-%m-%d %H:%M")
     head = subprocess.run(["git", "-C", str(CHECKOUT), "log", "-1", "--format=%h"], capture_output=True, text=True).stdout.strip()
     order = list(GROUP_IDS)
-    return {"title": "Talk screens", "subtitle": f"glasshouse {head}, {stamp}", "id": "talk-ui",
+    return {"title": name, "subtitle": f"glasshouse {head}, {stamp}", "id": slug,
             "groups": [{"name": g, "id": GROUP_IDS[g], "boards": groups[g]} for g in order if g in groups],
-            "session": {"kind": "canvas", "slug": "talk-ui", "cwd": str(CHECKOUT)},
-            "comments": {"canvas": "talk-ui", "name": "Talk screens"},
+            "session": {"kind": "canvas", "slug": slug, "cwd": str(CHECKOUT)},
+            "comments": {"canvas": slug, "name": name},
             "meta": [f"Captured {stamp} by plugins/talk/tools/journey/capture.py: Phone and Desktop in Playwright, Android in Chrome on the emulator"]
                     + [f"Not captured: {k}: {v}" for k, v in skipped.items()]}
 
 
-def build(shots: Path, out: Path, doc: dict) -> None:
-    (shots / "canvas.json").write_text(json.dumps(doc, indent=1))
+def build(shots: Path, out: Path, doc: dict, file: str = "canvas.json") -> None:
+    (shots / file).write_text(json.dumps(doc, indent=1))
     wc = ["uv", "run", "-q", "--with", "webcompanion>=1.5.3", "webcompanion-canvas"]
-    check = subprocess.run([*wc, "check", str(shots / "canvas.json")], capture_output=True, text=True)
+    check = subprocess.run([*wc, "check", str(shots / file)], capture_output=True, text=True)
     if check.returncode:
         raise SystemExit(f"canvas check failed:\n{check.stdout}{check.stderr}")
-    built = subprocess.run([*wc, "build", str(shots / "canvas.json"), "--out", str(out)], capture_output=True, text=True)
+    built = subprocess.run([*wc, "build", str(shots / file), "--out", str(out)], capture_output=True, text=True)
     print(built.stdout.strip(), built.stderr.strip(), sep="\n")
     if built.returncode:
         raise SystemExit("canvas build failed")
@@ -773,6 +774,12 @@ def main() -> int:
     kept_file.write_text(json.dumps(taken, indent=1))
     doc = manifest(taken, skipped)
     build(shots, a.out, doc)
+    # The real Android browser on a canvas of its own: on the shared canvas its shot sits behind a click, after Phone and Desktop.
+    if taken.get("android"):
+        android = manifest(taken, {k: v for k, v in skipped.items() if "(Android)" in k}, kinds=("android",),
+                           slug="talk-android", name="Talk on Android (Chrome on the emulator)")
+        build(shots, a.out.parent / "android", android, file="canvas-android.json")
+        log(f"Android canvas: {a.out.parent / 'android'}")
     (a.out / "skipped.json").write_text(json.dumps(skipped, indent=1))
     n = sum(len(g["boards"]) for g in doc["groups"])
     log(f"{n} boards on the canvas in {a.out}; " + ", ".join(f"{LABELS[k]} {len(v)} shots" for k, v in taken.items()))
