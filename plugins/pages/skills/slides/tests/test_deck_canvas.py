@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.machinery
 import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -98,6 +99,6 @@ def test_a_failed_export_does_not_pass_the_old_pdf_off_as_new(tmp_path, monkeypa
     deck = tmp_path / "deck.html"
     deck.write_text("<html></html>")
     (tmp_path / "deck.pdf").write_bytes(b"old")
-    monkeypatch.setattr(mod, "CHROME", "/bin/false")
+    monkeypatch.setattr(mod, "CHROME", shutil.which("false"))   # /usr/bin/false on macOS, /bin/false on Linux
     with pytest.raises(SystemExit):
         mod.to_pdf(deck)
