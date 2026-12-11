@@ -16,6 +16,16 @@ def test_marks_name_each_lines_kind_and_each_styled_run_in_the_shown_texts_posit
     assert runs == [("the plan", "b", None), ("run", "c", None), ("docs", "a", "https://example.org")]
 
 
+def test_a_board_between_two_lines_does_not_take_the_lines_kind(tmp_path):
+    import asyncio
+    call = talk.Call(make_args(), "T", tmp_path / "out")
+    call.speak = lambda *a, **k: asyncio.sleep(0)
+    text = "Intro here.\n[[show table | T]]\n| a | b |\n|---|---|\n| item | 1 |\n[[/show]]\n- item one\n- item two"
+    entry = asyncio.run(call.answer(text))
+    lines = [(entry["text"][s:].split("\n")[0], k) for s, k, _ in entry["marks"]["lines"]]
+    assert lines == [("Intro here.", "p"), ("item one", "ul"), ("item two", "ul")]
+
+
 def test_plain_prose_and_unmatched_text_carry_no_marks():
     assert talk.md_marks("Just a sentence.", "Just a sentence.") is None
     assert talk.md_marks("abc", "abd") is None

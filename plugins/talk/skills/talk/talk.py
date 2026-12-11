@@ -549,6 +549,10 @@ def md_marks(written: str, shown: str) -> dict | None:
     i (italic), c (code) and a (a link, to href). None when the text cannot be matched, or holds no markdown."""
     if not shown:
         return None
+    # Boards and tags never reach the shown text: taken out first, so no shown character is matched inside one.
+    written = re.sub(r"\[\[\s*show\b(?:(?!\[\[\s*/\s*show\s*\]\]).)*\[\[\s*/\s*show\s*\]\]", "", written,
+                     flags=re.IGNORECASE | re.DOTALL)
+    written = re.sub(r"\[\[[^\[\]]*\]\]", "", written)
     # The attributes of every written character: its line's kind and its inline styles.
     line_kind: list[tuple[str, int]] = []   # per written character
     in_fence = False
