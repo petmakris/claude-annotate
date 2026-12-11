@@ -13,7 +13,8 @@ All shots are in the light theme.
 
     uv run plugins/talk/tools/journey/capture.py                      # every board, every source, about 5 minutes
     uv run plugins/talk/tools/journey/capture.py keyboard             # one group again; the other boards keep their last shots
-    uv run plugins/talk/tools/journey/capture.py --source android     # one source again: playwright, android or all (the default)
+    uv run plugins/talk/tools/journey/capture.py --journey android    # the Android journey (Chrome on the emulator), canvas talk-android
+    uv run plugins/talk/tools/journey/capture.py --journey web        # the web journey (Playwright, phone and desktop), canvas talk-ui
     uv run plugins/talk/tools/journey/capture.py --only layers/01-settings --source playwright --phone-only --open
 
 The canvas is https://webcompanion.mac.okimotus.com/s/talk-ui/ (a webcompanion session of kind `canvas`, slug `talk-ui`). Its

@@ -712,11 +712,15 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("features", nargs="*", help="groups to capture again: " + " ".join(GROUP_IDS.values()))
     ap.add_argument("--only", nargs="*", help="board ids (start/01-home ...) or their first part (start, layers ...)")
-    ap.add_argument("--source", choices=("playwright", "android", "all"), default="all")
+    ap.add_argument("--journey", choices=("android", "web", "both"), default=None,
+                    help="android: Chrome on the Mac's emulator, canvas talk-android; web: Playwright phone and desktop, canvas talk-ui")
+    ap.add_argument("--source", choices=("playwright", "android", "all"), default="all", help="the older name of --journey")
     ap.add_argument("--phone-only", action="store_true", help="Playwright's phone only, no desktop")
     ap.add_argument("--open", action="store_true", help="open the canvas when built")
     ap.add_argument("--out", type=Path, default=Path.home() / ".local/share/talk-journey/canvas")
     a = ap.parse_args()
+    if a.journey:
+        a.source = {"android": "android", "web": "playwright", "both": "all"}[a.journey]
     want = {b[0] for b in BOARDS}
     if a.features:
         known = set(GROUP_IDS.values())
@@ -772,7 +776,9 @@ def main() -> int:
         for k, v in w.skipped.items():
             skipped[f"{k} ({LABELS[w.kind]})"] = v
     kept_file.write_text(json.dumps(taken, indent=1))
-    doc = manifest(taken, skipped)
+    # The web journey's canvas: the page in Playwright, phone and desktop. The Android journey has its own canvas below.
+    doc = manifest({k: v for k, v in taken.items() if k != "android"}, {k: v for k, v in skipped.items() if "(Android)" not in k},
+                   kinds=("phone", "desktop"), name="Talk on the web (phone and desktop)")
     build(shots, a.out, doc)
     # The real Android browser on a canvas of its own: on the shared canvas its shot sits behind a click, after Phone and Desktop.
     if taken.get("android"):
