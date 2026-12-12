@@ -32,7 +32,6 @@ GROUPS = {
     "backchannel": "dropped", "ignored": "dropped", "lost": "dropped",
     "answer": "answer",
 }
-MODES = ("meeting", "only_me", "live")
 
 # One plain sentence for each reason the meeting classifier gives (kind, why), for a line it kept or dropped.
 MEETING_WHY = {

@@ -739,7 +739,7 @@ ACK_PHRASES = {"en": ("Got it.", "Okay.", "Sure.", "All right.", "One moment."),
                "el": ("Εντάξει.", "Μάλιστα.", "Κατάλαβα.", "Ένα λεπτό.", "Αμέσως.")}
 LEAD_MAX_WORDS = 40
 LISTENER_IDLE_S = 60  # a recording whose pieces stopped coming this long ago was given up on: its recogniser is closed
-LISTENER_MAX_BYTES = 16000 * 2 * 600  # ten minutes of 16 kHz speech: past this a recording's pieces are refused  # reply --first: the answer's first sentence, said before the rest is written
+LISTENER_MAX_BYTES = 16000 * 2 * 600  # ten minutes of 16 kHz speech: past this a recording's pieces are refused
 STATUS_SPOKEN_CHARS = 120  # a status line is said as shown, never longer
 STREAM_TELL_S = 0.25  # while an answer streams, its growing words reach the page at most this often
 MAX_TABLE_ROWS = 8     # a table of more rows or columns is reported, never refused
@@ -5841,7 +5841,7 @@ def open_call(args, topic: str, out_dir: Path | None, cwd: Path, stage_base: str
     note_dir = talk_notes.note_dir(DATA_DIR / "notes", call_id) if noted else None
     if out_dir is None:
         out_dir = note_dir or SESSIONS_DIR / call_id
-    stage_cwd = stage_slug = stage_row = None
+    stage_cwd = stage_row = None
     if staged:
         # The same folder `stage.py show` falls back to (the git root), so both reach one stage.
         stage_cwd = str(args.code) if args.code else stage_mod.repo_root(Path(cwd))

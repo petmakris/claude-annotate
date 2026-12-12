@@ -1,6 +1,6 @@
 """The Mac's ears for a meeting: reads talk-ears' PCM stream and cuts it into utterances.
 
-`native/talk-ears` (started through its disclaim launcher, see `native/README.md`) writes everything the
+`talk-ears` (built from `plugins/talk/native/`, started through its disclaim launcher, see `native/README.md`) writes everything the
 Mac plays plus the microphone, mixed, as raw 16 kHz mono signed 16-bit little-endian PCM on stdout, and
 `LEVEL sys=<rms> mic=<rms>` / `ERROR <words>` lines on stderr. `Ears` reads that and cuts it with an
 energy voice detector whose threshold follows the noise floor:
