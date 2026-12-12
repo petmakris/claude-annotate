@@ -5051,6 +5051,25 @@ def build_app(server: Server):
             return web.json_response({"error": "no such note"}, status=404)
         return web.json_response(await asyncio.get_running_loop().run_in_executor(None, talk_heard.read, folder, since))
 
+    async def heard_name(request):
+        """Give a speaker label of the listening log a name: {"speaker": "Speaker 3", "name": "Ana"}; an empty name takes it
+        away. Raises heard_rev. Only on a call that is still open: an ended call or a past note answers 409."""
+        call = call_of(request)
+        body = await read_json(request, {})
+        body = body if isinstance(body, dict) else {}
+        if call is None:
+            if body.get("note") or request.query.get("note"):
+                return web.json_response({"error": "a past note's speaker names cannot be changed"}, status=409)
+            return refused(request)
+        if call.ended:
+            return web.json_response({"error": "the call has ended"}, status=409)
+        speaker, name = body.get("speaker"), body.get("name", "")
+        if not isinstance(speaker, str) or not speaker.strip() or len(speaker) > talk_heard.NAME_MAX or not isinstance(name, str):
+            return web.json_response({"error": "speaker is a label such as \"Speaker 3\"; name is words, empty to remove"}, status=400)
+        call.heard.name_speaker(speaker.strip(), name)
+        server.save_state(call)
+        return web.json_response(call.heard.since(0))
+
     async def listen_piece(request):
         """A piece of a recording still being made (16 kHz mono 16-bit PCM, no header), for speech to text while the user
         speaks: ?rid=<recording>&seq=<n, from 0>&lang=. Answers {stream: false} when the engine only takes a whole
@@ -5723,6 +5742,7 @@ def build_app(server: Server):
         web.get("/static/{name}", static),
         web.get("/api/state", state),
         web.get("/api/heard", heard),
+        web.post("/api/heard/name", heard_name),
         web.post("/api/listen", listen),
         web.post("/api/listen/piece", listen_piece),
         web.post("/api/say", typed),

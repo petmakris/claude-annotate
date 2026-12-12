@@ -42,7 +42,7 @@ def test_rows_are_appended_with_a_call_wide_rev_and_the_last_version_of_a_row_wi
     lines = (tmp_path / "note" / "heard.jsonl").read_text().splitlines()
     assert len(lines) == 3 and json.loads(lines[2])["n"] == 1 and json.loads(lines[2])["rev"] == 3
     assert [(r["n"], r["rev"], r["speaker"]) for r in log.since(0)["rows"]] == [(1, 3, "Speaker 2"), (2, 2, None)]
-    assert [r["n"] for r in log.since(2)["rows"]] == [1] and log.since(3) == {"rows": [], "rev": 3}
+    assert [r["n"] for r in log.since(2)["rows"]] == [1] and log.since(3) == {"rows": [], "rev": 3, "names": {}}
     assert th.read(tmp_path / "note", 0) == log.since(0)
     assert log.update(1, speaker="Speaker 2") is None and log.rev == 3   # nothing changed: no new rev
 
@@ -55,7 +55,7 @@ def test_a_log_carries_on_from_its_file_and_a_cut_line_is_skipped(tmp_path):
     second = log_in(tmp_path)
     row = second.add("live", "sent", th.SENT, text="again")
     assert (row["n"], row["rev"]) == (2, 2)
-    assert th.read(tmp_path / "nowhere") == {"rows": [], "rev": 0}
+    assert th.read(tmp_path / "nowhere") == {"rows": [], "rev": 0, "names": {}}
 
 
 def test_wav_seconds():
@@ -302,7 +302,7 @@ def test_the_route_gives_rows_since_a_rev_for_a_call_an_ended_call_and_a_past_no
 
     everything, later, nothing_new, bad, nobody, ended, folder = run(go())
     assert everything["rev"] == 3 and [(r["n"], r["text"], r["rev"]) for r in everything["rows"]] == [(1, "one!", 3), (2, "two", 2)]
-    assert [r["n"] for r in later["rows"]] == [1] and nothing_new == {"rows": [], "rev": 3}
+    assert [r["n"] for r in later["rows"]] == [1] and nothing_new == {"rows": [], "rev": 3, "names": {}}
     assert bad == 400 and nobody in (401, 403)
     assert [r["n"] for r in ended["rows"]] == [1, 2] and folder.joinpath("heard.jsonl").exists()
 
@@ -470,3 +470,51 @@ def test_a_separator_that_fails_or_is_off_never_touches_the_meeting(tmp_path, mo
 def test_talk_diarize_is_a_passed_setting():
     import talk_service
     assert "TALK_DIARIZE" in talk_service.PASSED
+
+
+# ---- speaker names ----
+
+def test_a_speaker_label_is_named_renamed_and_removed_and_every_read_carries_the_whole_map(tmp_path):
+    async def go():
+        async with running_server() as (client, server, fake):
+            call = add_call(server, tmp_path)
+            call.heard.add("meeting", "heard", "x", text="one", at=1.0, audio_s=1.0)
+            rev0 = call.heard.rev
+            v0 = (await (await client.get("/api/state", headers=AUTH)).json())["v"]
+            first = await client.post("/api/heard/name", json={"speaker": "Speaker 3", "name": "  Ana "}, headers=AUTH)
+            await client.post("/api/heard/name", json={"speaker": "Speaker 1", "name": "Bo"}, headers=AUTH)
+            state = await (await client.get("/api/state", headers=AUTH)).json()
+            read = await (await client.get(f"/api/heard?since={rev0 + 2}", headers=AUTH)).json()
+            same = await client.post("/api/heard/name", json={"speaker": "Speaker 1", "name": "Bo"}, headers=AUTH)
+            bad = await client.post("/api/heard/name", json={"name": "x"}, headers=AUTH)
+            removed = await client.post("/api/heard/name", json={"speaker": "Speaker 3", "name": ""}, headers=AUTH)
+            call.end("done")
+            ended = await client.post("/api/heard/name", json={"speaker": "Speaker 1", "name": "Z"}, headers=AUTH)
+            note = await client.post("/api/heard/name?note=old", json={"speaker": "Speaker 1", "name": "Z"})
+            return (rev0, v0, first.status, await first.json(), state, read, same.status, bad.status, await removed.json(),
+                    ended.status, note.status, call)
+
+    rev0, v0, first, body, state, read, same, bad, removed, ended, note, call = run(go())
+    assert first == 200 and body["names"] == {"Speaker 3": "Ana"} and body["rev"] == rev0 + 1
+    assert state["heard_rev"] == rev0 + 2 and state["v"] != v0
+    assert read["rows"] == [] and read["names"] == {"Speaker 3": "Ana", "Speaker 1": "Bo"}
+    assert same == 200 and bad == 400 and removed["names"] == {"Speaker 1": "Bo"}
+    assert ended == 409 and note == 409
+    assert json.loads((call.note_dir or call.out_dir).joinpath("speakers.json").read_text()) == {"Speaker 1": "Bo"}
+
+
+def test_a_past_note_reads_its_speaker_names(tmp_path, monkeypatch):
+    folder = tmp_path / "notes" / "old-note"
+    folder.mkdir(parents=True)
+    log = th.HeardLog(lambda: folder)
+    log.add("meeting", "heard", "x", text="hi", at=1.0, audio_s=1.0)
+    log.name_speaker("Speaker 2", "Ana")
+    monkeypatch.setattr(talk, "DATA_DIR", tmp_path)
+
+    async def go():
+        async with running_server() as (client, server, fake):
+            return await (await client.get("/api/heard?note=old-note")).json()
+
+    body = run(go())
+    assert body["names"] == {"Speaker 2": "Ana"} and len(body["rows"]) == 1
+    assert th.HeardLog(lambda: folder).since(0)["names"] == {"Speaker 2": "Ana"}

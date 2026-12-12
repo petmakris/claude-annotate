@@ -20,6 +20,8 @@ from pathlib import Path
 import talk_meeting
 
 FILE = "heard.jsonl"
+NAMES_FILE = "speakers.json"  # {"Speaker 3": "Ana"}: the names given to speaker labels in this call
+NAME_MAX = 40
 
 # The engine's own word for what became of a sound, and the group the page colours it by.
 GROUPS = {
@@ -112,8 +114,20 @@ def source_of(levels, start: float, end: float, slack: float = 0.2) -> str | Non
     return "computer" if sys_e > mic_e else "mic"
 
 
+def read_names(folder: Path | None) -> dict:
+    """The names given to speaker labels in a call's `speakers.json`; empty when there are none."""
+    if folder is None:
+        return {}
+    try:
+        names = json.loads((Path(folder) / NAMES_FILE).read_text())
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in names.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(names, dict) else {}
+
+
 def read(folder: Path | None, since: int = 0) -> dict:
-    """The rows of a call's `heard.jsonl` with `rev` above `since`, the last version of each, and the highest `rev`."""
+    """The rows of a call's `heard.jsonl` with `rev` above `since`, the last version of each, the highest `rev`, and the
+    speakers' `names` (always the whole map)."""
     last: dict[int, dict] = {}
     if folder is not None:
         try:
@@ -128,7 +142,9 @@ def read(folder: Path | None, since: int = 0) -> dict:
             except ValueError:
                 continue  # a line cut short by a crash
     rev = max((r.get("rev", 0) for r in last.values()), default=0)
-    return {"rows": sorted((r for r in last.values() if r.get("rev", 0) > since), key=lambda r: r["n"]), "rev": rev}
+    names = read_names(folder)
+    return {"rows": sorted((r for r in last.values() if r.get("rev", 0) > since), key=lambda r: r["n"]), "rev": rev,
+            "names": names}
 
 
 class HeardLog:
@@ -143,6 +159,7 @@ class HeardLog:
         self._lock = threading.RLock()
         self._rows: dict[int, dict] = {}
         self._rev = 0
+        self._names: dict[str, str] = {}
         self._loaded = False
         self._segments: list[tuple[float, float, str]] = []  # (start, end, speaker) the speaker separation gave
 
@@ -153,6 +170,7 @@ class HeardLog:
         self._loaded = True
         found = read(self.folder())
         self._rev = found["rev"]
+        self._names = found["names"]
         for row in found["rows"]:
             self._rows[row["n"]] = row
 
@@ -208,7 +226,32 @@ class HeardLog:
         """{"rows": rows above `rev`, "rev": the current one}, as GET /api/heard answers."""
         with self._lock:
             self._load()
-            return {"rows": [dict(r) for _, r in sorted(self._rows.items()) if r["rev"] > rev], "rev": self._rev}
+            return {"rows": [dict(r) for _, r in sorted(self._rows.items()) if r["rev"] > rev], "rev": self._rev,
+                    "names": dict(self._names)}
+
+    def name_speaker(self, speaker: str, name: str) -> bool:
+        """Give a speaker label a name, or take it away with an empty one. Raises `rev`, so a page asks again. False when
+        nothing changed."""
+        name = " ".join(str(name).split())[:NAME_MAX]
+        with self._lock:
+            self._load()
+            if self._names.get(speaker, "") == name:
+                return False
+            if name:
+                self._names[speaker] = name
+            else:
+                self._names.pop(speaker, None)
+            self._rev += 1
+            folder = self.folder()
+            if folder is not None:
+                try:
+                    Path(folder).mkdir(parents=True, exist_ok=True)
+                    (Path(folder) / NAMES_FILE).write_text(json.dumps(self._names, ensure_ascii=False))
+                except OSError:
+                    pass
+        if self.on_change is not None:
+            self.on_change()
+        return True
 
     # -- who was speaking: Azure's separation arrives after the words, or before them
     def speaker_heard(self, start: float, end: float, speaker: str) -> None:
