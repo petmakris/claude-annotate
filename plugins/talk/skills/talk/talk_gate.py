@@ -13,6 +13,11 @@ Two settings, both read from the environment (a service's installer writes them 
   machine nobody else reaches.
 - `TALK_IDENTITY_KEY_FILE`: the proxy's signing key file. Unreadable or empty: every proxied request is refused.
 
+- `TALK_ADMIT_LOCAL`: set to 1 on a machine where only its own user can reach the proxy from the machine itself.
+  The proxy signs such a caller as `local`, with no login (a browser on the machine that opens Talk's own address),
+  and with this setting it passes. Leave it unset where a tunnel or a userspace tailnet hands other people's
+  requests to the proxy from 127.0.0.1: there `local` does not mean the owner.
+
 A request that comes straight to the port from this machine (`talk.py` `direct`) is not proxied and is not asked: the
 people who can make one are the machine's own user and the owner's devices.
 """
@@ -74,6 +79,24 @@ def proven_login(headers: Mapping[str, str], key: bytes | None) -> str:
     return login.lower()
 
 
+def admits_local(env: Mapping[str, str] | None = None) -> bool:
+    return (os.environ if env is None else env).get("TALK_ADMIT_LOCAL", "").strip().lower() in ("1", "true", "yes")
+
+
+def proven_local(headers: Mapping[str, str], key: bytes | None) -> bool:
+    """Whether the proxy vouches that the caller is on this machine itself: identity `local`, with a proof that matches."""
+    if not key:
+        return False
+    identity, login, device, address, proof = [str(headers.get(h, "")).strip() for h in (IDENTITY, LOGIN, DEVICE, ADDRESS, PROOF)]
+    if identity != "local" or not proof:
+        return False
+    return hmac.compare_digest(proof.encode("utf-8", "surrogateescape"), sign(key, identity, login, device, address).encode())
+
+
 def admits(headers: Mapping[str, str], env: Mapping[str, str] | None = None) -> bool:
-    """Whether a proxied request may pass: its proven login is one the setting lists."""
-    return proven_login(headers, read_key(env)) in owners(env)
+    """Whether a proxied request may pass: its proven login is one the setting lists, or, where the setting allows
+    it, the proxy vouches that the caller is on this machine itself."""
+    key = read_key(env)
+    if proven_login(headers, key) in owners(env):
+        return True
+    return admits_local(env) and proven_local(headers, key)

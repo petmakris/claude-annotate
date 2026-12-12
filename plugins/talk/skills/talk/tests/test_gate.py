@@ -81,6 +81,21 @@ def test_a_proxied_request_passes_only_for_a_listed_login_with_a_good_proof(gate
     assert statuses == [200, 200, 403, 403, 403, 403, 403, 403] and calls == 0
 
 
+def test_a_caller_on_this_machine_through_the_proxy_passes_only_where_the_setting_allows_it(gated, monkeypatch):
+    local = vouched(login="", identity="local", device="", address="127.0.0.1")
+
+    async def go():
+        async with running_server() as (client, server, fake):
+            signed = await client.get("/", headers={**FORWARDED, **local})
+            forged = await client.get("/", headers={**FORWARDED, **vouched(login="", identity="local", device="",
+                                                                          address="127.0.0.1", key=b"guess")})
+            return signed.status, forged.status
+
+    assert run(go()) == (403, 403)
+    monkeypatch.setenv("TALK_ADMIT_LOCAL", "1")
+    assert run(go()) == (200, 403)
+
+
 def test_a_cookie_never_stands_in_for_the_login(gated):
     async def go():
         async with running_server() as (client, server, fake):
