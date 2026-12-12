@@ -710,6 +710,19 @@ def page_parts(text: str) -> tuple[list[str], list[str]]:
     return fixed, patterns
 
 
+def _engine_page_parts(path: Path) -> list[str]:
+    """The part keys the canvas's page reader gives a page (`world_pages.parts(path) -> [{key, name}]`), when the
+    installed webcompanion has it: the landmarks of a page that marks no `data-part`. Else none."""
+    try:
+        from webcompanion.canvas import world_pages
+        found = world_pages.parts(path)
+    except (ImportError, AttributeError):
+        return []
+    except (ValueError, OSError):
+        return []
+    return [str(p["key"]) for p in found or [] if isinstance(p, dict) and p.get("key")]
+
+
 def _world_parts(doc: dict, base: Path, root: Path) -> tuple[list[dict], list[dict]]:
     """The keys inside each entity's media: (parts, patterns), each {key, name}. A page's `data-part`s as
     `id#part`, an image's regions as `id#region`, a table's rows as `id#row:N`, a Zoomable's nodes as `id/node` and
@@ -729,6 +742,9 @@ def _world_parts(doc: dict, base: Path, root: Path) -> tuple[list[dict], list[di
                 raise SourceError(f"entity {eid}: no such media file in the project: {src}")
         if kind == "page" and path is not None:
             fixed, pats = page_parts(path.read_text(errors="replace"))
+            for p in _engine_page_parts(path):  # a page with no data-part: the landmarks the engine named
+                if p not in fixed:
+                    fixed.append(p)
             parts += [{"key": f"{eid}#{p}", "name": p} for p in fixed]
             patterns += [{"key": f"{eid}#{p}", "name": p} for p in pats]
         elif kind == "zoomable" and path is not None:

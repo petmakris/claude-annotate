@@ -315,3 +315,30 @@ def test_a_go_on_a_depth_board_that_lacks_the_id_is_refused_as_before_when_no_wo
     call = _call(tmp_path, code)
     call.split_reply(WORLD + "The system. [[show depth: docs/tour/depth.json | The tour]] The house. [[go: kitchn]] The kitchen.")
     assert len(call.board.problems) == 1 and call.board.problems[0].startswith('go not shown: no node "kitchn" in "The tour"')
+
+
+def test_the_guides_catalog_tour_runs_on_the_world_with_no_board_line(tmp_path, code):
+    """The worked tour in references/boards.md ("World"), both answers, on the fixture world (the same entity ids)."""
+    text = (talk.SKILL_DIR / "references" / "boards.md").read_text()
+    section = text[text.index("## World"):text.index("## Page")]
+    tour = section[section.index("    [[show world:"):]
+    answers = [" ".join(ln.strip() for ln in block.splitlines()) for block in tour.strip().split("\n\n")]
+    assert len(answers) == 2
+    call = _call(tmp_path, code)
+    for answer in answers:
+        call.board.begin_reply()
+        shown = call.split_reply(answer.replace("docs/tour/world.json", "tour/world.json"))
+        assert call.board.problems == [], call.board.problems
+        assert stage_rule_breaks(call, shown) == []
+    guide = (talk.SKILL_DIR / "SKILL.md").read_text()
+    assert "One world for the whole call" in guide and "`[[show world: docs/tour/world.json \\| The system]]`" in guide
+
+
+def test_the_engines_page_reader_adds_the_landmarks_of_a_page_with_no_data_part(code, monkeypatch):
+    import sys
+    reader = SimpleNamespace(parts=lambda path: [{"key": "main", "name": "Main"}, {"key": "tabs", "name": "Tabs"}])
+    monkeypatch.setitem(sys.modules, "webcompanion.canvas.world_pages", reader)
+    import webcompanion.canvas as canvas_pkg
+    monkeypatch.setattr(canvas_pkg, "world_pages", reader, raising=False)
+    keys = [p["key"] for p in model.parse_source("world:tour/world.json", code)["parts"]]
+    assert "catalog#main" in keys and keys.count("catalog#tabs") == 1

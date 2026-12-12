@@ -197,13 +197,22 @@ Board tags are taken out of the speech and drawn on the stage beside the convers
 | page | a page you made or a link: a file in `--code`, an address, or `session:<kind>/<slug>` | `[[show page: docs/walkthrough.html \| Report data walkthrough]]` |
 | screen | a user interface explained part by part, from a spotlight spec in `--code` | `[[show screen: docs/spotlight.json \| Filing a request]]` |
 | depth | a big domain or a whole system, read by zooming: one picture whose every part opens into its own picture. Stay on it and move attention with go, spot, trace and find | `[[show depth: docs/tour/depth.json \| The tour]]` |
+| world | one stage for the whole call: entities that morph between forms, grow, open live pages and hold whole Zoomables. Keep it for every question of the call | `[[show world: docs/tour/world.json \| The system]]` |
 
 Every field of every board, how each one draws, and the rules for Mermaid, paths and pages: `references/boards.md`.
+
+### One world for the whole call: which form, which tag (every tag in `references/boards.md`, "World")
+1. "Explain this big domain, system or repo": a world of entities with children; start in `flow`; `[[go: ID]]` into parts; an entity that is a whole Zoomable (`"media": {"kind": "zoomable"}`) for the deep levels, reached as `[[go: ID/node]]`.
+2. "How does this screen or page work": one `page` entity; `[[open: ID]]` it, `[[spot: ID#part]]` its `data-part`s in reading order, `[[open: ID /route]]` to walk through its views, `[[note: KEY | text]]` what matters, `[[go: ID#part]]` to zoom in.
+3. "What is in this list, compare these things": start in `table`, then `[[morph: flow]]` or `[[morph: hub ID]]` once relations matter.
+4. "Who depends on X": `[[morph: hub X]]`.
+5. "What changed": `[[compare: KEY before | KEY after]]`, and `[[trace: A > B > C]]` along the path the change touches.
+6. "How did it evolve": `[[time: LABEL]]`.
+7. Always one world per call, never a new board for a new question: `[[grow: ID | name | from OTHER | label]]` what the question adds, `[[morph]]` when it changes the angle, `[[go]]` when it changes the depth.
 
 A spec is the inner object only, never annotate's `{"id", "kind", "spec"}` wrapper. A spec the tool refuses is not shown, and a `board:` line quotes why. A call draws no Mermaid: write the JSON spec.
 
 **A map**, a zoned architecture with one request followed across it and a relation that must never happen:
-
 ```
 [[show map | Where a request goes]] {"title": "The page never reaches the stage's storage",
  "columns": ["Browser", "Talk server", "Webcompanion"],
@@ -219,7 +228,6 @@ This map shows where one request goes. The call page sends your words to the tal
 ```
 
 **A sequence with a wait**: a request that stays open until its reply, and a number on the board:
-
 ```
 [[show sequence | Claude waits for a turn]] {"actors": [{"id": "d", "label": "Claude waits for the turn", "sub": "talk_client.py"}, {"id": "s", "label": "Talk server", "sub": "talk.py"}, {"id": "p", "label": "Call page"}],
  "steps": [{"id": "a1", "from": "d", "to": "s", "arrow": "request", "label": "asks for the next turn", "sub": "GET /api/turn"},
@@ -228,7 +236,6 @@ This map shows where one request goes. The call page sends your words to the tal
 ```
 
 **A sequence in two phases**: when you say stage or phase aloud, give the spec `phases`, each starting at the step that opens it, so the board draws the split you promised:
-
 ```
 [[show sequence | Login in two stages]] {"actors": [{"id": "u", "label": "Browser"}, {"id": "a", "label": "Auth server"}, {"id": "g", "label": "Google"}],
  "phases": [{"id": "p1", "label": "Stage one: prove who you are", "start_at": "s1"}, {"id": "p2", "label": "Stage two: get a session", "start_at": "s3"}],
@@ -240,7 +247,6 @@ This sequence shows a login in two stages. In stage one, the browser asks Google
 ```
 
 **A sequence with compare**: before and after, closed with the verdict on the board and in speech. An `outcome` sits beside `compare`, and `[[point: outcome]]` lights it:
-
 ```
 [[show sequence | Report path]] {"compare": {
  "before": {"label": "master", "actors": [{"id": "svc", "label": "Report service"}, {"id": "cl", "label": "Service client"}, {"id": "rc", "label": "Service"}],
@@ -254,7 +260,6 @@ This board compares how a report gets its data before and after a change. [[poin
 ```
 
 **Bars**: how big, on a scale you can see. One unit for the board, `scale` `log` when the values span powers of ten, and a bar's `note` for a number you say:
-
 ```
 [[show bars | Cache costs]] {"title": "A miss costs a hundred times a hit", "unit": "ns", "scale": "log",
  "bars": [{"id": "l1", "label": "L1 cache", "value": 1, "note": "about four cycles"},
@@ -263,7 +268,6 @@ This bar board shows how long each memory level takes to answer. The L1 cache an
 ```
 
 **A plan with a cost for each day**: bars, one bar for each day, the cost in the bar and the verdict in the sentences:
-
 ```
 [[show bars | Cost of each day]] {"title": "Day three costs the most", "unit": "euros",
  "bars": [{"id": "d1", "label": "Day one", "value": 40}, {"id": "d2", "label": "Day two", "value": 55},
@@ -272,7 +276,6 @@ This plan costs 215 euros in three days. [[point: bar d3]] Day three is more tha
 ```
 
 **A graph**: commits or a tree, before and after. A node is `new` (after only), `ghost` (still there, faint, after) or `struck` (removed, after): mark every node the change replaces or removes, or it stays in the after as current. Its `lane` is the row it sits in:
-
 ```
 [[show graph | Rebase]] {"title": "A rebase copies your commits onto the new tip",
  "nodes": [{"id": "a", "label": "base commit", "lane": "main"}, {"id": "c", "label": "new tip", "lane": "main"},
@@ -282,7 +285,6 @@ This graph shows what a rebase does to your commits. [[point: before]] Before, y
 ```
 
 For a flowchart:
-
 ```
 [[show flowchart | Floor rule]] {"nodes": [{"id": "a", "role": "entry", "label": "Turn arrives"},
  {"id": "b", "role": "decision", "label": "Floor free?"}, {"id": "c", "role": "success", "label": "Played"}],
@@ -292,7 +294,6 @@ For a flowchart:
 **A table** is a markdown table. Escape a pipe in a cell with `\|`. Rows arrive with the sentences that name them, and the row being said is lit.
 
 **Pointing while you talk.**
-
 - `[[point: lines 12-14]]` before a sentence lights up those lines and dims the rest.
 - Code: `line N`, `lines A-B`. On a change board, line numbers are the new ones and a range takes any line removed inside it; `old line N` (or `old lines A-B`) points at a removed line, by its number before the change.
 - Table: `row N`, `rows A-B`, `rows 2,5`, `row "name"` (by its first cell), `column "header"`, `cell "row" / "column"` (by its row's first cell and its column's header, or by numbers: `cell 2 / 3`).
@@ -321,7 +322,6 @@ To control it, write the board once, whole, then put a verb just before the word
 - A board none of whose reveals names anything shows whole from the start.
 
 **Rules.**
-
 - One board per idea. Titles are 2 to 5 plain words, because they are the boards' names in the stage's header and list.
 - The same title updates its board in place, and the changed rows light up. A new title makes a new board. Prefer a change board over describing an edit line by line. Greek titles are fine.
 - Each answer keeps the steps it said a board with, so a replay of an earlier answer unfolds the board as that answer did.

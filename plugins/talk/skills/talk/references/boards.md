@@ -1,4 +1,4 @@
-# Board details: map, sequence, compare, flowchart, screen, depth, code, and moving attention
+# Board details: map, sequence, compare, flowchart, screen, depth, world, code, and moving attention
 
 The core guide (`SKILL.md`) says which board to pick and shows one example each. This file holds every field and every rule of how a board draws. The full spec fields are in `$SKILL_DIR/../../docs/block-kinds/sequence.md` and `flowchart.md`, and the map spec is in `$SKILL_DIR/../../docs/vz.md`.
 
@@ -180,12 +180,13 @@ A depth board is a document read by zooming: one outline of claims whose layers 
 ## Moving attention: spot, trace and find
 
 One board stays in front while the voice moves the reader's eye around it. Three tags do it, on every board that `[[point]]`
-reaches (depth, screen, map, flowchart, sequence, table, code, change, bars, graph). Each takes the keys point takes on that
+reaches (depth, world, screen, map, flowchart, sequence, table, code, change, bars, graph). Each takes the keys point takes on that
 board; a bare id reads as the board's own kind of part, so `[[spot: oven]]` is `node oven` on a depth board.
 
 | Board | A bare key means | Example |
 |---|---|---|
 | depth | a node id | `[[spot: store-index]]` |
+| world | an entity id or name, `ID#part` or `ID/node` | `[[spot: catalog#uc-list]]` |
 | screen | a part number or id | `[[spot: 2 \| Send]]` |
 | map | a box id (else a zone or route of that id) | `[[trace: page > talk > store]]` |
 | flowchart, graph | a node id | `[[find: Where is the check? \| b]]` |
@@ -208,6 +209,92 @@ A tour of a whole system on one depth board, one answer:
     [[trace: sources > funnel > store]] When one moves, the funnel rebuilds that layer and publishes a new store.
     [[go: store]] Inside, the store is pages and one search index. [[spot: store-index]] Search ranks with bm25.
     [[go: all]] [[find: Which door do the skills read the store through? | system-wp-knowledge-mcp | It sits under the store.]]
+
+## World
+
+A world board is one stage for the whole call: the things a topic is made of (entities), which the voice moves through.
+It never opens a second board for a new question: it grows, morphs, opens and flies. Pick it for a big domain, a system
+that has pages, or a talk that will move between several questions; the rulebook in `SKILL.md` ("One world for the whole
+call") says which form and which tag each kind of question takes.
+
+**Before the call: write the world file.** `world.json` sits in the project (`--code`) beside its media files:
+
+    {"title": "wp-skills and the use-case catalog", "form": "flow",
+     "entities": [
+      {"id": "sources", "name": "10 knowledge layers", "line": "wikis, code, docs, tests, API"},
+      {"id": "store", "name": "knowledge store", "line": "namespaced pages + one FTS5 index", "state": "ok", "pill": "10,667 pages"},
+      {"id": "store-gate", "name": "WP_KNOWLEDGE_ENABLED", "parent": "store"},
+      {"id": "wp", "name": "wp-skills", "media": {"kind": "zoomable", "src": "wp-skills.json"}},
+      {"id": "catalog", "name": "Use-case catalog", "hidden": true, "media": {"kind": "page", "src": "catalog-v2.html"}}],
+     "relations": [{"from": "sources", "to": "store", "kind": "ribbon", "label": "release"}],
+     "times": [{"label": "plugin 1.8", "states": {"store-gate": "warn"}}, {"label": "plugin 1.9", "show": ["catalog"]}]}
+
+- An entity has an `id` (letters, digits, `.`, `:` or `-`), a `name`, and may have `line`, `icon`, `state` (`ok`, `warn`,
+  `bad`), `pill`, `say`, `parent` (an entity it sits inside, opened in place by `[[go]]`) and `media`.
+- `media.kind` is `zoomable` (`src`: a Zoomable manifest, drawn by the real Zoomable engine), `page` (`src`: a live page file),
+  `image` (a screenshot with `regions`), `code` (`path`, `start`, `lines`) or `table` (`cols`, `rows`).
+- `form` is the starting form: `flow` (the default), `table`, `hub`, `stack`, `timeline` or `zoom`. `times` gives the time
+  axis `[[time]]` moves along. `"hidden": true` keeps an entity off the stage until `[[grow: ID]]` brings it in, with its media.
+- Check it with `webcompanion-canvas world check world.json` and see it with `webcompanion-canvas world build world.json --out DIR`.
+- A page is a file in the project, never a site: copy it in (a site that refuses framing draws as an empty board). Read its
+  keys and routes with `webcompanion-canvas parts PAGE`: a page that marks `data-part` gives them at once; one that does not
+  gets named landmarks (header, nav, main, sections, headings). For a Zoomable, `webcompanion-canvas outline MANIFEST --index`
+  prints its node ids.
+- `[[show world: docs/tour/world.json | The system]]` puts it up: a one-line tag, no body. A file the canvas refuses is not
+  shown, and a `board:` line quotes why. Show it once; every later answer of the call moves the same world.
+
+**Keys.**
+
+| Key | Names | Example |
+|---|---|---|
+| `ID` | an entity, by its id or its name | `store`, `knowledge store` |
+| `ID#part` | a part of a page (its `data-part`), an image's region, a table's `row:N` | `catalog#uc-list`, `catalog#step:6` |
+| `ID#A-B` | lines of a code entity | `catalog-source#40-58` |
+| `ID/node` | a node of a Zoomable entity, by its id or its title | `wp/store-index`, `wp/FTS5 index` |
+| `ID/leaf/part` | a region of a screen inside a Zoomable | `wp/send-form/send-button` |
+
+A part a page's own script makes (`data-part="step:${s.n}"`) is any `step:<word>`: `catalog#step:6`. A key the world lacks
+drops the tag with a `board:` line that names the three nearest keys, and nothing moves.
+
+**The tags.** Each fires on the word after it, like a point: put it before the sentence about it. Tags with no spoken word
+between them are one move, done in the order written.
+
+| Tag | What happens | Example |
+|---|---|---|
+| `[[go: KEY]]`, `[[go: out]]`, `[[go: all]]` | the camera flies; an entity with children opens in place, a page part is scrolled to and zoomed into | `[[go: catalog#steps]]` |
+| `[[spot: KEY \| title \| text]]`, `[[trace: A > B]]`, `[[find: question \| KEY]]` | as on every board (the section before this one) | `[[spot: store-gate]]` |
+| `[[morph: FORM]]` | the visible entities glide into `table`, `flow`, `hub ID`, `stack`, `timeline` or `zoom`, each keeping its identity | `[[morph: hub skills]]` |
+| `[[open: ID]]`, `[[open: ID /route]]` | a page entity becomes the live page in the world; with a route, its link is followed | `[[open: catalog /uc/UC-05]]` |
+| `[[click: ID#part]]` | the pointer moves to the part on the live page and clicks it; the page reacts for real | `[[click: catalog#tab:objects]]` |
+| `[[scroll: ID#part]]` | the live page scrolls the part into view | `[[scroll: catalog#steps]]` |
+| `[[note: KEY \| text]]`, `[[note: clear]]` | a note pinned to the part stays while the voice moves on; clear takes every note away | `[[note: store-gate \| Off means an error]]` |
+| `[[grow: ID \| name \| from OTHER \| label]]` | a new entity rises into the current form, joined to OTHER by an arrow with the label; the rest make room | `[[grow: catalog \| Use-case catalog \| from skills \| documents]]` |
+| `[[fly: KEY]]` | the world camera travels to a place: pulls back, crosses, dives in | `[[fly: wp/store-index]]` |
+| `[[time: LABEL]]` | the world moves to that moment of `times`; what changed animates | `[[time: plugin 1.9]]` |
+| `[[compare: KEY before \| KEY after]]` | the view splits, before and after side by side; linked parts move together | `[[compare: store before \| wp/store after]]` |
+| `[[turn: ID /route]]` | in the 3D mode only, the solid of a page turns to the face that shows the route | `[[turn: catalog /objects]]` |
+
+- A board title may stand before the colon (`[[morph The system: flow]]`); with none, the tags move the latest world.
+- `[[note: ...]]` is a world note only when a world is on the stage and its words start with a key and a pipe, or are
+  `clear`. Any other `[[note: ...]]` stays the conversation's own note.
+- `[[open]]` and `[[turn]]` take a page entity, `[[click]]` and `[[scroll]]` a part of one; a route starts with a slash.
+  `[[morph: hub ID]]` and `grow`'s `from` take an entity. `[[grow]]` an id the world already shows is refused: go or spot it.
+- Only a tag moves the world. A sentence that says an entity's name moves nothing.
+- The reader who drags, scrolls or clicks takes the camera, and the voice waits, as on a depth board.
+
+A tour of the use-case catalog (`catalog-v2.html`, its parts read with `webcompanion-canvas parts`), in one world with
+wp-skills, over two answers:
+
+    [[show world: docs/tour/world.json | The system]] [[morph: flow]] Six parts carry wp-skills, in the order knowledge moves.
+    [[grow: catalog | Use-case catalog | from skills | documents]] The skills document one more thing: the use-case catalog.
+    [[open: catalog]] [[spot: catalog#uc-list | Use cases | Each row is one operation of the platform.]] This is the catalog itself, a live page. Each row is one use case.
+    [[spot: catalog#phase-filter]] These buttons show only the use cases of one phase.
+
+    [[open: catalog /uc/UC-05]] [[spot: catalog#uc-hero]] UC-05 transmits the orders before the cut-off.
+    [[note: catalog#steps | Five steps still have blocking findings]] [[go: catalog#steps]] Its steps are the path of one request.
+    [[scroll: catalog#step:6]] [[spot: catalog#step:6 | Call the Integration Layer]] Step six calls the Integration Layer, where the orders leave.
+    [[click: catalog#tab:objects]] [[spot: catalog#objects-list]] The objects tab lists the domain objects the steps use.
+    [[go: all]] [[find: Which tab brings you back to every use case? | catalog#tab:list | It is the first tab.]]
 
 ## Page
 
