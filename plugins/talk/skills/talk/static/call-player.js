@@ -1,5 +1,11 @@
 // ---- the player --------------------------------------------------------
-function audioUrl(path) { return location.pathname.replace(/\/$/, "") + "/" + path; }
+// A note's audio lives under its own address, /c/<id>. The page's address is not always that: a note made while a layer was
+// open (the microphone sheet) is written over the layer's step, and closing the layer goes back to the step before, Talk's
+// plain address (the X7, 12 December 2026: "Cannot play this audio file").
+function audioUrl(path) {
+  const here = location.pathname.replace(/\/$/, "");
+  return (CFG.call && !here.startsWith("/c/") && !here.startsWith("/n/") ? "/c/" + CFG.call : here) + "/" + path;
+}
 function setSrc(path) { const url = audioUrl(path); if (audio.dataset.src !== url) { tl("src", {to: url.split("/").slice(-1)[0], why: "setSrc"}); audio.src = url; audio.dataset.src = url; } }
 // Why a play() was refused: only a NotAllowedError is the browser blocking playback; a pause before playback
 // starts (AbortError) is nothing; anything else is the file or the player, and says so.

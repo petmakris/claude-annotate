@@ -42,6 +42,7 @@ function ensureCall() {
     CFG.call = b.call; CFG.token = b.token; CFG.topic = b.topic || CFG.topic; if (b.voice) { CFG.voice = b.voice; voice = b.voice; }
     $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = tabName(CFG.topic);
     try { history.replaceState(history.state, "", b.path); } catch {}   // a reload is now this call's page; a layer's step stays its own
+    CFG.path = b.path;   // a Back that closes a layer opened before the note returns to a step without it: popstate puts it back
     $("app").removeAttribute("data-idle");
     startPoll();
     if (trouble && trouble.call) clearTrouble();   // the call that could not be made is made now

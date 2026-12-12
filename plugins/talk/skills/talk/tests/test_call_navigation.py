@@ -137,3 +137,17 @@ def test_the_phone_rules_of_the_page_head_and_its_links():
     assert "_blank" not in notes_link
     css = (static / "call-panel.css").read_text()
     assert ".converse{touch-action:none" in css and "overscroll-behavior-y:contain" in css
+
+
+@needs_node
+def test_a_note_made_while_a_layer_was_open_keeps_its_audio_and_its_address_after_back(tmp_path):
+    # the X7, 12 December 2026: the microphone sheet was open when the note was made; closing it went back to Talk's plain
+    # address, and every answer's audio was asked for at /audio/0001.mp3 instead of /c/<id>/audio/0001.mp3
+    page = page_with(tmp_path).js(HISTORY)
+    page.js("Object.defineProperty(globalThis, 'location', {value: new URL('https://talk.example/'), configurable: true, writable: true});"
+            "history.replaceState = (s, _t, url) => { steps[steps.length - 1] = s; if (url) location.pathname = url; };"
+            "CFG.call = 'abc'; CFG.path = '/c/abc';")
+    page.check("audioUrl('audio/0001.mp3')")
+    page.js("window.dispatchEvent(new ShimEvent('popstate'));").check("location.pathname")
+    page.check("audioUrl('audio/0001.mp3')")
+    assert page.run() == ["/c/abc/audio/0001.mp3", "/c/abc", "/c/abc/audio/0001.mp3"]

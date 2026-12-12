@@ -70,6 +70,8 @@ function backShut(name) {
   try { if (history.state && history.state.talkLayer) { backSkip++; history.back(); } } catch { /* as above */ }
 }
 window.addEventListener("popstate", () => {
+  // a step from before the note was made still holds Talk's plain address: the page is the note's, so is its address
+  if (CFG.path && location.pathname !== CFG.path) { try { history.replaceState(history.state, "", CFG.path); } catch { /* as above */ } }
   if (backSkip) { backSkip--; return; }
   const top = backStack.pop();
   if (!top) return;
