@@ -54,6 +54,10 @@ export const WORDS = {
     "read.link": "{from} is joined to {to}", "read.link.label": "{from}, {label}, is joined to {to}",
     "read.state.new": "{label} is new", "read.state.ghost": "{label} stays, no longer reached", "read.state.struck": "{label} is removed",
     "read.bar": "{label}: {value}", "read.bar.note": "{label}: {value}, {note}", "read.threshold": "{label}, the line: {value}",
+    // the attention layer (attention.js): a find, and the person's score round a board
+    "att.yourturn": "Your turn", "att.tap": "Tap the part on the board.", "att.hint": "Hint", "att.giveup": "Give up",
+    "att.gotit": "Found it +1", "att.notit": "{name} is not it",
+    "att.seen": "{n} of {m} parts seen here", "att.deep": "Deepest level {l} of {d}", "att.found": "{n} of {k} found",
   },
   el: {
     "back.voice": "Πίσω στη φωνή",
@@ -98,6 +102,9 @@ export const WORDS = {
     "read.link": "{from} συνδέεται με {to}", "read.link.label": "{from}, {label}, συνδέεται με {to}",
     "read.state.new": "{label}: νέο", "read.state.ghost": "{label}: μένει, αλλά δεν το φτάνει πια τίποτα", "read.state.struck": "{label}: αφαιρέθηκε",
     "read.bar": "{label}: {value}", "read.bar.note": "{label}: {value}, {note}", "read.threshold": "{label}, η γραμμή: {value}",
+    "att.yourturn": "Σειρά σας", "att.tap": "Πατήστε το μέρος στον πίνακα.", "att.hint": "Βοήθεια", "att.giveup": "Τα παρατάω",
+    "att.gotit": "Το βρήκατε +1", "att.notit": "Δεν είναι το {name}",
+    "att.seen": "{n} από {m} μέρη εδώ τα είδατε", "att.deep": "Βαθύτερο επίπεδο {l} από {d}", "att.found": "{n} από {k} βρέθηκαν",
   },
 };
 

@@ -54,6 +54,10 @@
 //     {type:'stage:play', view, answer, n}                       Play from here, in a sequence step's popup: the call
 //                                                                page plays answer `answer` from the sentence where frame
 //                                                                n of its scene for the view begins
+//     {type:'stage:found', view, key, name, tries}               the person tapped the part a find asked for (attention.js),
+//                                                                on try `tries`: the call page sends it as their turn
+//     {type:'stage:gaveup', view, q}                             the person pressed Give up on the find asking `q`: the
+//                                                                call page sends it as their turn
 //   Stage to the page in a page board (to '*'), once the call page has set a theme:
 //     {type:'stage:theme', theme}         on each load and each change. A page from this daemon (a file or
 //                                         session board) also gets data-theme on its <html> straight away.
@@ -64,6 +68,7 @@ import { layoutMap, renderMap } from "./map.js";
 import { centreTarget, columnWidths, keepTarget, restScale } from "./fit.js";
 import { outlineOf } from "./outline.js";
 import { paintScreen, renderScreen } from "./screenboard.js";
+import { depthInView, growDepth, hideAnswers, paintAttention } from "./attention.js";
 import { getLang, setLang, w as wd, wn as wdn } from "./words.js";
 
 const VENDOR = ["highlight.min.js", "marked.min.js", "purify.min.js"]
@@ -875,7 +880,9 @@ function renderInline(v, seq) {
     frame.className = "depthframe";
     frame.title = shownTitle(v);
     frame.setAttribute("loading", "eager");
-    v.depth = { frame, last: v.depth?.last ?? null, seq: v.depth?.seq ?? 0, ready: false };
+    let keep = null;   // the same board shown again: the camera stays where it was and the new parts grow in
+    try { const was = v.depth?.frame?.contentWindow?.canvasDepth; if (was) keep = { view: was.view(), ids: was.nodes().map((x) => x.id) }; } catch {}
+    v.depth = { frame, last: v.depth?.last ?? null, seq: v.depth?.seq ?? 0, ready: false, keep };
     // The page says depth:ready from its own script, before this frame's load event fires, so load never clears ready: a
     // page loaded again says ready again, and the latest camera kept in v.depth.last goes out then.
     frame.addEventListener("load", () => themeFrame(frame));
@@ -1184,7 +1191,19 @@ function paintDepth(v, scene, n, animate) {
   if (n >= scene.rest || !ids.length) return;   // the rest frame holds: the camera stays where the last go left it
   const forward = !!animate && v.applied === n - 1;
   if (forward && sameIds(ids, d.last?.nodes)) return;   // already there
+  if (frame.att && depthInView(v, ids)) return;   // a spot or trace on parts in view lights them where they are
   postDepth(v, { type: "depth:camera", seq: ++d.seq, nodes: ids, animate: forward });
+}
+// What the attention layer may do: post to the call page, and fly a depth board back to a stop of its path (the
+// person taking the camera, as a wheel does).
+function attEnv(v) {
+  return {
+    post,
+    takeCamera(ids) {
+      if (embedded && follow) setFollow(false);
+      if (v.depth) postDepth(v, { type: "depth:camera", seq: ++v.depth.seq, nodes: ids, animate: true });
+    },
+  };
 }
 function resendDepth(v, animate) {
   if (v.depth?.last) postDepth(v, { ...v.depth.last, seq: ++v.depth.seq, animate });
@@ -1194,7 +1213,16 @@ window.addEventListener("message", (e) => {
   if (!m || typeof m.type !== "string" || !m.type.startsWith("depth:")) return;
   const v = depthOf(e.source);
   if (!v || (location.origin && location.origin !== "null" && e.origin && e.origin !== location.origin)) return;
-  if (m.type === "depth:ready") { v.depth.ready = true; resendDepth(v, false); }
+  if (m.type === "depth:ready") {
+    v.depth.ready = true;
+    const keep = v.depth.keep; v.depth.keep = null;
+    let api = null; try { api = v.depth.frame.contentWindow.canvasDepth; } catch {}
+    if (keep && api && typeof api.setView === "function") {
+      try { api.setView(keep.view); } catch { resendDepth(v, false); }
+      const had = new Set(keep.ids);
+      growDepth(v, (m.nodes || []).map((x) => x.id).filter((id) => id && !had.has(id)));
+    } else resendDepth(v, false);
+  }
   else if (m.type === "depth:user") { if (embedded && follow) setFollow(false); }
   else if (m.type === "depth:missing") console.warn("stage: the depth page has no node", m.id);
 });
@@ -1495,8 +1523,8 @@ function afterViewChange(removedName) {
 
 function upsert(body) {
   // a scene saved before frames named what is said gets the arrow rule of today's scenes (scene.js settled)
-  if (body.scene) body.scene = settled(body.scene);
-  for (const n of Object.keys(body.scenes || {})) body.scenes[n] = settled(body.scenes[n]);
+  if (body.scene) body.scene = hideAnswers(settled(body.scene));
+  for (const n of Object.keys(body.scenes || {})) body.scenes[n] = hideAnswers(settled(body.scenes[n]));
   let v = views.get(body.name);
   if (!v) {
     const tab = document.createElement("button");
@@ -1776,8 +1804,10 @@ function paintFrame(v, box, animate = false) {
     const all = (v.body.source.parts || []).map((p) => "part:" + p.id);
     postSandbox(v, { show: all, focus: [], cur: [], animate: false });
   }
+  if (box && !on) paintAttention(v, box, null, 0, false, attEnv(v));
   if (!on || !box) return;
   const { scene, n } = on;
+  paintAttention(v, box, scene, n, !!animate && v.applied === n - 1, attEnv(v));
   if (box.classList.contains("depthb")) { paintDepth(v, scene, n, animate); v.applied = n; stepText(v, scene, n); return; }
   if (v.applied !== n && selectedName() === v.body.name) closePop();   // a frame for another step: its popup is of the one before
   if (box.classList.contains("sandboxed")) {

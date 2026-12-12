@@ -301,7 +301,7 @@ def test_every_stage_word_has_a_greek_form_with_the_same_blanks_and_nothing_is_l
 
 def test_every_word_the_stage_asks_for_is_in_the_table_and_the_stage_writes_no_word_of_its_own_where_it_shows_one():
     t = words_table()["en"]
-    srcs = {f: (STATIC / f).read_text() for f in ("stage.js", "lanes.js", "map.js", "scene.js")}
+    srcs = {f: (STATIC / f).read_text() for f in ("stage.js", "lanes.js", "map.js", "scene.js", "attention.js")}
     asked, literals = set(), set()
     for src in srcs.values():
         asked |= set(re.findall(r'\bwd\("([\w.]+)"', src))

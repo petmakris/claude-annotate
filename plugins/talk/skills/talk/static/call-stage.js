@@ -132,8 +132,22 @@ window.addEventListener("message", ev => {
   else if (m.type === "stage:play") playFrame(String(m.view || ""), Number(m.answer), Number(m.n));
   else if (m.type === "stage:outline") paintBoardText(m);
   else if (m.type === "stage:ask") askAbout(String(m.text || ""));
+  else if (m.type === "stage:found") sendStageTurn(Number(m.tries) > 1 ? tr("st.found", {name: String(m.name || m.key || ""), n: Number(m.tries)}) : tr("st.found.first", {name: String(m.name || m.key || "")}));
+  else if (m.type === "stage:gaveup") sendStageTurn(tr("st.gaveup", {q: String(m.q || "")}));
   else if (m.type === "stage:pick" && stopped && stopped.n === Number(m.answer) && stopped.i === Number(m.i)) pickStop(Number(m.choice));
 });
+// A find on the stage answered by a tap (stage:found) or given up (stage:gaveup) is the person's turn: its words go as a
+// typed turn would. Words already in the field stay there; if the send cannot go now, the words wait in the field after them.
+async function sendStageTurn(text) {
+  const t = $("text");
+  if (!t || !text || CFG.readonly) return;
+  const keep = t.value;
+  t.value = text; spoken = false;
+  await sendText();
+  if (t.value.trim() === text) t.value = keep.trim() ? keep.trimEnd() + "\n" + text : text;   // not sent: both stay for the person
+  else if (keep && !t.value.trim()) t.value = keep;
+  fitText();
+}
 // Play from here, in a sequence step's popup on the stage: the answer plays from the word where that frame begins.
 function playFrame(board, n, frameNo) {
   const e = view.entries.find(x => x.who === "claude" && x.n === n);

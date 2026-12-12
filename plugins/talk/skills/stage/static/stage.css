@@ -79,7 +79,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 
 /* Panes: a header that stays, over a body that scrolls */
 .panes{min-height:0;position:relative}
-.pane{display:flex;flex-direction:column;height:100%;box-sizing:border-box;overflow:hidden}
+.pane{display:flex;flex-direction:column;height:100%;box-sizing:border-box;overflow:hidden;position:relative}
 .pane[hidden]{display:none}
 .pane.arrive{animation:arrive .18s ease-out}
 @keyframes arrive{from{opacity:0;transform:translateY(6px)}}
@@ -982,3 +982,71 @@ svg.sb-link circle{fill:var(--acc);stroke:var(--panel);stroke-width:2}
   font:600 12.5px/1.3 var(--sans);box-shadow:0 4px 14px -4px rgba(15,23,42,.5);cursor:pointer;white-space:nowrap}
 .more-rows:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (max-width:760px){.more-rows{min-height:44px;padding:4px 16px}}
+
+/* The attention layer (attention.js): what the voice does to bring a part into view, over any board. The ring, the
+   dim with a hole per part, the light that runs along a trace, a balloon, the ticks on parts seen, the banner of a find,
+   the score in the board's header and a depth board's path of stops. The mock-up's numbers (12 December 2026). */
+:root{--att-acc:#1967D2;--att-good:#188038;--att-bad:#C5221F;--att-dim:rgba(24,30,44,.46);--att-quest:#1F2A44;--att-star:#F9AB00;
+  --att-glow:rgba(25,103,210,.55)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--att-acc:#8AB4F8;--att-good:#81C995;--att-bad:#F28B82;--att-dim:rgba(0,0,0,.55);
+  --att-quest:#2D3A57;--att-glow:rgba(138,180,248,.6)}}
+:root[data-theme="dark"]{--att-acc:#8AB4F8;--att-good:#81C995;--att-bad:#F28B82;--att-dim:rgba(0,0,0,.55);--att-quest:#2D3A57;--att-glow:rgba(138,180,248,.6)}
+.att-layer{position:absolute;left:0;top:0;pointer-events:none;overflow:hidden;z-index:5}
+.att-fx{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.att-dim{fill:var(--att-dim);transition:opacity .45s ease}
+.att-ring{fill:none;stroke:var(--att-acc);stroke-width:3}
+.att-ring.att-good{stroke:var(--att-good)}
+.att-ring.att-bad{stroke:var(--att-bad)}
+.att-ring.att-grow{stroke:var(--att-good);stroke-dasharray:6 5}
+.att-pulse{fill:none;stroke:var(--att-acc);stroke-width:2;opacity:0;animation:att-pulse 1.8s ease-out infinite}
+.att-pulse.att-good,.att-pulse.att-grow{stroke:var(--att-good)}
+.att-pulse.att-bad{stroke:var(--att-bad)}
+@keyframes att-pulse{0%{opacity:.7;stroke-width:2}100%{opacity:0;stroke-width:22}}
+.att-trail{fill:none;stroke:var(--att-acc);stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 6px var(--att-glow))}
+.att-comet{fill:var(--panel);stroke:var(--att-acc);stroke-width:4;filter:drop-shadow(0 0 10px var(--att-glow))}
+.att-conn{fill:none;stroke:var(--att-acc);stroke-width:1.6;stroke-dasharray:5 5}
+.att-tick{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--att-good);display:none;place-items:center;
+  box-shadow:0 0 0 2px var(--panel),0 2px 6px rgba(0,0,0,.2);transform:translate(-50%,-50%)}
+.att-tick.on{display:grid}
+.att-tick svg{width:13px;height:13px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.att-tick.att-new.on{animation:att-stamp .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes att-stamp{0%{transform:translate(-50%,-50%) scale(0)}100%{transform:translate(-50%,-50%) scale(1)}}
+.att-balloon{position:absolute;display:none;box-sizing:border-box;padding:14px 16px 15px;border-radius:12px;background:var(--panel);color:var(--ink);
+  box-shadow:0 2px 4px rgba(0,0,0,.1),0 12px 32px rgba(0,0,0,.16);font-family:var(--sans);transition:left .25s,top .25s}
+.att-balloon.on{display:block}
+.att-bt{font-size:16px;font-weight:700;line-height:1.3}
+.att-bs{font-size:13.5px;color:var(--muted);margin-top:6px;line-height:1.45}
+.att-quest{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;max-width:calc(100% - 32px);
+  box-sizing:border-box;padding:12px 14px;border-radius:14px;background:var(--att-quest);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.25);
+  pointer-events:auto;font-family:var(--sans)}
+.att-quest[hidden]{display:none}
+.att-qic{width:36px;height:36px;border-radius:50%;background:var(--att-star);display:grid;place-items:center;flex:none}
+.att-qic svg{width:20px;height:20px;fill:var(--att-quest)}
+.att-qtx{min-width:0}
+.att-qk{font-size:12px;font-weight:600;color:#FDD663}
+.att-qt{font-size:15px;font-weight:600;margin-top:2px}
+.att-qn{font-size:12.5px;color:#C7CEDD;margin-top:2px}
+.att-quest button{flex:none;height:32px;padding:0 12px;border-radius:16px;border:1px solid #5A6888;background:transparent;color:#fff;font:inherit;font-size:13px;cursor:pointer}
+.att-quest button[hidden]{display:none}
+.att-toast{position:absolute;padding:8px 13px;border-radius:10px;font:700 14px var(--sans);color:#fff;background:var(--att-good);white-space:nowrap;
+  transform:translate(-50%,-100%);animation:att-rise 1.4s ease-out forwards}
+.att-toast.bad{background:var(--att-bad)}
+:root[data-theme="dark"] .att-toast{color:#0B1A33}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .att-toast{color:#0B1A33}}
+@keyframes att-rise{0%{opacity:0;margin-top:8px}15%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-26px}}
+.att-path{position:absolute;left:12px;right:12px;bottom:10px;display:flex;align-items:center;gap:6px;overflow:hidden;pointer-events:none}
+.att-path[hidden]{display:none}
+.att-quest:not([hidden]) ~ .att-path{display:none}
+.att-stop{pointer-events:auto;flex:none;height:26px;padding:0 10px;border-radius:13px;background:var(--panel);border:1px solid var(--line);color:var(--ink);
+  font:500 12.5px var(--sans);cursor:pointer;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.att-stop.cur{border-color:var(--att-acc);color:var(--att-acc);font-weight:600}
+.att-sep{color:var(--faint);font-size:12px}
+.att-hud{display:flex;gap:6px;align-items:center;margin:0 6px;min-width:0;overflow:hidden}
+.att-chip{display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;border:1px solid var(--line);background:var(--panel);
+  font:500 12px var(--sans);color:var(--muted);white-space:nowrap}
+.att-chip[hidden]{display:none}
+.att-chip b{color:var(--ink);font-weight:600}
+.att-meter{display:block;width:40px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.att-meter > i{display:block;height:100%;width:0;background:var(--att-acc);transition:width .6s ease}
+@media (max-width:760px){.att-hud .att-deep,.att-hud .att-found{display:none}}
+@media (prefers-reduced-motion:reduce){.att-pulse,.att-tick.att-new.on,.att-toast{animation:none}.att-balloon,.att-dim{transition:none}}
