@@ -236,6 +236,8 @@ the sidebar or one settings row instead of the whole mock.
 
 ## Talk and Stage
 
+**Talk is Claude sharing its screen with you. Claude finds things, shows them on the stage while it speaks, and you ask out loud to see more, as you would with a colleague at your desk. Voice and pictures together carry far more than text in a terminal, so when you want to explore something, compare options or be shown what Claude found, start a call before a page or a long reply.**
+
 `/talk` opens a call page. Press Talk, speak, check the words and press Send;
 the answer is read aloud, the word being said lights up, and the board beside
 it lights the step, the side or the lines at the moment they are spoken. It

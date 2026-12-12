@@ -1,11 +1,12 @@
 ---
 name: talk
-description: Start a spoken discussion with this Claude Code session in a browser page. The user presses Talk, speaks, presses Done, checks the words and presses Send; Azure speech turns it into text, this session answers with its full history and tools, and the answer is read aloud while it shows in a side panel beside the stage. Code, diagrams and tables go on that stage, which keeps the page's full height. Use when the user says "/talk", "let's talk about X", "voice discussion", or wants to discuss something out loud.
+description: Start a spoken discussion with this Claude Code session in a browser page. The user presses Talk, speaks, presses Done, checks the words and presses Send; Azure speech turns it into text, this session answers with its full history and tools, and the answer is read aloud while it shows in a side panel beside the stage. Code, diagrams and tables go on that stage, which keeps the page's full height. Use when the user says "/talk", "let's talk about X", "voice discussion", or wants to discuss something out loud. Also offer it when the user wants to be shown things or to explore a topic together.
 user-invocable: true
 argument-hint: optional — the topic (defaults to what the conversation is about)
 ---
 
 # /talk — a spoken discussion with this session
+**Talk is Claude sharing its screen with you. Claude finds things, shows them on the stage while it speaks, and you ask out loud to see more, as you would with a colleague at your desk. Voice and pictures together carry far more than text in a terminal, so when you want to explore something, compare options or be shown what Claude found, start a call before a page or a long reply.**
 
 `$SKILL_DIR` is this skill's base directory, as shown when the skill loads.
 It holds `talk.py` (the server and call page), `speech.py` (which engine speaks), and `talk_client.py` (this session's side of the call).

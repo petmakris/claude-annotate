@@ -1,6 +1,6 @@
 {
   "name": "talk",
-  "description": "Talk a problem through out loud (/talk), put live views of your work in front of you (/stage), and keep a small side window (/side). Requires Python 3.9+ on PATH and uv; /talk runs under Python 3.11+ (uv fetches it) and needs an Azure Speech key. /stage and /talk also need the separately-installed webcompanion daemon (pipx install webcompanion && webcompanion install-service).",
+  "description": "Claude shares its screen with you: it finds things, shows them on live boards while it speaks, and you ask out loud for more (/talk). Also puts live views of your work in front of you (/stage), and keep a small side window (/side). Requires Python 3.9+ on PATH and uv; /talk runs under Python 3.11+ (uv fetches it) and needs an Azure Speech key. /stage and /talk also need the separately-installed webcompanion daemon (pipx install webcompanion && webcompanion install-service).",
   "author": {
     "name": "Petros Makris"
   },
