@@ -192,7 +192,7 @@ async function pollOnce() {
       let n = 0; for (const e of view.entries) if (e.who === "claude") e.n = ++n;
       if (current) current = view.entries.find(e => e.id === current.id) || current;
       // A new view arrived (`before` is the one it replaces): each owner reads what changed, before anything is painted.
-      waitOnView(before); callsOnView(before); announceOnView(before); shellOnView(before); dictateOnView(before);
+      waitOnView(before); callsOnView(before); announceOnView(before); shellOnView(before); dictateOnView(before); heardOnView();
       maybeAutoplay();
       showFailedAnswer();
       render();

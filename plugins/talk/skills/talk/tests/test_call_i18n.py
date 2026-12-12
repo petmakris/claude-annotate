@@ -9,7 +9,7 @@ STATIC = Path(__file__).resolve().parents[1] / "static"
 I18N = (STATIC / "call-i18n.js").read_text()
 HTML = (STATIC / "call.html").read_text()
 # The files whose words go through t() (tr() where a function keeps a local named t).
-ROUTED = ["call-meeting.js", "call-input.js", "call-announce.js", "call-calls.js", "call-live.js", "call-wait.js", "call-shell.js", "call-stage.js", "call-player.js"]
+ROUTED = ["call-meeting.js", "call-input.js", "call-announce.js", "call-calls.js", "call-live.js", "call-wait.js", "call-shell.js", "call-stage.js", "call-player.js", "call-heard.js"]
 
 
 def table(lang):

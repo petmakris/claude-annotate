@@ -35,6 +35,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
       <span class="pchip" id="pchip" hidden></span><!-- the persona that answers this note, named (call-dictate.js) -->
       <a class="ib notesbtn" id="notesbtn" href="/notes" aria-label="Notes" data-t-aria="head.notes" data-tip="Notes" data-t-tip="head.notes"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></a>
       <button class="ib callsbtn" id="callsbtn" type="button" aria-label="Calls" data-t-aria="head.calls" data-tip="Calls" data-t-tip="head.calls" aria-expanded="false" aria-controls="pCalls" hidden><span class="cglyph" id="callsglyph"></span><span class="dot" id="callsdot" hidden aria-hidden="true"></span></button>
+      <button class="ib heardbtn" id="heardbtn" type="button" aria-label="Listening log" data-t-aria="hl.name" data-tip="Listening log" data-t-tip="hl.name" aria-expanded="false" aria-controls="pHeard" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 5.5l1 1 2-2M3.5 11.5l1 1 2-2M3.5 17.5l1 1 2-2"/></svg><span class="hlbl" data-t="hl.name">Listening log</span></button>
       <button class="ib" id="gear" type="button" aria-label="Settings" data-t-aria="head.settings" data-tip="Settings" data-t-tip="head.settings" aria-expanded="false" aria-controls="pGear"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </header>
     <section class="convo" id="convo" aria-label="Conversation" data-t-aria="list.conversation">
@@ -142,6 +143,12 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
     <div class="pop callspop" id="pCalls" role="dialog" aria-label="Calls" data-t-aria="head.calls" hidden>
       <div class="pophead"><h4 data-t="head.calls">Calls</h4><button class="ib" id="callsclose" type="button" aria-label="Close" data-t-aria="close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <nav id="calls" aria-label="Calls" data-t-aria="head.calls"></nav><div class="callsfoot" id="nextwait"></div></div>
+    <div class="pop heardpop" id="pHeard" role="dialog" aria-label="Listening log" data-t-aria="hl.name" hidden><!-- what Talk heard and what it did with each sound (call-heard.js) -->
+      <div class="pophead"><h4 data-t="hl.name">Listening log</h4><div class="hlfilters" id="hlfilters" role="group" aria-label="Show" data-t-aria="hl.show"><button type="button" data-f="all" aria-pressed="true" data-t="hl.f.all">All</button><button type="button" data-f="reached" aria-pressed="false" data-t="hl.f.reached">Reached</button><button type="button" data-f="dropped" aria-pressed="false" data-t="hl.f.dropped">Dropped</button></div><button class="ib" id="heardclose" type="button" aria-label="Close" data-t-aria="close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="hlrow hlhead" aria-hidden="true"><span data-t="hl.c.time">Time</span><span data-t="hl.c.from">Who</span><span data-t="hl.c.words">What was heard</span><span data-t="hl.c.verdict">Verdict</span><span data-t="hl.c.why">Why</span><span class="hlconf" data-t="hl.c.conf">Conf.</span></div>
+      <div class="hllist" id="hllist" role="list" tabindex="0" aria-label="Listening log" data-t-aria="hl.name"></div>
+      <p class="hlnote" id="hlnote" role="status" hidden></p>
+    </div>
   </aside>
 
   <div class="rest" id="rest" hidden><p class="rest-t" data-t="rest.title">Resting</p><p class="rest-s" data-t="rest.say">Say “start listening”.</p></div>
@@ -191,5 +198,6 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
 <script src="/static/call-meeting.js"></script>
 <script src="/static/call-dictate.js"></script>
 <script src="/static/call-drawer.js"></script>
+<script src="/static/call-heard.js"></script>
 <script src="/static/call-boot.js"></script>
 </body></html>

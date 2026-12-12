@@ -298,6 +298,60 @@ a.callrow:hover{background:var(--shade)}
 }
 /* a finger, not a mouse: no keyboard to list shortcuts for */
 @media (hover:none) and (pointer:coarse){#keysrow{display:none}}
+/* ---- the listening log (call-heard.js): a panel over the page, rows on one grid so the columns line up ---- */
+.heardpop{position:fixed;top:calc(54px * var(--tv));right:10px;z-index:11;display:flex;flex-direction:column;width:min(860px,calc(100vw - 20px));height:min(560px,calc(100vh - 70px));
+  padding:10px;border-radius:14px;background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--lift);font-family:var(--sans);
+  -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
+  --lg-reached:var(--good);--lg-kept:var(--acc);--lg-control:var(--warn);--lg-dropped:var(--muted);--lg-answer:#8430CE}
+:root[data-theme="dark"] .heardpop{--lg-answer:#D7AEFB}
+.heardpop .pophead{gap:10px;padding:0 0 8px 8px}
+.heardpop .pophead h4{flex:1}
+.hlfilters{display:flex;gap:2px;padding:2px;border-radius:999px;background:var(--shade)}
+.hlfilters button{padding:4px 12px;border-radius:999px;font:500 .8em var(--sans);color:var(--muted)}
+.hlfilters button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.hlrow{display:grid;grid-template-columns:64px 140px minmax(0,1.5fr) 92px minmax(0,1fr) 44px;column-gap:10px;align-items:start;padding:7px 8px;border-bottom:1px solid var(--line);font:400 .84em/1.4 var(--sans);color:var(--ink)}
+.hlhead{padding-top:4px;padding-bottom:4px;font-weight:600;font-size:.72em;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-bottom:1px solid var(--line)}
+.hllist{flex:1;min-height:0;overflow:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.hltime{font:400 .95em var(--mono);color:var(--muted)}
+.hlwho{display:flex;align-items:center;gap:9px;min-width:0;padding:0;text-align:left;color:var(--ink);font:500 1em var(--sans)}
+button.hlwho:hover .hlwn{text-decoration:underline}
+.hlwn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.hlav{position:relative;flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font:700 11.5px var(--sans);background:#9AA0A6}
+.hlav.n0{background:#1A73E8}.hlav.n1{background:#C26401}.hlav.n2{background:#0B8043}.hlav.n3{background:#C2185B}.hlav.n4{background:#00796B}.hlav.n5{background:#5D4037}
+.hlav.plain{background:#6F7479}.hlav.unk{background:#DADCE0;color:#5F6368}.hlav.asst{background:#8430CE}
+.hltag{position:absolute;right:-9px;bottom:-5px;padding:0 3px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:700 7px/10px var(--sans);font-style:normal;letter-spacing:.03em}
+.hlwhopop{position:absolute;z-index:3;width:min(330px,calc(100% - 16px));padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--lift);font:400 13px var(--sans);color:var(--ink)}
+.hlwh{font-weight:650;font-size:14.5px}
+.hlwq{margin:4px 0 10px;color:var(--muted);overflow-wrap:anywhere}
+.hlchips{display:flex;flex-wrap:wrap;gap:6px}
+.hlchipn{padding:4px 11px;border-radius:14px;border:1px solid var(--line);font:400 13px var(--sans);color:var(--ink)}
+.hlchipn[aria-pressed="true"]{border:2px solid var(--acc);padding:3px 10px;color:var(--acc);font-weight:600;background:var(--acc-soft)}
+.hlchipn[data-add]{color:var(--acc);border-style:dashed}
+.hlwin{display:block;box-sizing:border-box;width:100%;margin-top:8px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:400 13px var(--sans)}
+.hlwhint{margin:10px 0;font-size:12px;line-height:1.4;color:var(--faint)}
+.hlwerr{margin:0 0 8px;font-size:12px;color:var(--bad)}
+.hlwbtns{display:flex;justify-content:flex-end;gap:8px}
+.hlwbtns button{padding:6px 14px;border-radius:999px;font:500 13px var(--sans);color:var(--ink);background:var(--shade)}
+.hlwbtns .hlwsave{background:var(--acc);color:var(--on-acc)}.hlwbtns button:disabled{opacity:.45}
+.hlwords{overflow-wrap:anywhere}
+.hlwhy{overflow-wrap:anywhere;color:var(--muted)}
+.hlconf{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.hlchip{justify-self:start;padding:1px 9px;border-radius:999px;font-weight:600;font-size:.9em;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+.hlrow.g-reached .hlchip{--c:var(--lg-reached)}.hlrow.g-kept .hlchip{--c:var(--lg-kept)}.hlrow.g-control .hlchip{--c:var(--lg-control)}
+.hlrow.g-dropped .hlchip{--c:var(--lg-dropped)}.hlrow.g-answer .hlchip{--c:var(--lg-answer)}
+.hlrow.g-dropped,.hlrow.nowords{opacity:.6}
+.hlrow.nowords .hlwords{font-style:italic;color:var(--muted)}
+.hlnote{margin:0;padding:14px 8px;font-size:.88em;color:var(--muted)}
+.heardbtn{width:auto;padding:0 10px;gap:6px;border-radius:18px;grid-auto-flow:column}
+.hlbl{font:500 .82em var(--sans)}
+@media (max-width:760px){
+  .heardbtn{width:44px;padding:0;border-radius:50%}.hlbl{display:none}
+  .heardpop{inset:0;width:auto;height:auto;border-radius:0;padding:10px 10px 0}
+  .hlhead{display:none}
+  .hlrow{grid-template-columns:64px minmax(0,1fr) auto 40px;grid-template-areas:"time from chip conf" "words words words words" "why why why why";row-gap:2px}
+  .hltime{grid-area:time}.hlwho{grid-area:from}.hlchip{grid-area:chip}.hlconf{grid-area:conf}.hlwords{grid-area:words}.hlwhy{grid-area:why;font-size:.92em}
+}
+
 /* a pull at the top of a list scrolls the list, never reloads the page (the browser's pull to refresh) */
 .convo,.sheetbody,.callspop{overscroll-behavior-y:contain}
 /* a long press on a button is the button, not a text selection; the mic is held and slid up to lock, so the browser must not take
