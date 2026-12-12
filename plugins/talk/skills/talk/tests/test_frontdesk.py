@@ -163,7 +163,7 @@ def test_a_claude_run_for_a_meeting_turn_is_given_the_meeting_and_the_rules(tmp_
     assert "Ana takes the migration" in message and "launch is Friday" in message and message.endswith("when do we launch?")
     plan = talk_answerer.plan("c1", None, "when do we launch?", tmp_path, message=message, meeting=True, environ={})
     rules = plan.argv[plan.argv.index("--append-system-prompt") + 1]
-    assert "at most two spoken sentences" in rules and "[[quiet]]" in rules
+    assert "as a hook, not a lecture" in rules and "[[quiet]]" in rules
     plain = talk_answerer.plan("c1", None, "hi", tmp_path, environ={})
     assert "[[quiet]]" not in plain.argv[plain.argv.index("--append-system-prompt") + 1]
 

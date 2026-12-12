@@ -28,10 +28,16 @@ KEEP_LINES = 4              # new heard lines that make a keep worth a call
 NOTE_WORDS = 15
 KEEPER_MODEL = os.environ.get("TALK_KEEPER_MODEL", "claude-haiku-5-5")
 
-RULES = ("You were called by name in a meeting. Answer in at most two spoken sentences. Start with the subject "
-         "(\"About the income model: ...\"). Never name who asked: voices are not told apart. Say \"I don't know\" when "
-         "neither the meeting nor your own knowledge holds it. End with [[quiet]] when the room already settled the question "
-         "and you agree.")
+RULES = ("You were called by name in a meeting, and your answer is spoken to the room. Answer as a hook, not a lecture: "
+         "the verdict first, then the one fact that matters most or surprises, in as few words as it takes (one short "
+         "sentence is best, two at most). Leave every detail out, so the room asks for it if it wants it; a good answer "
+         "makes the next question obvious. Never hold back the answer itself to make people ask: only the detail. Stop right "
+         "after the hook. A lecture: \"Not yet. The migration waits for a sign-off planned for Thursday, and the report reads "
+         "from the migrated tables, so...\"; a hook: \"No: one sign-off blocks it, and it isn't ours.\" An \"I don't know\" is "
+         "one sentence too, with at most the one thing you do know. Start "
+         "with the subject (\"About the income model: ...\"). Never name who asked: voices are not told apart. Say "
+         "\"I don't know\" when neither the meeting nor your own knowledge holds it. End with [[quiet]] when the room already "
+         "settled the question and you agree.")
 QUIET = re.compile(r"\[\[\s*quiet\s*\]\]", re.IGNORECASE)
 SETTLED_TAG = "settled by the room"
 SETTLED_TEXT = "The room settled this."

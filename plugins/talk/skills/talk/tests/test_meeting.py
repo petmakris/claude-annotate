@@ -123,7 +123,7 @@ def test_context_is_the_last_fifteen_minutes_and_the_rules():
     m.notes.append({"at": NOW - 50, "text": "Ana takes the migration"})
     got = m.context(NOW)
     assert [x["text"] for x in got["lines"]] == ["new"] and got["notes"][0]["text"] == "Ana takes the migration"
-    assert "at most two spoken sentences" in got["rules"] and "[[quiet]]" in got["rules"]
+    assert "as a hook, not a lecture" in got["rules"] and "[[quiet]]" in got["rules"]
     assert "Ana takes the migration" in tm.context_text(got)
 
 
