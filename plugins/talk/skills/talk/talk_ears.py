@@ -337,7 +337,7 @@ class Ears:
             await proc.wait()
         if not self._stopping:
             self.ok = False
-            self.why = self._errors[-1] if self._errors else "the ears stopped (exit %s)" % self._proc.returncode
+            self.why = self._errors[-1] if self._errors else "the ears stopped (exit %s)" % (proc.returncode if proc else "unknown")
 
     async def _read_stderr(self):
         last = 0.0

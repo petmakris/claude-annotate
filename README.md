@@ -83,13 +83,11 @@ IntelliJ plugin and VS Code extension, in [its own repository](https://github.co
     /plugin marketplace add petmakris/ide-review
     /plugin install ide-review@ide-review
 
-Twelve skills — `annotate`, `ask_diff`, `canvas`, `dataflow`, `deck`, `draw`,
-`journey`, `show-diff`, `specimen`, `stage`, `talk` and `walkthrough` — push to the same
-**webcompanion daemon**, a standalone service installed separately from its own
-repository (`uv tool install webcompanion && webcompanion install-service`; see
-[Related](#related)) — not something this repository runs. `show-diff` degrades
-gracefully without it: diffs still open, only the per-line comment feature is
-unavailable. `canvas` still builds its page without it; only the comments need it.
+Nine skills here (`annotate`, `canvas`, `dataflow`, `deck`, `draw`, `journey`, `specimen`,
+`stage` and `talk`) push to the same **webcompanion daemon**, as do the ide-review skills.
+The daemon is a separate service, installed from its own repository
+(`uv tool install webcompanion && webcompanion install-service`; see [Related](#related)).
+This repository does not run it. `canvas` still builds its page without it; only the comments need it.
 The others have no server of their own to fall back to (`dataflow`'s field view
 is the one part of them that never needs it). `slides`, `spotlight` and `app_map`
 never use the daemon, `annotate-doctor` only checks it, and `pr-diff` hands the PR
@@ -377,10 +375,9 @@ not over a LAN hostname.
 
 ## Related
 
-Twelve of the seventeen skills (`annotate`, `ask_diff`, `canvas`, `dataflow`, `deck`,
-`draw`, `journey`, `show-diff`, `specimen`, `stage`, `talk`, `walkthrough`) push to the same
-**webcompanion daemon** — `slides`, `spotlight` and `app_map` never do, `annotate-doctor`
-only checks it and `pr-diff` hands off to the IDE plugin. It is one always-on process
+Nine of this repository's skills (`annotate`, `canvas`, `dataflow`, `deck`, `draw`, `journey`,
+`specimen`, `stage`, `talk`) push to the same **webcompanion daemon**. `slides` and `spotlight`
+never do, and `annotate-doctor` only checks it. It is one always-on process
 per machine, installed separately (`uv tool install webcompanion`) from its own
 repository, not something this repository runs. Run `/annotate-doctor` to
 check whether it's installed and running, or to have it install and start it
