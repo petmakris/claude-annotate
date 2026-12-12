@@ -682,4 +682,25 @@ button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
 .ameter i{display:block;height:100%;border-radius:3px;background:var(--acc)}
 .ameter.high i{background:var(--warn)}
 .ameter.full i{background:var(--bad)}
+.acard{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;margin:0 4px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink)}
+.acard[hidden]{display:none}
+.acard .atx{flex:1 1 200px;min-width:0}
+.acard p{margin:0}
+.acard .ah{font-weight:600;line-height:1.4}
+.acard .ab{margin-top:4px;color:var(--muted);font-size:.9em;line-height:1.45}
+.acard .ae{margin-top:6px;color:var(--bad);font-size:.88em}
+.acard .abtns{flex:0 1 auto;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.acard .abtn{display:grid;gap:1px;justify-items:center;min-height:44px;padding:8px 18px;border:0;border-radius:12px;background:var(--acc);color:var(--on-acc);font:600 .92em var(--sans);cursor:pointer}
+.acard .abtn.row{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;background:var(--bubble);color:var(--ink);font-weight:600}
+.acard .abtn.row .amark{flex:none;width:28px;height:28px;border-radius:8px;font-size:.9em}
+.acard .abtn.row .rt{display:grid;min-width:90px;flex:1 1 auto}
+.acard .abtn.row small{font:500 .78em var(--sans);color:var(--muted)}
+.acard .abtn.row .ameter{margin-top:4px}
+.acard .abtn:disabled{opacity:.55;cursor:default}
+.acard .abtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.acard[data-n="0"]{display:block}
+.acard[data-n="1"]{flex-wrap:nowrap}
+.acard[data-n="1"] .atx{flex:1 1 0}
+.acard[data-n="1"] .abtns{flex:none}
+@media (max-width:760px){.acard[data-n="2"],.acard[data-n="3"],.acard[data-n="4"]{display:block}.acard[data-n="2"] .abtns,.acard[data-n="3"] .abtns,.acard[data-n="4"] .abtns{margin-top:10px;justify-content:stretch}.acard[data-n="2"] .abtn,.acard[data-n="3"] .abtn,.acard[data-n="4"] .abtn{flex:1 1 140px}}
 @media (max-width:760px){.srow{min-height:60px}.tile{min-height:44px}}

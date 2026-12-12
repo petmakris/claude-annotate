@@ -296,7 +296,7 @@ async function playAnyway(entry) {
 const SLOW_AFTER = 90;       // seconds after the question: "Taking longer than usual"
 let waitTick = 0, waitSig = "", waitSaid = null;
 function waitModel() {
-  const fl = inflight(); if (!fl.length) return null;
+  const fl = inflight(); if (!fl.length || acctCardOf()) return null;   // an account that is full has its own card: the words wait there, not as "Not picked up"
   const picked = fl.some(x => x.state === "picked"), again = resendOf(fl[0].entry);
   const sentAt = again ? again.first.at : fl[0].entry.at, elapsed = Math.max(0, serverNow() - sentAt);
   const step = !picked ? (view.stalled ? "notpicked" : "sent") : view.stalled ? "silent" : elapsed >= SLOW_AFTER ? "slow" : "working";

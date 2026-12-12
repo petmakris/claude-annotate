@@ -15,7 +15,7 @@ INSTALL = "uv run --with playwright==1.60.0 python -m playwright install chromiu
 
 VIEWPORTS = {"phone": (390, 844), "desktop": (1400, 900)}
 SCHEMES = ("light", "dark")
-STATES = ("start", "call", "plus-sheet", "settings", "notes-pop", "notes", "past-note")
+STATES = ("start", "call", "plus-sheet", "settings", "notes-pop", "notes", "past-note", "account-card")
 
 # What a page is judged on. `HEADERS` and `BARS` are the structural names of the top row and the message bar.
 HEADERS = ".phead, header, .head"
@@ -138,7 +138,14 @@ def make_data(server, root):
     call.add("you", LONG_QUESTION)
     call.add("claude", "Short answer.")
     call.add("you", "A short one again.")
-    return {"call": call.id, "past": "past1"}
+    full = add_call(server, root, call_id="cardcall", token="cardtok", topic="Account full")   # a note whose account is full, with two others to go on in (the card of board 3)
+    full.add("you", "Help me learn more please on the topic.")
+    full.add("claude", "Short answer.")
+    full.add("you", "And the pond, please.")
+    full.account_name = "sandy"
+    full.account_card = {"account": "sandy", "until": 2e9, "why": "limit",
+                         "others": [{"name": "petros", "percent": 53.0}, {"name": "dora", "percent": 91.0}]}
+    return {"call": call.id, "past": "past1", "card": full.id}
 
 
 def _measure(base, ids):
@@ -147,7 +154,7 @@ def _measure(base, ids):
 
     urls = {"start": "/", "call": f"/c/{ids['call']}", "plus-sheet": f"/c/{ids['call']}", "settings": f"/c/{ids['call']}",
             "notes-pop": f"/c/{ids['call']}",
-            "notes": "/notes", "past-note": f"/n/{ids['past']}"}
+            "notes": "/notes", "past-note": f"/n/{ids['past']}", "account-card": f"/c/{ids['card']}"}
     clicks = {"plus-sheet": "#tools", "settings": "#gear", "notes-pop": ".phead button[aria-haspopup], .phead [aria-controls]"}
     results = {}
     with sync_playwright() as pw:
@@ -168,6 +175,8 @@ def _measure(base, ids):
                         page.wait_for_selector(".qt.clamped", timeout=10000)
                     if state == "past-note":
                         page.wait_for_selector(".qt.clamped", timeout=10000)
+                    if state == "account-card":
+                        page.wait_for_selector("#acctcard:not([hidden]) button", timeout=10000)
                     if state in clicks:
                         page.click(clicks[state])
                         page.wait_for_timeout(300)   # the sheet's own slide

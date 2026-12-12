@@ -140,7 +140,7 @@ def note_event(call, event: str, **fields) -> None:
     """What happened to a note and when, so a note that looked stuck can be explained afterwards: one JSON line in
     the note's events.jsonl, and the same as one `talk: event` line in the server log, which can be followed live
     (`journalctl --user -u talk -f | grep 'talk: event'`). Events: entry (a line said, answered, a status), claude.start,
-    claude.follow, claude.retry, claude.done, turn.not_picked, page.back, page.got, page.gone, server.carried."""
+    claude.follow, claude.retry, claude.done, turn.not_picked, account.switched, page.back, page.got, page.gone, server.carried."""
     fields = {k: (v[:80] if isinstance(v, str) else v) for k, v in fields.items() if v is not None}
     say(f"talk: event {call.id} {event} " + " ".join(f"{k}={json.dumps(v) if isinstance(v, str) and ' ' in v else v}"
                                                    for k, v in fields.items()))
@@ -2500,6 +2500,7 @@ class Call:
         self.session_id: str | None = None  # the Claude session that answers this note, once one does
         self.account: str | None = None     # the account folder that session runs on
         self.account_name = ""              # its name (sandy), picked on the Start page: the header says it next to the machine
+        self.account_card: dict | None = None  # the account is full and a turn is held: what the page offers (talk_accounts.card); nothing moves until the person presses a button
         self.self_answered = False  # no session owns this note: Talk runs Claude for each turn (talk_answerer.py)
         self.refining = False       # a Refine is under way: its runs may only read, until the prompt is delivered
         self.work_dir: Path | None = None  # the folder Claude runs in; None until a run names it
@@ -2553,7 +2554,8 @@ class Call:
                 "ended": self.ended, "ended_at": self.ended_at,
                 "note": {"dir": str(self.note_dir) if self.note_dir else None, "kind": self.kind, "field": self.field,
                          "prompt": self.prompt, "session": self.session_id, "account": self.account,
-                         "account_name": self.account_name, "self_answered": self.self_answered, "refining": self.refining,
+                         "account_name": self.account_name, "account_card": self.account_card,
+                         "self_answered": self.self_answered, "refining": self.refining,
                          "work_dir": str(self.work_dir) if self.work_dir else None,
                          "persona": self.persona, "persona_name": self.persona_name, "asker": self.asker}}
 
@@ -2598,6 +2600,7 @@ class Call:
         call.field, call.prompt = str(note.get("field") or ""), note.get("prompt")
         call.session_id, call.account = note.get("session"), note.get("account")
         call.account_name = str(note.get("account_name") or "")
+        call.account_card = note["account_card"] if isinstance(note.get("account_card"), dict) else None
         call.self_answered, call.refining = bool(note.get("self_answered")), bool(note.get("refining"))
         call.work_dir = Path(note["work_dir"]) if note.get("work_dir") else None
         call.persona = str(note["persona"]) if note.get("persona") else None
@@ -4114,6 +4117,7 @@ class Call:
                 "field": self.field, "stage_url": self.stage_url, "session": self.session_id,
                 "attach": attach_line(self.session_id, str(self.work_dir or self.args.code or "") or None),
                 "self_answered": self.self_answered, "not_picked": self.not_picked, "persona": self.persona_view(),
+                "account_name": self.account_name, "account_card": self.account_card,
                 "heard_rev": self.heard.rev, **self.handsfree_view()}
 
     def handsfree_view(self) -> dict:
@@ -4235,7 +4239,7 @@ class Server:
             traceback.print_exc()
             say(f"talk: call {call.id}: answering failed: {type(err).__name__}: {err}")
 
-    def not_picked(self, call: Call, event: dict, why: str) -> bool:
+    def not_picked(self, call: Call, event: dict, why: str, card: dict | None = None) -> bool:
         """The run gave no answer: the turn is waiting again and counts as not picked up at once, with the reason. A turn
         the user has since replaced or taken back is not offered again: True, so the one that stands is answered."""
         turns = call.turns
@@ -4249,6 +4253,7 @@ class Server:
         turns.offered_at = turns.clock() - STALLED_AFTER - 1
         turns.last_activity = float("-inf")
         call.not_picked = why
+        call.account_card = card   # the account is full: the page offers another, and the person's words stay as the turn
         say(f"talk: call {call.id}: not picked up: {why}")
         note_event(call, "turn.not_picked", turn=event.get("id"), why=why)
         call.changed()
@@ -4298,6 +4303,11 @@ class Server:
         call.not_picked = None
         call.changed()
         if held is None:
+            full = await self.account_full(call, account)
+            if full:
+                return self.not_picked(call, event, f"{full['account']} is full", card=full)
+            if call.account_card:
+                call.account_card = None
             if not talk_answerer.command_found(argv):
                 return self.not_picked(call, event, f"{argv[0]} was not found: set TALK_CLAUDE_COMMAND to the command that starts Claude")
             plan = plan_for(call.session_id, message)
@@ -4353,7 +4363,8 @@ class Server:
             return True
         if result.error:
             talk_answerer.clear(run_dir)
-            return self.not_picked(call, event, result.error)
+            card = await self.account_full(call, account, limit=True) if result.limit else None
+            return self.not_picked(call, event, result.error, card=card)
         state = call.turns.reply_state(turn_id)
         text = (talk_answerer.RESTARTED_NOTE + " " if restarted else "") + result.text
         prompt, around = talk_answerer.split_prompt(text)
@@ -4388,6 +4399,16 @@ class Server:
         self.save_state(call)
         await call.stage_settled()
         return True
+
+    async def account_full(self, call: Call, account: str | None, limit: bool = False) -> dict | None:
+        """The card to show when the account this note runs on is full, else None. `limit`: a run just failed on the account's
+        usage limit, so the card is made whatever the reading says (a reading that lags). A fresh reading is taken, never the cache.
+        With one account on the machine there is nothing to offer and the run fails as any run does."""
+        rows = await talk_accounts.read(fresh=True)
+        row = talk_accounts.of_folder(rows, account) if account else next((r for r in rows if r["default"]), None)
+        if row is None or not (limit or row["full"]):
+            return None
+        return talk_accounts.card(rows, row, "limit" if limit else "full")
 
     async def prepare_folder(self, call: Call, cwd: Path, env: dict) -> None:
         """Before Claude first runs in a note's folder: the machine's folder command (TALK_FOLDER_COMMAND) is run for it, when
@@ -4732,6 +4753,30 @@ def build_app(server: Server):
             rows.append({"name": peer.name, "here": False, "up": up, "personas": await peer.personas() if up else [],
                          "accounts": await peer.accounts() if up else []})
         return web.json_response({"machines": rows})
+
+    async def account_switch(request):
+        """POST {account: <name>}: the person pressed the button of the card, so this note goes on in that account. Its session
+        resumes there (every account's projects folder is one), the held turn runs again without being said again, and the header
+        names the new account. A name this machine does not list is 400; a full account, or a note that has no account (a
+        persona's, or one a session owns), is 409. Nothing calls this by itself."""
+        call = call_of(request)
+        if call is None:
+            return refused(request)
+        if call.persona or not call.self_answered:
+            return web.json_response({"error": "this note has no Claude account to change"}, status=409)
+        body = await read_json(request)
+        name = str(body.get("account") or "") if isinstance(body, dict) else ""
+        chosen = next((a for a in await talk_accounts.read(fresh=True) if a["name"] == name), None)
+        if chosen is None:
+            return web.json_response({"error": f"no account {name[:40]!r} is set up here"}, status=400)
+        if chosen["full"]:
+            return web.json_response({"error": f"{chosen['name']} is full until {talk_accounts.until(chosen)}. Pick another account."}, status=409)
+        call.account, call.account_name, call.account_card, call.not_picked = chosen["config_dir"], chosen["name"], None, None
+        note_event(call, "account.switched", to=chosen["name"])
+        call.changed()
+        server.save_state(call, force=True)
+        server.wake(call)   # the turn held for the full account is picked up again, on this one
+        return web.json_response({"account": chosen["name"]})
 
     async def accounts_list(request):
         """The Claude accounts this server offers a new note, with their use of the week: what a gateway asks for to list
@@ -5891,6 +5936,7 @@ def build_app(server: Server):
         web.get("/api/machines", machines),
         web.get("/api/personas", personas_list),
         web.get("/api/accounts", accounts_list),
+        web.post("/api/account", account_switch),
         web.post("/api/quit", quit_server),
         web.get("/c/{call}", page),
         web.get("/c/{call}/audio/{name}", audio),

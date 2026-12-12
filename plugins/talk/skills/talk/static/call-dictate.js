@@ -315,7 +315,8 @@ function paintWho() {
   chip.hidden = !p;
   if (p && chip.textContent !== p.name) { chip.textContent = p.name; chip.title = p.name; }
   const on = startOn(), mc = $("mchip"), machine = on && twoMachines() ? machineChoice() : CFG.machine;
-  const place = machine && !on && CFG.accountName ? machine + " \u00b7 " + CFG.accountName : machine;   // once the note runs: "main · sandy"
+  const acct = view.account_name || CFG.accountName;   // the state says it too, so a switch shows at once
+  const place = machine && !on && acct ? machine + " \u00b7 " + acct : machine;   // once the note runs: "main · sandy"
   if (mc && place) { if (mc.textContent !== place) { mc.textContent = place; mc.title = t("mchip.title", {name: place}); } mc.hidden = false; }
   box.hidden = !on; $("app").toggleAttribute("data-start", on);
   const sig = on ? [uiLang, pickedPersona, whoOpen, whoCards().map(c => c.id + c.name + (c.available ? "+" : "-") + c.about + c.why).join(","), JSON.stringify(machines), machineChoice(), pickedAccount, acctChoice()].join("§") : "";
@@ -353,7 +354,7 @@ function buildKept(s) {
 const heardComing = () => DICTATE && busy && endMode !== "send";
 const actsOn = () => !heardComing() && !CFG.readonly && !view.ended && !recorder && !!$("text").value.trim();
 function paintActs() {
-  paintAttach(); paintAsk(); paintWho();
+  paintAttach(); paintAsk(); paintWho(); paintAcctCard();
   $("actrefine").hidden = !!personaOf();   // Refine is Talk's own Claude run: a persona's note has none
   const on = actsOn(), el = $("acts");
   $("actcopy").hidden = !on;   // Copy is a row of the tools behind + (call-drawer.js)
@@ -475,6 +476,57 @@ function paintAsk() {
     row.append(b);
   }
   card.replaceChildren(q, row);
+}
+// The note's account is full (board 3 of the account mock-up): a card over the field says so and offers each other account with room,
+// each as its own button. The words the person said wait as the turn. Only a press moves the note (POST /api/account); the card
+// never switches by itself, and the server refuses a full or unknown name.
+let acctCardSig = "", acctMoving = false, acctMoveError = "";
+const acctCardOf = () => { const c = view.account_card; return c && c.account && !view.ended && !CFG.readonly ? c : null; };
+function paintAcctCard() {
+  const c = acctCardOf(), card = $("acctcard");
+  const others = c && Array.isArray(c.others) ? c.others.filter(o => o && o.name) : [];
+  const sig = c ? [uiLang, c.account, c.until, JSON.stringify(others), acctMoving, acctMoveError].join("§") : "";
+  if (sig === acctCardSig) return;
+  acctCardSig = sig;
+  card.hidden = !c;
+  if (!c) { card.replaceChildren(); return; }
+  const head = document.createElement("p"); head.className = "ah";
+  head.textContent = c.until ? t("acctc.full", {name: c.account, when: acctWhen(c.until)}) : t("acctc.full.now", {name: c.account});
+  const one = others.length === 1 ? others[0] : null;
+  const pct = o => typeof o.percent === "number" ? Math.round(o.percent) : null;
+  const body = document.createElement("p"); body.className = "ab";
+  body.textContent = !others.length ? t("acctc.none")
+    : one ? (pct(one) === null ? t("acctc.one.nopct", {other: one.name}) : t("acctc.one", {other: one.name, pct: pct(one)}))
+    : t("acctc.many");
+  const text = document.createElement("div"); text.className = "atx"; text.append(head, body);
+  if (acctMoveError) { const e = document.createElement("p"); e.className = "ae"; e.textContent = t("acctc.failed", {why: acctMoveError}); text.append(e); }
+  const btns = document.createElement("div"); btns.className = "abtns";
+  for (const o of others) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "abtn"; b.dataset.account = o.name; b.disabled = acctMoving;
+    const label = document.createElement("span"); label.textContent = t("acctc.go", {name: o.name});
+    if (one) b.append(label);
+    else {   // several: each is a row with its mark, its line and its bar, as the Start page's Account rows are
+      b.classList.add("row");
+      const rt = document.createElement("span"); rt.className = "rt"; rt.append(label);
+      if (pct(o) !== null) { const sm = document.createElement("small"); sm.textContent = t("acctc.used", {pct: pct(o)}); rt.append(sm); }
+      rt.append(acctMeter(o)); b.append(acctMark(o), rt);
+    }
+    b.onclick = () => pressAccount(o.name);
+    btns.append(b);
+  }
+  card.dataset.n = String(others.length);
+  card.replaceChildren(text, ...(others.length ? [btns] : []));
+}
+async function pressAccount(name) {
+  if (acctMoving) return;
+  acctMoving = true; acctMoveError = ""; paintAcctCard();
+  try {
+    const r = await api("/api/account", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({account: name})});
+    const b = await r.json().catch(() => ({}));
+    if (r.ok) { CFG.accountName = b.account || name; view.account_card = null; view.account_name = CFG.accountName; announce(t("acctc.go", {name: CFG.accountName})); }
+    else acctMoveError = b.error || String(r.status);
+  } catch (err) { acctMoveError = String(err && err.message || err); }
+  acctMoving = false; paintAll();
 }
 async function pressAsk(ask, label) {
   if (askBusy) return;

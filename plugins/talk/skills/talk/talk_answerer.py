@@ -74,6 +74,7 @@ class Result:
     session: str | None = None
     error: str | None = None
     turns: int = 0
+    limit: bool = False    # the run failed because the account is out of its usage (see hit_limit)
     died: bool = False     # the process went away with no exit code and no result: it was cut off, it did not fail by itself
 
 
@@ -294,6 +295,15 @@ def read_event(line: str) -> dict | None:
     return event if isinstance(event, dict) else None
 
 
+# What claude -p says when the account has no usage left: a result line with is_error true and one of these as its text
+# ("Claude AI usage limit reached|<time>", "You've hit your limit · resets 3pm", "5-hour limit reached ∙ resets 3pm").
+LIMIT_WORDS = re.compile(r"limit reached|hit your [\w -]{0,20}limit|usage limit|out of (extra )?usage", re.I)
+
+
+def hit_limit(text: str) -> bool:
+    return bool(LIMIT_WORDS.search(text or ""))
+
+
 def result_of(event: dict) -> Result:
     """The result line of a run. A refused turn reports success with no turns and no words, so the text is read."""
     text = str(event.get("result") or "").strip()
@@ -304,7 +314,8 @@ def result_of(event: dict) -> Result:
         text = ""
     elif not text or turns == 0:
         error, text = NO_ANSWER, ""
-    return Result(text=text, session=event.get("session_id") or None, error=error, turns=turns)
+    return Result(text=text, session=event.get("session_id") or None, error=error, turns=turns,
+                  limit=bool(error) and hit_limit(error))
 
 
 # ---- the run, which outlives the server -------------------------------------------------------------------------------
@@ -486,7 +497,7 @@ async def follow(h: Held, on_status=None, on_alive=None, cancelled=None) -> Resu
         return Result(error=err or f"{argv0} was cut off before it finished", died=True)
     if code in (126, 127):
         return Result(error=f"{argv0} did not start: {err or 'not found'}")
-    return Result(error=err or f"{argv0} ended with code {code} and no result")
+    return Result(error=err or f"{argv0} ended with code {code} and no result", limit=hit_limit(err or ""))
 
 
 async def run(p: Plan, on_status=None, on_alive=None, cancelled=None) -> Result:

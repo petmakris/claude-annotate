@@ -29,6 +29,11 @@ sid = args[args.index("--session-id") + 1] if "--session-id" in args else args[a
 if os.environ.get("FAKE_CLAUDE_MODE") == "refused":  # as Claude does when it is not logged in: a result that names the session
     print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "num_turns": 1, "result": "Not logged in", "session_id": sid}))
     sys.exit(0)
+if os.environ.get("FAKE_CLAUDE_LIMIT_DIR") and os.environ.get("CLAUDE_CONFIG_DIR") == os.environ["FAKE_CLAUDE_LIMIT_DIR"]:
+    # the account is out of usage: claude -p reports it as an error result, with the account's words
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "num_turns": 1,
+                      "result": "You've hit your limit \u00b7 resets 3pm (Europe/Athens)", "session_id": sid}))
+    sys.exit(0)
 prompt = args[args.index("--") + 1] if "--" in args else ""
 def out(o): print(json.dumps(o), flush=True)
 out({"type": "system", "subtype": "init", "session_id": sid})

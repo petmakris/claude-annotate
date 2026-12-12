@@ -59,11 +59,12 @@ async def run_command() -> str:
     return out.decode("utf-8", "replace") if proc.returncode == 0 else ""
 
 
-async def read(environ=None) -> list[dict]:
-    """The accounts of this machine (with their folders), or [] when there is one account or none can be read. The account
+async def read(environ=None, fresh: bool = False) -> list[dict]:
+    """With `fresh`, the command is asked again whatever the cache holds (before a turn runs, and when an account is switched).
+    The accounts of this machine (with their folders), or [] when there is one account or none can be read. The account
     this server's own environment names (CLAUDE_CONFIG_DIR) is the default, since that is what a note with no pick runs on."""
     env = os.environ if environ is None else environ
-    if time.monotonic() - _cache["at"] > CACHE_SECONDS or not _cache["at"]:
+    if fresh or time.monotonic() - _cache["at"] > CACHE_SECONDS or not _cache["at"]:
         rows = parse(await run_command())
         _cache.update(at=time.monotonic(), rows=rows if len(rows) > 1 else [])
     rows = [dict(r) for r in _cache["rows"]]
@@ -86,3 +87,19 @@ def forget() -> None:
 def until(row: dict) -> str:
     ts = row.get("resets_at")
     return datetime.datetime.fromtimestamp(ts).strftime("%a %H:%M") if ts else "its reset"
+
+
+def of_folder(rows: list[dict], folder: str | None) -> dict | None:
+    """The row whose folder is `folder`; None for no folder or one no row has."""
+    if not folder:
+        return None
+    want = os.path.realpath(os.path.expanduser(folder))
+    return next((r for r in rows if os.path.realpath(r["config_dir"]) == want), None)
+
+
+def card(rows: list[dict], row: dict, why: str) -> dict:
+    """What the page needs to offer a note whose account is full: the account, when it opens again, and each other account that
+    has room (name and share of the week; never a folder). `why` is "limit" (a run was refused) or "full" (the reading says so)."""
+    return {"account": row["name"], "until": row.get("resets_at"), "why": why,
+            "others": [{"name": r["name"], "percent": r.get("percent"), "resets_at": r.get("resets_at")}
+                       for r in rows if r["name"] != row["name"] and not r["full"]]}

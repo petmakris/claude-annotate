@@ -85,7 +85,7 @@ class FakePeer:
         app.add_routes([web.get("/api/health", health), web.get("/api/notes", notes), web.get("/api/calls", calls),
                         web.get("/api/personas", personas), web.get("/api/accounts", accounts), web.post("/api/start", start), web.get("/c/peercall1", page), web.get("/n/pn1", page),
                         web.get("/api/notes/pn1", anything), web.get("/c/peercall1/audio/0001.mp3", audio),
-                        web.get("/api/state", anything), web.post("/api/listen", anything)])
+                        web.get("/api/state", anything), web.post("/api/listen", anything), web.post("/api/account", anything)])
         return app
 
 
@@ -277,3 +277,18 @@ def test_a_token_this_server_never_issued_goes_to_the_peer_and_its_own_stays_loc
     assert body["token"] == "peertok" and upload == 200 and own == 200
     assert next(s[3] for s in seen if s[0] == "POST" and s[1].startswith("/api/listen")) == b"wav-bytes"
     assert sum(1 for s in seen if s[1].startswith("/api/state")) == 1   # only the unknown token left
+
+
+def test_the_press_of_the_account_card_on_a_note_of_the_peer_reaches_the_peer_with_its_body_and_main_keeps_its_own(monkeypatch):
+    async def go():
+        async with gateway(monkeypatch) as (client, server, peer, _):
+            made = await (await client.post("/api/start", json={}, headers=PAGE)).json()
+            theirs = await client.post("/api/account", json={"account": "petros"}, headers={"X-Talk-Token": "peertok"})
+            own = await client.post("/api/account", json={"account": "petros"}, headers={"X-Talk-Token": made["token"]})
+            return theirs.status, own.status, await own.json(), peer.seen
+
+    theirs, own, own_body, seen = run(go())
+    sent = [x for x in seen if x[0] == "POST" and x[1] == "/api/account"]
+    assert theirs == 200 and len(sent) == 1                               # only the peer's note went to the peer
+    assert json.loads(sent[0][3]) == {"account": "petros"} and sent[0][2]["X-Talk-Token"] == "peertok"
+    assert own in (400, 409) and "error" in own_body                      # main answered its own note itself (no such account here)
