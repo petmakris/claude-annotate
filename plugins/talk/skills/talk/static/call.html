@@ -46,6 +46,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
         <h2 class="st-title" data-t="start.title">Start a note</h2>
         <div class="st-sec" id="startwhosec"><h3 data-t="start.who">Who answers</h3><div class="slist" id="startwho" role="radiogroup" aria-label="Who answers this note" data-t-aria="who.name"></div></div>
         <div class="st-sec" id="startwheresec" hidden><h3 data-t="start.where">Where it runs</h3><div class="tiles" id="startwhere" role="radiogroup" aria-label="Where this note runs" data-t-aria="start.where.aria"></div></div>
+        <div class="st-sec" id="startacctsec" hidden><h3 data-t="start.acct">Account</h3><div class="slist" id="startacct" role="radiogroup" aria-label="Claude account this note runs on" data-t-aria="start.acct.aria"></div></div>
         <p class="st-hint" data-t="start.hint">Say something or type below to begin.</p>
       </section>
     </section>

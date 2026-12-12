@@ -23,18 +23,30 @@ function emit(name, detail, cancelable = false) {
 // ---- the first press makes the call -------------------------------------------------------------------------------
 // The call could not be made (the speech engine would not start, the server said no): the line above the field says why, with the
 // button that tries the same thing again. Never a toast that only says an HTTP status.
-function callTrouble(err, retry) { setTrouble(t("act.nocall", {why: err.message}), t("trouble.again"), retry); trouble.call = true; }
+// No account picked (the machine has several and none has room, or the person has not chosen): the line says so, with no button, and
+// picking one clears it. Nothing is picked for them.
+function callTrouble(err, retry) {
+  if (err.needsAccount) { setTrouble(err.message, "", retry); trouble.acct = true; return; }
+  setTrouble(t("act.nocall", {why: err.message}), t("trouble.again"), retry); trouble.call = true;
+}
+// The first press with no account to run on: refused before anything is recorded or sent.
+function accountRefusal() {
+  return acctCards().length > 0 && !acctChoice() ? Object.assign(new Error(t("acct.pick")), {needsAccount: true}) : null;
+}
 
 let callMaking = null;
 function ensureCall() {
   if (CFG.token) return Promise.resolve();
   if (callMaking) return callMaking;
   callMaking = (async () => {
+    const refused = accountRefusal();
+    if (refused) throw refused;
+    const account = acctChoice();   // the person's pick, or the machine's own default when it has room: only said when there is a choice
     const machine = twoMachines() ? machineChoice() : "";   // where the note runs: only said when there is a choice
     const r = await fetch("/api/start", {method: "POST", headers: {"Content-Type": "application/json", "X-Talk-Page": "1"},
       body: JSON.stringify({language: CFG.language && CFG.language !== "auto" ? CFG.language : language, voice: voice || null,
                             page: PAGE_ID, stage: stageRoom(),   // this page's width: whether a stage fits (the server tells Claude)
-                            ...(pickedPersona ? {persona: pickedPersona} : {}), ...(machine ? {machine} : {})})});
+                            ...(pickedPersona ? {persona: pickedPersona} : {}), ...(machine ? {machine} : {}), ...(account ? {account} : {})})});
     const b = await r.json().catch(() => ({}));
     if (r.status === 503 && machine) { markAsleep(machine); startSig = ""; paintAll(); throw new Error(t("start.asleep", {name: machine})); }   // it fell asleep since the page last asked
     if (!r.ok || !b.token) throw new Error(b.error || t("http", {code: r.status}));
@@ -42,6 +54,7 @@ function ensureCall() {
     if (b.persona) CFG.personaOf = {...b.persona, placeholder: ((CFG.personas || []).find(p => p.id === b.persona.id) || {}).placeholder || ""};
     clearDraft();   // the words are this call's from here: kept for the page with no call, the next new note would open with them
     if (machine) CFG.machine = machine;
+    CFG.accountName = b.account || "";
     CFG.call = b.call; CFG.token = b.token; CFG.topic = b.topic || CFG.topic; if (b.voice) { CFG.voice = b.voice; voice = b.voice; }
     $("topic").textContent = CFG.topic; $("topic").title = CFG.topic; document.title = tabName(CFG.topic);
     try { history.replaceState(history.state, "", b.path); } catch {}   // a reload is now this call's page; a layer's step stays its own
@@ -130,8 +143,21 @@ function whoCards() {
   }
   return CFG.personas || [];
 }
+// The Claude accounts of the machine the note will run on, when it has more than one and Claude (not a persona) answers.
+let pickedAccount = "";     // the account the person picked; "" until they pick (the machine's default, when it has room, then). Never stored.
+function acctCards() {
+  if (CFG.token || CFG.readonly || pickedPersona) return [];
+  const m = machines.find(x => x.name === machineChoice());
+  return m && Array.isArray(m.accounts) && m.accounts.length > 1 ? m.accounts : [];
+}
+// The account the note runs on: the pick, else the default when it has room, else none (never another one picked for the person).
+function acctChoice() {
+  const cards = acctCards(), room = n => cards.find(a => a.name === n && !a.full);
+  const hit = room(pickedAccount) || (!pickedAccount && room((cards.find(a => a.default) || {}).name));
+  return hit ? hit.name : "";
+}
 const whoChoosing = () => whoCards().length > 0 && !CFG.token && !CFG.readonly;
-const startOn = () => !CFG.token && !CFG.readonly && (whoCards().length > 0 || twoMachines());
+const startOn = () => !CFG.token && !CFG.readonly && (whoCards().length > 0 || twoMachines() || acctCards().length > 0);
 const WHO_FOLD_AT = 5;      // this many assistants (Claude counted) or more fold into one row
 let whoOpen = false;        // the folded row is opened in place
 let startSig = "";
@@ -160,6 +186,7 @@ function pickPersona(id) {
   const card = whoCards().find(p => p.id === id);
   if (id && !(card && card.available)) return;
   pickedPersona = id || "";
+  if (trouble && trouble.acct) clearTrouble();   // a persona has no account to pick
   whoOpen = false; startSig = ""; paintAll();
 }
 function pickMachine(name) {
@@ -168,7 +195,46 @@ function pickMachine(name) {
   if (!m || m.up === false) return;
   pickedMachine = name;
   if (pickedPersona && !whoCards().some(p => p.id === pickedPersona && p.available)) pickedPersona = "";   // that machine has no such persona
+  if (pickedAccount && !acctCards().some(a => a.name === pickedAccount && !a.full)) pickedAccount = "";   // nor such an account with room
   startSig = ""; paintAll();
+}
+function pickAccount(name) {
+  const a = acctCards().find(x => x.name === name);
+  if (!a || a.full) return;
+  pickedAccount = name;
+  if (trouble && trouble.acct) clearTrouble();
+  startSig = ""; paintAll();
+}
+const acctWhen = ts => {
+  if (!ts) return "?";
+  try { return new Date(ts * 1000).toLocaleString(uiLang === "el" ? "el-GR" : "en-GB", {weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false}).replace(",", ""); }
+  catch { return "?"; }
+};
+// The share of the week used, as a ring with the number inside (36 px, like a persona's picture).
+function acctRing(a) {
+  const pct = typeof a.percent === "number" ? Math.max(0, Math.min(100, a.percent)) : null, c = 2 * Math.PI * 15;
+  const w = document.createElement("span"); w.className = "sring" + (a.full ? " full" : ""); w.setAttribute("aria-hidden", "true");
+  w.innerHTML = '<svg viewBox="0 0 36 36" width="36" height="36"><circle cx="18" cy="18" r="15" fill="none" stroke-width="4" class="rtrack"/>' +
+    (pct === null ? "" : '<circle cx="18" cy="18" r="15" fill="none" stroke-width="4" stroke-linecap="round" class="rfill" transform="rotate(-90 18 18)" stroke-dasharray="' +
+      (c * pct / 100).toFixed(2) + " " + c.toFixed(2) + '"/>') + "</svg>";
+  const n = document.createElement("b"); n.textContent = pct === null ? "?" : Math.round(pct) + "%"; w.append(n);
+  return w;
+}
+function paintStartAcct() {
+  const sec = $("startacctsec"), box = $("startacct"), cards = acctCards();
+  sec.hidden = cards.length === 0;
+  if (!cards.length) { box.replaceChildren(); return; }
+  const now = acctChoice();
+  box.replaceChildren(...cards.map(a => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "srow"; b.dataset.account = a.name;
+    b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(a.name === now));
+    if (a.full) { b.setAttribute("aria-disabled", "true"); b.dataset.full = "true"; }
+    const about = a.full ? t("acct.full", {when: acctWhen(a.resets_at)})
+      : typeof a.percent === "number" ? t("acct.used", {pct: Math.round(a.percent), when: acctWhen(a.resets_at)}) : t("acct.unknown");
+    b.append(acctRing(a), whoText({name: a.name, about})); b.insertAdjacentHTML("beforeend", TICK);
+    b.onclick = () => pickAccount(a.name);
+    return b;
+  }));
 }
 const cleanLine = x => String(x || "").trim().replace(/[.;]+$/, "");
 // The assistants of the list: Claude first, then each persona with its picture and its one line.
@@ -241,15 +307,16 @@ function paintWho() {
   if (!chip || !box) return;
   chip.hidden = !p;
   if (p && chip.textContent !== p.name) { chip.textContent = p.name; chip.title = p.name; }
-  const on = startOn(), mc = $("mchip"), place = on && twoMachines() ? machineChoice() : CFG.machine;
+  const on = startOn(), mc = $("mchip"), machine = on && twoMachines() ? machineChoice() : CFG.machine;
+  const place = machine && !on && CFG.accountName ? machine + " \u00b7 " + CFG.accountName : machine;   // once the note runs: "main · sandy"
   if (mc && place) { if (mc.textContent !== place) { mc.textContent = place; mc.title = t("mchip.title", {name: place}); } mc.hidden = false; }
   box.hidden = !on; $("app").toggleAttribute("data-start", on);
-  const sig = on ? [uiLang, pickedPersona, whoOpen, whoCards().map(c => c.id + c.name + (c.available ? "+" : "-") + c.about + c.why).join(","), JSON.stringify(machines), machineChoice()].join("§") : "";
+  const sig = on ? [uiLang, pickedPersona, whoOpen, whoCards().map(c => c.id + c.name + (c.available ? "+" : "-") + c.about + c.why).join(","), JSON.stringify(machines), machineChoice(), pickedAccount, acctChoice()].join("§") : "";
   if (sig === startSig) return;
   const hadFocus = box.contains(document.activeElement);
   startSig = sig;
-  if (!on) { $("startwho").replaceChildren(); $("startwhere").replaceChildren(); return; }
-  paintStartWho(hadFocus); paintStartWhere();
+  if (!on) { $("startwho").replaceChildren(); $("startwhere").replaceChildren(); $("startacct").replaceChildren(); return; }
+  paintStartWho(hadFocus); paintStartWhere(); paintStartAcct();
 }
 // A persona's sources under its answer: links, opened in a tab of their own and never read aloud. Only http and https links are drawn.
 function buildSources(list) {

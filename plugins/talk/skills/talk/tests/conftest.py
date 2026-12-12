@@ -46,6 +46,15 @@ if not collect_ignore_glob:
     import pytest
 
     @pytest.fixture(autouse=True)
+    def no_real_accounts(monkeypatch):
+        """A test never asks the machine's own `@claude account status`: the command is one no PATH has, and its reading is not kept."""
+        import talk_accounts
+        monkeypatch.setattr(talk_accounts, "COMMAND", ("@talk-test-no-such-command", "account", "status", "--json"))
+        talk_accounts.forget()
+        yield
+        talk_accounts.forget()
+
+    @pytest.fixture(autouse=True)
     def no_real_server(monkeypatch):
         """A test never starts a detached talk server: it would outlive the test and hold the real port."""
         import talk

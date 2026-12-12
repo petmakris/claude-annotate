@@ -2,6 +2,7 @@
 who answers (Claude first, a tick on the picked one, five assistants folded into one row) and, with two machines, where it runs (two
 tiles; an asleep machine cannot be picked). What is picked goes with the first press. Run under node on the page's own scripts."""
 import json
+import re
 
 from call_page import CallPage, needs_node, served
 from test_call_dictate import SERVER, with_cfg
@@ -185,3 +186,107 @@ def test_with_one_machine_an_address_naming_a_persona_this_server_lacks_still_sa
     page = start_page(tmp_path, personaMissing="mandy")
     page.check("[pickedPersona, $('note').hidden, $('notetext').textContent.includes('mandy')]")
     assert page.run() == [["", False, True]]
+
+
+# ---- the Account choice (12 December 2026): which Claude subscription a new note runs on ----------------------------------------------
+
+def acct(name, percent, full=False, default=False, resets=2e9):
+    return {"name": name, "percent": percent, "resets_at": resets, "full": full, "default": default}
+
+
+THREE = [acct("petros", 53.0), acct("sandy", 6.0, resets=2e9 + 5e5), acct("bondi", 100.0, full=True, default=True)]
+ACCT_ROWS = "[...$('startacct').querySelectorAll('.srow')]"
+ACCTS = (ACCT_ROWS + ".map(b => [b.dataset.account, b.getAttribute('aria-checked'), b.getAttribute('aria-disabled'),"
+         " b.querySelector('.stext').children[1].textContent, b.querySelector('.sring b').textContent])")
+ONE_PICK = "starts.map(s => [s.body.machine, s.body.account, s.body.persona])"
+
+
+def with_accounts(machine, accounts):
+    return dict(machine, accounts=accounts)
+
+
+def test_the_account_section_lists_each_account_with_its_share_of_the_week_and_a_full_one_cannot_be_picked(tmp_path):
+    page = start_page(tmp_path, [with_accounts(MAIN, THREE), with_accounts(LAPTOP, [])])
+    page.check("[$('startacctsec').hidden, $('startacctsec').querySelector('h3').textContent]")
+    page.check(ACCTS)
+    page.check("document.body.textContent.includes('$')")
+    page.js(ACCT_ROWS + "[2].click(); await advance(100);").check("[pickedAccount, acctChoice()]")
+    shown, rows, dollars, after = page.run()
+    assert shown == [False, "Account"]
+    assert [r[0] for r in rows] == ["petros", "sandy", "bondi"] and [r[4] for r in rows] == ["53%", "6%", "100%"]
+    assert re.fullmatch(r"53% used · resets \w{3} \d\d:\d\d", rows[0][3]) and re.fullmatch(r"Full until \w{3} \d\d:\d\d", rows[2][3])
+    assert rows[2][2] == "true" and rows[0][2] is None
+    assert dollars is False
+    assert after == ["", ""]   # a press on the full one does nothing
+
+
+def test_the_machines_default_account_is_preselected_when_it_has_room_and_the_pick_goes_with_the_note_only(tmp_path):
+    rows = [acct("petros", 53.0, default=True), acct("sandy", 6.0), acct("bondi", 100.0, full=True)]
+    page = start_page(tmp_path, [with_accounts(MAIN, rows)])
+    page.check(ACCTS)
+    send(page).check(ONE_PICK)
+    page.check("[CFG.token, $('start').hidden, pickedAccount]")
+    pre, sent, started = page.run()
+    assert [r[1] for r in pre] == ["true", "false", "false"] and sent == [[None, "petros", None]]
+    assert started == ["tok-c1", True, ""]
+    other = start_page(tmp_path, [with_accounts(MAIN, rows)])
+    other.js(ACCT_ROWS + "[1].click(); await advance(100);").check(ACCTS)
+    send(other).check(ONE_PICK)
+    ticked, sent = other.run()
+    assert [r[1] for r in ticked] == ["false", "true", "false"] and sent == [[None, "sandy", None]]
+    fresh = start_page(tmp_path, [with_accounts(MAIN, rows)]).check("[pickedAccount, acctChoice()]")
+    assert fresh.run() == [["", "petros"]]   # a new page starts from the default again: the pick is never stored
+
+
+def test_with_no_room_in_the_default_nothing_is_preselected_and_the_first_press_is_refused_with_a_line_until_one_is_picked(tmp_path):
+    page = start_page(tmp_path, [with_accounts(MAIN, THREE)])
+    page.check(ACCT_ROWS + ".map(b => b.getAttribute('aria-checked'))")
+    send(page).check("[starts.length, CFG.token, $('note').hidden, $('notetext').textContent, $('notefix').hidden, $('toast') ? 1 : 0]")
+    page.check("[$('start').hidden, !$('text').value]")
+    page.js(ACCT_ROWS + "[1].click(); await advance(100);").check("[$('note').hidden, acctChoice()]")
+    send(page, "plan the garden").check(ONE_PICK)
+    checked, refused, kept, picked, sent = page.run()
+    assert checked == ["false", "false", "false"]
+    assert refused[:2] == [0, ""] and refused[2] is False and refused[3] == "Pick an account above to start this note." and refused[4] is True
+    assert kept == [False, False]   # still the Start page, the words are still in the field
+    assert picked == [True, "sandy"] and sent == [[None, "sandy", None]]
+
+
+def test_the_section_is_there_only_with_more_than_one_account_and_only_while_claude_answers(tmp_path):
+    guide = dict(GUIDE)
+    one = start_page(tmp_path, [with_accounts(MAIN, [acct("petros", 10.0, default=True)]), LAPTOP], personas=[guide])
+    one.check("[$('startacctsec').hidden, $('startacct').children.length]")
+    page = start_page(tmp_path, [with_accounts(MAIN, THREE[:2] + [acct("bondi", 1.0, default=True)])], personas=[guide])
+    page.check("$('startacctsec').hidden")
+    page.js(ROWS + "[1].click(); await advance(100);").check("[$('startacctsec').hidden, $('startacct').children.length]")
+    send(page).check(ONE_PICK)
+    assert one.run() == [[True, 0]]
+    shown, hidden, sent = page.run()
+    assert shown is False and hidden == [True, 0] and sent == [[None, None, "guide"]]   # a persona answers: no account is sent
+
+
+def test_the_accounts_follow_the_machine_picked_and_a_pick_the_other_machine_lacks_is_dropped(tmp_path):
+    page = start_page(tmp_path, [with_accounts(MAIN, THREE[:2]), with_accounts(LAPTOP, [acct("petros", 20.0, default=True), acct("mac2", 9.0)])])
+    page.js(ACCT_ROWS + "[1].click(); await advance(100);").check("pickedAccount")
+    page.js(TILES + "[1].click(); await advance(100);").check("[pickedAccount, " + ACCTS + "]")
+    send(page).check(ONE_PICK)
+    before, (dropped, rows), sent = page.run()
+    assert before == "sandy" and dropped == "" and [r[:2] for r in rows] == [["petros", "true"], ["mac2", "false"]]
+    assert sent == [["laptop", "petros", None]]
+
+
+def test_one_machine_with_several_accounts_still_shows_the_choice(tmp_path):
+    page = start_page(tmp_path, [with_accounts(MAIN, THREE[:2])])
+    page.check("[$('start').hidden, twoMachines(), $('startwheresec').hidden, $('startacctsec').hidden]")
+    assert page.run() == [[False, False, True, False]]
+
+
+def test_once_the_note_runs_the_header_says_the_account_next_to_the_machine(tmp_path):
+    page = start_page(tmp_path, [with_accounts(MAIN, THREE[:2])])
+    page.js("const fa = globalThis.fetch; globalThis.fetch = async (p, o = {}) => String(p) === '/api/start'"
+            " ? (starts.push({body: JSON.parse(o.body)}), respond({call: 'c1', token: 'tok-c1', path: '/c/c1', topic: 'New note', voice: 'v1', floor_n: 1, account: 'petros'})) : fa(p, o);")
+    page.check("$('mchip').textContent")
+    page.js(ACCT_ROWS + "[0].click(); await advance(100);")
+    send(page).check("[$('mchip').textContent, $('mchip').hidden, $('start').hidden]")
+    before, after = page.run()
+    assert after == [before + " · petros", False, True]

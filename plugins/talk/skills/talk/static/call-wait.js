@@ -26,7 +26,7 @@ let micNote = "";           // why the last recording gave no words, until the n
 function noteText() {
   if (CFG.readonly && !trouble) return {text: tr("note.past")};
   if (recorder) return {text: recNote()};
-  if (trouble) return {text: trouble.text, warn: true, fix: {label: trouble.label, run: trouble.run}};
+  if (trouble) return {text: trouble.text, warn: true, fix: trouble.label ? {label: trouble.label, run: trouble.run} : undefined};
   if (noteNow && Date.now() < noteNow.until) return noteNow;
   if (micNote) return {text: micNote, warn: true, fix: {label: tr("trouble.again"), run: () => { showMicNote(""); talkPress(); }}};   // "Nothing was heard": the same press again
   if (live && live.speech) {

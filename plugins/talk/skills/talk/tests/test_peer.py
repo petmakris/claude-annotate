@@ -62,6 +62,11 @@ class FakePeer:
             return web.json_response({"personas": [{"id": "mandy", "name": "Mandy", "about": "", "holds": "", "placeholder": "",
                                                     "available": True, "why": ""}]})
 
+        async def accounts(request):
+            await record(request)
+            return web.json_response({"accounts": [{"name": "petros", "percent": 12.0, "resets_at": 2e9, "full": False, "default": True},
+                                                   {"name": "sandy", "percent": 3.0, "resets_at": 2e9, "full": False, "default": False}]})
+
         async def anything(request):
             await record(request)
             return web.json_response({"v": "1", "token": request.headers.get("X-Talk-Token")})
@@ -78,7 +83,7 @@ class FakePeer:
 
         app = web.Application()
         app.add_routes([web.get("/api/health", health), web.get("/api/notes", notes), web.get("/api/calls", calls),
-                        web.get("/api/personas", personas), web.post("/api/start", start), web.get("/c/peercall1", page), web.get("/n/pn1", page),
+                        web.get("/api/personas", personas), web.get("/api/accounts", accounts), web.post("/api/start", start), web.get("/c/peercall1", page), web.get("/n/pn1", page),
                         web.get("/api/notes/pn1", anything), web.get("/c/peercall1/audio/0001.mp3", audio),
                         web.get("/api/state", anything), web.post("/api/listen", anything)])
         return app
@@ -112,7 +117,8 @@ def test_machines_lists_this_one_and_the_peer_with_whether_it_answered(monkeypat
     assert [{k: m[k] for k in ("name", "here", "up")} for m in up] == [{"name": "main", "here": True, "up": True},
                                                                       {"name": "Mac", "here": False, "up": True}]
     assert up[0]["personas"] == [] and [p["id"] for p in up[1]["personas"]] == ["mandy"]   # each machine's own personas
-    assert run(go(False))["machines"][1] == {"name": "Mac", "here": False, "up": False, "personas": []}
+    assert up[0]["accounts"] == [] and [a["name"] for a in up[1]["accounts"]] == ["petros", "sandy"]   # and its own Claude accounts
+    assert run(go(False))["machines"][1] == {"name": "Mac", "here": False, "up": False, "personas": [], "accounts": []}
 
 
 def test_with_no_peer_machines_has_only_its_own_entry_and_rows_carry_no_machine(monkeypatch):
@@ -123,7 +129,7 @@ def test_with_no_peer_machines_has_only_its_own_entry_and_rows_carry_no_machine(
             return (await (await client.get("/api/machines")).json(), await (await client.get("/api/notes")).json())
 
     machines, notes = run(go())
-    assert machines == {"machines": [{"name": "main", "here": True, "up": True, "personas": []}]}
+    assert machines == {"machines": [{"name": "main", "here": True, "up": True, "personas": [], "accounts": []}]}
     assert all("machine" not in n for n in notes["notes"])
 
 
@@ -141,6 +147,21 @@ def test_start_with_the_peers_machine_goes_to_the_peer_and_its_answer_comes_back
     assert "X-Forwarded-Proto" not in headers
     assert resp.cookies["talk_last"].value == "peercall1"
     assert "talk_home" not in resp.cookies   # the peer's list key never replaces this server's own
+
+
+def test_start_for_the_peers_machine_carries_the_account_picked_and_the_peers_accounts_are_asked_not_read_here(monkeypatch):
+    async def go():
+        async with gateway(monkeypatch) as (client, server, peer, _):
+            resp = await client.post("/api/start", json={"machine": "Mac", "account": "sandy"}, headers=PAGE)
+            await resp.json()
+            own = await (await client.get("/api/accounts")).json()
+            return peer, own
+
+    peer, own = run(go())
+    sent = json.loads(next(s for s in peer.seen if s[1] == "/api/start")[3])
+    assert sent == {"machine": "Mac", "account": "sandy"}   # the peer decides: it holds the folders
+    assert own == {"accounts": []}                          # /api/accounts answers for this machine only, never forwarded
+    assert not any(s[1] == "/api/accounts" for s in peer.seen)
 
 
 def test_start_for_a_machine_nobody_has_is_refused_and_this_machines_name_starts_here(monkeypatch):

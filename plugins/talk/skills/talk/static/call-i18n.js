@@ -146,6 +146,8 @@ const I18N = {
     // the Notes popover, and the page that starts a note
     "n.waiting": "Waiting for you", "n.thisnote": "This note", "n.here": "Here", "n.all": "All notes", "n.none": "Nothing is waiting for you.",
     "start.title": "Start a note", "start.who": "Who answers", "start.where": "Where it runs", "start.where.aria": "Where this note runs",
+    "start.acct": "Account", "start.acct.aria": "Claude account this note runs on", "acct.used": "{pct}% used \u00b7 resets {when}", "acct.full": "Full until {when}",
+    "acct.unknown": "Use not known now", "acct.pick": "Pick an account above to start this note.",
     "start.hint": "Say something or type below to begin.", "start.claude.about": "Reads code, runs tools, does the work",
     "start.persona.about": "Answers in its own way", "start.off": "Cannot answer now: {why}", "start.offnow": "Cannot answer now",
     "start.many": "{n} assistants", "start.m.here": "Always on", "start.m.peer": "Only while it is awake", "start.m.asleep": "Asleep",
@@ -365,6 +367,8 @@ const I18N = {
     // το αναδυόμενο των σημειώσεων, και η σελίδα που ξεκινά μια σημείωση
     "n.waiting": "Σας περιμένουν", "n.thisnote": "Αυτή η σημείωση", "n.here": "Εδώ", "n.all": "Όλες οι σημειώσεις", "n.none": "Τίποτα δεν σας περιμένει.",
     "start.title": "Ξεκινήστε μια σημείωση", "start.who": "Ποιος απαντά", "start.where": "Πού τρέχει", "start.where.aria": "Πού τρέχει αυτή η σημείωση",
+    "start.acct": "Λογαριασμός", "start.acct.aria": "Λογαριασμός Claude για αυτή τη σημείωση", "acct.used": "{pct}% σε χρήση \u00b7 ανανεώνεται {when}", "acct.full": "Γεμάτος μέχρι {when}",
+    "acct.unknown": "Η χρήση δεν είναι γνωστή τώρα", "acct.pick": "Διαλέξτε έναν λογαριασμό παραπάνω για να ξεκινήσει η σημείωση.",
     "start.hint": "Μιλήστε ή γράψτε παρακάτω για να ξεκινήσετε.", "start.claude.about": "Διαβάζει κώδικα, τρέχει εργαλεία, κάνει τη δουλειά",
     "start.persona.about": "Απαντά με τον δικό του τρόπο", "start.off": "Δεν μπορεί να απαντήσει τώρα: {why}", "start.offnow": "Δεν μπορεί να απαντήσει τώρα",
     "start.many": "{n} βοηθοί", "start.m.here": "Πάντα ενεργός", "start.m.peer": "Μόνο όσο είναι ξύπνιος", "start.m.asleep": "Κοιμάται",

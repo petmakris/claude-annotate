@@ -68,6 +68,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from live_turns import TurnQueue, STALLED_AFTER  # noqa: E402
 import talk_account  # noqa: E402
+import talk_accounts  # noqa: E402
 import talk_answerer  # noqa: E402
 import talk_files  # noqa: E402
 import talk_frontdesk  # noqa: E402
@@ -2498,6 +2499,7 @@ class Call:
         self.prompt: str | None = None  # the refined prompt, once there is one (prompt.txt)
         self.session_id: str | None = None  # the Claude session that answers this note, once one does
         self.account: str | None = None     # the account folder that session runs on
+        self.account_name = ""              # its name (sandy), picked on the Start page: the header says it next to the machine
         self.self_answered = False  # no session owns this note: Talk runs Claude for each turn (talk_answerer.py)
         self.refining = False       # a Refine is under way: its runs may only read, until the prompt is delivered
         self.work_dir: Path | None = None  # the folder Claude runs in; None until a run names it
@@ -2551,7 +2553,7 @@ class Call:
                 "ended": self.ended, "ended_at": self.ended_at,
                 "note": {"dir": str(self.note_dir) if self.note_dir else None, "kind": self.kind, "field": self.field,
                          "prompt": self.prompt, "session": self.session_id, "account": self.account,
-                         "self_answered": self.self_answered, "refining": self.refining,
+                         "account_name": self.account_name, "self_answered": self.self_answered, "refining": self.refining,
                          "work_dir": str(self.work_dir) if self.work_dir else None,
                          "persona": self.persona, "persona_name": self.persona_name, "asker": self.asker}}
 
@@ -2595,6 +2597,7 @@ class Call:
         call.kind = note.get("kind") if note.get("kind") in talk_notes.KINDS else "talked"
         call.field, call.prompt = str(note.get("field") or ""), note.get("prompt")
         call.session_id, call.account = note.get("session"), note.get("account")
+        call.account_name = str(note.get("account_name") or "")
         call.self_answered, call.refining = bool(note.get("self_answered")), bool(note.get("refining"))
         call.work_dir = Path(note["work_dir"]) if note.get("work_dir") else None
         call.persona = str(note["persona"]) if note.get("persona") else None
@@ -3998,7 +4001,7 @@ class Call:
                 "state": "ended" if self.ended else "open", "ended": self.ended or None,
                 "ended_at": self.ended_at or None, "session": self.session_id,
                 "folder": str(self.work_dir or self.args.code) if (self.work_dir or self.args.code) else None,
-                "account": self.account,
+                "account": self.account, "account_name": self.account_name or None,
                 "persona": self.persona_view(),
                 "out": str(self.out_dir), "has_prompt": bool(self.prompt)}
 
@@ -4722,11 +4725,20 @@ def build_app(server: Server):
         if not may_open(request):
             return forbidden()
         own = [p.public() for p in await talk_personas.cards()]
-        rows = [{"name": machine_name(), "here": True, "up": True, "personas": own}]
+        rows = [{"name": machine_name(), "here": True, "up": True, "personas": own,
+                 "accounts": talk_accounts.public(await talk_accounts.read())}]
         if peer is not None:
             up = await peer.up()
-            rows.append({"name": peer.name, "here": False, "up": up, "personas": await peer.personas() if up else []})
+            rows.append({"name": peer.name, "here": False, "up": up, "personas": await peer.personas() if up else [],
+                         "accounts": await peer.accounts() if up else []})
         return web.json_response({"machines": rows})
+
+    async def accounts_list(request):
+        """The Claude accounts this server offers a new note, with their use of the week: what a gateway asks for to list
+        them on its own start page. Empty with one account."""
+        if not may_open(request):
+            return forbidden()
+        return web.json_response({"accounts": talk_accounts.public(await talk_accounts.read())})
 
     async def personas_list(request):
         """The personas this server offers a new note: what a gateway asks for to list them on its own start page."""
@@ -4923,17 +4935,30 @@ def build_app(server: Server):
                 return web.json_response({"error": f"{persona.name} cannot answer now: {persona.why}"}, status=409)
             if persona.voice and any(v["id"] == persona.voice for v in speech.voices(wait=False)):
                 voice = persona.voice   # the persona's own voice, when this engine has it
+        chosen = None
+        if body.get("account") and persona is None:
+            # An account is named by its name only, and only one this machine lists is taken. A full one is refused: the person
+            # picks another, nothing is picked for them.
+            chosen = next((a for a in await talk_accounts.read() if a["name"] == str(body["account"])), None)
+            if chosen is None:
+                return web.json_response({"error": f"no account {str(body['account'])[:40]!r} is set up here"}, status=400)
+            if chosen["full"]:
+                return web.json_response({"error": f"{chosen['name']} is full until {talk_accounts.until(chosen)}. Pick another account."}, status=409)
         made = await make_note(language, voice, DEFAULT_TOPIC, "dictated", persona=persona, asker=asker_of(request))
         if isinstance(made, web.Response):
             return made
         call = made
+        if chosen is not None:
+            call.account, call.account_name = chosen["config_dir"], chosen["name"]
+            server.save_state(call, force=True)
         if isinstance(body.get("page"), str) and isinstance(body.get("stage"), bool):
             call.report_stage(body["page"], body["stage"])  # the first turn may come before the page's first poll
         # The person who pressed the microphone is talking here now: this note holds the floor, so the poll of the page that made it
         # never finds another call holding it and stops the recording it has just begun.
         floor_n = server.take_floor(call)
         resp = web.json_response({"call": call.id, "token": call.token, "path": f"/c/{call.id}", "topic": call.topic,
-                                  "voice": call.voice, "floor_n": floor_n, "persona": call.persona_view()})
+                                  "voice": call.voice, "floor_n": floor_n, "persona": call.persona_view(),
+                                  "account": call.account_name or None})
         # A note started on the home page never loads its own page (the address is only rewritten), so the browser is told here
         # which note it has open: Talk's address opens it again.
         resp.set_cookie(LAST_COOKIE, call.id, max_age=30 * 86400, httponly=True, samesite="Lax", path="/")
@@ -5025,7 +5050,7 @@ def build_app(server: Server):
                   "engine": speech.name(wait=False), "voice": call.voice, "voices": speech.voices(wait=False),
                   "talker": talker.enabled(), "kind": call.kind,
                   "selfAnswered": bool(call.self_answered),   # Talk's own Claude answers it: no stage until a board needs one
-                  "personaOf": call.persona_view(),
+                  "personaOf": call.persona_view(), "accountName": call.account_name,
                   "account": talk_account.view(),   # which key speaks and who pays: the vault entry's id, never the key
                   "machine": machine_name()}   # a note's own page names its machine too, as the page with no call does
         html = PAGE.replace("__PRECONNECT__", stage_preconnect(call.stage_url)).replace(
@@ -5864,6 +5889,7 @@ def build_app(server: Server):
         web.get("/api/health", health),
         web.get("/api/machines", machines),
         web.get("/api/personas", personas_list),
+        web.get("/api/accounts", accounts_list),
         web.post("/api/quit", quit_server),
         web.get("/c/{call}", page),
         web.get("/c/{call}/audio/{name}", audio),

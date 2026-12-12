@@ -18,7 +18,7 @@ let hfCoverOn = store.get("hfCover", true) !== false;   // the dark cover while 
 // ---- on and off -----------------------------------------------------------------------------------------------------------
 async function hfOn() {
   if (hf || CFG.readonly || view.ended) return;
-  try { await ensureCall(); } catch (err) { setTrouble(t("act.nocall", {why: err.message}), t("trouble.again"), hfOn); return; }   // the page with no call: the switch makes it, as the first mic press does
+  try { await ensureCall(); } catch (err) { if (err.needsAccount) callTrouble(err, hfOn); else setTrouble(t("act.nocall", {why: err.message}), t("trouble.again"), hfOn); return; }   // the page with no call: the switch makes it, as the first mic press does
   if (hf || view.ended) return;
   const h = hf = {was: {endMode, talkMode, autoplay, focusOnly}, liveWas: !!live, lock: null, lockWhy: "", mode: "only_me", told: false, seenOn: false, switching: false};   // it always starts as Only me: Meeting is a second press
   endMode = "send"; talkMode = "live"; autoplay = true; focusOnly = false;

@@ -367,6 +367,8 @@ async function startRecording(how = "tap") {
   if (starting) return;
   showPop(null);
   showError(""); showMicNote("");
+  const refused = !CFG.token && accountRefusal();   // no account picked: the first press is refused before the microphone is asked
+  if (refused) { callTrouble(refused, () => startRecording(how)); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showError(t("mic.unavailable")); return; }
   let stream;
   starting = true;
