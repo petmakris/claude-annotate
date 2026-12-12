@@ -2,7 +2,8 @@
 // which machine each note is on, and the title carries the machine's name. With one, or with a server that has no /api/machines, this
 // file holds an empty list and the page shows nothing about machines: it is the page of one machine, as before.
 //
-//   machines          [{name, here, up}]: here is the machine whose server answers this page; up is false while it is asleep
+//   machines          [{name, here, up, personas}]: here is the machine whose server answers this page; up is false while it is
+//                     asleep; personas are the ones that machine offers (null from an older server: the page's own list then)
 //   machineChoice()   where a new note runs: the pick, else this machine, never a machine that is asleep
 //   machineLook(m)    "laptop" or "tower", the picture of a machine (CFG.machineLooks maps a name to one; else this server is a tower, a peer a laptop)
 //   machineTag(name)  the machine's name for a row, or "" while there is one machine
@@ -37,10 +38,11 @@ async function loadMachines() {
     if (r.ok) {
       const b = await r.json();
       list = (Array.isArray(b && b.machines) ? b.machines : []).filter(m => m && typeof m.name === "string" && m.name)
-        .map(m => ({name: m.name, here: !!m.here, up: m.up !== false}));
+        .map(m => ({name: m.name, here: !!m.here, up: m.up !== false, personas: Array.isArray(m.personas) ? m.personas : null}));
     }
   } catch { /* an older server, or none answering: no machines to show */ }
   if (list.length < 2) list = [];   // one machine is the page as it always was
+  if (typeof whoAfterMachines === "function") whoAfterMachines(list);
   const sig = JSON.stringify(list);
   if (sig === machinesSig) return;
   machinesSig = sig; machines = list;

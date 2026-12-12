@@ -57,6 +57,11 @@ class FakePeer:
             await record(request)
             return web.Response(text="<html>the Mac's page</html>", content_type="text/html")
 
+        async def personas(request):
+            await record(request)
+            return web.json_response({"personas": [{"id": "mandy", "name": "Mandy", "about": "", "holds": "", "placeholder": "",
+                                                    "available": True, "why": ""}]})
+
         async def anything(request):
             await record(request)
             return web.json_response({"v": "1", "token": request.headers.get("X-Talk-Token")})
@@ -73,7 +78,7 @@ class FakePeer:
 
         app = web.Application()
         app.add_routes([web.get("/api/health", health), web.get("/api/notes", notes), web.get("/api/calls", calls),
-                        web.post("/api/start", start), web.get("/c/peercall1", page), web.get("/n/pn1", page),
+                        web.get("/api/personas", personas), web.post("/api/start", start), web.get("/c/peercall1", page), web.get("/n/pn1", page),
                         web.get("/api/notes/pn1", anything), web.get("/c/peercall1/audio/0001.mp3", audio),
                         web.get("/api/state", anything), web.post("/api/listen", anything)])
         return app
@@ -103,8 +108,11 @@ def test_machines_lists_this_one_and_the_peer_with_whether_it_answered(monkeypat
         async with gateway(monkeypatch, up) as (client, *_):
             return await (await client.get("/api/machines")).json()
 
-    assert run(go(True))["machines"] == [{"name": "main", "here": True, "up": True}, {"name": "Mac", "here": False, "up": True}]
-    assert run(go(False))["machines"][1] == {"name": "Mac", "here": False, "up": False}
+    up = run(go(True))["machines"]
+    assert [{k: m[k] for k in ("name", "here", "up")} for m in up] == [{"name": "main", "here": True, "up": True},
+                                                                      {"name": "Mac", "here": False, "up": True}]
+    assert up[0]["personas"] == [] and [p["id"] for p in up[1]["personas"]] == ["mandy"]   # each machine's own personas
+    assert run(go(False))["machines"][1] == {"name": "Mac", "here": False, "up": False, "personas": []}
 
 
 def test_with_no_peer_machines_has_only_its_own_entry_and_rows_carry_no_machine(monkeypatch):
@@ -115,7 +123,7 @@ def test_with_no_peer_machines_has_only_its_own_entry_and_rows_carry_no_machine(
             return (await (await client.get("/api/machines")).json(), await (await client.get("/api/notes")).json())
 
     machines, notes = run(go())
-    assert machines == {"machines": [{"name": "main", "here": True, "up": True}]}
+    assert machines == {"machines": [{"name": "main", "here": True, "up": True, "personas": []}]}
     assert all("machine" not in n for n in notes["notes"])
 
 

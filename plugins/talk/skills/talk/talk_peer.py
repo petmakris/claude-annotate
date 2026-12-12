@@ -32,7 +32,7 @@ DROP_RESPONSE = {"connection", "keep-alive", "proxy-authenticate", "proxy-author
                  "transfer-encoding", "upgrade", "date", "server"}
 
 # Routes whose answer main gives itself, whatever the token or id says.
-LOCAL_API = ("/api/start", "/api/calls", "/api/machines", "/api/health", "/api/quit", "/api/notes")
+LOCAL_API = ("/api/start", "/api/calls", "/api/machines", "/api/personas", "/api/health", "/api/quit", "/api/notes")
 
 ASLEEP_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Talk</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F5F6F8;color:#1B2230;
@@ -131,6 +131,12 @@ class Peer:
         else:
             reachable = False
         return [{**n, "machine": self.name, "reachable": reachable} for n in self.notes]
+
+    async def personas(self) -> list[dict]:
+        """The personas the peer offers, as its own page would list them; none while it is down or on older code."""
+        data = await self.get_json("/api/personas")
+        rows = data.get("personas") if isinstance(data, dict) else None
+        return [p for p in rows or [] if isinstance(p, dict) and p.get("id")]
 
     async def call_rows(self) -> list[dict]:
         data = await self.get_json("/api/calls")

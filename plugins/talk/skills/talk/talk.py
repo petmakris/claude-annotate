@@ -4709,12 +4709,22 @@ def build_app(server: Server):
         return await handler(request)
 
     async def machines(request):
+        """The machines a new note may run on, each with the personas it offers: a persona is set up on one machine
+        only (the Mac's Mandy), so the page lists the assistants of the machine picked."""
         if not may_open(request):
             return forbidden()
-        rows = [{"name": machine_name(), "here": True, "up": True}]
+        own = [p.public() for p in await talk_personas.cards()]
+        rows = [{"name": machine_name(), "here": True, "up": True, "personas": own}]
         if peer is not None:
-            rows.append({"name": peer.name, "here": False, "up": await peer.up()})
+            up = await peer.up()
+            rows.append({"name": peer.name, "here": False, "up": up, "personas": await peer.personas() if up else []})
         return web.json_response({"machines": rows})
+
+    async def personas_list(request):
+        """The personas this server offers a new note: what a gateway asks for to list them on its own start page."""
+        if not may_open(request):
+            return forbidden()
+        return web.json_response({"personas": [p.public() for p in await talk_personas.cards()]})
 
     async def gone(request):
         return web.Response(text=GONE_PAGE, status=404, content_type="text/html", headers={"Cache-Control": "no-store"})
@@ -5845,6 +5855,7 @@ def build_app(server: Server):
         web.post("/api/calls", register),
         web.get("/api/health", health),
         web.get("/api/machines", machines),
+        web.get("/api/personas", personas_list),
         web.post("/api/quit", quit_server),
         web.get("/c/{call}", page),
         web.get("/c/{call}/audio/{name}", audio),

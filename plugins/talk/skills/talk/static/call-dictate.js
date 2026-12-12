@@ -122,7 +122,14 @@ function dictateOnView(before) {
 // unless its address names a persona (/p/<id>). Once the note exists the section is gone and chips beside the title say who answers
 // and where. A persona whose service cannot answer now is shown off with its reason, and cannot be picked. With no persona set up and
 // one machine there is nothing to choose, and the page is the old empty one.
-const whoCards = () => (CFG.personas || []);
+// The personas of the machine the note will run on: a persona is set up on one machine only. One machine: the page's own list.
+function whoCards() {
+  if (twoMachines() && !CFG.token) {
+    const m = machines.find(x => x.name === machineChoice());
+    if (m && Array.isArray(m.personas)) return m.personas;
+  }
+  return CFG.personas || [];
+}
 const whoChoosing = () => whoCards().length > 0 && !CFG.token && !CFG.readonly;
 const startOn = () => !CFG.token && !CFG.readonly && (whoCards().length > 0 || twoMachines());
 const WHO_FOLD_AT = 5;      // this many assistants (Claude counted) or more fold into one row
@@ -135,7 +142,18 @@ const CHEVRON = '<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fi
 function startWho() {
   const first = whoCards().find(p => p.id === CFG.persona);
   if (first && first.available && !CFG.token) { pickedPersona = first.id; startSig = ""; paintAll(); }   // the address chose it: shown, nothing started
-  if (CFG.personaMissing && !CFG.token) noteSend(t("who.missing", {id: CFG.personaMissing}), "warn");
+  // A persona this server does not have may be the other machine's (an address /p/<id> on the gateway): that is decided once the
+  // machines are known (whoAfterMachines), and only then is a missing one said.
+}
+let whoResolved = false;
+function whoAfterMachines(list) {
+  if (whoResolved || CFG.token) return;
+  whoResolved = true;
+  const id = CFG.personaMissing;
+  if (!id) return;
+  const m = list.find(x => x.up !== false && Array.isArray(x.personas) && x.personas.some(p => p.id === id && p.available));
+  if (m) { pickedMachine = m.name; pickedPersona = id; CFG.personaMissing = ""; startSig = ""; return; }
+  noteSend(t("who.missing", {id}), "warn");
 }
 function pickPersona(id) {
   if (!whoChoosing()) return;
@@ -148,7 +166,9 @@ function pickMachine(name) {
   if (!startOn() || !twoMachines()) return;
   const m = machines.find(x => x.name === name);
   if (!m || m.up === false) return;
-  pickedMachine = name; startSig = ""; paintAll();
+  pickedMachine = name;
+  if (pickedPersona && !whoCards().some(p => p.id === pickedPersona && p.available)) pickedPersona = "";   // that machine has no such persona
+  startSig = ""; paintAll();
 }
 const cleanLine = x => String(x || "").trim().replace(/[.;]+$/, "");
 // The assistants of the list: Claude first, then each persona with its picture and its one line.

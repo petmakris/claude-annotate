@@ -152,3 +152,36 @@ def test_the_start_section_is_gone_once_the_note_exists_and_a_past_note_never_ha
     reads = "const fr = globalThis.fetch; globalThis.fetch = async (p, o = {}) => String(p).startsWith('/api/notes/') ? respond(" + json.dumps(body) + ") : fr(p, o);"
     past = CallPage(html, states[:1], before=asking([MAIN, LAPTOP]) + reads).js("await advance(500);").check("[$('start').hidden, $('startwho').children.length]")
     assert past.run() == [[True, 0]]
+
+
+MANDY = dict(GUIDE, id="mandy", name="Mandy", about="Answers for the team.")
+
+
+def test_the_assistants_follow_the_machine_picked_and_a_persona_the_other_machine_lacks_is_dropped(tmp_path):
+    """A persona is set up on one machine only: the list is the picked machine's, and moving to a machine without the picked
+    persona goes back to Claude (12 December 2026: the Mac's Mandy was never offered on main's start page)."""
+    page = start_page(tmp_path, [dict(MAIN, personas=[]), dict(LAPTOP, personas=[MANDY])])
+    page.check(WHO)
+    page.js(TILES + "[1].click(); await advance(100);").check(WHO)
+    page.js(ROWS + "[1].click(); await advance(100);").check(WHO)
+    page.js(TILES + "[0].click(); await advance(100);").check("[pickedPersona, " + WHO + "]")
+    page.js(TILES + "[1].click(); await advance(100);" + ROWS + "[1].click(); await advance(100);")
+    send(page).check("[starts.map(s => [s.body.machine, s.body.persona])]")
+    on_main, on_laptop, picked, back, sent = page.run()
+    assert on_main == [["Claude", "true", None]]
+    assert on_laptop == [["Claude", "true", None], ["Mandy", "false", None]]
+    assert picked == [["Claude", "false", None], ["Mandy", "true", None]]
+    assert back == ["", [["Claude", "true", None]]]
+    assert sent == [[["laptop", "mandy"]]]
+
+
+def test_an_address_naming_the_other_machines_persona_opens_on_that_machine_with_it_and_says_nothing_is_missing(tmp_path):
+    page = start_page(tmp_path, [dict(MAIN, personas=[]), dict(LAPTOP, personas=[MANDY])], personaMissing="mandy")
+    page.check("[pickedMachine, pickedPersona, " + WHERE + ".map(r => r[1]), " + WHO + ", $('note').hidden || !/mandy/i.test($('notetext').textContent)]")
+    assert page.run() == [["laptop", "mandy", ["false", "true"], [["Claude", "false", None], ["Mandy", "true", None]], True]]
+
+
+def test_with_one_machine_an_address_naming_a_persona_this_server_lacks_still_says_so(tmp_path):
+    page = start_page(tmp_path, personaMissing="mandy")
+    page.check("[pickedPersona, $('note').hidden, $('notetext').textContent.includes('mandy')]")
+    assert page.run() == [["", False, True]]
