@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import bisect
+import collections
 import concurrent.futures
 import datetime as dt
 import difflib
@@ -70,6 +71,7 @@ import talk_answerer  # noqa: E402
 import talk_files  # noqa: E402
 import talk_frontdesk  # noqa: E402
 import talk_gate  # noqa: E402
+import talk_heard  # noqa: E402
 import talk_meeting  # noqa: E402
 import talk_notes  # noqa: E402
 import talk_personas  # noqa: E402
@@ -91,6 +93,7 @@ PAGE_GONE_S = 180.0  # an ended call whose page has not polled for this long shu
 END_COLLECT_S = 5.0  # a closing call waits this long for a doorbell to collect its end
 END_GRACE_S = 120.0  # an ended call is kept this long for the open turn of its session to be answered or the end collected
 MEETING_PAGE_GONE_S = 120.0  # meeting mode: the ears stop when no page of the note has polled for this long
+LEVELS_KEPT = 3000  # the ears' sound-level readings kept (5 per second): ten minutes, to tell the microphone from the computer
 MEETING_QUIET_S = 15 * 60.0  # meeting mode: the ears stop after this long with nothing said
 PLAYER_TTL_S = 90.0  # the page that plays a call's answers is replaced when it has not polled for this long
 STAGE_TOUCH_S = 300.0  # a polling call page touches its stage this often, far inside the daemon's idle expiry
@@ -2483,6 +2486,11 @@ class Call:
         self.frontdesk_runner = None     # the same for the front desk
         self.held: list[dict] = []       # what the front desk held back: {id, at, text}, the last HELD_KEEP
         self.held_seq = 0
+        # The listening log (talk_heard.py): a row for every sound the ears or the microphone gave, in the note's folder.
+        self.heard = talk_heard.HeardLog(lambda: self.note_dir or self.out_dir, on_change=self.changed)
+        self.levels: collections.deque = collections.deque(maxlen=LEVELS_KEPT)  # (when, computer rms, microphone rms)
+        self.separator = None            # Azure's speaker separation, a side stream of the ears' sound (start_meeting)
+        self.pcm_start: float | None = None  # epoch seconds of the first byte the ears gave: the separator's times count from it
         # What each open page of this call can show: page id -> (a stage fits, when it last said so). The call has a stage in
         # front of the user while one page that is open can show it (stage_now); with every report gone it keeps its last answer.
         self.page_stage: dict[str, tuple[bool, float]] = {}
@@ -2889,7 +2897,12 @@ class Call:
         now = time.time()
         speaking = self.ears.speaking_for() if self.ears is not None else 0.0
         if force or m.quiet_now(now, speaking):
-            m.release(now, sum(talk_meeting.duration_of(self.entries[i]) for i in m.pending))
+            waiting = list(m.pending)
+            m.release(now, sum(talk_meeting.duration_of(self.entries[i]) for i in waiting))
+            for entry_id in waiting:
+                entry = self.entries[entry_id]
+                self.heard.add("meeting", "answer", talk_heard.ANSWER, text=entry["text"], at=now,
+                               audio_s=round(talk_meeting.duration_of(entry), 2))
             self.changed()
 
     async def answer_turn(self, turn_id: str, text: str, plain: bool = False, superseded: str | None = None, **extra) -> dict:
@@ -2935,19 +2948,66 @@ class Call:
         ears = factory(lambda wav, started, ended: post(queue.put_nowait, (wav, started, ended)),
                        lambda quiet_s: post(self.meeting_gap),
                        lambda sys_rms, mic_rms: post(self.meeting_level, sys_rms, mic_rms))
+        if hasattr(ears, "on_pcm"):  # a stand-in for the ears may not have it
+            ears.on_pcm = lambda pcm: self.meeting_pcm(pcm, ears)
         selftest = getattr(ears, "selftest", None)
         if selftest is not None:
             ok, why = await loop.run_in_executor(None, selftest)
             if not ok:
                 raise RuntimeError(why or "the Mac's ears are not allowed to listen")
-        await ears.start()
+        if hasattr(ears, "on_pcm"):  # before the first sound: the separation counts its times from the first byte it is given
+            await self.start_separator(loop)
+        try:
+            await ears.start()
+        except BaseException:
+            await self.stop_separator()
+            raise
         self.meeting = m = talk_meeting.Meeting(name, spellings, self.note_dir or self.out_dir)
         self.meeting_keeper = talk_meeting.Keeper(m, runner=self.meeting_runner, on_change=self.changed)
         self.ears = ears
         self.meeting_task = loop.create_task(self.meeting_pump(queue))
         self.changed()
 
+    async def start_separator(self, loop) -> None:
+        """Azure's speaker separation listens to the same sound as a side stream, only to label the log's rows. Off with
+        TALK_DIARIZE=0 or when the speech engine has none; whatever goes wrong, one line is said and the meeting goes on."""
+        if os.environ.get("TALK_DIARIZE", "1") == "0":
+            return
+        language = speech.LANGUAGES.get(self.args.language)
+        post = loop.call_soon_threadsafe   # the SDK calls from threads of its own
+        try:
+            self.separator = await loop.run_in_executor(None, speech.separator, self.meeting_speaker_from(post),
+                                                        lambda why: say(f"talk: call {self.id}: speaker separation is off: {why}"),
+                                                        language)
+        except Exception as err:  # noqa: BLE001 - labels only: the meeting never depends on it
+            self.separator = None
+            say(f"talk: call {self.id}: speaker separation is off: {type(err).__name__}: {err}")
+
+    def meeting_speaker_from(self, post):
+        def spoke(start_s: float, end_s: float, speaker: str) -> None:
+            if self.pcm_start is not None:
+                post(self.heard.speaker_heard, self.pcm_start + start_s, self.pcm_start + end_s, speaker)
+        return spoke
+
+    async def stop_separator(self) -> None:
+        separator, self.separator = self.separator, None
+        self.pcm_start = None
+        if separator is not None:
+            separator.stop()
+
+    def meeting_pcm(self, pcm: bytes, ears) -> None:
+        """Every piece of the ears' sound, handed to the speaker separation as it comes."""
+        separator = self.separator
+        if separator is None:
+            return
+        if self.pcm_start is None:
+            self.pcm_start = getattr(ears, "stream_start", None) or time.time()
+        separator.write(pcm)
+        if separator.failed:
+            self.separator = None
+
     async def stop_meeting(self) -> None:
+        await self.stop_separator()
         ears, self.ears = self.ears, None
         task, self.meeting_task = self.meeting_task, None
         if task is not None:
@@ -2985,6 +3045,7 @@ class Call:
         if m is None or not m.on:
             return
         m.ears["level"] = round(float(max(sys_rms or 0.0, mic_rms or 0.0)), 4)
+        self.levels.append((time.time(), sys_rms or 0.0, mic_rms or 0.0))
         # The ears never keep listening on their own: no page has polled for two minutes, or nothing was said for fifteen.
         now, why = time.time(), ""
         if self.last_seen and now - self.last_seen > MEETING_PAGE_GONE_S:
@@ -3015,8 +3076,14 @@ class Call:
             return
         m.last_speech_end = max(m.last_speech_end, ended)
         language = speech.LANGUAGES.get(self.args.language)
-        text = clean_text(await asyncio.get_running_loop().run_in_executor(self.listen_pool, speech.transcribe, wav, language)).strip()
-        if not text or self.ended or not m.on:
+        text, confidence = await asyncio.get_running_loop().run_in_executor(self.listen_pool, speech.transcribe_detailed, wav, language)
+        text = clean_text(text).strip()
+        if self.ended or not m.on:
+            return
+        sound = {"mode": "meeting", "at": started, "audio_s": round(max(ended - started, 0.0), 2), "confidence": confidence,
+                 "source": talk_heard.source_of(self.levels, started, ended)}
+        if not text:
+            self.heard.add(verdict="nowords", why=talk_heard.NO_WORDS, **sound)
             return
         last = next((e for e in reversed(self.entries) if e["who"] == "claude" and e.get("meeting")), None)
         echo = bool(last) and self.echo_of(text, last["id"], len(last["text"]) // 2)
@@ -3024,6 +3091,8 @@ class Call:
         ctx.voice_playing = ctx.voice_playing or m.voice_playing(started)
         verdict = talk_meeting.classify(text, ctx)
         say(f"talk: call {self.id} heard ({verdict.kind}{' ' + verdict.command if verdict.command else ''}): {text[:160]!r}")
+        # Logged before anything returns or acts, so a dropped line is in the log too.
+        self.heard.add(verdict=talk_heard.verdict_name(verdict), why=talk_heard.meeting_why(verdict, text, ctx), text=text, **sound)
         if verdict.kind in ("echo", "dropped"):
             return
         if verdict.kind != "command" and (m.voice_playing(started) or m.voice_playing(ended)) and len(text.split()) >= 3:
@@ -3987,7 +4056,7 @@ class Call:
                 "field": self.field, "stage_url": self.stage_url, "session": self.session_id,
                 "attach": attach_line(self.session_id, str(self.work_dir or self.args.code or "") or None),
                 "self_answered": self.self_answered, "not_picked": self.not_picked, "persona": self.persona_view(),
-                **self.handsfree_view()}
+                "heard_rev": self.heard.rev, **self.handsfree_view()}
 
     def handsfree_view(self) -> dict:
         """What the page reads of hands-free: the mode, the meeting (notes, heard lines), which answers may be spoken, a
@@ -4960,6 +5029,28 @@ def build_app(server: Server):
             call.page_got = last
         return web.json_response(server.view(call))
 
+    async def heard(request):
+        """The listening log (talk_heard.py): `?since=<rev>` gives the rows that moved since, the last version of each, and the
+        call's current `rev`. The call's own token reads a call, ended or not; a past note, which has no token, is read from its
+        folder with `?note=<id>` by whoever may open the notes."""
+        try:
+            since = int(request.query.get("since", "0"))
+        except ValueError:
+            return web.json_response({"error": "since is a revision number"}, status=400)
+        call = call_of(request)
+        if call is not None:
+            return web.json_response(call.heard.since(since))
+        note_id = request.query.get("note")
+        if not note_id or not may_open(request):
+            return refused(request)
+        live = server.calls.get(note_id)
+        if live is not None:
+            return web.json_response(live.heard.since(since))
+        folder = talk_notes.note_dir(DATA_DIR / "notes", note_id)
+        if not folder.is_dir():
+            return web.json_response({"error": "no such note"}, status=404)
+        return web.json_response(await asyncio.get_running_loop().run_in_executor(None, talk_heard.read, folder, since))
+
     async def listen_piece(request):
         """A piece of a recording still being made (16 kHz mono 16-bit PCM, no header), for speech to text while the user
         speaks: ?rid=<recording>&seq=<n, from 0>&lang=. Answers {stream: false} when the engine only takes a whole
@@ -5025,20 +5116,21 @@ def build_app(server: Server):
             out["echo"] = bool(partial.strip()) and call.echo_of(partial, q.get("interrupted"), q.get("at"))
         return web.json_response(out)
 
-    async def heard_meanwhile(call: Call, q, wav: bytes, language) -> str:
-        """The words of a recording: from its recogniser, which heard it while the user spoke, when every piece reached it;
-        else from the whole recording, as before."""
+    async def heard_meanwhile(call: Call, q, wav: bytes, language) -> tuple[str, float | None]:
+        """The words of a recording and the engine's confidence in them (None when it gives none): from its recogniser, which
+        heard it while the user spoke, when every piece reached it; else from the whole recording, as before."""
         loop = asyncio.get_running_loop()
         held = call.listeners.pop(q.get("rid", ""), None) if q.get("rid") else None
         if held is not None:
             if not held["broken"] and str(held["pieces"]) == q.get("pieces"):
                 try:
-                    return await loop.run_in_executor(None, held["rec"].finish)
+                    text = await loop.run_in_executor(None, held["rec"].finish)
+                    return text, getattr(held["rec"], "confidence", None)
                 except Exception as err:  # noqa: BLE001 - whatever the engine raises, the whole recording is still here
                     say(f"speech: the words heard while speaking were lost, so the whole recording is heard again: {err}")
             else:
                 loop.run_in_executor(None, held["rec"].cancel)
-        return await loop.run_in_executor(call.listen_pool, speech.transcribe, wav, language)
+        return await loop.run_in_executor(call.listen_pool, speech.transcribe_detailed, wav, language)
 
     async def listen(request):
         """A recording from the page, as a 16 kHz mono WAV, becomes a turn; with draft=1 only its words come back.
@@ -5052,7 +5144,7 @@ def build_app(server: Server):
         language = speech.LANGUAGES.get(lang, speech.LANGUAGES.get(call.args.language))
         wav = await request.read()
         try:
-            text = await heard_meanwhile(call, request.query, wav, language)
+            text, confidence = await heard_meanwhile(call, request.query, wav, language)
         except Exception as err:  # noqa: BLE001 - whatever the engine raises reaches the page as words
             print(f"listen: {call.id} speech failed: {type(err).__name__}: {err}", flush=True)
             return web.json_response({"error": str(err) or type(err).__name__}, status=502)
@@ -5060,44 +5152,64 @@ def build_app(server: Server):
         print(f"listen: {call.id} live={request.query.get('live')} interrupted={request.query.get('interrupted')} "
               f"at={request.query.get('at')} resting={request.query.get('resting')} gate={request.query.get('gate')} "
               f"bytes={len(wav)} text={text[:160]!r}", flush=True)
+        q = request.query
+        draft = q.get("draft") == "1"  # dictation into the field: no hands-free decision, so nothing for the listening log
+        mode = "only_me" if q.get("hf") == "only_me" else "live"
+        audio_s = talk_heard.wav_seconds(wav)
+
+        def log(verdict: str, why: str, words: str = text) -> None:
+            if not draft:
+                call.heard.add(mode, verdict, why, text=words.strip(), at=time.time() - (audio_s or 0.0), audio_s=audio_s,
+                               confidence=confidence)
+
         if not text.strip():
+            log("nowords", talk_heard.NO_WORDS)
             return web.json_response({"text": ""})
-        if request.query.get("draft") == "1":  # Talk: the words go back to the text field, to be checked before Send
+        if draft:  # Talk: the words go back to the text field, to be checked before Send
             return web.json_response({"text": text})
         # Live mode: the user spoke over an answer. Its own words heard back are an echo, not a turn;
         # "mm-hm" means go on; with cue words, only words that start with one interrupt, and a cue word
         # alone means "stop and listen".
-        q = request.query
         live = q.get("live") == "1"
         # Resting: heard here and dropped, never offered to Claude, except the words that wake the page.
         if live and q.get("resting") == "1":
             if wake_of(text):
+                log("command", "The words that wake the page from its rest.")
                 return web.json_response({"text": "", "command": "wake"})
+            log("paused", talk_heard.RESTING)
             return web.json_response({"text": "", "resting": True})
         if "interrupted" in q and call.echo_of(text, q.get("interrupted"), q.get("at")):
+            log("echo", talk_heard.ECHO)
             return web.json_response({"text": "", "echo": True})
         # A spoken command is acted on by the page and is no turn. "Never mind" takes back what Claude
         # does not have yet; once it does, the words go to Claude as said.
         command = command_of(text) if live else None
         if command == "withdraw" and call.withdraw_last():
+            log("command", "\"Never mind\": takes back what she does not have yet.")
             return web.json_response({"text": "", "command": "withdraw", "withdrawn": True})
         if command and command != "withdraw":
+            log("command", talk_heard.COMMAND)
             return web.json_response({"text": "", "command": command})
         if "interrupted" in q and is_backchannel(text):
+            log("backchannel", talk_heard.BACKCHANNEL)
             return web.json_response({"text": "", "backchannel": True})
         if q.get("keyword"):
             rest = after_keyword(text)
             if rest is None:
+                log("ignored", talk_heard.IGNORED)
                 return web.json_response({"text": text, "ignored": True})
             if not rest:
+                log("window", talk_heard.KEYWORD_ALONE)
                 return web.json_response({"text": "", "keyword": True})
             text = rest
         if live and q.get("hf") == "only_me" and talk_frontdesk.enabled() and not call.live_held:
             # Hands-free alone: a front desk decides whether the sentence was meant for the answerer.
             verdict = await call.front_desk(text)
             if verdict == "skip":
+                log("skipped", talk_heard.FRONT_DESK_SKIPPED)
                 return web.json_response({"text": "", "frontdesk": "skip"})
             if verdict == "hold":
+                log("held", talk_heard.FRONT_DESK_HELD)
                 return web.json_response({"text": "", "frontdesk": "hold", "held": call.hold(text)})
         interrupted = call.interruption(q.get("interrupted"), q.get("at")) if "interrupted" in q else None
         if server.handing_over:  # past the last save: the page keeps the turn and sends it to the next server
@@ -5108,9 +5220,11 @@ def build_app(server: Server):
             # would stack on it and the turn would go later than the pause the user chose).
             text, interrupted = call.live_join(text, interrupted)
             if dangling(text) and q.get("settled") != "1":
+                log("held", talk_heard.DANGLING)
                 call.live_hold(text, interrupted)
                 return web.json_response({"text": text, "held": True})
         answering = q.get("answering", "").strip()[:400] or None  # live: the [[say back]] question it answers
+        log("sent", talk_heard.SENT)
         return web.json_response({"text": text, "entry": call.offer(text, typed=False, interrupted=interrupted, live=live,
                                                                     answering=answering)})
 
@@ -5608,6 +5722,7 @@ def build_app(server: Server):
         web.get("/c/{call}/ack/{voice}/{name}", ack),
         web.get("/static/{name}", static),
         web.get("/api/state", state),
+        web.get("/api/heard", heard),
         web.post("/api/listen", listen),
         web.post("/api/listen/piece", listen_piece),
         web.post("/api/say", typed),

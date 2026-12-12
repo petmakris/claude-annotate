@@ -9,6 +9,7 @@ Named azure_speech, not azure, so it never shadows the SDK's own `azure` package
 from __future__ import annotations
 
 import io
+import json
 import re
 import threading
 import time
@@ -53,6 +54,31 @@ def _config():
         raise SpeechError("no Azure speech key: set AZURE_SPEECH_KEY or TALK_AZURE_KEY_COMMAND")
     key, region = found
     return _sdk().SpeechConfig(subscription=key, region=region)
+
+
+def _confidence_of(sdk, result):
+    """Azure's confidence (0..1) in one recognised phrase, from the detailed result's best guess; None when the result
+    carries none. The detailed format is asked for with `_detailed(config)`."""
+    try:
+        raw = result.properties.get(sdk.PropertyId.SpeechServiceResponse_JsonResult)
+        best = json.loads(raw)["NBest"][0]
+        return float(best["Confidence"])
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+
+
+def _detailed(config):
+    """Ask for Azure's detailed output, which carries each guess's confidence next to the words."""
+    config.output_format = _sdk().OutputFormat.Detailed
+    return config
+
+
+def average_confidence(phrases: list[tuple[int, float | None]]) -> float | None:
+    """One confidence for several phrases: each phrase's own, weighted by the length of its words. None when no phrase has one."""
+    known = [(max(n, 1), c) for n, c in phrases if c is not None]
+    if not known:
+        return None
+    return round(sum(n * c for n, c in known) / sum(n for n, _ in known), 3)
 
 
 def _failure(sdk, result, what: str) -> SpeechError:
@@ -166,6 +192,11 @@ def _speak_once(text: str, voice: str = DEFAULT_VOICE, wav: bool = False, on_aud
 def transcribe(audio: bytes, language: str | None = None) -> str:
     """What was said in a WAV recording, of any length; empty when nothing was recognised.
     `language` None tells English from Greek by the start of the recording."""
+    return transcribe_detailed(audio, language)[0]
+
+
+def transcribe_detailed(audio: bytes, language: str | None = None) -> tuple[str, float | None]:
+    """`transcribe`, and Azure's confidence in the words (0..1, weighted by length over several phrases; None when it gave none)."""
     sdk = _sdk()
     try:
         with wave.open(io.BytesIO(audio)) as w:
@@ -179,7 +210,7 @@ def transcribe(audio: bytes, language: str | None = None) -> str:
         samples_per_second=rate, bits_per_sample=16, channels=channels))
     stream.write(frames)
     stream.close()
-    kwargs = {"speech_config": _config(), "audio_config": sdk.audio.AudioConfig(stream=stream)}
+    kwargs = {"speech_config": _detailed(_config()), "audio_config": sdk.audio.AudioConfig(stream=stream)}
     if language in LOCALES:
         kwargs["language"] = LOCALES[language]
     else:
@@ -187,12 +218,14 @@ def transcribe(audio: bytes, language: str | None = None) -> str:
             languages=list(LOCALES.values()))
     recognizer = sdk.SpeechRecognizer(**kwargs)
     said: list[str] = []
+    sure: list[tuple[int, float | None]] = []
     problem: list = []
     done = threading.Event()
 
     def recognized(event):
         if event.result.reason == sdk.ResultReason.RecognizedSpeech and event.result.text:
             said.append(event.result.text.strip())
+            sure.append((len(said[-1]), _confidence_of(sdk, event.result)))
 
     def canceled(event):
         if event.cancellation_details.reason == sdk.CancellationReason.Error:
@@ -209,7 +242,7 @@ def transcribe(audio: bytes, language: str | None = None) -> str:
         raise _failure(sdk, problem[0], "speech to text")
     if not finished:
         raise SpeechError(f"Azure speech to text did not finish within {LISTEN_TIMEOUT_S} s")
-    return " ".join(said)
+    return " ".join(said), average_confidence(sure)
 
 
 class Listener:
@@ -218,11 +251,13 @@ class Listener:
     closes the stream and returns the words, which are then nearly all recognised already. Pieces are 16 kHz mono
     16-bit PCM with no header."""
 
+    sure: tuple = ()  # each instance holds its own list; a bare one has none
+
     def __init__(self, language: str | None = None):
         sdk = self.sdk = _sdk()
         self.stream = sdk.audio.PushAudioInputStream(sdk.audio.AudioStreamFormat(
             samples_per_second=16000, bits_per_sample=16, channels=1))
-        kwargs = {"speech_config": _config(), "audio_config": sdk.audio.AudioConfig(stream=self.stream)}
+        kwargs = {"speech_config": _detailed(_config()), "audio_config": sdk.audio.AudioConfig(stream=self.stream)}
         if language in LOCALES:
             kwargs["language"] = LOCALES[language]
         else:
@@ -230,6 +265,8 @@ class Listener:
                 languages=list(LOCALES.values()))
         self.recognizer = sdk.SpeechRecognizer(**kwargs)
         self.said: list[str] = []
+        self.sure: list[tuple[int, float | None]] = []  # (length, Azure's confidence) of each phrase in `said`
+        self.confidence: float | None = None  # of the whole recording, once finish() has returned
         self.partial = ""  # Azure's running guess at the phrase being said now (its `recognizing` events)
         self.problem: list = []
         self.done = threading.Event()
@@ -240,6 +277,7 @@ class Listener:
         def recognized(event):
             if event.result.reason == sdk.ResultReason.RecognizedSpeech and event.result.text:
                 self.said.append(event.result.text.strip())
+                self.sure.append((len(self.said[-1]), _confidence_of(sdk, event.result)))
             self.partial = ""
 
         def canceled(event):
@@ -270,6 +308,7 @@ class Listener:
             raise _failure(self.sdk, self.problem[0], "speech to text")
         if not finished:
             raise SpeechError(f"Azure speech to text did not finish within {timeout:g} s")
+        self.confidence = average_confidence(self.sure)
         # A last phrase Azure was still guessing at when the stream closed was shown to the user as it came (heard_so_far): it is
         # words, not nothing, so it is returned too and never dropped between the screen and the field.
         return " ".join([*self.said, self.partial]).strip()
@@ -279,4 +318,81 @@ class Listener:
             self.stream.close()
             self.recognizer.stop_continuous_recognition_async()
         except Exception:  # noqa: BLE001 - a recording given up on: nothing waits for its words
+            pass
+
+
+TICKS_PER_S = 1e7  # the SDK's offsets and durations are in ticks of 100 ns
+
+
+class Separator:
+    """Who is speaking, as a label only: Azure's conversation transcriber listens to the same 16 kHz mono 16-bit PCM as the ears
+    cut into utterances, and `on_speaker(start_s, end_s, label)` is called for every phrase it separates, with its time in
+    seconds from the first byte written and its speaker as "Speaker 1", "Speaker 2". Its words are not used. A failure of any
+    kind calls `on_failure(reason)` once and the separator switches itself off: it never raises into the call."""
+
+    def __init__(self, on_speaker, on_failure=None, language: str | None = None):
+        self.on_speaker, self.on_failure = on_speaker, on_failure
+        self.failed = False
+        self.stream = None
+        self.transcriber = None
+        try:
+            sdk = self.sdk = _sdk()
+            self.stream = sdk.audio.PushAudioInputStream(sdk.audio.AudioStreamFormat(
+                samples_per_second=16000, bits_per_sample=16, channels=1))
+            # Its text is never used, so the language only helps it hear: the call's own, else English. The service's
+            # support for auto language detection here is not relied on.
+            self.transcriber = sdk.transcription.ConversationTranscriber(
+                speech_config=_config(), audio_config=sdk.audio.AudioConfig(stream=self.stream),
+                language=LOCALES.get(language or "", "en-US"))
+            self.transcriber.transcribed.connect(self._transcribed)
+            self.transcriber.canceled.connect(self._canceled)
+            self.transcriber.start_transcribing_async()  # not waited for: bytes written meanwhile are kept
+        except Exception as err:  # noqa: BLE001 - a side stream: whatever goes wrong, the call carries on without it
+            self._fail(f"{type(err).__name__}: {err}")
+
+    @staticmethod
+    def label_of(speaker_id: str) -> str | None:
+        """Azure's "Guest-1" as "Speaker 1"; None for "Unknown" or anything it does not number."""
+        m = re.fullmatch(r"\s*(?:Guest|Speaker)[-_ ]?(\d+)\s*", speaker_id or "", re.IGNORECASE)
+        return f"Speaker {int(m.group(1))}" if m else None
+
+    def _transcribed(self, event) -> None:
+        try:
+            result = event.result
+            label = self.label_of(result.speaker_id)
+            if label is None:
+                return
+            start = result.offset / TICKS_PER_S
+            self.on_speaker(start, start + result.duration / TICKS_PER_S, label)
+        except Exception as err:  # noqa: BLE001
+            self._fail(f"{type(err).__name__}: {err}")
+
+    def _canceled(self, event) -> None:
+        details = event.cancellation_details
+        if details.reason == self.sdk.CancellationReason.Error:
+            self._fail(str(details.error_details or details.reason))
+
+    def _fail(self, why: str) -> None:
+        if self.failed:
+            return
+        self.failed = True
+        if self.on_failure is not None:
+            self.on_failure(why)
+        self.stop()
+
+    def write(self, pcm: bytes) -> None:
+        if pcm and not self.failed and self.stream is not None:
+            try:
+                self.stream.write(pcm)
+            except Exception as err:  # noqa: BLE001
+                self._fail(f"{type(err).__name__}: {err}")
+
+    def stop(self) -> None:
+        stream, transcriber, self.stream, self.transcriber = self.stream, self.transcriber, None, None
+        try:
+            if stream is not None:
+                stream.close()
+            if transcriber is not None:
+                transcriber.stop_transcribing_async()
+        except Exception:  # noqa: BLE001 - it is going away either way
             pass

@@ -90,8 +90,9 @@ def to_wav(pcm: bytes) -> bytes:
 
 class Ears:
     def __init__(self, on_utterance, on_silence=None, on_level=None, pause_s=0.7, gap_s=1.5,
-                 source=None, mic=None, exclude_bundles=(), clock=time.time):
+                 source=None, mic=None, exclude_bundles=(), clock=time.time, on_pcm=None):
         self.on_utterance = on_utterance
+        self.on_pcm = on_pcm                 # gets every PCM chunk as it comes, before it is cut: a side stream may listen too
         self.on_silence = on_silence
         self.on_level = on_level
         self.pause_s = pause_s
@@ -113,6 +114,11 @@ class Ears:
 
     def state(self) -> dict:
         return {"ok": self.ok, "why": self.why, "level": {"sys": self.level[0], "mic": self.level[1]}}
+
+    @property
+    def stream_start(self) -> float | None:
+        """Epoch seconds of the stream's first byte; None before any came."""
+        return self._t0
 
     def speaking_for(self) -> float:
         """Seconds the room has been talking without a break; 0 when quiet (a pause over 0.3 s is a break)."""
@@ -142,6 +148,11 @@ class Ears:
         """Take PCM bytes (any size); returns the awaitables the callbacks gave back, for the caller to run."""
         if self._t0 is None:
             self._t0 = self.clock()
+        if self.on_pcm is not None:
+            try:
+                self.on_pcm(data)
+            except Exception:
+                log.exception("ears pcm callback failed")
         self._pending += data
         out = []
         while len(self._pending) >= FRAME_BYTES:

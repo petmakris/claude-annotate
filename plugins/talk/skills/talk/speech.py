@@ -217,11 +217,26 @@ def transcribe(audio: bytes, language: str | None = None) -> str:
     return engine().transcribe(audio, language)
 
 
+def transcribe_detailed(audio: bytes, language: str | None = None) -> tuple[str, float | None]:
+    """`transcribe`, and the engine's confidence in the words (0..1), or None when the engine gives none (the local one)."""
+    detailed = getattr(engine(), "transcribe_detailed", None)
+    if detailed is None:
+        return transcribe(audio, language), None
+    return detailed(audio, language)
+
+
 def listener(language: str | None = None):
     """A recogniser that takes a recording in pieces while the user speaks (write(pcm), finish() -> text, cancel()),
     or None when the engine only takes a whole recording (then transcribe() runs after Done, as before)."""
     made = getattr(engine(), "Listener", None)
     return made(language) if made else None
+
+
+def separator(on_speaker, on_failure=None, language: str | None = None):
+    """Speaker separation as a side stream (write(pcm), stop(), failed), or None when the engine has none (the local one).
+    `on_speaker(start s, end s, "Speaker 1")` is called for every phrase it separates, in seconds from the first byte written."""
+    made = getattr(engine(), "Separator", None)
+    return made(on_speaker, on_failure, language) if made else None
 
 
 def estimate(text: str) -> float:
