@@ -62,7 +62,7 @@
 - When the server stops (a crash, a `kill`, a restart to load new code), its open calls are not ended.
 - The next server on the port carries each one on with the same link, call id, conversation and stage.
 - The page shows "Reconnecting to the call..." and then "Reconnected."
-- `talk_client.py` waits up to 90 seconds for that server, starting one itself after a few seconds if nobody else has.
+- `talk_client.py` waits up to 90 seconds for that server (`TALK_RECONNECT_S`), starting one itself after 5 seconds if nobody else has (`TALK_REVIVE=0` turns that off).
 - So a doorbell or reply keeps its `--call` id through a restart, and you do not open a new call.
 
 ## The service (launchd on a Mac, systemd on Linux)
@@ -104,7 +104,7 @@ A page that can start Claude behind a proxy other people's logins reach admits o
 
 ## Finding why a voice stopped early
 
-Three records explain an answer whose voice stopped before its end. All three live in `~/.local/share/talk/run/`:
+Three records explain an answer whose voice stopped before its end. All three live in the run folder, `~/.local/share/talk/run/` (`TALK_RUN_DIR` moves it):
 
 - `server.log`, `listen:` lines: every utterance the microphone sent during a call, with the answer playing (`interrupted`), how far in (`at`), and the words recognised.
 - `server.log`, `trace:` lines: one for each answer that stopped more than 0.15 s before its end. `by` names who called `pause()` (a short stack), or `browser` when no code did (the headset, the system, the media keys).
