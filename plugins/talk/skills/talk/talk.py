@@ -114,6 +114,18 @@ STATIC_TYPES = {".css": "text/css", ".js": "text/javascript", ".png": "image/png
                 ".webmanifest": "application/manifest+json"}  # the PNGs and the manifest are Talk's app icon (icons: shared-glossy/microphone)
 
 
+# asyncio keeps only a weak reference to a running task: a task nothing holds may be collected before it ends (the
+# Python docs' own warning). Every task started and left to run goes through background(), which holds it until it ends.
+BACKGROUND: set = set()
+
+
+def background(coro, loop: asyncio.AbstractEventLoop | None = None) -> asyncio.Task:
+    task = (loop or asyncio.get_running_loop()).create_task(coro)
+    BACKGROUND.add(task)
+    task.add_done_callback(BACKGROUND.discard)
+    return task
+
+
 def say(line: str) -> None:
     print(line, flush=True)
 
@@ -2687,7 +2699,7 @@ class Call:
             # Until then the line is held: it does not set aside the session's reply to an earlier turn (added_to_since).
             self.talker_held.add(entry["id"])
             entry["talker_held"] = True  # the page reads it too: a held line is no reason to skip an answer that comes after it
-            asyncio.get_running_loop().create_task(self.talk_first(f"t{self.turn_count}", said, entry["id"]))
+            background(self.talk_first(f"t{self.turn_count}", said, entry["id"]))
             return entry
         self.turns.offer(f"t{self.turn_count}", [said])
         self.wake()
@@ -3029,7 +3041,7 @@ class Call:
         if self.ears is None:
             return
         try:
-            asyncio.get_running_loop().create_task(self.stop_meeting())
+            background(self.stop_meeting())
         except RuntimeError:
             pass
 
@@ -3233,7 +3245,7 @@ class Call:
             finally:
                 self.acks_making.discard(voice)
 
-        loop.create_task(make())
+        background(make(), loop)
 
     def add_status(self, text: str) -> dict:
         """Claude's status line: shown, and said once in the call's voice (the page decides whether it is a moment to
@@ -3256,7 +3268,7 @@ class Call:
                 say(f"speech: a status line was not said: {type(err).__name__}: {err}")
             self.changed()
 
-        loop.create_task(make())
+        background(make(), loop)
         return entry
 
     def without_lead(self, turn_id: str, text: str) -> str:
@@ -3705,7 +3717,7 @@ class Call:
             entry = self.add("claude", shown, audio=None, speech="pending", cues=self.reply_cues, words=[],
                              speech_started=None, speech_estimate=None, marks=md_marks(text, shown),
                              starts=sentence_starts(shown), **extra)  # where each sentence after the first begins: the page reads these
-        asyncio.get_running_loop().create_task(self.speak(entry, self.voice))  # the voice of the moment it was said
+        background(self.speak(entry, self.voice))  # the voice of the moment it was said
         return entry
 
     async def answer_plain(self, text: str, superseded: str | None = None, **extra) -> dict:
@@ -3722,7 +3734,7 @@ class Call:
                                 superseded_kind=superseded, **extra)
             entry = self.add("claude", shown, audio=None, speech="pending", cues=[], words=[], speech_started=None,
                              speech_estimate=None, starts=sentence_starts(shown), marks=md_marks(str(text or ""), shown), **extra)
-        asyncio.get_running_loop().create_task(self.speak(entry, self.voice))
+        background(self.speak(entry, self.voice))
         return entry
 
     async def answer_boards(self, text: str, number: int) -> tuple[int, str]:
@@ -4481,7 +4493,7 @@ class Server:
             call.live_revive = None
         for entry in call.unspoken():
             entry.update(speech="pending", speech_started=None, speech_estimate=None)
-            loop.create_task(call.speak(entry))
+            background(call.speak(entry), loop)
         say(f"talk: call {call.id} carried over{' (ended, kept for its page)' if call.ended else ''}: {call.topic}")
         note_event(call, "server.carried", pid=os.getpid(), entries=len(call.entries),
                    page_seen_ago=round(time.time() - call.last_seen) if call.last_seen else None)
@@ -5395,7 +5407,7 @@ def build_app(server: Server):
         entry.update(speech="pending", speech_started=None, speech_estimate=None)
         entry.pop("speech_error", None)
         call.changed()
-        asyncio.get_running_loop().create_task(call.speak(entry))
+        background(call.speak(entry))
         return web.json_response({"ok": True, "speech": "pending"})
 
     async def picked(request):

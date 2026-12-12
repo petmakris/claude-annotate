@@ -566,3 +566,27 @@ def test_opening_a_call_page_makes_no_clip_that_nothing_plays(tmp_path):
             return fake.acks
 
     assert run(go()) == []   # the spoken acknowledgements left the page: each one made would be billed for nothing
+
+
+def test_a_task_left_to_run_is_held_until_it_ends_then_let_go():
+    # asyncio holds a running task only weakly: background() keeps each one until it is done
+    import asyncio
+    import gc
+    import talk
+
+    async def main():
+        done = asyncio.Event()
+
+        async def work():
+            await asyncio.sleep(0.01)
+            done.set()
+
+        task = talk.background(work())
+        held = task in talk.BACKGROUND
+        del task
+        gc.collect()
+        await asyncio.wait_for(done.wait(), 1)
+        await asyncio.sleep(0)
+        return held, len(talk.BACKGROUND)
+
+    assert asyncio.run(main()) == (True, 0)
