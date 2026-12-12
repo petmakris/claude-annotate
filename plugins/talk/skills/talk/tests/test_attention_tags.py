@@ -156,3 +156,18 @@ def test_spot_and_find_reach_a_region_of_a_screen_inside_a_zoomable(tmp_path):
         (["node:signin/go"], {"ask": {"key": "node:signin/go", "name": "Sign in button", "q": "Where do they press to sign in?"}}),
     ]
     assert stage_rule_breaks(call, shown) == []
+
+
+def test_an_alias_part_of_a_zoomable_can_be_spotted_by_its_own_id(tmp_path):
+    import json
+    root = _screen_zoomable(tmp_path / "code")
+    p = root / "docs" / "signin" / "depth.json"
+    m = json.loads(p.read_text())
+    kids = m["depth"]["root"]["children"]
+    kids.append({"id": "users-door", "name": "Users door", "line": "opens the table", "opens": "users", "icon": "app", "slot": {"col": "b"}})
+    m["depth"]["root"]["scene"]["links"].append({"from": "users-door", "to": "users", "kind": "call"})
+    p.write_text(json.dumps(m))
+    call = _call(tmp_path, root)
+    call.split_reply("[[show depth: docs/signin/depth.json | Signing in]] A door. [[spot: users-door]] This one opens the table.")
+    assert call.board.problems == []
+    assert _atts(call, "depth") == [(["node:users-door"], {"spot": ["node:users-door"]})]

@@ -600,7 +600,22 @@ def depth_source(cwd: Path, raw: str) -> dict:
     root = cwd.resolve()
     return {"type": "inline", "format": "depth", "spec": path.relative_to(root).as_posix(),
             "dir": out.resolve().relative_to(root).as_posix(), "file": page.name, "rev": page.stat().st_mtime_ns,
-            "title": m.get("title") or path.stem, "nodes": depth.outline_index(m["depth"]["root"]) + _screen_rows(m["depth"])}
+            "title": m.get("title") or path.stem, "nodes": depth.outline_index(m["depth"]["root"]) + _alias_rows(m["depth"]) + _screen_rows(m["depth"])}
+
+
+def _alias_rows(doc: dict) -> list[dict]:
+    """A format 2 alias (`opens: <id>`) is drawn as a part of its scene, so the voice can spot, trace and find it by its
+    own id; the outline leaves it out, and a camera cue at it lands on the part it stands for (the page's own rule)."""
+    rows, todo = [], [(doc.get("root") or {}, None, 0)]
+    while todo:
+        node, parent, d = todo.pop()
+        if parent is not None and isinstance(node.get("opens"), str) and isinstance(node.get("id"), str):
+            rows.append({"id": node["id"], "title": node.get("name") or node["id"], "summary": node.get("line", ""),
+                         "parent": parent, "depth": d, "leaf": True, "tone": "neutral", "alias": node["opens"]})
+        for c in node.get("children") or []:
+            if isinstance(c, dict):
+                todo.append((c, node.get("id"), d + 1))
+    return rows
 
 
 def _screen_rows(doc: dict) -> list[dict]:
