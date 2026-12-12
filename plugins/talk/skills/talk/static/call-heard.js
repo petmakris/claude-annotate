@@ -25,6 +25,8 @@ function heardPopChanged(now) {
 }
 // A new view arrived: while the panel is open and the call has heard more than the panel holds, ask for the difference.
 function heardOnView() {
+  // a note made on this page (Talk's plain address) has a call only from its first poll on: the button comes with it
+  $("heardbtn").hidden = !(CFG.token || CFG.readonly);
   if (hlog.open && !CFG.readonly && (view.heard_rev || 0) > hlog.rev) fetchHeard();
 }
 async function fetchHeard() {

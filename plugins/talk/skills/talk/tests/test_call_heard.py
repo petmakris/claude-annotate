@@ -218,3 +218,11 @@ def test_the_assistants_rows_carry_its_name(tmp_path):
     page.js("rowsNow.push(...%s); $('heardbtn').click(); await advance(100);" % json.dumps([ROWS[4]]))
     page.check("[$('hllist').children[0].querySelector('.hlwn').textContent, $('hllist').children[0].querySelector('.hlwho').localName]")
     assert page.run() == [["Claude", "span"]]
+
+
+def test_a_note_made_on_the_page_gets_the_button_with_its_first_view(tmp_path):
+    # the X7, 12 December 2026: a note started from Talk's plain address had no Listening log button until a reload
+    _, _, page = page_of(tmp_path)
+    page.js("CFG.token = ''; CFG.readonly = false; heardOnView();").check("$('heardbtn').hidden")
+    page.js("CFG.token = 'tok'; heardOnView();").check("$('heardbtn').hidden")
+    assert page.run() == [True, False]
