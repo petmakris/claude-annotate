@@ -246,6 +246,21 @@ speaks on the machine itself instead).
 
 ![A talk answer: a sequence lights step by step, then a before-and-after board, a code board and the key points](docs/img/ca-05.webp)
 
+Talk also works with no session open. Open Talk's own address, press the
+microphone or type, and Talk makes a note and runs Claude for it. **Refine**
+turns rough words into a prompt, and **Start work** opens a new note in one of
+your projects with it. Every call is a note kept in a folder on the computer, and
+the Notes page lists them. A persona (a named answerer that lives in another
+service, set with `talk_personas`) can answer a note instead of Claude.
+
+**Hands-free** keeps the microphone open for one call, with the screen on. In
+**Meeting** mode, on a Mac with macOS 15 or later, the Mac's own ears hear the
+room and the sound the Mac plays. Talk answers when someone calls it by name
+(and to a follow-up question right after its answer), and keeps short notes. Setup is in `plugins/talk/native/README.md`. The
+**Listening log** button lists every sound Talk heard and what it did with it, and
+Settings has a **Speech service** card that says which key speaks and who pays.
+Talk has an app icon and a web manifest, so a browser can add it to the home screen.
+
 `/stage` keeps one page of boards in front of you while Claude works: code with
 lines lit, a deck, a table, a sequence, a running app. Each `stage show` adds a
 board in seconds. Save a file and its board reloads, with a dot that says it

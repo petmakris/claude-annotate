@@ -2,11 +2,12 @@
 
 Renders one /talk answer the way a user sees it, from any glasshouse checkout, with no speech cost.
 
-    uv run --with playwright --with 'webcompanion>=1.6.1' python tools/talk_render/render.py --repo <checkout> --answer <file> --code <folder> --out <dir> \
+    uv run --with playwright --with 'webcompanion>=1.6.1' python plugins/talk/tools/talk_render/render.py --repo <checkout> --answer <file> --code <folder> --out <dir> \
         [--question "what the user asked"] [--topic T] [--pace 1.0] [--no-phone] [--no-dark]
 
 - `--answer`: the answer text in talk's tag language (`[[show table | T]] ... [[/show]]`, `[[point: ...]]`, `[[next]]`, `[[key: ...]]`).
   `answers/` holds sample answers.
+- `--repo`: the glasshouse checkout whose Talk is rendered. Below, `<repo>/skills/...` means that checkout's `plugins/talk/skills/...`.
 - `--code`: the folder boards read from (`talk.py --code`); the stage's session is created for it.
 - `--question`: typed on the call first, so the answer is a reply to that turn (doorbell + reply). Without it the answer goes in with `talk_client.py say`.
 - `--pace`: speaking-time scale of the silent voice (1.0 about 0.4 s a word; 0.6 is quick and still readable).
