@@ -86,6 +86,12 @@ the same way.
 3. **Share** the folder's page: `@devdomains share` on the first build. A later build goes to the
    same `~/Outbox/<name>` folder, so the link stays the same; never share it again under a new name.
 
+4. **Only the latest drafts** (12 December 2026). A mock-up canvas shows the current design and
+   nothing else. When a review changes a screen, its new board replaces the old one: no "first
+   draft" group and no earlier version kept beside it, unless the person asks to compare. Delete the
+   replaced images and empty `--out` before the build, so no stale file stays behind the link. "I
+   would prefer that we kept only the final drafts and mockups and not history."
+
 ## `/canvas attach <slug>` — answer what the person sends
 
 Any canvas built with a `session` can be answered by the Claude Code session the person attaches;
