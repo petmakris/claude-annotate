@@ -39,7 +39,7 @@
 .q .ticks{display:inline-flex;align-items:center;height:16px;margin:1px 4px 0 0;color:var(--faint)}
 .q .ticks.read{color:var(--acc)}
 .qt{padding:8px 14px;border-radius:18px 18px 4px 18px;background:var(--bubble);color:var(--ink);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
-.qt.clamped{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.qt.clamped{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:0;border-bottom:8px solid var(--bubble)}   /* the bottom space is a border, outside the clip: as padding it showed the top half of a seventh line */
 .a .at{line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 /* An answer drawn as its markdown (call-shell.js richNodes): paragraphs, headings, lists, code, links */
 .a .at.md{white-space:normal}
