@@ -309,7 +309,7 @@ function paintStartWhere() {
   }));
 }
 // A chip beside the title shows its whole word or nothing: one squeezed to a pill with a letter in it read as broken
-// (12 December 2026). The machine chip goes first, then the persona's; the title keeps the room. Measured only when the
+// (12 December 2026). The title shrinks first; then the machine chip goes, then the persona's. Measured only when the
 // width or a word changes, and in one go, so nothing flickers.
 let chipSig = "";
 function fitChips() {
@@ -318,7 +318,10 @@ function fitChips() {
   if (sig === chipSig) return;
   chipSig = sig;
   chips.forEach(c => c.classList.remove("squeezed"));
-  for (const c of chips) if (!c.hidden && c.scrollWidth > c.clientWidth + 1) c.classList.add("squeezed");
+  // The title gives way first, down to 40 % of the row (the CSS); a header that still does not fit hides the machine's
+  // chip, then the persona's. A chip that is shown is never cut.
+  const head = topic && topic.parentElement, over = () => head && head.scrollWidth > head.clientWidth + 1;
+  for (const c of chips) if (!c.hidden && (over() || c.scrollWidth > c.clientWidth + 1)) c.classList.add("squeezed");
 }
 // Measured again when the header's own width changes (the window, the panel's grip) and once the fonts have loaded.
 const refitChips = () => { chipSig = ""; fitChips(); };
