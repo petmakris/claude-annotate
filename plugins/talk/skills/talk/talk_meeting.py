@@ -176,8 +176,13 @@ def classify(text: str, ctx: Ctx) -> Verdict:
     named, rest = name_lead(text, ctx.name, ctx.spellings)
     command = command_after_name(rest) if named else None
     playing = ctx.voice_playing or (ctx.voice_ended_at is not None and 0 <= ctx.now - ctx.voice_ended_at <= ECHO_AFTER_S)
-    if (playing or ctx.echo) and not command:
-        return Verdict("echo", text, why="her own voice" if playing else "her answer repeated")
+    # Her own voice comes back through the Mac's sound and the room: a line that repeats her answer is dropped, and so is a
+    # fragment of two words or less while she speaks. Anything longer said while she speaks is the room talking over her:
+    # it is kept (talk.py then makes her yield), never thrown away for its timing alone.
+    if ctx.echo and not command:
+        return Verdict("echo", text, why="her answer repeated")
+    if playing and not command and len(text.split()) < 3:
+        return Verdict("echo", text, why="her own voice")
     if ctx.paused:
         if command == "listen":
             return Verdict("command", text, command="listen")

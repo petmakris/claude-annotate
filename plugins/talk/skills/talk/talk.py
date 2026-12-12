@@ -90,6 +90,8 @@ LINGER_S = 30 * 60  # after the call ends, the page can still replay its answers
 PAGE_GONE_S = 180.0  # an ended call whose page has not polled for this long shuts down (a backgrounded tab polls about once a minute)
 END_COLLECT_S = 5.0  # a closing call waits this long for a doorbell to collect its end
 END_GRACE_S = 120.0  # an ended call is kept this long for the open turn of its session to be answered or the end collected
+MEETING_PAGE_GONE_S = 120.0  # meeting mode: the ears stop when no page of the note has polled for this long
+MEETING_QUIET_S = 15 * 60.0  # meeting mode: the ears stop after this long with nothing said
 PLAYER_TTL_S = 90.0  # the page that plays a call's answers is replaced when it has not polled for this long
 STAGE_TOUCH_S = 300.0  # a polling call page touches its stage this often, far inside the daemon's idle expiry
 STAGE_SETTLE_S = 5.0  # how long a reply waits for its stage shows, so their problems reach it
@@ -2983,8 +2985,17 @@ class Call:
         if m is None or not m.on:
             return
         m.ears["level"] = round(float(max(sys_rms or 0.0, mic_rms or 0.0)), 4)
-        if self.ears is not None and m.talked_over(time.time(), self.ears.speaking_for()):
-            self.changed()   # the page stops the voice at the end of the sentence
+        # The ears never keep listening on their own: no page has polled for two minutes, or nothing was said for fifteen.
+        now, why = time.time(), ""
+        if self.last_seen and now - self.last_seen > MEETING_PAGE_GONE_S:
+            why = "the meeting stopped: no page of this note was open"
+        elif now - max(m.last_speech_end or 0.0, m.since or 0.0) > MEETING_QUIET_S:
+            why = "the meeting stopped: nothing was said for fifteen minutes"
+        if why and self.ears is not None:
+            m.ears.update(ok=False, why=why)
+            say(f"talk: call {self.id}: {why}")
+            self.stop_meeting_soon()
+        # Talking over her is judged on words (meeting_heard), never on the sound level: the ears hear her own voice too.
 
     async def meeting_pump(self, queue: asyncio.Queue) -> None:
         """Each utterance the ears cut, heard in order."""
@@ -3015,6 +3026,8 @@ class Call:
         say(f"talk: call {self.id} heard ({verdict.kind}{' ' + verdict.command if verdict.command else ''}): {text[:160]!r}")
         if verdict.kind in ("echo", "dropped"):
             return
+        if verdict.kind != "command" and (m.voice_playing(started) or m.voice_playing(ended)) and len(text.split()) >= 3:
+            m.talked_over(ended, 2.0)   # someone spoke over her: she ends the sentence and stops, until "<name>, go on"
         if verdict.kind == "command":
             self.meeting_command(verdict.command, ended)
         elif verdict.kind == "window":

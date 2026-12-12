@@ -68,9 +68,11 @@ def test_paused_drops_everything_until_listen_again():
 
 
 def test_her_own_voice_is_an_echo_while_playing_and_a_second_after():
-    assert kind("about the income model it is late", voice_playing=True).kind == "echo"
-    assert kind("anything at all", voice_ended_at=NOW - 0.5).kind == "echo"
-    assert kind("anything at all", voice_ended_at=NOW - 1.5).kind == "heard"
+    # a fragment while she speaks is her own voice; a whole line is the room talking over her, kept
+    assert kind("the income", voice_playing=True).kind == "echo"
+    assert kind("wait that is not what we agreed", voice_playing=True).kind == "heard"
+    assert kind("at all", voice_ended_at=NOW - 0.5).kind == "echo"
+    assert kind("at all", voice_ended_at=NOW - 1.5).kind == "heard"
     assert kind("her answer repeated", echo=True).kind == "echo"
     assert kind("Mandy, stop", voice_playing=True).command == "stop"   # it still cuts her
 
@@ -491,18 +493,23 @@ def test_her_voice_heard_back_is_dropped_and_speech_over_her_yields_until_go_on(
             await hear(call, ears, fake, "about the launch it goes out on Friday morning")
             n_after_echo = len(call.meeting.heard)
             ears.speaking = 1.5
-            ears.on_level(0.1, 0.1)
+            ears.on_level(0.1, 0.1)   # loud sound alone (her own voice is loud too) never makes her yield
+            level_yield = call.meeting.yielded
+            await hear(call, ears, fake, "wait that is not what we agreed")
             await until(lambda: call.meeting.yielded)
+            kept = any("not what we agreed" in h["text"] for h in call.meeting.heard)
             state = await (await client.get("/api/state", headers=AUTH)).json()
             ears.speaking = 0.0
             await hear(call, ears, fake, "Mandy, go on")
             cleared = (await (await client.get("/api/state", headers=AUTH)).json())["yield"]
             await hear(call, ears, fake, "Mandy, stop")
             stops = (await (await client.get("/api/state", headers=AUTH)).json())["meeting"]["stop"]
-            return n_after_echo, state["yield"], cleared, stops, len([e for e in call.entries if e["who"] == "you"])
+            return (n_after_echo, level_yield, kept, state["yield"], cleared, stops,
+                    len([e for e in call.entries if e["who"] == "you"]))
 
-    n_after_echo, yielded, cleared, stops, questions = run(go())
-    assert n_after_echo == 0 and yielded is True and cleared is False and stops == 1 and questions == 1
+    n_after_echo, level_yield, kept, yielded, cleared, stops, questions = run(go())
+    assert n_after_echo == 0 and level_yield is False and kept is True
+    assert yielded is True and cleared is False and stops == 1 and questions == 1
 
 
 def test_a_second_open_question_joins_the_first_turn_and_the_follow_up_window_works(tmp_path):
@@ -529,3 +536,28 @@ def test_a_second_open_question_joins_the_first_turn_and_the_follow_up_window_wo
     qs, turns, after = run(go())
     assert [q["text"] for q in qs] == ["when do we launch?", "who owns it?"] and len(turns) == 1
     assert len(after) == 3 and after[-1]["text"] == "why is that?"
+
+
+def test_the_ears_stop_by_themselves_when_the_page_is_gone_or_the_room_is_silent(tmp_path):
+    async def go():
+        out = []
+        for gone in (True, False):
+            async with running_server() as (client, server, fake):
+                call = add_call(server, tmp_path / str(gone))
+                stubbed(server)
+                await post(client, "/api/handsfree", {"on": True, "mode": "meeting", "name": "Mandy"})
+                ears = StubEars.made[-1]
+                call.last_seen = time.time()
+                ears.on_level(0.01, 0.01)
+                still_on = call.meeting.on
+                if gone:
+                    call.last_seen = time.time() - 200
+                else:
+                    call.meeting.since = call.meeting.last_speech_end = time.time() - 16 * 60
+                ears.on_level(0.01, 0.01)
+                await until(lambda: not call.meeting.on)
+                out.append((still_on, call.meeting.ears["why"]))
+        return out
+
+    (on1, why1), (on2, why2) = run(go())
+    assert on1 and on2 and "no page" in why1 and "fifteen minutes" in why2
