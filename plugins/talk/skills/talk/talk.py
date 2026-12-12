@@ -75,6 +75,7 @@ import talk_gate  # noqa: E402
 import talk_heard  # noqa: E402
 import talk_meeting  # noqa: E402
 import talk_notes  # noqa: E402
+import talk_peer  # noqa: E402
 import talk_personas  # noqa: E402
 import talk_service  # noqa: E402
 import speech  # noqa: E402
@@ -4640,10 +4641,14 @@ def build_app(server: Server):
     def by_link(request) -> Call | None:
         return server.calls.get(request.match_info.get("call", ""))
 
+    peer = talk_peer.from_env(DATA_DIR / "peer_notes.json")   # the gateway's other server; None unless TALK_PEER_URL is set
+
     def may_list(request) -> bool:
-        """The list of calls is for whoever has opened one of them: that page set the cookie."""
+        """The list of calls is for whoever has opened one of them: that page set the cookie. A gateway on this machine
+        (a request of its own, straight from here, saying so) lists them too."""
         return (same(request.cookies.get(HOME_COOKIE, ""), server.home_key)
-                or call_of(request) is not None or server.is_server(token_of(request)))
+                or call_of(request) is not None or server.is_server(token_of(request))
+                or (request.headers.get(talk_peer.GATEWAY_HEADER) == "1" and direct(request)))
 
     @web.middleware
     async def handover_gate(request, handler):
@@ -4662,6 +4667,54 @@ def build_app(server: Server):
         if talk_gate.enabled() and not direct(request) and not talk_gate.admits(request.headers):
             return web.json_response({"error": "this login may not use talk here"}, status=403)
         return await handler(request)
+
+    def owns(note_id: str) -> bool:
+        """This server holds the call, or keeps the note's folder. An id of another shape is no one's: main answers it."""
+        if not re.fullmatch(r"[\w-]+", note_id):
+            return True
+        return note_id in server.calls or talk_notes.note_dir(DATA_DIR / "notes", note_id).is_dir()
+
+    @web.middleware
+    async def peer_gate(request, handler):
+        """The gateway: what main cannot serve because the call or note belongs to the peer goes there, after main's own
+        gate (owner_gate, before this) has admitted it. Pages, static files and the lists are always main's own."""
+        if peer is None:
+            return await handler(request)
+        path, parts = request.path, request.path.split("/")
+        if len(parts) > 2 and parts[1] in ("c", "n") and parts[2]:
+            if not owns(parts[2]) and (parts[1] == "c" or may_open(request)):
+                return await peer.forward(request)
+        elif path.startswith("/api/notes/") and len(parts) == 4:
+            if not owns(parts[3]) and may_open(request):
+                return await peer.forward(request)
+        elif path == "/api/start" and request.method == "POST":
+            if may_open(request) and request.headers.get("X-Talk-Page") == "1":
+                raw = await request.read()
+                try:
+                    body = json.loads(raw) if raw else {}
+                except (ValueError, UnicodeDecodeError):
+                    body = {}
+                named = body.get("machine") if isinstance(body, dict) else None
+                if named and isinstance(named, str) and named != machine_name():
+                    if named != peer.name:
+                        return web.json_response({"error": f"no machine {named[:40]!r}"}, status=400)
+                    return await peer.forward(request, raw)
+        elif path.startswith("/api/") and not any(path == p or path.startswith(p + "/") for p in talk_peer.LOCAL_API):
+            tok = token_of(request)
+            if tok and not (server.by_token(tok) or server.is_server(tok) or tok in server.gone_tokens):
+                return await peer.forward(request)   # a call this server never had: the peer's
+            note = request.query.get("note")
+            if path == "/api/heard" and note and not owns(note) and may_open(request):
+                return await peer.forward(request)
+        return await handler(request)
+
+    async def machines(request):
+        if not may_open(request):
+            return forbidden()
+        rows = [{"name": machine_name(), "here": True, "up": True}]
+        if peer is not None:
+            rows.append({"name": peer.name, "here": False, "up": await peer.up()})
+        return web.json_response({"machines": rows})
 
     async def gone(request):
         return web.Response(text=GONE_PAGE, status=404, content_type="text/html", headers={"Cache-Control": "no-store"})
@@ -4792,8 +4845,11 @@ def build_app(server: Server):
             return forbidden()
         loop = asyncio.get_running_loop()
         found = await loop.run_in_executor(None, talk_notes.scan, DATA_DIR / "notes")
-        # The other computer's notes are a link, never a merge: each computer lists the notes it holds.
-        return web.json_response({"notes": [note_row(n) for n in found], "other": os.environ.get("TALK_OTHER_NOTES_URL") or None})
+        rows = [note_row(n) for n in found]
+        if peer is not None:   # a gateway lists the peer's notes beside its own, newest first; else each computer lists its own
+            rows = [{**r, "machine": machine_name()} for r in rows] + await peer.note_rows()
+            rows.sort(key=lambda r: (float(r.get("updated") or 0), r.get("id") or ""), reverse=True)
+        return web.json_response({"notes": rows, "other": os.environ.get("TALK_OTHER_NOTES_URL") or None})
 
     async def note_get(request):
         """One note, whole: its row, its entries, the words not sent, its prompt, and the text to copy."""
@@ -4937,7 +4993,10 @@ def build_app(server: Server):
     async def calls_list(request):
         if not may_list(request):
             return forbidden()
-        return web.json_response({"calls": server.summaries()})
+        rows = server.summaries()
+        if peer is not None:
+            rows = [{**r, "machine": machine_name()} for r in rows] + await peer.call_rows()
+        return web.json_response({"calls": rows})
 
     async def page(request):
         call = by_link(request)
@@ -5766,7 +5825,11 @@ def build_app(server: Server):
         server.stop.set()
         return web.json_response({})
 
-    app = web.Application(client_max_size=MAX_RECORDING_BYTES, middlewares=[owner_gate, handover_gate])
+    app = web.Application(client_max_size=MAX_RECORDING_BYTES, middlewares=[owner_gate, peer_gate, handover_gate])
+    if peer is not None:
+        async def close_peer(_app):
+            await peer.close()
+        app.on_cleanup.append(close_peer)
     app.add_routes([
         web.get("/", home),
         web.get("/p/{persona}", home),
@@ -5781,6 +5844,7 @@ def build_app(server: Server):
         web.get("/api/calls", calls_list),
         web.post("/api/calls", register),
         web.get("/api/health", health),
+        web.get("/api/machines", machines),
         web.post("/api/quit", quit_server),
         web.get("/c/{call}", page),
         web.get("/c/{call}/audio/{name}", audio),
