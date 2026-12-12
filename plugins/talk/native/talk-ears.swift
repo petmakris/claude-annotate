@@ -2,6 +2,7 @@ import Foundation
 import ScreenCaptureKit
 import AVFoundation
 import CoreMedia
+import CoreGraphics
 import IOKit.pwr_mgt
 
 // talk-ears: what the Mac hears (everything it plays, plus the microphone), streamed as
@@ -112,6 +113,18 @@ final class Resampler {
     }
 }
 
+// MARK: - Display choice
+
+/// The display the stream is tied to. Only its sound is wanted, so any display will do: the built-in
+/// panel first, since unplugging a monitor then never kills the stream (12 December 2026: WindowServer
+/// hung twice in Apple's display driver a few seconds after a monitor was unplugged, once while this
+/// helper captured that monitor and restarted its stream every 3 s during the reconfiguration).
+func captureDisplay(_ displays: [SCDisplay]) -> SCDisplay? {
+    displays.first { CGDisplayIsBuiltin($0.displayID) != 0 }
+        ?? displays.first { $0.displayID == CGMainDisplayID() }
+        ?? displays.first
+}
+
 // MARK: - Streamer
 
 func writeAll(_ data: Data) -> Bool {
@@ -155,7 +168,7 @@ final class Ears: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
 
     func start() async throws {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-        guard let display = content.displays.first else {
+        guard let display = captureDisplay(content.displays) else {
             throw NSError(domain: "talk-ears", code: 10,
                           userInfo: [NSLocalizedDescriptionKey: "no display available for capture"])
         }
@@ -236,25 +249,54 @@ final class Ears: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
         }
     }
 
-    /// The stream died (display sleep, coreaudiod reset, system sleep): say so, keep the process, retry every 3 s.
-    func stream(_ stream: SCStream, didStopWithError error: Error) {
-        guard stream === self.stream, !reconnecting, !stopping else { return }
-        err("ERROR stream stopped: \(error.localizedDescription) (retrying)")
-        self.stream = nil
-        reconnecting = true
-        Task { await self.reconnectLoop() }
+    // MARK: Restart, only once the displays are quiet
+
+    /// Seconds with no display change before a new stream may start. A monitor plugged or unplugged
+    /// sends a burst of changes over several seconds; starting a capture inside that burst is what
+    /// came just before WindowServer hung on 12 December 2026.
+    private let settleSeconds: TimeInterval = 5
+    private var lastDisplayChange = Date.distantPast   // on `q`
+    private var restartItem: DispatchWorkItem?         // on `q`
+
+    /// Called by the display-reconfiguration callback for every change (begin, add, remove, mode).
+    func displaysChanged() {
+        q.async { [self] in
+            lastDisplayChange = Date()
+            if reconnecting { scheduleRestart() }   // push the pending restart past the burst
+        }
     }
 
-    private func reconnectLoop() async {
-        while !stopping {
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            if stopping { return }
-            do {
-                try await start()
-                reconnecting = false
-                err("RESUMED")
-                return
-            } catch {}
+    /// The stream died (display sleep or unplug, coreaudiod reset, system sleep): say so, keep the
+    /// process, and start again once the displays have been quiet for `settleSeconds`.
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        guard stream === self.stream, !stopping else { return }
+        err("ERROR stream stopped: \(error.localizedDescription) (restarting once the displays settle)")
+        self.stream = nil
+        q.async { [self] in
+            if reconnecting { return }
+            reconnecting = true
+            scheduleRestart()
+        }
+    }
+
+    /// On `q`: one pending restart, at least 3 s away and `settleSeconds` after the last display change.
+    private func scheduleRestart() {
+        restartItem?.cancel()
+        let quietFor = Date().timeIntervalSince(lastDisplayChange)
+        let wait = max(3, settleSeconds - quietFor)
+        let item = DispatchWorkItem { [self] in Task { await self.restart() } }
+        restartItem = item
+        q.asyncAfter(deadline: .now() + wait, execute: item)
+    }
+
+    private func restart() async {
+        if stopping { return }
+        do {
+            try await start()
+            q.async { [self] in reconnecting = false; restartItem = nil }
+            err("RESUMED")
+        } catch {
+            q.async { [self] in if !stopping { scheduleRestart() } }
         }
     }
 }
@@ -277,7 +319,7 @@ if args.selftest {
     Task {
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-            guard let display = content.displays.first else {
+            guard let display = captureDisplay(content.displays) else {
                 err("selftest: no display to capture from"); exit(5)
             }
             let cfg = SCStreamConfiguration()
@@ -328,10 +370,18 @@ for sig in [SIGINT, SIGTERM] {
     sigSources.append(src)
 }
 
+// Every display change (a monitor plugged or unplugged, a mode change, the lid) is told to `ears`,
+// so a restart waits for the displays to settle. The callback runs on the main run loop.
+CGDisplayRegisterReconfigurationCallback({ _, _, info in
+    guard let info = info else { return }
+    Unmanaged<Ears>.fromOpaque(info).takeUnretainedValue().displaysChanged()
+}, Unmanaged.passUnretained(ears).toOpaque())
+
 Task {
     do { try await ears.start() } catch {
         err("ERROR capture failed: \(error.localizedDescription)")
         exit(4)
     }
 }
-dispatchMain()
+// A run loop, not dispatchMain(): the display callback needs the main run loop, which also serves the main queue.
+CFRunLoopRun()
