@@ -75,7 +75,7 @@ if ! command -v uv >/dev/null 2>&1; then
   exit 127
 fi
 
-WEBCOMPANION='webcompanion>=1.6.1'
+WEBCOMPANION='webcompanion>=1.7.1'
 
 # Parameter expansion, not dirname: this has to work before PATH is trusted.
 here=${0%/*}

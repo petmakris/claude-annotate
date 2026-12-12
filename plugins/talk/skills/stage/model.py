@@ -600,7 +600,20 @@ def depth_source(cwd: Path, raw: str) -> dict:
     root = cwd.resolve()
     return {"type": "inline", "format": "depth", "spec": path.relative_to(root).as_posix(),
             "dir": out.resolve().relative_to(root).as_posix(), "file": page.name, "rev": page.stat().st_mtime_ns,
-            "title": m.get("title") or path.stem, "nodes": depth.outline_index(m["depth"]["root"])}
+            "title": m.get("title") or path.stem, "nodes": depth.outline_index(m["depth"]["root"]) + _screen_rows(m["depth"])}
+
+
+def _screen_rows(doc: dict) -> list[dict]:
+    """The regions of every screen inside a depth document, as nodes the voice can spot, trace or find: id
+    `LEAF/PART`, under their leaf. The camera never flies to one itself: the stage flies to its leaf."""
+    try:
+        from webcompanion.canvas import depth_screen
+    except ImportError:  # an engine before 1.7.0 has no screens
+        return []
+    depth_of = {r["id"]: r["depth"] for r in __import__("webcompanion.canvas.depth", fromlist=["x"]).outline_index(doc["root"])}
+    return [{"id": r["id"], "title": r["title"] or r["part"], "summary": "", "parent": r["leaf"],
+             "depth": depth_of.get(r["leaf"], 0) + 1, "leaf": True, "tone": "neutral", "region": True}
+            for r in depth_screen.screen_parts(doc)]
 
 
 def depth_model(source: dict) -> scene.SceneModel:

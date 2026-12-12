@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render one /talk answer the way a user sees it, and take screenshots of it.
 
-    uv run --with playwright --with 'webcompanion>=1.6.1' python render.py --repo <checkout> --answer <file> --code <folder> --out <dir>
+    uv run --with playwright --with 'webcompanion>=1.7.1' python render.py --repo <checkout> --answer <file> --code <folder> --out <dir>
         [--question "what the user asked"] [--pace 1.0] [--no-phone] [--no-dark] [--topic T]
 
 What it does (README.md has the details):

@@ -1192,7 +1192,9 @@ function paintDepth(v, scene, n, animate) {
   const forward = !!animate && v.applied === n - 1;
   if (forward && sameIds(ids, d.last?.nodes)) return;   // already there
   if (frame.att && depthInView(v, ids)) return;   // a spot or trace on parts in view lights them where they are
-  postDepth(v, { type: "depth:camera", seq: ++d.seq, nodes: ids, animate: forward });
+  // a region of a screen inside the picture (LEAF/PART) is not a frame of its own: the camera goes to its leaf
+  const cam = [...new Set(ids.map((i) => i.split("/")[0]))];
+  postDepth(v, { type: "depth:camera", seq: ++d.seq, nodes: cam, animate: forward });
 }
 // What the attention layer may do: post to the call page, and fly a depth board back to a stop of its path (the
 // person taking the camera, as a wheel does).

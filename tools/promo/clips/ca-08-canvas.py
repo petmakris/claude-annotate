@@ -41,7 +41,7 @@ def build(site):
     subprocess.run([sys.executable, str(FIX / "draw_screens.py"), str(src)], check=True,
                    stdout=subprocess.DEVNULL)
     (src / "canvas.json").write_text((FIX / "canvas.json").read_text())
-    canvas = ["uv", "run", "-q", "--with", "webcompanion>=1.6.1", "webcompanion-canvas"]
+    canvas = ["uv", "run", "-q", "--with", "webcompanion>=1.7.1", "webcompanion-canvas"]
     subprocess.run([*canvas, "check", str(src / "canvas.json")], check=True, stdout=subprocess.DEVNULL)
     subprocess.run([*canvas, "build", str(src / "canvas.json"), "--out", str(site / "out")], check=True, stdout=subprocess.DEVNULL)
     return site / "out"

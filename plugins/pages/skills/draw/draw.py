@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
-# dependencies = ["webcompanion>=1.6.1"]
+# dependencies = ["webcompanion>=1.7.1"]
 # ///
 """/draw: one drawing pad at a link that never changes.
 

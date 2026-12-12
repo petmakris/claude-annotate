@@ -5,7 +5,7 @@
 #   "azure-cognitiveservices-speech>=1.40,<2",
 #   "faster-whisper>=1.1,<2; sys_platform == 'linux'",
 #   "piper-tts>=1.3,<2; sys_platform == 'linux'",
-#   "webcompanion>=1.6.1",
+#   "webcompanion>=1.7.1",
 # ]
 # ///
 """talk: a spoken conversation with a Claude Code session, one turn at a time.

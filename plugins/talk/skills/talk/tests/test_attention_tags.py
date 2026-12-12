@@ -115,3 +115,44 @@ def test_malformed_attention_tags_are_problems(tmp_path):
     call = _call(tmp_path)
     call.split_reply("Hello. [[spot: x]] There.")
     assert call.board.problems == ["spot not shown: no board has been shown yet"]
+
+
+def _screen_zoomable(root):
+    """A small Zoomable whose leaf holds a real screenshot with two named regions (webcompanion 1.7.0)."""
+    import base64, json, struct, zlib
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + b"\xff\xff\xff" * 400 for _ in range(300))
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 400, 300, 8, 2, 0, 0, 0)) +
+           chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    uri = "data:image/png;base64," + base64.b64encode(png).decode()
+    icon = "data:image/png;base64," + base64.b64encode(png).decode()
+    leaf = lambda i, n, col, v: {"id": i, "name": n, "line": "a part", "n": v, "slot": {"col": col},
+                                 "plate": {"blocks": [{"kind": "figure", "value": "1", "unit": "x", "src": "a file"}]}}
+    signin = {"id": "signin", "name": "Sign-in page", "line": "email and a button", "n": 1, "slot": {"col": "a"},
+              "plate": {"blocks": [{"kind": "screen", "src": uri, "alt": "The sign-in page", "parts": [
+                  {"id": "email", "x": 20, "y": 30, "w": 200, "h": 40, "title": "Email field"},
+                  {"id": "go", "x": 20, "y": 100, "w": 120, "h": 40, "title": "Sign in button"}]}]}}
+    m = {"id": "screen-mini", "title": "Signing in", "depth": {"format": 2, "icons": {"app": icon}, "root": {
+        "id": "app", "name": "The app", "line": "where a person signs in", "icon": "app",
+        "scene": {"kind": "flow", "cols": [{"id": "a", "title": "page"}, {"id": "b", "title": "server"}, {"id": "c", "title": "store"}],
+                  "links": [{"from": "signin", "to": "server", "kind": "ribbon"}, {"from": "server", "to": "users", "kind": "ribbon"}]},
+        "children": [leaf("users", "User table", "c", 4), signin, leaf("server", "Auth server", "b", 3)]}}}
+    folder = root / "docs" / "signin"
+    folder.mkdir(parents=True)
+    (folder / "depth.json").write_text(json.dumps(m))
+    return root
+
+
+def test_spot_and_find_reach_a_region_of_a_screen_inside_a_zoomable(tmp_path):
+    pytest.importorskip("webcompanion.canvas.depth_screen")
+    call = _call(tmp_path, _screen_zoomable(tmp_path / "code"))
+    shown = call.split_reply("[[show depth: docs/signin/depth.json | Signing in]] A person signs in here. "
+                             "[[spot: signin/email | Email field]] They type their email. "
+                             "[[find: Where do they press to sign in? | signin/go]]")
+    assert call.board.problems == []
+    assert _atts(call, "depth") == [
+        (["node:signin/email"], {"spot": ["node:signin/email"], "label": {"t": "Email field"}}),
+        (["node:signin/go"], {"ask": {"key": "node:signin/go", "name": "Sign in button", "q": "Where do they press to sign in?"}}),
+    ]
+    assert stage_rule_breaks(call, shown) == []

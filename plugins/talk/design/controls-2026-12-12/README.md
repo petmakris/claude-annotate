@@ -10,6 +10,6 @@ All of it was taken before the assistant mode (b780ae9) changed the page.
 
 `shots/canvas.json` is the canvas. Build it to see the boards side by side:
 
-    uv run -q --with "webcompanion>=1.6.1" webcompanion-canvas build plugins/talk/design/controls-2026-12-12/shots/canvas.json --out ~/.local/share/talk-design-controls
+    uv run -q --with "webcompanion>=1.7.1" webcompanion-canvas build plugins/talk/design/controls-2026-12-12/shots/canvas.json --out ~/.local/share/talk-design-controls
 
 On the Mac it is served at https://webcompanion.mac.okimotus.com/s/talk-design-controls/.

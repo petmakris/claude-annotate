@@ -159,7 +159,17 @@ go(target, opts)             -> Promise       // resolves on arrival; rejects on
      opts:   { framing: 'read' | 'fit', animate: true, ms }
 out()                        -> go('out')
 on(event, fn)                // 'arrived' | 'user' | 'ready'
+setView({ x, y, z })         -> bool          // webcompanion 1.7.0: cut to a view view() gave, clamped; no depth:user
+parts(leafId?)               -> [{ id: 'LEAF/PART', leaf, part, title }]    // 1.7.0: the regions of screen blocks
 ```
+
+**A screen inside the picture** (webcompanion 1.7.0). A leaf's plate (or a format 1 body) may hold
+`{kind: "screen", src, alt, parts: [{id, x, y, w, h, title}]}`: a real screenshot (a `data:` URI or an image file
+beside the manifest, inlined by the build) with up to 12 named regions in image pixels. The page draws each region as
+`.dn-region-part[data-id="LEAF/PART"]`; a screen proves its leaf. Talk's stage lists the regions as nodes `LEAF/PART`
+under their leaf, so `[[spot: signin/email]]`, `[[trace]]` and `[[find]]` ring a region; a camera cue at a region
+goes to its leaf. When the same depth board is shown again with more parts, the stage keeps the view with `view()` and
+puts it back with `setView` after `depth:ready`, and rings the new parts once ("grows in place").
 
 Framing: `fit` fits the node's box at 90% of the usable area. `read` (default for one id) is `max(fit, 1.1 · open_s / S)`; if the node then does not fit the window, it is anchored at its top left with a pad (12 px narrow, 24 px wide), as `viewOf` does for a wide card (`canvas-nodes.js:314-323`). The root always uses `fit`. An unknown id: `go` resolves false and posts `depth:missing`.
 

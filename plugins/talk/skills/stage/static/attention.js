@@ -121,7 +121,10 @@ function depthRect(v, id) {
   const doc = depthDoc(v);
   if (!doc) return null;
   const el = doc.querySelector(`.dn[data-id="${CSS.escape(id)}"]`);
-  if (!el) return null;
+  if (!el) {   // a region of a screen inside the picture: LEAF/PART
+    const reg = id.includes("/") && doc.querySelector(`.dn-region-part[data-id="${CSS.escape(id)}"]`);
+    return reg ? rectOfEl(reg) : null;
+  }
   const card = el.querySelector(":scope > .v2-card");
   let r = null;
   if (card) {
@@ -511,7 +514,7 @@ function toast(s, L, text, b, bad) {
 function keyAt(v, s, box, e, inDepth) {
   const t = e.target;
   if (inDepth) {
-    const el = t && t.closest && t.closest(".dn[data-id]");
+    const el = t && t.closest && (t.closest(".dn-region-part[data-id]") || t.closest(".dn[data-id]"));
     return el ? { key: "node:" + el.dataset.id, el } : null;
   }
   if (isScreen(box) && box._sb && t && t.closest && t.closest(".sb-frame")) {

@@ -94,9 +94,9 @@ done
 
 # --- uv and the webcompanion package ----------------------------------------
 # Every skill reaches the webcompanion daemon only through the webcompanion
-# Python package, run under uv (`uv run --with 'webcompanion>=1.6.1'`, or a
+# Python package, run under uv (`uv run --with 'webcompanion>=1.7.1'`, or a
 # PEP 723 header in the script). Without uv no skill that pushes can start.
-WC_PACKAGE='webcompanion>=1.6.1'
+WC_PACKAGE='webcompanion>=1.7.1'
 if command -v uv >/dev/null 2>&1; then
   ok "uv — $(uv --version 2>&1 | tr -d '\n') ($(command -v uv))"
   if uv run -q --no-project --with "$WC_PACKAGE" python -c 'from webcompanion import api' >/dev/null 2>&1; then
