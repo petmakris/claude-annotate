@@ -29,7 +29,7 @@ def test_a_row_has_the_contracts_fields_and_each_verdict_its_group(tmp_path):
     assert set(row) == KEYS
     assert (row["n"], row["rev"], row["group"], row["speaker"]) == (1, 1, "reached", None)
     groups = {"reached": ["call", "addition", "followup", "sent"], "kept": ["heard"], "control": ["command", "window", "held"],
-              "dropped": ["echo", "dropped", "paused", "skipped", "nowords", "backchannel", "ignored"], "answer": ["answer"]}
+              "dropped": ["echo", "dropped", "paused", "skipped", "nowords", "backchannel", "ignored", "lost"], "answer": ["answer"]}
     assert {v: g for g, vs in groups.items() for v in vs} == th.GROUPS
 
 
@@ -518,3 +518,13 @@ def test_a_past_note_reads_its_speaker_names(tmp_path, monkeypatch):
     body = run(go())
     assert body["names"] == {"Speaker 2": "Ana"} and len(body["rows"]) == 1
     assert th.HeardLog(lambda: folder).since(0)["names"] == {"Speaker 2": "Ana"}
+
+
+def test_a_key_that_allows_one_transcription_turns_speaker_separation_off_and_hears_the_line_again():
+    import talk_heard
+    err = Exception("Azure speech to text failed: Error code: 4429. Error details: The number of parallel requests exceeded "
+                    "the number of allowed concurrent transcriptions.")
+    assert talk_heard.too_many_transcriptions(err)
+    assert talk_heard.GROUPS["lost"] == "dropped"
+    assert "fewer transcriptions" in talk_heard.lost_why(err)
+    assert talk_heard.lost_why(Exception("Timeout. More")) == "Azure could not turn it into words: Timeout."

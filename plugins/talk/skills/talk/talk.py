@@ -3076,7 +3076,21 @@ class Call:
             return
         m.last_speech_end = max(m.last_speech_end, ended)
         language = speech.LANGUAGES.get(self.args.language)
-        text, confidence = await asyncio.get_running_loop().run_in_executor(self.listen_pool, speech.transcribe_detailed, wav, language)
+        loop = asyncio.get_running_loop()
+        try:
+            text, confidence = await loop.run_in_executor(self.listen_pool, speech.transcribe_detailed, wav, language)
+        except speech.SpeechError as err:
+            if not (talk_heard.too_many_transcriptions(err) and self.separator is not None):
+                self.heard.add("meeting", "lost", talk_heard.lost_why(err), at=started, audio_s=round(max(ended - started, 0.0), 2),
+                               source=talk_heard.source_of(self.levels, started, ended))
+                self.changed()
+                raise
+            # The Azure key allows fewer transcriptions at a time than the meeting and the speaker separation need together:
+            # the separation gives way, and this utterance is heard again.
+            await self.stop_separator()
+            say(f"talk: call {self.id}: speaker separation is off: the Azure key allows one transcription at a time")
+            self.heard.add("meeting", "lost", talk_heard.SEPARATION_OFF, at=started)
+            text, confidence = await loop.run_in_executor(self.listen_pool, speech.transcribe_detailed, wav, language)
         text = clean_text(text).strip()
         if self.ended or not m.on:
             return

@@ -332,7 +332,9 @@ class Ears:
         out = []
         self._flush(out)
         await self._run(out)
-        await self._proc.wait()
+        proc = self._proc
+        if proc is not None:   # stop() may have cleared it while the last sound was flushed
+            await proc.wait()
         if not self._stopping:
             self.ok = False
             self.why = self._errors[-1] if self._errors else "the ears stopped (exit %s)" % self._proc.returncode

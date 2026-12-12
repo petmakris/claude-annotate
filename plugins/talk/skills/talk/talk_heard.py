@@ -29,7 +29,7 @@ GROUPS = {
     "heard": "kept",
     "command": "control", "window": "control", "held": "control",
     "echo": "dropped", "dropped": "dropped", "paused": "dropped", "skipped": "dropped", "nowords": "dropped",
-    "backchannel": "dropped", "ignored": "dropped",
+    "backchannel": "dropped", "ignored": "dropped", "lost": "dropped",
     "answer": "answer",
 }
 MODES = ("meeting", "only_me", "live")
@@ -145,6 +145,22 @@ def read(folder: Path | None, since: int = 0) -> dict:
     names = read_names(folder)
     return {"rows": sorted((r for r in last.values() if r.get("rev", 0) > since), key=lambda r: r["n"]), "rev": rev,
             "names": names}
+
+
+SEPARATION_OFF = ("Speaker labels are off for this meeting: the Azure key allows one transcription at a time, "
+                  "and the words come first.")
+
+
+def too_many_transcriptions(err: Exception) -> bool:
+    """Azure's answer when a key's concurrent transcriptions are used up (error 4429): a free key allows one."""
+    return "4429" in str(err) or "concurrent transcriptions" in str(err)
+
+
+def lost_why(err: Exception) -> str:
+    """The reason a sound never became words, in one line."""
+    if too_many_transcriptions(err):
+        return "Azure refused it: the key allows fewer transcriptions at a time."
+    return f"Azure could not turn it into words: {str(err).split('. ')[0][:120]}."
 
 
 class HeardLog:
