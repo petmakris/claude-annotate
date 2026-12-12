@@ -98,7 +98,7 @@ def test_back_closes_the_camera_window_instead_of_leaving_the_page(tmp_path):
 @needs_node
 def test_back_on_the_hands_free_cover_leaves_hands_free_as_escape_does(tmp_path):
     from test_call_handsfree import switch_page
-    page = switch_page(tmp_path).js(HISTORY)
+    page = switch_page(tmp_path, stored={"hfCover": True}).js(HISTORY)
     page.js("$('handsfree').click(); await advance(300);").check("[!!hf, $('hfcover').hidden, steps.length]")
     page.js("pressBack(); await advance(100);").check("[!!hf, $('hfcover').hidden, steps.length, locks.map(l => l.released)]")
     page.js("$('handsfree').click(); await advance(300); $('handsfree').click(); await advance(100);").check("[!!hf, steps.length]")

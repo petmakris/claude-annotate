@@ -131,7 +131,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
           <div class="row stack sub" id="howrow" hidden><span data-t="set.how">To talk</span><div class="segc wide" id="talkhow" role="group" aria-label="To talk" data-t-aria="set.how"><button type="button" data-choice="tap" data-t="set.how.tap">Tap to start and stop</button><button type="button" data-choice="space" data-t="set.how.space">Hold Space</button><button type="button" data-choice="mic" data-t="set.how.mic">Hold the mic</button></div></div>
           <p class="engine" id="endhelp"></p>
           <button class="row" id="focusonly" type="button" aria-pressed="true"><span data-t="set.focusonly">Listen only while this tab is in front</span><span class="sw" aria-hidden="true"></span></button>
-          <button class="row" id="hfcoverrow" type="button" aria-pressed="true"><span data-t="set.hfcover">Dark cover while hands-free</span><span class="sw" aria-hidden="true"></span></button>
+          <button class="row" id="hfcoverrow" type="button" aria-pressed="false"><span data-t="set.hfcover">Dark cover while hands-free</span><span class="sw" aria-hidden="true"></span></button>
           <div class="microw" id="microw" hidden><span data-t="set.mic">Microphone</span><div class="mics" id="mics" role="group" aria-label="Microphone" data-t-aria="set.mic"></div></div>
         </div>
         <h3 data-t="set.display">Display</h3>

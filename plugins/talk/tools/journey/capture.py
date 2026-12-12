@@ -76,7 +76,7 @@ BOARDS = [
     ("conversation/05-ask", "Conversation", "Question card", "An answer that ends with choices.", "both"),
     ("conversation/06-prompt", "Conversation", "Refined prompt card", "A prompt ready to start, with Copy and Start work.", "both"),
     ("conversation/07-persona", "Conversation", "A persona's answer", "Mandy answers a note; her chip beside the title.", "both"),
-    ("listening/01-handsfree", "Listening", "Hands-free on", "The dark cover while hands-free listens.", "both"),
+    ("listening/01-handsfree", "Listening", "Hands-free on", "Hands-free listens: the conversation stays, and the green line at the bottom has Stop.", "both"),
     ("listening/02-live", "Listening", "Words while speaking", "Live mode: the words heard so far in the bubble.", "both"),
     ("listening/03-recording", "Listening", "Recording by hand", "Recording by hand: Discard, the level and Stop on top; the words fill the drawer.", "both"),
     ("listening/04-camera", "Listening", "Camera window", "The camera that watches the mouth.", "both"),
@@ -596,15 +596,15 @@ def walk(w: Walk) -> None:
             if isinstance(d, AndroidDriver):
                 d.allow_prompts()
             time.sleep(0.5)
-            w.js("() => showPop(null)")   # the switch keeps the tools sheet open to pick the mode; the cover shows once it closes
+            w.js("() => showPop(null)")   # the switch keeps the tools sheet open to pick the mode
             end = time.time() + 8
-            while time.time() < end and not d.visible("#hfcover"):
+            while time.time() < end and not d.visible("#hfline"):
                 time.sleep(0.3)
-            if not d.visible("#hfcover"):
-                raise RuntimeError("the cover never showed")
+            if not d.visible("#hfline"):
+                raise RuntimeError("the green line never showed")
             w.shot("listening/01-handsfree", 1.0)
         except Exception as err:  # noqa: BLE001
-            w.skip("listening/01-handsfree", f"the cover did not show: {err}")
+            w.skip("listening/01-handsfree", f"the green line did not show: {err}")
         w.js("() => { try { hfEnd(); } catch {} }")
     # errors
     w.js("() => showError('The talk server is restarting; try again in a moment.')")

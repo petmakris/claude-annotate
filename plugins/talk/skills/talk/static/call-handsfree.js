@@ -13,7 +13,7 @@
 
 let hf = null;              // {was, liveWas, lock, lockWhy, mode, told, seenOn}: the settings it replaced, whether live mode was already on, how it listens
 let hfMoving = false;       // the microphone is only moving to another input (call-live.js pickMic): hands-free stays on
-let hfCoverOn = store.get("hfCover", true) !== false;   // the dark cover while hands-free is on (Settings > Listening)
+let hfCoverOn = store.get("hfCover", false) === true;   // the dark cover while hands-free is on (Settings > Listening); off unless switched on: the green line is the default (12 December 2026)
 
 // ---- on and off -----------------------------------------------------------------------------------------------------------
 async function hfOn() {

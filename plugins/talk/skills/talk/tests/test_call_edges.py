@@ -208,9 +208,9 @@ def test_hold_space_ends_when_the_window_loses_the_keys(tmp_path):
 
 
 # ---- the open microphone -----------------------------------------------------------------------------------------------------
-def live_page(tmp_path):
+def live_page(tmp_path, cover=False):
     html, states = served(tmp_path, [])
-    return CallPage(html, states, stored={"endMode": "send"}).js(MIC + LOCK + answers("{'/api/listen/piece': () => respond({ok: true, partial: 'so far'})}"))
+    return CallPage(html, states, stored={"endMode": "send", **({"hfCover": True} if cover else {})}).js(MIC + LOCK + answers("{'/api/listen/piece': () => respond({ok: true, partial: 'so far'})}"))
 
 
 def test_what_was_being_said_leaves_the_screen_when_the_microphone_is_muted_parked_or_closed(tmp_path):
@@ -238,7 +238,7 @@ def test_hands_free_switched_off_while_the_microphone_is_asked_for_leaves_it_clo
 
 
 def test_the_screen_lock_is_held_once_and_a_lock_taken_back_is_said(tmp_path):
-    page = live_page(tmp_path)
+    page = live_page(tmp_path, cover=True)
     page.js("$('handsfree').click(); await advance(300);").js("hf.lock.release(); await advance(50);")
     page.check("$('hfawake').classList.contains('warn')")
     page.js("hfLockOn(); hfLockOn(); await advance(100); hfEnd(); await advance(100);").check("locks.map(l => l.released)")

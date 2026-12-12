@@ -98,7 +98,7 @@ def test_a_meeting_answer_waits_for_its_release_and_a_yield_stops_the_voice_at_t
 
 
 def test_only_me_sends_hf_with_each_live_listen_and_the_cover_shows_the_newest_held_words_with_send_it_anyway(tmp_path):
-    page = switch_page(tmp_path)
+    page = switch_page(tmp_path, stored={"hfCover": True})
     page.js("$('handsfree').click(); await advance(300);")
     page.js("view = {...view, held: [{id: 1, at: 1, text: 'old words'}, {id: 2, at: 5, text: 'Are you using this bench?'}]}; paintAll();")
     page.check("[$('hfheld').hidden, $('hfheldt').textContent, $('hfsend').textContent, $('hfcover').hidden]")

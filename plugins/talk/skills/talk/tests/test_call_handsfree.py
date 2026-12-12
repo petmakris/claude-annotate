@@ -29,7 +29,7 @@ def test_hands_free_is_off_at_load_and_the_page_never_turns_it_on(tmp_path):
 
 
 def test_the_switch_makes_the_call_opens_the_microphone_takes_the_lock_and_sets_this_calls_listening(tmp_path):
-    page = switch_page(tmp_path)
+    page = switch_page(tmp_path, stored={"hfCover": True})
     page.check("[endMode, talkMode, autoplay, focusOnly]")   # as the dictated note starts
     page.js("$('handsfree').click(); await advance(300);")
     page.check(READ)
@@ -85,7 +85,7 @@ def test_moving_the_microphone_to_another_input_keeps_hands_free_on(tmp_path):
 
 
 def test_the_lock_comes_back_when_the_tab_does_and_a_page_that_cannot_hold_it_says_so_on_the_cover(tmp_path):
-    page = switch_page(tmp_path)
+    page = switch_page(tmp_path, stored={"hfCover": True})
     page.js("$('handsfree').click(); await advance(300); locks[0].release(); await advance(50);")   # the browser let go (the tab was hidden)
     page.check("[locks.map(l => l.released), hf.lock]")
     page.js("document.visibilityState = 'visible'; document.dispatchEvent(new ShimEvent('visibilitychange')); await advance(100);")
@@ -102,7 +102,7 @@ def test_the_lock_comes_back_when_the_tab_does_and_a_page_that_cannot_hold_it_sa
 
 
 def test_the_cover_says_the_state_and_the_last_words_and_the_pause_counting_down(tmp_path):
-    page = switch_page(tmp_path)
+    page = switch_page(tmp_path, stored={"hfCover": True})
     page.js("$('handsfree').click(); await advance(300);")
     page.check("[hfState(), $('hfwords').textContent, $('hfring').hidden]")
     page.js("live.speech = true; showHeard('buy oat milk'); paintAll();").check("[hfState(), $('hfstate').textContent, $('hfwords').textContent]")
@@ -120,7 +120,7 @@ def test_the_cover_says_the_state_and_the_last_words_and_the_pause_counting_down
 
 
 def test_the_cover_never_shows_the_answer_before_while_you_are_heard_or_claude_thinks(tmp_path):
-    page = switch_page(tmp_path)
+    page = switch_page(tmp_path, stored={"hfCover": True})
     page.js("$('handsfree').click(); await advance(300);")
     page.js("view = {...view, entries: [{id: 1, who: 'you', text: 'plan the garden', at: 1}, {id: 2, who: 'claude', text: 'Start with the soil.', at: 2, n: 1}]}; paintAll();")
     page.check("[hfState(), $('hfwords').textContent]")   # the answer is the last words of a call that is waiting for you
@@ -137,7 +137,7 @@ def test_the_cover_never_shows_the_answer_before_while_you_are_heard_or_claude_t
 
 
 def test_the_cover_is_left_by_a_press_held_not_a_tap_or_by_escape(tmp_path):
-    page = switch_page(tmp_path)
+    page = switch_page(tmp_path, stored={"hfCover": True})
     page.js("$('handsfree').click(); await advance(300); $('hfleave').dispatchEvent(new ShimEvent('pointerdown')); await advance(300);")
     page.js("$('hfleave').dispatchEvent(new ShimEvent('pointerup')); await advance(900);").check("[!!hf, $('hfleave').classList.contains('holding')]")
     page.js("$('hfleave').dispatchEvent(new ShimEvent('pointerdown')); await advance(500);").check("[!!hf, $('hfleave').classList.contains('holding')]")
@@ -150,11 +150,13 @@ def test_the_cover_is_left_by_a_press_held_not_a_tap_or_by_escape(tmp_path):
     assert esc == [False, [True, True]]
 
 
-def test_with_the_cover_off_the_switch_still_holds_the_lock_and_the_setting_is_kept_for_next_time(tmp_path):
-    page = switch_page(tmp_path)
-    page.js("$('hfcoverrow').click(); $('handsfree').click(); await advance(300);")
-    page.check("[$('hfcover').hidden, !!hf, locks.length, localStorage.getItem('talk.hfCover'), $('hfcoverrow').getAttribute('aria-pressed')]")
-    assert page.run() == [[True, True, 1, "false", "false"]]
+def test_hands_free_shows_the_green_line_by_default_and_the_dark_cover_only_when_switched_on(tmp_path):
+    page = switch_page(tmp_path)   # nothing stored: the final design's green line, not the cover (12 December 2026)
+    page.js("$('handsfree').click(); await advance(300); showPop(null); await advance(100);")
+    page.check("[$('hfcover').hidden, $('hfline').hidden, !!hf, locks.length, $('hfcoverrow').getAttribute('aria-pressed')]")
+    page.js("hfEnd(); await advance(100); $('hfcoverrow').click(); $('handsfree').click(); await advance(300); showPop(null); await advance(100);")
+    page.check("[$('hfcover').hidden, !!hf, localStorage.getItem('talk.hfCover'), $('hfcoverrow').getAttribute('aria-pressed')]")
+    assert page.run() == [[True, False, True, 1, "false"], [False, True, "true", "true"]]
 
 
 def test_a_microphone_that_will_not_open_leaves_hands_free_off_and_says_why_with_a_button_that_tries_again(tmp_path):
@@ -195,7 +197,7 @@ def test_a_voice_that_was_not_made_is_said_above_the_field_and_a_button_makes_it
 
 
 def test_the_cover_says_a_trouble_too_with_its_button_since_it_hides_the_line_above_the_field(tmp_path):
-    page = switch_page(tmp_path)
+    page = switch_page(tmp_path, stored={"hfCover": True})
     page.js("$('handsfree').click(); await advance(300); let pressed = 0; setTrouble('Your recording was not turned into words: down', 'Try again', () => { pressed++; globalThis.pressed = pressed; }); paintAll();")
     page.check("[$('hfwarn').hidden, $('hfwarnt').textContent, $('hfwarnfix').hidden, $('hfwarnfix').textContent]")
     page.js("$('hfwarnfix').click(); await advance(50);").check("[globalThis.pressed, $('hfwarn').hidden, !!trouble]")
@@ -218,7 +220,7 @@ def test_a_note_with_no_stage_marks_the_page_so_a_phone_gives_the_panel_the_whol
 def test_the_cover_shows_the_words_heard_as_each_piece_comes_with_no_other_repaint(tmp_path):
     """Petros on Android (11 December 2026): the words showed only at the end. The cover hides #heardnow and read it only
     when something else repainted the page; showHeard now repaints the cover itself."""
-    page = switch_page(tmp_path)
+    page = switch_page(tmp_path, stored={"hfCover": True})
     page.js("$('handsfree').click(); await advance(300); live.speech = true; paintAll();")
     page.js("showHeard('hello');").check("$('hfwords').textContent")
     page.js("showHeard('hello there i am');").check("$('hfwords').textContent")
@@ -227,7 +229,7 @@ def test_the_cover_shows_the_words_heard_as_each_piece_comes_with_no_other_repai
 
 def test_the_cover_lights_each_word_of_the_sentence_being_said(tmp_path):
     """Speaking: the cover shows the sentence being said, its word being said lit, as the conversation lights it."""
-    page = switch_page(tmp_path)
+    page = switch_page(tmp_path, stored={"hfCover": True})
     text = "Start with the soil. Then plant the beds."
     words = [[0, 5, 0.0, 0.4], [6, 10, 0.5, 0.9], [11, 14, 1.0, 1.3], [15, 20, 1.4, 1.9],
              [21, 25, 2.0, 2.4], [26, 31, 2.5, 2.9], [32, 35, 3.0, 3.3], [36, 41, 3.4, 3.9]]
