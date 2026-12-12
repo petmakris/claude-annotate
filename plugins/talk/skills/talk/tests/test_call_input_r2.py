@@ -36,9 +36,3 @@ def test_before_any_answer_the_page_follows_a_greek_topic_or_a_greek_question_an
     assert out[5][:3] == ["en", "en", "en"]
     assert out[6][:3] == ["en", "en", "en"]
 
-
-def test_the_stage_status_line_says_what_following_means_in_both_languages():
-    from call_page import STATIC
-    import re
-    text = (STATIC / "call-i18n.js").read_text()
-    assert re.findall(r'"s\.fol\.following": "([^"]*)"', text) == ["Following the voice", "Ακολουθεί τη φωνή"]

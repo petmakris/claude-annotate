@@ -39,7 +39,7 @@ def test_the_hooks_each_file_owns_are_declared_where_the_core_calls_them():
     owners = {"paintAll": "call.js", "paintPill": "call.js",
               "paintConvo": "call-shell.js", "shellOnView": "call-shell.js",
               "paintWait": "call-wait.js", "waitOnView": "call-wait.js", "turnSent": "call-wait.js", "waitActive": "call-wait.js",
-              "paintNote": "call-wait.js", "skipQueued": "call-wait.js",
+              "paintNote": "call-wait.js",
               "callsOnView": "call-calls.js", "paintCallsButton": "call-calls.js",
               "paintAnnounce": "call-announce.js", "announce": "call-announce.js", "announceOnView": "call-announce.js",
               "paintSettings": "call-input.js", "paintMic": "call-input.js", "popChanged": "call-input.js", "setSpeed": "call-input.js"}

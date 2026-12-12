@@ -1,4 +1,4 @@
-// The message drawer (M): the bottom of the panel. At rest it is one slim row: Tools (+), the field and the microphone. The first word
+// The message drawer: the bottom of the panel. At rest it is one slim row: Tools (+), the field and the microphone. The first word
 // typed opens it into a drawer over the conversation with its toolbar on top (Tools and Clear on the left, Refine and Send on the right) and the
 // words under it at the panel's full width. It grows with the words up to half the panel, then scrolls. On a touch screen a swipe on
 // the toolbar moves it: up to the whole panel, down to half and then closed. Back closes one height and never drops a word: words

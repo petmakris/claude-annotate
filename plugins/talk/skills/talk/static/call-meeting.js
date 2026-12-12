@@ -1,4 +1,4 @@
-// Meeting (M): what the page shows of a meeting the Mac's ears are in. It reads `view.meeting`, `view.release`, `view.yield` and
+// Meeting: what the page shows of a meeting the Mac's ears are in. It reads `view.meeting`, `view.release`, `view.yield` and
 // `view.held` (the server's state, talk.py) and starts nothing: the one way in is the Meeting button under the Hands-free switch
 // (call-handsfree.js), which tells the server; the notes, the lines heard and the answers only follow what the server says.
 //

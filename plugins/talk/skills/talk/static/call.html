@@ -9,7 +9,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
 <link rel="stylesheet" href="/static/backdrop.min.css">
 <link rel="stylesheet" href="/static/tokens.css">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><link rel="manifest" href="/static/manifest.webmanifest" crossorigin="use-credentials"><!-- Talk's app icon, for a home screen link -->
-<link rel="icon" id="favicon" href="data:,"><!-- R: call-return.js draws the call's state on it -->
+<link rel="icon" id="favicon" href="data:,"><!-- call-calls.js draws the call's state on it -->
 <link rel="stylesheet" href="/static/call.css">
 <link rel="stylesheet" href="/static/call-panel.css">
 </head>
@@ -65,7 +65,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
           <div class="mtseg" id="hfmodes" role="group" aria-label="How hands-free listens" data-t-aria="hf.modes"><button type="button" id="hfm-only_me" data-mode="only_me" aria-pressed="true" data-t="hf.mode.only_me">Only me</button><button type="button" id="hfm-meeting" data-mode="meeting" aria-pressed="false" data-t="hf.mode.meeting">Meeting</button></div>
           <p class="mtcap" id="hfcap"></p>
         </div>
-        <button class="trow" id="toolplay" type="button" hidden><span class="tic"><svg width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></svg></span><span id="toolplayt" data-t="tools.play">Play the last answer</span><span class="tst" id="toolplayd"></span></button>
+        <button class="trow" id="toolplay" type="button" hidden><span class="tic"><svg width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></svg></span><span data-t="tools.play">Play the last answer</span><span class="tst"></span></button>
         <button class="trow camopen" id="camopen" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="camdlg" hidden><span class="tic"><svg width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,72V184a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V72a8,8,0,0,1,8-8H192A8,8,0,0,1,200,72Z" opacity="0.2"/><path d="M251.77,73a8,8,0,0,0-8.21.39L208,97.05V72a16,16,0,0,0-16-16H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V159l35.56,23.71A8,8,0,0,0,248,184a8,8,0,0,0,8-8V80A8,8,0,0,0,251.77,73ZM192,184H32V72H192V184Zm48-22.95-32-21.33V116.28L240,95Z"/></svg><span class="cbadge" id="cbadge" hidden></span></span><span data-t="tools.camera">Camera</span></button>
         <button class="trow" id="attachbtn" type="button" hidden><span class="tic"><svg width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,56V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z" opacity="0.2"/><path d="M128,128a8,8,0,0,1-3,6.25l-40,32a8,8,0,1,1-10-12.5L107.19,128,75,102.25a8,8,0,1,1,10-12.5l40,32A8,8,0,0,1,128,128Zm48,24H136a8,8,0,0,0,0,16h40a8,8,0,0,0,0-16Zm56-96V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56ZM216,200V56H40V200H216Z"/></svg></span><span data-t="attach.name">Continue in a terminal</span><span class="tst" data-t="act.promptcopy">Copy</span></button><!-- copies the line that continues this note's Claude session in a terminal (call-dictate.js) -->
         <button class="trow" id="actcopy" type="button" hidden><span class="tic"><svg width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,40V168H168V88H88V40Z" opacity="0.2"/><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"/></svg></span><span data-t="tools.copy">Copy the message</span></button>
@@ -164,7 +164,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
     <p class="hf-warn" id="hfwarn" hidden><span id="hfwarnt"></span><button class="hf-fix" id="hfwarnfix" type="button" hidden></button></p><!-- a trouble the line above the field would say, said here too while the cover hides it -->
     <div class="hf-foot">
       <div class="hf-ring" id="hfring" hidden aria-hidden="true"><svg width="56" height="56" viewBox="0 0 36 36"><circle class="rt" cx="18" cy="18" r="15"/><circle class="rp" id="hfringp" cx="18" cy="18" r="15" pathLength="100"/></svg><span id="hfringn"></span></div>
-      <button class="hf-leave" id="hfleave" type="button"><span class="hf-fill" id="hffill" aria-hidden="true"></span><span class="hf-leavet" data-t="hf.leave">Hold to leave</span></button>
+      <button class="hf-leave" id="hfleave" type="button"><span class="hf-fill" aria-hidden="true"></span><span class="hf-leavet" data-t="hf.leave">Hold to leave</span></button>
       <p class="hf-awake" id="hfawake"></p>
     </div>
   </div>

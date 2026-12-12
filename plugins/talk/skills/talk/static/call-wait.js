@@ -202,8 +202,6 @@ function inflight() {
   const answered = you && view.entries.some(e => e.who === "claude" && e.id > you.id);
   return you && !answered && (view.working || view.stalled) ? [{id: you.id, state: view.working ? "picked" : "sent", entry: you}] : [];
 }
-// One number for a step's seconds: 8s, 1:12.
-const stepClock = s => s < 60 ? Math.round(s) + "s" : fmt(s);
 // A question the card's Send again made: the new entry names (`replaces`) the oldest question it set aside, and its text is
 // the words of everything set aside, in order, joined as one. Read from the entries, so a reload keeps it: {tries: how many
 // times it was sent again, count: how many questions the last send held, first: the question first sent}. null for any
@@ -344,5 +342,3 @@ function waitOnView(before) { if (noteNow && noteNow.fades && !inflight().length
 // A turn was sent from this page: info is {via: "typed" | "spoken" | "live", text, entry}. Called by sendText() here, by sendAgain()
 // and by sendLive(). The user pressed Send or spoke: an acknowledgement says it was taken.
 function turnSent(info) { announce(tr("w.announce.sent")); }   // no spoken "Got it": the message's ticks say it arrived
-// Kept for the live code: an answer that waits for another to end plays by itself; nothing to paint.
-function skipQueued() { queued = null; paintAll(); }

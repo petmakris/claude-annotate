@@ -360,7 +360,6 @@ button{-webkit-user-select:none;user-select:none}
 .converse{touch-action:none;-webkit-touch-callout:none}
 @media (prefers-reduced-motion:reduce){.sheet,.thinking .dots i{animation:none}.a .w,.hf-words .w{transition:none}.bars i{transition:none}}
 
-/* With the talker on: one large button starts the conversation, shows that it listens, and mutes it. */
 /* The strip: before a note exists, who answers it. */
 .strip{--ctl:calc(36px * var(--tv));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 2px}
 .strip:not(:has(.whoseg:not([hidden]))){display:none}
@@ -512,7 +511,7 @@ button{-webkit-user-select:none;user-select:none}
 .a .promptbody:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pacts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
 
-/* ---- hands-free: the switch in the strip, and the dark cover (call-handsfree.js) ---- */
+/* ---- hands-free: the switch behind +, and the dark cover (call-handsfree.js) ---- */
 /* The tools behind +: a card over the foot, one row per tool, each with its icon in a disc. */
 .toolsheet{left:4px;right:4px;bottom:calc(100% + 2px);display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:22px;background:var(--panel);
   box-shadow:0 0 0 1px var(--line),0 16px 44px -14px rgba(15,23,42,.4);animation:sheet .18s cubic-bezier(.2,.8,.2,1)}
@@ -566,7 +565,7 @@ button{-webkit-user-select:none;user-select:none}
 .hf-awake{margin:0;font:400 13px/1.4 var(--sans);color:var(--c-muted)}
 .hf-awake.warn{color:#FDD663}
 @media (prefers-reduced-motion:reduce){.hf-leave.holding .hf-fill{transition:none}}
-/* a phone: a finger's targets (40 px or more) for the strip's microphone and camera, which hands-free sits beside */
+/* a phone: a finger's targets (44 px) for the buttons that pick who answers */
 @media (max-width:760px){
   .strip{--ctl:44px}
 }

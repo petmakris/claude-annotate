@@ -1,4 +1,4 @@
-// The listening log (H): a panel inside the call page that lists each sound Talk heard and what it did with it (the contract is the
+// The listening log: a panel inside the call page that lists each sound Talk heard and what it did with it (the contract is the
 // server's /api/heard). It is opened by its own button and by nothing else: the page never fetches it before that press, and fetches
 // only while the panel is open, when /api/state's heard_rev rises above the newest row held. A past note (CFG.readonly) has no call
 // to poll: its log is read once, when the panel first opens.

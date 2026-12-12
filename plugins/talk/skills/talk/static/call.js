@@ -1,25 +1,28 @@
-// The call page: the stage beside a panel that holds the conversation, the player, the text field and
-// the mic; the panel collapses to a rail; a gear holds the settings. talk.py serves it with window.CFG filled in for one call.
+// The call page: the stage beside a panel that holds the conversation, the player, the text field and the mic. A gear holds the
+// settings. talk.py serves it with window.CFG filled in for one call.
 //
-// The page is one program in several classic scripts that share one global scope, loaded in this order by call.html
-// (and by skills/talk/tests/call_page.py, which reads the order from the HTML). Each file has one owner, a feature
-// batch; the map, the hooks and the DOM are in the run's design notes and summed up here:
-//   call.js         core, shared: CFG, $, store, api, fmt; popovers, the toast, the shared state, paintAll, the poll
-//   call-calls.js   R: the floor and the other calls (callState, paintCalls, the Calls popover, the tab's title and icon)
-//   call-wait.js    W: the foot's status line, the voice being made, sending text, Undo, the wait card, queued answers' Skip
-//   call-player.js  shared: playing an answer (the claim, autoplay, the queue, load, playFrom, wordAt, togglePlay, jump)
-//   call-stage.js   C: the stage bridge (messages, chips, following), the reader, stops, the board following the voice
-//   call-shell.js   C: the conversation: the Now card, the list of earlier answers, search, the transport
-//   call-return.js  R: the welcome-back card, the since-you-left divider, the state strip, the live region
-//   call-input.js   I: settings, the theme, the panel, keys, the Type / Talk / Live switch, recording
-//   call-live.js    I: live mode (the open microphone)
-//   call-handsfree.js  H: the hands-free switch for one call: the wake lock, the dark cover (after call-lip.js)
-//   call-dictate.js M: a note made from this page: dictating, Refine, Copy and Send, a past note, the attach line
-//   call-drawer.js  M: the message drawer: the slim row, the drawer and its heights, the tools behind +, the hands-free line
-//   call-boot.js    core: starts the page
-// A file declares its own state with let/const at its top, adds its markup to the slots call.html names, and reaches
-// another file's part only through the hook functions listed under "hooks" in the design: a hook is an empty or tiny
-// function in its owner's file, called from the place the event happens. Top-level statements run in file order, so a
+// The page is one program in several classic scripts that share one global scope, loaded in this order by call.html (and by
+// skills/talk/tests/call_page.py, which reads the order from the HTML):
+//   call.js            the core: CFG, $, store, api, fmt; layers (registerPop), the toast, the shared state, paintAll, the poll
+//   call-i18n.js       the page's words in English and Greek: t(), tn(), the language
+//   call-calls.js      the floor and the other calls (callState, paintCalls, the Calls popover, the tab's title and icon)
+//   call-wait.js       the line above the field, the voice being made, sending text, Undo, the wait card
+//   call-player.js     playing an answer: the claim, autoplay, the queue, load, playFrom, wordAt, togglePlay, jump
+//   call-stage.js      the stage bridge (messages, chips, following), the reader, stops, the board following the voice
+//   call-shell.js      the conversation: the list of answers, the highlighted word, the transport
+//   call-announce.js   the polite live region for a screen reader
+//   call-input.js      settings, the theme, keys, the end-of-turn switch, recording
+//   call-live.js       live mode (the open microphone)
+//   call-lip.js        the camera check that tells the speaker's mouth from other sounds
+//   call-handsfree.js  the hands-free switch for one call: the wake lock, the dark cover
+//   call-meeting.js    what the page shows of a meeting the Mac's ears are in
+//   call-dictate.js    a note made from this page: dictating, Refine, Copy and Send, a past note, the attach line
+//   call-drawer.js     the message drawer: the slim row, its heights, the tools behind +, the hands-free line
+//   call-heard.js      the listening log
+//   call-boot.js       starts the page
+// A file declares its own state with let/const at its top and adds its markup to the slots call.html names. It reaches another
+// file's part only through a small hook function in that file's own code (waitOnView, callsOnView, announceOnView, shellOnView,
+// dictateOnView, heardOnView, turnSent), called from the place the event happens. Top-level statements run in file order, so a
 // file never calls another file's function or reads its let/const while it loads: only inside functions and handlers.
 const CFG = window.CFG;
 const $ = id => document.getElementById(id);
@@ -149,7 +152,7 @@ function appState() {
   if (current && !audio.paused) return "speaking";
   return "idle";
 }
-// The foot's and the rail's controls, each part painted by its owner: the mic and the text field (call-input.js), the
+// The foot's controls, each part painted by its owner: the mic and the text field (call-input.js), the
 // player (call-shell.js), the Calls button (call-calls.js).
 function paintPill() {
   paintMic(); paintTransport(); paintCallsButton(); paintJump(); paintHf(); paintDrawer();

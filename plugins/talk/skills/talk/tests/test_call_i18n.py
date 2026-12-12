@@ -47,7 +47,7 @@ def test_every_key_the_page_asks_for_is_in_the_table_and_the_html_names_only_kno
 def test_the_keys_the_table_builds_from_data_exist():
     en = table("en")
     for key in ("g.listen", "g.move", "g.talk", "k.play", "k.sentence", "k.speed", "k.message", "k.player", "k.voice", "k.keys", "k.close",
-                "k.send", "k.newline", "k.talk", "mode.type", "mode.talk", "mode.live", "lang.auto",
+                "k.send", "k.newline", "k.talk", "lang.auto",
                 *("set.bg." + p for p in ("mist", "mistlit", "haze", "frost", "snow", "slate", "slatelit", "storm", "night", "plain"))):
         assert key in en, key
 
