@@ -29,14 +29,16 @@ from pathlib import Path
 
 LABEL = "dev.talk"
 # What the server reads from its environment. AZURE_SPEECH_KEY is left out on purpose: a plist is a
-# plain file, so the key is reached through TALK_AZURE_KEY_COMMAND instead. CLAUDE_CONFIG_DIR is where
-# the talker's `claude -p` finds its sign-in; without it every talker call fails "Not logged in".
+# plain file, so the key is reached through TALK_AZURE_KEY_COMMAND instead. CLAUDE_CONFIG_DIR is left out
+# too: it names the account of whichever session ran the install (a bondi session left the Mac's Talk on a
+# full bondi, 12 December 2026). Without it the launcher starts Claude on the machine's default account, and
+# a note runs on the account picked on its Start page.
 PASSED = ("HOME", "PATH", "XDG_DATA_HOME", "TALK_AZURE_KEY_COMMAND", "TALK_AZURE_REGION", "AZURE_SPEECH_REGION",
           "TALK_SPEECH", "TALK_SPEECH_ACCOUNT", "TALK_VOICE", "TALK_LANGUAGE", "TALK_URL_BASE", "TALK_STAGE_BASE",
           "TALK_TALKER", "TALK_OWNER_LOGINS", "TALK_ADMIT_LOCAL", "TALK_IDENTITY_KEY_FILE", "TALK_CLAUDE_COMMAND",
           "TALK_ATTACH_COMMAND", "TALK_FOLDER_COMMAND", "TALK_PERSONAS", "TALK_MACHINE_NAME", "TALK_PEER_URL", "TALK_PEER_NAME", "TALK_PROJECT_ROOTS", "TALK_HOME_DIR",
           "TALK_DATA_DIR", "TALK_RUN_DIR", "TALK_OTHER_NOTES_URL", "TALK_TALKER_MODEL", "TALK_LOCAL_CACHE",
-          "TALK_LOCAL_PROMPT", "TALK_LOCAL_STT_MODEL", "TALK_LOCAL_THREADS", "CLAUDE_CONFIG_DIR",
+          "TALK_LOCAL_PROMPT", "TALK_LOCAL_STT_MODEL", "TALK_LOCAL_THREADS",
           "TALK_FRONTDESK", "TALK_FRONTDESK_MODEL", "TALK_FRONTDESK_TIMEOUT", "TALK_KEEPER_MODEL", "TALK_DIARIZE", "TALK_EARS_BIN", "TALK_EARS_HOME")
 # A persona's token command (talk_personas.py): one variable for each persona, so they are kept by their shape.
 PASSED_SHAPE = re.compile(r"^TALK_PERSONA_[A-Z0-9_]+_TOKEN_COMMAND$")

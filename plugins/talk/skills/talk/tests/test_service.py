@@ -25,11 +25,15 @@ def test_the_plist_carries_the_speech_settings_and_runs_a_server_that_stays():
     plistlib.dumps(spec)  # it is a valid plist
 
 
-def test_the_plist_carries_the_claude_config_dir_so_the_talker_is_signed_in():
+def test_the_plist_never_takes_the_installing_sessions_account(tmp_path, monkeypatch):
     env = dict(KEYED, CLAUDE_CONFIG_DIR="/h/.claude-x", TALK_TALKER="0")
     spec = talk_service.build(Path("/p/skills/talk/talk.py"), 8766, "/bin/uv", env, Path("/l/server.log"))
-    assert spec["EnvironmentVariables"]["CLAUDE_CONFIG_DIR"] == "/h/.claude-x"
+    assert "CLAUDE_CONFIG_DIR" not in spec["EnvironmentVariables"]
     assert spec["EnvironmentVariables"]["TALK_TALKER"] == "0"
+    old = tmp_path / "dev.talk.plist"   # one an earlier install wrote with it is not carried into the next
+    old.write_bytes(plistlib.dumps({"EnvironmentVariables": {"CLAUDE_CONFIG_DIR": "/h/.claude-x", "TALK_TALKER": "0"}}))
+    monkeypatch.setattr(talk_service, "plist_path", lambda: old)
+    assert talk_service.installed_env() == {"TALK_TALKER": "0"}
 
 
 def test_the_plist_carries_the_folder_command_and_leaves_a_run_of_claude_going_when_the_server_stops():
