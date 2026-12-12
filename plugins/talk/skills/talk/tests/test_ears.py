@@ -213,8 +213,10 @@ def test_the_helper_and_launcher_paths(monkeypatch, tmp_path):
     assert talk_ears.helper_path() == tmp_path / "x" / "talk-ears"
     assert talk_ears.launcher_path() == tmp_path / "x" / "talk-ears-disclaim"
     monkeypatch.delenv("TALK_EARS_BIN")
-    assert talk_ears.helper_path().parts[-3:] == ("plugins", "talk", "native") or \
-        talk_ears.helper_path().parts[-3:] == ("talk", "native", "talk-ears")
+    monkeypatch.setenv("TALK_EARS_HOME", str(tmp_path / "home"))
+    assert talk_ears.helper_path() == tmp_path / "home" / "talk-ears"
+    monkeypatch.delenv("TALK_EARS_HOME")
+    assert talk_ears.helper_path().parts[-4:] == (".local", "share", "talk-ears", "talk-ears")
 
 
 def test_a_stand_in_helper_streams_through_the_process_path(monkeypatch, tmp_path):

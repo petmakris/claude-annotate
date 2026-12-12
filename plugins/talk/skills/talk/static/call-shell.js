@@ -16,7 +16,7 @@ function turnsOf(entries) {
     if (e.who === "you") { if (!e.withdrawn) open.push(e); }
     else if (e.who === "claude") {
       let q = null, also = [];
-      if (e.superseded) {
+      if (e.superseded && !settledByRoom(e)) {
         const fix = e.superseded_kind === "addition" ? null : open.find((x) => Number.isFinite(x.replaces) && open.some((y) => y.id === x.replaces));
         q = (fix && open.find((y) => y.id === fix.replaces)) || (e.superseded_kind === "addition" ? null : open.find((x) => x.superseded)) || open[0] || null;
         open = open.filter((x) => x !== q);
@@ -184,6 +184,9 @@ function buildQuestion(q) {
   }
   return b;
 }
+// A meeting answer the room settled before it was said (talk.py: superseded_kind "settled by the room") is an answer to
+// its question like any other, only never played; it is no correction.
+function settledByRoom(a) { return !!(a && (String(a.superseded_kind || "").startsWith("settled") || a.settled || a.quiet)); }
 function buildTurn(t) {
   const el = document.createElement("div"); el.className = "turn"; el.dataset.id = t.a.id;
   for (const q of [...t.also, ...(t.q ? [t.q] : [])]) el.append(buildQuestion(q));
@@ -197,8 +200,8 @@ function buildTurn(t) {
   for (const s of t.a.stored || []) a.append(buildKept(s));                       // and what it kept in its own memory
   // A quiet line only when the answer is not an ordinary one: replaced by a correction, or not read aloud.
   let tag = "";
-  if (t.a.superseded) tag = tr("s.corrected");
-  else if (t.a.settled || t.a.quiet) tag = tr("s.settled");
+  if (settledByRoom(t.a)) tag = tr("s.settled");
+  else if (t.a.superseded) tag = tr("s.corrected");
   else if (t.a.speech === "failed") tag = tr("s.notread", {why: t.a.speech_error || tr("s.speechfailed")});
   if (tag) {
     a.classList.add("aside");

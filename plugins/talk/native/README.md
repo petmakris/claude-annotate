@@ -14,15 +14,17 @@ closed stdout stop it with exit 0.
 
     plugins/talk/native/build.sh
 
-Compiles `talk-ears` and `talk-ears-disclaim` (both git-ignored) only when a source's hash changed; a checkout
-or a move does not rebuild, since re-signing costs the grants. `FORCE_REBUILD=1` rebuilds.
+Compiles `talk-ears` and `talk-ears-disclaim` into one place per machine, `~/.local/share/talk-ears/`
+(`TALK_EARS_HOME`), never into the checkout: the grants are tied to the binary's path, so every checkout and the
+plugin cache use that one copy. It compiles only when a source's hash changed, since re-signing costs the
+grants. `FORCE_REBUILD=1` rebuilds.
 
 ## Always start it through the launcher
 
 `talk-ears-disclaim talk-ears --stream`: the launcher spawns the helper with the private
 `responsibility_spawnattrs_setdisclaim`, so macOS asks about the helper and not about its parent (Python).
 Without it the grant lands on the interpreter, which an upgrade replaces, and capture goes silent with no error.
-`TALK_EARS_BIN` names the helper; the launcher sits beside it.
+`TALK_EARS_BIN` names another helper; the launcher sits beside it.
 
 ## Signing and grants
 
@@ -34,6 +36,6 @@ Create a Certificate > name `Talk Ears Signing`, Self Signed Root, Code Signing,
 `FORCE_REBUILD=1 plugins/talk/native/build.sh`.
 
 A bare executable gets no prompt, so add the grants by hand: System Settings > Privacy & Security > Screen
-Recording > **+** > Cmd-Shift-G > the path of `talk-ears` > on; the same under Microphone. A row that shows
+Recording > **+** > Cmd-Shift-G > `~/.local/share/talk-ears/talk-ears` > on; the same under Microphone. A row that shows
 granted while capture is refused is stale: remove it with **-** and add it again. Check:
-`plugins/talk/native/talk-ears-disclaim plugins/talk/native/talk-ears --selftest`.
+`~/.local/share/talk-ears/talk-ears-disclaim ~/.local/share/talk-ears/talk-ears --selftest`.

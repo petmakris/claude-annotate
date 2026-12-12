@@ -54,11 +54,13 @@ class EarsError(RuntimeError):
 
 
 def helper_path() -> Path:
-    """`TALK_EARS_BIN`, else `plugins/talk/native/talk-ears` beside this checkout."""
+    """`TALK_EARS_BIN`, else the machine's one copy that `plugins/talk/native/build.sh` makes: `$TALK_EARS_HOME/talk-ears`,
+    by default `~/.local/share/talk-ears/talk-ears` (the grants are tied to that path, so no checkout holds its own)."""
     env = os.environ.get("TALK_EARS_BIN")
     if env:
         return Path(env)
-    return Path(__file__).resolve().parents[2] / "native" / "talk-ears"
+    home = os.environ.get("TALK_EARS_HOME") or str(Path.home() / ".local" / "share" / "talk-ears")
+    return Path(home) / "talk-ears"
 
 
 def launcher_path(helper: Path = None) -> Path:
@@ -262,7 +264,7 @@ class Ears:
         launcher = launcher_path(helper)
         for p in (helper, launcher):
             if not os.access(p, os.X_OK):
-                raise EarsError("the ears are not built: run plugins/talk/native/build.sh (missing %s)" % p)
+                raise EarsError("the ears are not built: run plugins/talk/native/build.sh once (missing %s)" % p)
         cmd = [str(launcher), str(helper), "--stream"]
         if self.mic:
             cmd += ["--mic", self.mic]
@@ -383,7 +385,7 @@ class Ears:
         launcher = launcher_path(helper)
         for p in (helper, launcher):
             if not os.access(p, os.X_OK):
-                return False, "the ears are not built: run plugins/talk/native/build.sh (missing %s)" % p
+                return False, "the ears are not built: run plugins/talk/native/build.sh once (missing %s)" % p
         try:
             r = subprocess.run([str(launcher), str(helper), "--selftest"], stdin=subprocess.DEVNULL,
                                capture_output=True, text=True, timeout=20)

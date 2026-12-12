@@ -107,7 +107,14 @@ function yieldCheck(e) {
   if (t0 >= e.words[last][3] - 0.02) { yielded = e.id; audio.pause(); }
 }
 // The room went quiet again (`yield` cleared by "<name>, go on"): the voice goes on where it stopped.
+let stopSeen = null;   // meeting.stop as last seen: it goes up by one at each "<name>, stop", which cuts the voice at once
+function stopOnView() {
+  const m = view.meeting, n = m && Number.isFinite(m.stop) ? m.stop : null;
+  if (stopSeen !== null && n !== null && n > stopSeen && !audio.paused) { yielded = current ? current.id : null; audio.pause(); }
+  stopSeen = n;
+}
 function yieldOnView() {
+  stopOnView();
   if (yielded === null) return;
   if (view.yield) return;
   const id = yielded; yielded = null;

@@ -14,11 +14,15 @@ set -euo pipefail
 [ "$(uname)" = "Darwin" ] || { echo "talk-ears builds on macOS only" >&2; exit 1; }
 DIR="$(cd "$(dirname "$0")" && pwd)"
 SRC="$DIR/talk-ears.swift"
-BIN="$DIR/talk-ears"
-STAMP="$DIR/.talk-ears.srchash"
+# The binaries live in one place per machine, never in a checkout: macOS ties the Screen Recording and Microphone
+# grants to the binary's path and signature, so every checkout (and the plugin cache) uses this one copy.
+OUT="${TALK_EARS_HOME:-$HOME/.local/share/talk-ears}"
+mkdir -p "$OUT"
+BIN="$OUT/talk-ears"
+STAMP="$OUT/.talk-ears.srchash"
 DSRC="$DIR/talk-ears-disclaim.swift"
-DBIN="$DIR/talk-ears-disclaim"
-DSTAMP="$DIR/.talk-ears-disclaim.srchash"
+DBIN="$OUT/talk-ears-disclaim"
+DSTAMP="$OUT/.talk-ears-disclaim.srchash"
 
 srchash() { shasum -a 256 "$1" | awk '{print $1}'; }
 
