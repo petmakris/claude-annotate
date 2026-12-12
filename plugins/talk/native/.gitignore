@@ -1,0 +1,4 @@
+# The built helpers and their source-hash stamps; the Swift sources are the tracked thing.
+talk-ears
+talk-ears-disclaim
+.talk-ears*.srchash
