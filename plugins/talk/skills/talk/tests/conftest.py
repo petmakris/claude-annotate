@@ -21,7 +21,7 @@ os.environ["TALK_TALKER"] = "0"
 os.environ["TALK_CLAUDE_COMMAND"] = "/nonexistent/talk-test-no-claude"
 os.environ["TALK_PROJECT_ROOTS"] = "/nonexistent/talk-test-no-projects"
 # The machine's own addresses and lines are not the tests': a test that reads one sets it.
-for name in ("TALK_STAGE_BASE", "TALK_URL_BASE", "TALK_ATTACH_COMMAND", "TALK_OTHER_NOTES_URL", "TALK_HOME_DIR"):
+for name in ("TALK_SPEECH_ACCOUNT", "TALK_STAGE_BASE", "TALK_URL_BASE", "TALK_ATTACH_COMMAND", "TALK_OTHER_NOTES_URL", "TALK_HOME_DIR"):
     os.environ.pop(name, None)
 
 # The tests import `helpers` and the skill's modules by bare name, as they do

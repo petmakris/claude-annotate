@@ -67,6 +67,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from live_turns import TurnQueue, STALLED_AFTER  # noqa: E402
+import talk_account  # noqa: E402
 import talk_answerer  # noqa: E402
 import talk_files  # noqa: E402
 import talk_frontdesk  # noqa: E402
@@ -4661,7 +4662,8 @@ def build_app(server: Server):
         """What every page of the app knows before it asks: the speech settings, never a call."""
         return {"topic": "", "token": "", "call": "", "stageUrl": None, "language": "auto",
                 "languages": list(speech.LANGUAGES), "engine": speech.name(wait=False), "voice": speech.default_voice(wait=False),
-                "voices": speech.voices(wait=False), "talker": talker.enabled(), "machine": machine_name(), **own}
+                "voices": speech.voices(wait=False), "talker": talker.enabled(), "machine": machine_name(),
+                "account": talk_account.view(), **own}
 
     def page_html(config: dict, stage_url: str | None = None, app: str = "") -> str:
         """`app` is the persona the address is for: the page is then that persona's app, by its name and icon."""
@@ -4916,6 +4918,7 @@ def build_app(server: Server):
                   "talker": talker.enabled(), "kind": call.kind,
                   "selfAnswered": bool(call.self_answered),   # Talk's own Claude answers it: no stage until a board needs one
                   "personaOf": call.persona_view(),
+                  "account": talk_account.view(),   # which key speaks and who pays: the vault entry's id, never the key
                   "machine": machine_name()}   # a note's own page names its machine too, as the page with no call does
         html = PAGE.replace("__PRECONNECT__", stage_preconnect(call.stage_url)).replace(
             "__CONFIG__", script_json(config))
@@ -6379,6 +6382,8 @@ def doctor(args) -> int:
     except speech.SpeechError as err:
         say(f"[FAIL] {err}")
         return 1
+    for line in talk_account.lines(talk_account.view()):
+        say(line)
     phrase = "The doorbell is ready."
     voice, problem = speech.resolve_voice(args.voice)
     say(f"[--] voice: {problem}" if problem else f"[ok] voice {voice}")
@@ -6391,6 +6396,9 @@ def doctor(args) -> int:
         good = "doorbell" in heard.lower()
         ok &= good
         say(f"[{'ok' if good else 'FAIL'}] speech to text heard {heard!r} in {time.time() - t:.1f}s")
+        if chosen == "Azure":
+            accepted, why = talk_account.probe(speech.transcribe, made.audio)
+            say(talk_account.concurrency_line(accepted, talk_account.CONCURRENT, why))
     except speech.SpeechError as err:
         ok = False
         say(f"[FAIL] {err}")

@@ -10,6 +10,27 @@ function engineText() {
   return t("voice.local");
 }
 if (CFG.engine) { $("engine").textContent = engineText(); $("engine").hidden = false; }
+// The Speech service card in Settings: which key speaks and who pays. Read only; the server sends the vault entry's id
+// (CFG.account), never the key, and nothing here changes it. Shared with another tool: amber.
+function paintAccount() {
+  const a = CFG.account, card = $("acct");
+  if (!a || !a.provider) { card.hidden = true; return; }
+  const shared = (a.shared_with || []).length > 0;
+  card.hidden = false;
+  card.classList.toggle("warn", a.described && shared);
+  $("acctai").textContent = a.provider.slice(0, 2);
+  $("acctname").textContent = a.provider + (a.resource ? " · " + a.resource : "");
+  $("acctwhere").textContent = [a.region, a.tier].filter(Boolean).join(" · ");
+  $("acctwhere").hidden = !$("acctwhere").textContent;
+  $("acctbill").textContent = a.billed_to ? t("acct.billed", {who: a.billed_to}) : (a.described ? t("acct.billed.none") : "");
+  $("acctbill").hidden = !$("acctbill").textContent;
+  $("acctkey").textContent = a.key ? t("acct.key", {key: a.key}) + (shared ? "" : t("acct.own")) : "";
+  $("acctkey").hidden = !a.key;
+  const warn = $("acctwarn");
+  warn.textContent = !a.described ? t("acct.unknown") : shared ? t("acct.shared", {names: a.shared_with.join(", ")}) : "";
+  warn.hidden = !warn.textContent;
+}
+paintAccount();
 // ---- the voice: the engine's voices to pick from, the choice kept on this origin ------------------
 // The server makes each answer's audio as the answer arrives, so the choice is sent to it: when the page
 // opens and whenever it changes. Answers already made keep the voice they were made in. A voice's sample
@@ -749,6 +770,7 @@ document.addEventListener("keydown", ev => {
 });
 // A change of language (call-i18n.js applyLang): the words this file made itself are said again.
 function relabelPage() {
+  paintAccount();
   if (CFG.engine) $("engine").textContent = engineText();
   for (const b of $("voices").querySelectorAll(".ib")) relabelHear(b);
   relabelShell();
