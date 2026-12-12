@@ -158,6 +158,14 @@ def test_a_free_key_accepts_one_and_the_line_warns_naming_4429():
     assert line.startswith("[warn] only 1 of 5") and "4429" in line and "need 2" in line
 
 
+def test_a_refusal_with_no_message_still_gives_a_reason():
+    def silent(audio, language):
+        raise TimeoutError()
+
+    accepted, why = talk_account.probe(silent, b"wav", 2)
+    assert accepted == 0 and why == "TimeoutError"
+
+
 def test_three_accepted_is_ok_and_says_how_many():
     accepted, why = talk_account.probe(FakeEngine(3), b"wav")
     assert talk_account.concurrency_line(accepted, 5, why).startswith("[ok] 3 of 5 transcriptions at once accepted")

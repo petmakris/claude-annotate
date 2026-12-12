@@ -89,7 +89,7 @@ def probe(transcribe, audio: bytes, count: int = CONCURRENT) -> tuple[int, str]:
         failed = [e for e in pool.map(one, range(count)) if e is not None]
     why = ""
     if failed:
-        why = "Azure answered 4429 (too many concurrent transcriptions)" if too_many(failed[0]) else str(failed[0]).splitlines()[0][:120]
+        why = "Azure answered 4429 (too many concurrent transcriptions)" if too_many(failed[0]) else (str(failed[0]).splitlines() or [type(failed[0]).__name__])[0][:120]
     return count - len(failed), why
 
 
