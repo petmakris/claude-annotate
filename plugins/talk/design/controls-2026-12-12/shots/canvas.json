@@ -1,0 +1,1794 @@
+{
+ "title": "Talk's controls, as designed and built on 12 December 2026",
+ "subtitle": "The reference for Talk's UI: the final mock-ups, then Talk as built at glasshouse 6b5fe8b, before the assistant mode (b780ae9) changed the page.",
+ "id": "talk-design-controls",
+ "groups": [
+  {
+   "name": "Final design (mock-ups): Talk's controls: the final design",
+   "id": "m-final",
+   "boards": [
+    {
+     "number": 1,
+     "id": "m/final/01-rest",
+     "title": "At rest",
+     "caption": "One slim line: Tools, the field and the mic; no handle.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-conversation-02-answer.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-rest.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "m/final/02-typing",
+     "title": "Typing",
+     "caption": "The drawer opens above the keyboard; the tip shows the first few times only, then it goes.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-keyboard-02-typing.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-typing.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "id": "m/final/03-long",
+     "title": "A long message",
+     "caption": "The drawer grows with the text up to half the screen, then scrolls.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-keyboard-03-multiline.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-long.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "id": "m/final/04-full",
+     "title": "Full screen",
+     "caption": "After a swipe up on the toolbar: the whole screen for writing.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-keyboard-03-multiline.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-full.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "id": "m/final/05-gesture",
+     "title": "The swipe",
+     "caption": "Swipe the toolbar up for full screen, down for smaller and then closed; Back closes.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-keyboard-03-multiline.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-gesture.webp",
+       "width": 1260,
+       "height": 780,
+       "viewport": {
+        "width": 1260,
+        "height": 780
+       }
+      }
+     ]
+    },
+    {
+     "number": 6,
+     "id": "m/final/06-recording",
+     "title": "Recording by hand",
+     "caption": "Words fill the drawer; the bin discards, the red Stop keeps every word.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-listening-03-recording.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-recording.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      }
+     ]
+    },
+    {
+     "number": 7,
+     "id": "m/final/07-prompt",
+     "title": "A refined prompt",
+     "caption": "The bottom stays one slim line, so the card has the room.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-conversation-06-prompt.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-prompt.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      }
+     ]
+    },
+    {
+     "number": 8,
+     "id": "m/final/08-playing",
+     "title": "An answer playing",
+     "caption": "The slim line becomes Claude is speaking with pause; the mic stays beside it.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-conversation-03-playing.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-playing.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      }
+     ]
+    },
+    {
+     "number": 9,
+     "id": "m/final/09-handsfree",
+     "title": "Hands-free on",
+     "caption": "The bottom is the green hands-free line with one way out; your words show live in the chat.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-listening-01-handsfree.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-handsfree.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      }
+     ]
+    },
+    {
+     "number": 10,
+     "id": "m/final/10-tools",
+     "title": "The tools (+)",
+     "caption": "A list with words; hands-free on is green.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-conversation-02-answer.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-tools.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      }
+     ]
+    },
+    {
+     "number": 11,
+     "id": "m/final/11-chat",
+     "title": "A long answer",
+     "caption": "17 px text, 20 px margins, Claude's markdown: heading, list, bold, code, a code block with Copy, a link.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-conversation-04-long.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-chat.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      }
+     ]
+    },
+    {
+     "number": 12,
+     "id": "m/final/12-icons",
+     "title": "The icon set",
+     "caption": "Phosphor duotone, icons only (a long press says the word), with each icon's name and meaning.",
+     "shots": [
+      {
+       "label": "Now",
+       "file": "m-now-icons.webp",
+       "width": 412,
+       "height": 915,
+       "viewport": {
+        "width": 412,
+        "height": 915
+       }
+      },
+      {
+       "label": "Final",
+       "file": "m-icons.webp",
+       "width": 412,
+       "height": 1015,
+       "viewport": {
+        "width": 412,
+        "height": 1015
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on Android: Start",
+   "id": "a-start",
+   "boards": [
+    {
+     "number": 1,
+     "id": "a/start/01-home",
+     "title": "Home, no note yet",
+     "caption": "The page before the first press: who answers, then the slim row of Tools, the field and the mic.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-start-01-home.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "a/start/02-persona",
+     "title": "Home with a persona chosen",
+     "caption": "Mandy picked to answer; her line under the field.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-start-02-persona.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on Android: Keyboard",
+   "id": "a-keyboard",
+   "boards": [
+    {
+     "number": 1,
+     "id": "a/keyboard/01-focus",
+     "title": "Tapping into the field",
+     "caption": "The Message field focused; on a phone the keyboard comes up and the field sits above it.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-keyboard-01-focus.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "a/keyboard/02-typing",
+     "title": "Typing a message",
+     "caption": "The drawer opens over the conversation: Tools and Clear, Refine and Send on top, the words under them.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-keyboard-02-typing.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "id": "a/keyboard/03-multiline",
+     "title": "A long message",
+     "caption": "The drawer grows with the lines, up to half the screen.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-keyboard-03-multiline.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "id": "a/keyboard/04-sent",
+     "title": "Sent with the keyboard",
+     "caption": "Enter on the keyboard sent it.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-keyboard-04-sent.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "id": "a/keyboard/05-over-answer",
+     "title": "Typing with an answer shown",
+     "caption": "A reply typed under an answer.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-keyboard-05-over-answer.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 6,
+     "id": "a/keyboard/11-full",
+     "title": "Full screen",
+     "caption": "A swipe up on the toolbar: the drawer takes the whole screen.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-keyboard-11-full.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 7,
+     "id": "a/keyboard/12-draft",
+     "title": "Back keeps a draft",
+     "caption": "Back closed the drawer; the words wait as a draft in the slim row.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-keyboard-12-draft.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on Android: Conversation",
+   "id": "a-conversation",
+   "boards": [
+    {
+     "number": 1,
+     "id": "a/conversation/01-working",
+     "title": "Claude working",
+     "caption": "A turn sent; the status line says what Claude does.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-conversation-01-working.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "a/conversation/02-answer",
+     "title": "Question and answer",
+     "caption": "The answer in; the slim row at rest.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-conversation-02-answer.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "id": "a/conversation/03-playing",
+     "title": "Answer playing",
+     "caption": "The voice plays: the slim row is its line with a pause; the word being said is marked.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-conversation-03-playing.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "id": "a/conversation/04-long",
+     "title": "Long answer with code",
+     "caption": "A list and a code block in the column.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-conversation-04-long.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "id": "a/conversation/05-ask",
+     "title": "Question card",
+     "caption": "An answer that ends with choices.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-conversation-05-ask.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 6,
+     "id": "a/conversation/06-prompt",
+     "title": "Refined prompt card",
+     "caption": "A prompt ready to start, with Copy and Start work.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-conversation-06-prompt.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 7,
+     "id": "a/conversation/07-persona",
+     "title": "A persona's answer",
+     "caption": "Mandy answers a note; her chip beside the title.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-conversation-07-persona.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on Android: Listening",
+   "id": "a-listening",
+   "boards": [
+    {
+     "number": 1,
+     "id": "a/listening/01-handsfree",
+     "title": "Hands-free on",
+     "caption": "The dark cover while hands-free listens.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-listening-01-handsfree.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "a/listening/02-live",
+     "title": "Words while speaking",
+     "caption": "Live mode: the words heard so far in the bubble.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-listening-02-live.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "id": "a/listening/03-recording",
+     "title": "Recording by hand",
+     "caption": "Recording by hand: Discard, the level and Stop on top; the words fill the drawer.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-listening-03-recording.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "id": "a/listening/04-camera",
+     "title": "Camera window",
+     "caption": "The camera that watches the mouth.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-listening-04-camera.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on Android: Settings and layers",
+   "id": "a-layers",
+   "boards": [
+    {
+     "number": 1,
+     "id": "a/layers/01-settings",
+     "title": "Settings",
+     "caption": "The gear open, top.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-layers-01-settings.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "a/layers/02-settings-end",
+     "title": "Settings, scrolled",
+     "caption": "The gear open, its last rows.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-layers-02-settings-end.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "id": "a/layers/06-tools",
+     "title": "The tools behind +",
+     "caption": "Hands-free, the last answer, the camera, a terminal.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-layers-06-tools.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on Android: Notes",
+   "id": "a-notes",
+   "boards": [
+    {
+     "number": 1,
+     "id": "a/notes/01-list",
+     "title": "Notes list",
+     "caption": "Every note of this machine.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-notes-01-list.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "a/notes/02-past",
+     "title": "A past note",
+     "caption": "A note opened from the list, read only.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-notes-02-past.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on Android: Errors",
+   "id": "a-errors",
+   "boards": [
+    {
+     "number": 1,
+     "id": "a/errors/01-toast",
+     "title": "Error toast",
+     "caption": "A failure said in the toast, with Retry where it helps.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-errors-01-toast.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "a/errors/02-ended",
+     "title": "Call ended",
+     "caption": "The page after its note was ended.",
+     "shots": [
+      {
+       "label": "Android",
+       "file": "a-errors-02-ended.android.webp",
+       "width": 411,
+       "height": 914,
+       "viewport": {
+        "width": 411,
+        "height": 914
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on the web: Start",
+   "id": "w-start",
+   "boards": [
+    {
+     "number": 1,
+     "id": "w/start/01-home",
+     "title": "Home, no note yet",
+     "caption": "The page before the first press: who answers, then the slim row of Tools, the field and the mic.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-start-01-home.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-start-01-home.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "w/start/02-persona",
+     "title": "Home with a persona chosen",
+     "caption": "Mandy picked to answer; her line under the field.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-start-02-persona.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-start-02-persona.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on the web: Keyboard",
+   "id": "w-keyboard",
+   "boards": [
+    {
+     "number": 1,
+     "id": "w/keyboard/01-focus",
+     "title": "Tapping into the field",
+     "caption": "The Message field focused; on a phone the keyboard comes up and the field sits above it.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-keyboard-01-focus.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-keyboard-01-focus.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "w/keyboard/02-typing",
+     "title": "Typing a message",
+     "caption": "The drawer opens over the conversation: Tools and Clear, Refine and Send on top, the words under them.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-keyboard-02-typing.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-keyboard-02-typing.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "id": "w/keyboard/03-multiline",
+     "title": "A long message",
+     "caption": "The drawer grows with the lines, up to half the screen.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-keyboard-03-multiline.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-keyboard-03-multiline.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "id": "w/keyboard/04-sent",
+     "title": "Sent with the keyboard",
+     "caption": "Enter on the keyboard sent it.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-keyboard-04-sent.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-keyboard-04-sent.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "id": "w/keyboard/05-over-answer",
+     "title": "Typing with an answer shown",
+     "caption": "A reply typed under an answer.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-keyboard-05-over-answer.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-keyboard-05-over-answer.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 6,
+     "id": "w/keyboard/11-full",
+     "title": "Full screen",
+     "caption": "A swipe up on the toolbar: the drawer takes the whole screen.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-keyboard-11-full.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      }
+     ]
+    },
+    {
+     "number": 7,
+     "id": "w/keyboard/12-draft",
+     "title": "Back keeps a draft",
+     "caption": "Back closed the drawer; the words wait as a draft in the slim row.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-keyboard-12-draft.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      }
+     ]
+    },
+    {
+     "number": 8,
+     "id": "w/keyboard/06-shift-enter",
+     "title": "Shift+Enter",
+     "caption": "A new line in the field instead of sending.",
+     "shots": [
+      {
+       "label": "Desktop",
+       "file": "w-keyboard-06-shift-enter.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 9,
+     "id": "w/keyboard/07-escape",
+     "title": "Escape closes a layer",
+     "caption": "Settings were open; Escape closed them.",
+     "shots": [
+      {
+       "label": "Desktop",
+       "file": "w-keyboard-07-escape.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 10,
+     "id": "w/keyboard/08-arrows",
+     "title": "Arrow keys move a sentence",
+     "caption": "ArrowRight moved the voice to the next sentence.",
+     "shots": [
+      {
+       "label": "Desktop",
+       "file": "w-keyboard-08-arrows.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 11,
+     "id": "w/keyboard/09-space",
+     "title": "Space plays and pauses",
+     "caption": "Space started the voice.",
+     "shots": [
+      {
+       "label": "Desktop",
+       "file": "w-keyboard-09-space.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 12,
+     "id": "w/keyboard/10-question",
+     "title": "? opens the keys sheet",
+     "caption": "The shortcut list, opened with ?.",
+     "shots": [
+      {
+       "label": "Desktop",
+       "file": "w-keyboard-10-question.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on the web: Conversation",
+   "id": "w-conversation",
+   "boards": [
+    {
+     "number": 1,
+     "id": "w/conversation/01-working",
+     "title": "Claude working",
+     "caption": "A turn sent; the status line says what Claude does.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-conversation-01-working.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-conversation-01-working.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "w/conversation/02-answer",
+     "title": "Question and answer",
+     "caption": "The answer in; the slim row at rest.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-conversation-02-answer.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-conversation-02-answer.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "id": "w/conversation/03-playing",
+     "title": "Answer playing",
+     "caption": "The voice plays: the slim row is its line with a pause; the word being said is marked.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-conversation-03-playing.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-conversation-03-playing.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "id": "w/conversation/04-long",
+     "title": "Long answer with code",
+     "caption": "A list and a code block in the column.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-conversation-04-long.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-conversation-04-long.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "id": "w/conversation/05-ask",
+     "title": "Question card",
+     "caption": "An answer that ends with choices.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-conversation-05-ask.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-conversation-05-ask.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 6,
+     "id": "w/conversation/06-prompt",
+     "title": "Refined prompt card",
+     "caption": "A prompt ready to start, with Copy and Start work.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-conversation-06-prompt.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-conversation-06-prompt.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 7,
+     "id": "w/conversation/07-persona",
+     "title": "A persona's answer",
+     "caption": "Mandy answers a note; her chip beside the title.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-conversation-07-persona.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-conversation-07-persona.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on the web: Listening",
+   "id": "w-listening",
+   "boards": [
+    {
+     "number": 1,
+     "id": "w/listening/01-handsfree",
+     "title": "Hands-free on",
+     "caption": "The dark cover while hands-free listens.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-listening-01-handsfree.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-listening-01-handsfree.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "w/listening/02-live",
+     "title": "Words while speaking",
+     "caption": "Live mode: the words heard so far in the bubble.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-listening-02-live.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-listening-02-live.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "id": "w/listening/03-recording",
+     "title": "Recording by hand",
+     "caption": "Recording by hand: Discard, the level and Stop on top; the words fill the drawer.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-listening-03-recording.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-listening-03-recording.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "id": "w/listening/04-camera",
+     "title": "Camera window",
+     "caption": "The camera that watches the mouth.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-listening-04-camera.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-listening-04-camera.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on the web: Settings and layers",
+   "id": "w-layers",
+   "boards": [
+    {
+     "number": 1,
+     "id": "w/layers/01-settings",
+     "title": "Settings",
+     "caption": "The gear open, top.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-layers-01-settings.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-layers-01-settings.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "w/layers/02-settings-end",
+     "title": "Settings, scrolled",
+     "caption": "The gear open, its last rows.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-layers-02-settings-end.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-layers-02-settings-end.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "id": "w/layers/04-keys",
+     "title": "Keyboard shortcuts",
+     "caption": "The ? sheet; a keyboard only.",
+     "shots": [
+      {
+       "label": "Desktop",
+       "file": "w-layers-04-keys.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "id": "w/layers/06-tools",
+     "title": "The tools behind +",
+     "caption": "Hands-free, the last answer, the camera, a terminal.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-layers-06-tools.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-layers-06-tools.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "id": "w/layers/05-calls",
+     "title": "Calls list",
+     "caption": "The other open notes of this server.",
+     "shots": [
+      {
+       "label": "Desktop",
+       "file": "w-layers-05-calls.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on the web: Notes",
+   "id": "w-notes",
+   "boards": [
+    {
+     "number": 1,
+     "id": "w/notes/01-list",
+     "title": "Notes list",
+     "caption": "Every note of this machine.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-notes-01-list.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-notes-01-list.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "w/notes/02-past",
+     "title": "A past note",
+     "caption": "A note opened from the list, read only.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-notes-02-past.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-notes-02-past.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "As built on the web: Errors",
+   "id": "w-errors",
+   "boards": [
+    {
+     "number": 1,
+     "id": "w/errors/01-toast",
+     "title": "Error toast",
+     "caption": "A failure said in the toast, with Retry where it helps.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-errors-01-toast.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-errors-01-toast.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "id": "w/errors/02-ended",
+     "title": "Call ended",
+     "caption": "The page after its note was ended.",
+     "shots": [
+      {
+       "label": "Phone",
+       "file": "w-errors-02-ended.phone.webp",
+       "width": 390,
+       "height": 844,
+       "viewport": {
+        "width": 390,
+        "height": 844
+       }
+      },
+      {
+       "label": "Desktop",
+       "file": "w-errors-02-ended.desktop.webp",
+       "width": 1440,
+       "height": 900,
+       "viewport": {
+        "width": 1440,
+        "height": 900
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "comments": {
+  "canvas": "talk-design-controls",
+  "name": "Talk's controls, reference"
+ },
+ "meta": [
+  "Mock-ups: design B, a swipe drawer, icon set 3 (Phosphor duotone, MIT).",
+  "Android: Chrome on the talk-mac emulator. Web: Playwright, phone and desktop. Captured 12 December 2026, 00:54, on 0e701ef."
+ ],
+ "session": {
+  "kind": "canvas",
+  "slug": "talk-design-controls",
+  "cwd": "/Users/petros.makris/projects/glasshouse"
+ }
+}
