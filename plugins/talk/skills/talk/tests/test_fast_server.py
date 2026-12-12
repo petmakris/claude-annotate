@@ -110,6 +110,50 @@ def test_an_engine_that_does_not_stream_still_makes_the_whole_answer_first(tmp_p
     assert entry["speech"] == "ready" and entry["audio"] == "audio/0001.wav" and "speech_first" not in entry
 
 
+def test_a_stream_whose_last_pieces_come_only_with_the_finished_file_still_plays_to_its_end(tmp_path):
+    """Under load Azure hands its last pieces only to the finished result: the page streaming the answer must still get
+    every byte, or the voice stops before the end while a replay of the file says it all (12 December 2026)."""
+    async def go():
+        async with running_app(tmp_path) as (client, call, fake):
+            fake.streams, fake.pieces, fake.unsent = True, 4, 1
+            gate = threading.Semaphore(0)
+            fake.between = lambda k: gate.acquire(timeout=10)
+            call.offer("explain", typed=True)
+            await call.turns.next(timeout=1)
+            await reply(client, call, "The mapper reads each row. It checks the fields. Bad rows go to the rejects table.")
+            entry = next(e for e in call.entries if e["who"] == "claude")
+            for _ in range(200):
+                if entry["speech"] == "streaming":
+                    break
+                await asyncio.sleep(0.01)
+            fetch = asyncio.create_task(client.get(f"/c/{CALL}/{entry['audio']}"))
+            await asyncio.sleep(0.1)
+            for _ in range(3):
+                gate.release()
+            body = await (await fetch).read()
+            await settle(call)
+            return body, (call.audio_dir / "0001.mp3").read_bytes()
+
+    body, on_disk = run(go())
+    assert len(on_disk) > 0 and body == on_disk
+
+
+def test_a_piece_that_comes_after_the_whole_file_is_not_played_twice():
+    loop = asyncio.new_event_loop()
+    try:
+        grow = talk.GrowingAudio(loop)
+        grow.append(b"abc")
+        grow.finish(b"abcdef")
+        grow.append(b"def")
+        assert bytes(grow.data) == b"abcdef" and grow.topped == 3 and grow.done
+        other = talk.GrowingAudio(loop)
+        other.append(b"xyz")
+        other.finish(b"abcdef")  # not the pieces' file: left as the pieces made it
+        assert bytes(other.data) == b"xyz" and other.topped == 0
+    finally:
+        loop.close()
+
+
 def test_a_stream_that_fails_half_way_ends_its_response_and_marks_the_answer_failed(tmp_path):
     async def go():
         async with running_app(tmp_path) as (client, call, fake):

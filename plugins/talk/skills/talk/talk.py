@@ -701,20 +701,36 @@ def growing_words(text: str, heard: list) -> list[list]:
 
 class GrowingAudio:
     """An answer's audio while the engine makes it: the speech thread appends each piece, and every request for the
-    file reads what is there and waits on the loop for more until it is done."""
+    file reads what is there and waits on the loop for more until it is done.
+
+    The engine's pieces are not always the whole file: under load Azure hands its last pieces only to the finished
+    result, never to its `synthesizing` event (12 December 2026: 1,440 to 5,760 bytes short, the last words of an answer
+    never heard while a replay of the finished file said them). So `finish` takes the whole file and adds what the pieces
+    missed before the stream ends, and a piece that comes after that is dropped, never played twice."""
 
     def __init__(self, loop: asyncio.AbstractEventLoop):
         self.loop = loop
         self.data = bytearray()
         self.done = False
+        self.topped = 0  # bytes `finish` added that no piece brought
+        self._lock = threading.Lock()
         self._waiters: list[asyncio.Future] = []
 
     def append(self, chunk: bytes) -> None:  # the speech thread
-        self.data += chunk
+        with self._lock:
+            if self.done:
+                return
+            self.data += chunk
         self.loop.call_soon_threadsafe(self._wake)
 
-    def finish(self) -> None:  # any thread
-        self.done = True
+    def finish(self, whole: bytes | None = None) -> None:  # any thread
+        """Done. `whole`, the finished file, adds the end the pieces missed when the pieces are its start."""
+        with self._lock:
+            have = len(self.data)
+            if whole is not None and len(whole) > have and whole.startswith(self.data):
+                self.data += whole[have:]
+                self.topped = len(whole) - have
+            self.done = True
         self.loop.call_soon_threadsafe(self._wake)
 
     def _wake(self) -> None:
@@ -3830,6 +3846,7 @@ class Call:
             speech.learn(spoken, time.time() - started)
             return made
 
+        made = None
         try:
             made = await loop.run_in_executor(self.speech_pool, make)
             path = self.audio_dir / (name if grow.data else f"{entry['id']:04d}.{made.ext}")
@@ -3841,7 +3858,9 @@ class Call:
             entry.update(speech="failed", speech_error=str(err) or type(err).__name__)
             say(f"speech: {type(err).__name__}: {err}")
         finally:
-            grow.finish()
+            grow.finish(made.audio if made is not None and grow.data else None)
+            if grow.topped:
+                say(f"speech: {name} streamed {len(grow.data) - grow.topped} of {len(grow.data)} bytes; the end came only with the finished file and was added")
             self.growing.pop(name, None)
         self.changed()
 

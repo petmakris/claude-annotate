@@ -52,6 +52,7 @@ class FakeSpeech:
         self.streams = False  # True: answers are handed over in pieces while they are made, as Azure does
         self.pieces = 4  # how many pieces a streamed answer comes in
         self.between = None  # a callable run between the pieces of a streamed answer (a test looks at the call there)
+        self.unsent = 0  # how many last pieces never reach on_audio, only the finished file, as Azure does under load
         self.listens = False  # True: recordings are heard while the user speaks (speech.listener), as Azure does
         self.listeners: list = []  # every FakeListener made, in order
         self.acks: list = []  # (phrase, voice) of every acknowledgement made
@@ -80,7 +81,8 @@ class FakeSpeech:
             # As Azure streams: the file's bytes in pieces, and the words said so far after each piece.
             size, per = -(-len(audio) // self.pieces), -(-len(timed) // self.pieces)
             for k in range(self.pieces):
-                on_audio(audio[k * size:(k + 1) * size])
+                if k < self.pieces - self.unsent:
+                    on_audio(audio[k * size:(k + 1) * size])
                 if on_word is not None and timed[k * per:(k + 1) * per]:
                     on_word(timed[k * per:(k + 1) * per])
                 if self.between is not None and k < self.pieces - 1:

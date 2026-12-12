@@ -157,8 +157,8 @@ def speak(text: str, voice: str = DEFAULT_VOICE, wav: bool = False, on_audio=Non
 
 def _speak_once(text: str, voice: str = DEFAULT_VOICE, wav: bool = False, on_audio=None, on_word=None) -> Spoken:
     """The text read aloud in one request. `on_audio(chunk)`, when given, gets each piece of the mp3 as Azure makes
-    it (the SDK's `synthesizing` event): the pieces joined are the whole file, so the page can play it while it is
-    made. `on_word(words)` gets each word boundary as it arrives, as (word, start s, end s) tuples. Both are called
+    it (the SDK's `synthesizing` event), so the page can play it while it is made. The pieces are the file's start, not
+    always all of it: under load the last ones come only with the finished result (GrowingAudio.finish adds them). `on_word(words)` gets each word boundary as it arrives, as (word, start s, end s) tuples. Both are called
     on the SDK's own threads. A WAV is never handed over in pieces."""
     sdk = _sdk()
     config = _config()
