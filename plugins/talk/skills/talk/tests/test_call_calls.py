@@ -202,3 +202,14 @@ def test_the_notes_page_says_the_words_of_the_popover():
     assert '" new answers"' in notes and '"{n} new answers"' in js
     stated = notes.split("function stateOf")[1].split("const svg")[0]
     assert '"Open"' in stated and '"Ended"' not in stated  # a note at rest says nothing; one that is open says Open
+
+
+def test_the_header_and_the_tab_take_the_notes_name_when_the_server_gives_its_first_words(tmp_path):
+    html, states = served(tmp_path, [])
+    named = dict(states[0], v="named", name="Is the keyboard in the way?")
+    page = CallPage(html, [states[0], named])
+    page.check("$('topic').textContent")
+    page.js("await serve(1);").check("[$('topic').textContent, CFG.topic, document.title.includes('Is the keyboard in the way?')]")
+    first, after = page.run()
+    assert first != "Is the keyboard in the way?"
+    assert after == ["Is the keyboard in the way?", "Is the keyboard in the way?", True]

@@ -100,6 +100,7 @@ MEETING_QUIET_S = 15 * 60.0  # meeting mode: the ears stop after this long with 
 PLAYER_TTL_S = 90.0  # the page that plays a call's answers is replaced when it has not polled for this long
 STAGE_TOUCH_S = 300.0  # a polling call page touches its stage this often, far inside the daemon's idle expiry
 STAGE_SETTLE_S = 5.0  # how long a reply waits for its stage shows, so their problems reach it
+DEFAULT_TOPIC = "New note"   # the topic of a note the page starts; the page then calls it by its first words (Call.name)
 MAX_RECORDING_BYTES = 20 * 1024 * 1024  # a little over ten minutes of 16 kHz speech: all a recording sent in pieces may hold (LISTENER_MAX_BYTES)
 MAX_TEXT_CHARS = 20000  # the words of one message, typed or kept in the field
 IDLE_EXIT_S = 5 * 60  # the server exits after this long with no call open
@@ -4096,8 +4097,15 @@ class Call:
             return ""
         return re.sub(r"\[\[([^\[\]]*)\]\]", keep, text), boards, tags
 
+    def name(self) -> str:
+        """What the note is called on the page: its topic, or for a note started as "New note" its first words once there
+        are some, as the Notes list calls it (12 December 2026: every row of the Notes popover said "New note")."""
+        if self.topic == DEFAULT_TOPIC:
+            return talk_notes.first_words_of(self.entries) or self.topic
+        return self.topic
+
     def view(self) -> dict:
-        return {"v": self.version, "stage": self.stage_now(), "entries": self.entries, "working": self.turns.working,
+        return {"v": self.version, "name": self.name(), "stage": self.stage_now(), "entries": self.entries, "working": self.turns.working,
                 "stalled": self.turns.stalled, "listening": self.turns.listening, "activity": self.activity_view() if self.turns.working else [],
                 "turn": self.turn_view(), "ended": self.ended, "heard_upto": self.heard_upto, "acks": self.acks(),
                 "field": self.field, "stage_url": self.stage_url, "session": self.session_id,
@@ -4441,7 +4449,7 @@ class Server:
         return self.floor_n
 
     def summary(self, call: Call) -> dict:
-        return {"id": call.id, "topic": call.topic, "ended": bool(call.ended),
+        return {"id": call.id, "topic": call.name(), "ended": bool(call.ended),
                 "working": call.turns.working and not call.ended,
                 "stalled": call.turns.stalled and not call.ended,
                 "unheard": sum(1 for e in call.entries if e["who"] == "claude" and e["id"] > call.heard_upto),
@@ -4790,7 +4798,7 @@ def build_app(server: Server):
         personas = await personas_config(chosen)
         if app:
             personas["app"] = next((p["name"] for p in personas.get("personas", []) if p["id"] == app), app.title())
-        config = page_config(idle=True, kind="dictated", topic="New note", notes="/notes", **personas)
+        config = page_config(idle=True, kind="dictated", topic=DEFAULT_TOPIC, notes="/notes", **personas)
         return with_cookie(web.Response(text=page_html(config, app=app), content_type="text/html",
                                         headers={"Cache-Control": "no-store"}))
 
@@ -4915,7 +4923,7 @@ def build_app(server: Server):
                 return web.json_response({"error": f"{persona.name} cannot answer now: {persona.why}"}, status=409)
             if persona.voice and any(v["id"] == persona.voice for v in speech.voices(wait=False)):
                 voice = persona.voice   # the persona's own voice, when this engine has it
-        made = await make_note(language, voice, "New note", "dictated", persona=persona, asker=asker_of(request))
+        made = await make_note(language, voice, DEFAULT_TOPIC, "dictated", persona=persona, asker=asker_of(request))
         if isinstance(made, web.Response):
             return made
         call = made
@@ -4981,7 +4989,7 @@ def build_app(server: Server):
                 matches = talk_answerer.folder_matches(folders, prompt)
                 offered = (matches if len(matches) >= 2 else folders)[:talk_answerer.PROJECT_CHOICES_MAX]
                 return web.json_response({"ask": {"question": "Which project?", "choices": [f.name for f in offered]}})
-        made = await make_note(call.args.language, call.voice, talk_notes.first_words(prompt, 48) or "New note",
+        made = await make_note(call.args.language, call.voice, talk_notes.first_words(prompt, 48) or DEFAULT_TOPIC,
                                "talked", chosen.path)
         if not isinstance(made, Call):
             return made

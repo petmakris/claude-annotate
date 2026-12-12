@@ -64,7 +64,7 @@ def test_the_first_typed_send_makes_the_call_and_then_sends_with_its_token(tmp_p
     page.check("sentTo.filter(s => s[0] === '/api/say').map(s => s[1].text)")
     page.check("$('topic').textContent")
     out = page.run()
-    assert out == [[["1", "en"]], ["c1", "tok-c1", False, True], ["plan the garden"], "New note"]
+    assert out == [[["1", "en"]], ["c1", "tok-c1", False, True], ["plan the garden"], "Test topic"]   # the name the call's server gives
 
 
 def test_the_first_press_of_the_microphone_makes_the_call_and_the_heard_words_land_in_the_field(tmp_path):

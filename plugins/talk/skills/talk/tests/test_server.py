@@ -790,3 +790,21 @@ def test_an_ended_call_keeps_for_a_page_that_polls_once_a_minute(tmp_path):
             return still_open, call.closed.is_set()
 
     assert run(go()) == (True, True)
+
+
+def test_a_note_started_as_new_note_is_called_by_its_first_words_and_a_named_topic_stays(tmp_path):
+    """Every row of the Notes popover said "New note" while the Notes list showed first words (12 December 2026)."""
+    async def go():
+        async with running_server() as (client, server, fake):
+            plain = add_call(server, tmp_path, call_id="a", token="ta", topic=talk.DEFAULT_TOPIC)
+            named = add_call(server, tmp_path, call_id="b", token="tb", topic="Grooming prep")
+            empty = add_call(server, tmp_path, call_id="c", token="tc", topic=talk.DEFAULT_TOPIC)
+            for call in (plain, named):
+                call.entries.append({"id": 1, "who": "you", "text": "Is the keyboard in the way when I write?"})
+            seen = await (await client.get("/api/state", headers={"X-Talk-Token": "tc"})).json()
+            own = await (await client.get("/api/state", headers={"X-Talk-Token": "ta"})).json()
+            return seen, own
+
+    seen, own = run(go())
+    assert {c["id"]: c["topic"] for c in seen["calls"]} == {"a": "Is the keyboard in the way when I write?", "b": "Grooming prep"}
+    assert seen["name"] == talk.DEFAULT_TOPIC and own["name"] == "Is the keyboard in the way when I write?"

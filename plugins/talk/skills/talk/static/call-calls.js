@@ -185,7 +185,7 @@ function tabIcon(t) {
 }
 let tabSig = "";
 function paintTab() {
-  const t = tabState(), sig = t.key + "|" + t.count + "|" + uiLang;
+  const t = tabState(), sig = t.key + "|" + t.count + "|" + uiLang + "|" + CFG.topic;   // the name too: a new note takes its first words
   if (sig === tabSig) return;
   tabSig = sig;
   document.title = tabTitle(t, CFG.topic);
@@ -215,6 +215,10 @@ registerPop("notesbtn", "pNotes");
 // has a new answer. The floor note goes when the voice is back here.
 function callsOnView(before) {
   if (floorNote && view.floor_call === CFG.call) floorNote = null;
+  // The note's name: a note started as "New note" is called by its first words once there are some (Call.name on the server).
+  if (view.name && view.name !== CFG.topic) {
+    CFG.topic = view.name; $("topic").textContent = view.name; $("topic").title = view.name;
+  }
   noteShown(); paintTab();
   const was = new Map((before.calls || []).map(c => [c.id, c.unheard || 0]));
   for (const c of view.calls || []) {
