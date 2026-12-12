@@ -66,8 +66,8 @@ function cameraStops(scene, n) {
   const last = Math.min(n, scene.rest - 1);
   for (let i = 1; i <= last; i++) {
     const f = scene.frames[i];
-    if (f.att) continue;
-    const ids = (f.focus || []).filter((k) => k.startsWith("node:")).map((k) => k.slice(5));
+    if (f.att && !f.att.go) continue;
+    const ids = ((f.att && f.att.go) || f.focus || []).filter((k) => k.startsWith("node:")).map((k) => k.slice(5));
     if (!ids.length) continue;
     const key = ids.join("+");
     if (!out.length || out[out.length - 1].key !== key) out.push({ key, ids, n: i });

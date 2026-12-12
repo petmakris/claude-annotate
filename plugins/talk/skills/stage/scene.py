@@ -1419,6 +1419,12 @@ def compile_scene(model: SceneModel, groups: list[list[Verb]], title: str) -> tu
         revealed: list[str] | None = None  # what the group's last reveal named
         pointed: list[str] | None = None   # what its last focus named
         att = next((v.att for v in reversed(group) if v.att), None)
+        if att:  # a camera move ([[go]]) said before the spot or trace of the same sentence flies first: att carries it
+            last_att = max(i for i, v in enumerate(group) if v.att)
+            go = next((named.get(id(v)) for v in reversed(group[:last_att]) if v.name == "focus" and not v.att
+                       and named.get(id(v))), None)
+            if go:
+                att = {**att, "go": list(go)}
         for verb in group:
             if verb.name == "next":
                 left = [k for k in model.order if k not in shown]

@@ -171,3 +171,11 @@ def test_an_alias_part_of_a_zoomable_can_be_spotted_by_its_own_id(tmp_path):
     call.split_reply("[[show depth: docs/signin/depth.json | Signing in]] A door. [[spot: users-door]] This one opens the table.")
     assert call.board.problems == []
     assert _atts(call, "depth") == [(["node:users-door"], {"spot": ["node:users-door"]})]
+
+
+def test_a_go_in_the_same_sentence_as_a_spot_rides_on_its_att(tmp_path, depth_code):
+    call = _call(tmp_path, depth_code)
+    call.split_reply(DEPTH + "The whole house. [[go: all]] [[trace: kitchen > oven]] Back out, from the kitchen to the oven.")
+    assert call.board.problems == []
+    ((focus, att),) = _atts(call, "depth")
+    assert att["trace"] == ["node:kitchen", "node:oven"] and att["go"] == ["node:tour"]

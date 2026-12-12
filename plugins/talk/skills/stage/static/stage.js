@@ -1191,6 +1191,12 @@ function paintDepth(v, scene, n, animate) {
   if (n >= scene.rest || !ids.length) return;   // the rest frame holds: the camera stays where the last go left it
   const forward = !!animate && v.applied === n - 1;
   if (forward && sameIds(ids, d.last?.nodes)) return;   // already there
+  if (frame.att && frame.att.go) {   // a go said in the same sentence as the spot or trace: fly there first
+    const go = frame.att.go.filter((k) => k.startsWith("node:")).map((k) => k.slice(5));
+    if (forward && sameIds(go, d.last?.nodes)) return;
+    postDepth(v, { type: "depth:camera", seq: ++d.seq, nodes: go, animate: forward });
+    return;
+  }
   if (frame.att && depthInView(v, ids)) return;   // a spot or trace on parts in view lights them where they are
   // a region of a screen inside the picture (LEAF/PART) is not a frame of its own: the camera goes to its leaf
   const cam = [...new Set(ids.map((i) => i.split("/")[0]))];
