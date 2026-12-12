@@ -68,7 +68,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from live_turns import TurnQueue, STALLED_AFTER  # noqa: E402
 import talk_answerer  # noqa: E402
 import talk_files  # noqa: E402
+import talk_frontdesk  # noqa: E402
 import talk_gate  # noqa: E402
+import talk_meeting  # noqa: E402
 import talk_notes  # noqa: E402
 import talk_personas  # noqa: E402
 import talk_service  # noqa: E402
@@ -2469,6 +2471,16 @@ class Call:
         self.persona_name = ""              # its name as its card gave it, kept so a past note says who answered
         self.asker = ""                     # who talks in this note, as a persona is told: the proxy's proven login, else this machine's user
         self.wake = lambda: None    # a server sets it: a turn was offered
+        # Hands-free: "only_me" (the page's microphone) or "meeting" (the Mac's ears, talk_ears.py); see start_meeting.
+        self.handsfree: dict = {"on": False, "mode": "only_me", "since": None}
+        self.meeting: "talk_meeting.Meeting | None" = None
+        self.ears = None                 # the talk_ears.Ears this call holds; one call at a time may hold the ears
+        self.meeting_keeper = None
+        self.meeting_task: asyncio.Task | None = None
+        self.meeting_runner = None       # a test's stand-in for the lean Claude of the notes keeper and the settled check
+        self.frontdesk_runner = None     # the same for the front desk
+        self.held: list[dict] = []       # what the front desk held back: {id, at, text}, the last HELD_KEEP
+        self.held_seq = 0
         # What each open page of this call can show: page id -> (a stage fits, when it last said so). The call has a stage in
         # front of the user while one page that is open can show it (stage_now); with every report gone it keeps its last answer.
         self.page_stage: dict[str, tuple[bool, float]] = {}
@@ -2630,7 +2642,8 @@ class Call:
     # -- turns --------------------------------------------------------------
 
     def offer(self, text: str, typed: bool, interrupted: dict | None = None, live: bool = False,
-              answering: str | None = None, replaces: int | None = None, refine: bool = False) -> dict:
+              answering: str | None = None, replaces: int | None = None, refine: bool = False,
+              meeting: dict | None = None) -> dict:
         """What the user said becomes a turn. `answering`: the [[say back]] question it answers. The
         guesses picked since the last turn go with it (`picks`), so Claude knows what they guessed.
         `replaces`: the entry of a question still in flight that this is a correction of (see `replace`): the
@@ -2639,6 +2652,9 @@ class Call:
         extra = {"interrupted": interrupted} if interrupted else {}
         if answering:
             extra["answering"] = answering
+        if meeting:  # heard by the Mac's ears in a meeting: the answer is held for a gap and is told the meeting
+            extra["meeting"] = True
+            extra["asked_at"] = meeting.get("asked_at")
         replaced = self.replace(replaces) if replaces is not None else None
         if replaced:
             extra["replaces"] = replaces
@@ -2848,6 +2864,209 @@ class Call:
             return text, interrupted
         held["timer"].cancel()
         return f"{held['text']} {text}".strip(), held["interrupted"] or interrupted
+
+    # -- hands-free: the meeting's ears, and the front desk of "Only me" ------------------------------------------------
+
+    def turn_said(self, turn_id: str) -> list[dict]:
+        """The lines said in a turn, merged turns included."""
+        turn_id = self.turns.resolve(turn_id)
+        return [said for e, said in self.said_lines.items() if self.turns.resolve(self.turn_of.get(e, "")) == turn_id]
+
+    def meeting_for(self, turn_id: str) -> dict | None:
+        """The meeting as an answerer is told it, when this turn was asked in one that is still on."""
+        m = self.meeting
+        if m is None or not m.on or not any(line.get("meeting") for line in self.turn_said(turn_id)):
+            return None
+        return m.context(time.time())
+
+    def meeting_release(self, force: bool = False) -> None:
+        """Answers waiting for a gap may be spoken: now when the room is quiet, or `force` (the ears reported the gap)."""
+        m = self.meeting
+        if m is None or not m.pending:
+            return
+        now = time.time()
+        speaking = self.ears.speaking_for() if self.ears is not None else 0.0
+        if force or m.quiet_now(now, speaking):
+            m.release(now, sum(talk_meeting.duration_of(self.entries[i]) for i in m.pending))
+            self.changed()
+
+    async def answer_turn(self, turn_id: str, text: str, plain: bool = False, superseded: str | None = None, **extra) -> dict:
+        """An answer to a turn. A turn asked in a meeting is shown at once and held for a gap in the room (`release`); an answer
+        that ends with [[quiet]], or that the room settled while it was made, is shown with a tag and never spoken."""
+        show = self.answer_plain if plain else self.answer
+        m = self.meeting
+        lines = self.turn_said(turn_id)
+        if superseded or m is None or not any(line.get("meeting") for line in lines):
+            return await show(text, superseded=superseded, **extra)
+        asked = [x.get("asked_at") for x in lines if x.get("meeting") and x.get("asked_at")]
+        asked_at = min(asked) if asked else m.since
+        question = talk_answerer.said_text(lines)
+        text, quiet = talk_meeting.split_quiet(text)
+        if not quiet and m.on:
+            quiet = await talk_meeting.room_settled(question, text, m.lines_since(asked_at), runner=self.meeting_runner)
+        if quiet:
+            entry = await self.answer_unspoken(text or talk_meeting.SETTLED_TEXT, talk_meeting.SETTLED_TAG)
+            if entry:
+                m.settle(entry["id"])
+        else:
+            context = m.context(time.time())
+            if context["notes"] or context["lines"]:
+                newest = max(x["at"] for x in context["notes"] + context["lines"])
+                extra["sources"] = list(extra.get("sources") or []) + [
+                    {"title": f"From this meeting \u00b7 {talk_meeting.clock_of(newest)}", "kind": "meeting"}]
+            entry = await show(text, meeting=True, asked_at=asked_at, **extra)
+            if entry:
+                entry["meeting"] = True
+                m.answer_ready(entry["id"], question, entry["text"])
+        if not self.turns.pending_id:
+            m.answered()
+        if entry:
+            self.changed()
+            self.meeting_release()
+        return entry
+
+    async def start_meeting(self, factory, name: str, spellings=()) -> None:
+        """Listen to the room with the Mac's ears. Raises with the reason when they cannot start."""
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue = asyncio.Queue()
+        post = loop.call_soon_threadsafe   # the ears may call from a thread of their own
+        ears = factory(lambda wav, started, ended: post(queue.put_nowait, (wav, started, ended)),
+                       lambda quiet_s: post(self.meeting_gap),
+                       lambda sys_rms, mic_rms: post(self.meeting_level, sys_rms, mic_rms))
+        selftest = getattr(ears, "selftest", None)
+        if selftest is not None:
+            ok, why = await loop.run_in_executor(None, selftest)
+            if not ok:
+                raise RuntimeError(why or "the Mac's ears are not allowed to listen")
+        await ears.start()
+        self.meeting = m = talk_meeting.Meeting(name, spellings, self.note_dir or self.out_dir)
+        self.meeting_keeper = talk_meeting.Keeper(m, runner=self.meeting_runner, on_change=self.changed)
+        self.ears = ears
+        self.meeting_task = loop.create_task(self.meeting_pump(queue))
+        self.changed()
+
+    async def stop_meeting(self) -> None:
+        ears, self.ears = self.ears, None
+        task, self.meeting_task = self.meeting_task, None
+        if task is not None:
+            task.cancel()
+        if ears is not None:
+            try:
+                await ears.stop()
+            except Exception as err:  # noqa: BLE001 - the ears are gone either way
+                say(f"talk: call {self.id}: the ears did not stop cleanly: {err}")
+        m = self.meeting
+        if m is not None:
+            m.on = False
+            m.pending = []
+            m.yielded = False
+        self.changed()
+
+    def stop_meeting_soon(self) -> None:
+        if self.ears is None:
+            return
+        try:
+            asyncio.get_running_loop().create_task(self.stop_meeting())
+        except RuntimeError:
+            pass
+
+    def meeting_gap(self) -> None:
+        """The ears report quiet after speech: what waits is spoken, and the notes are kept when enough came."""
+        if self.meeting is None or not self.meeting.on:
+            return
+        self.meeting_release(force=True)
+        if self.meeting_keeper is not None:
+            self.meeting_keeper.on_gap()
+
+    def meeting_level(self, sys_rms: float, mic_rms: float) -> None:
+        m = self.meeting
+        if m is None or not m.on:
+            return
+        m.ears["level"] = round(float(max(sys_rms or 0.0, mic_rms or 0.0)), 4)
+        if self.ears is not None and m.talked_over(time.time(), self.ears.speaking_for()):
+            self.changed()   # the page stops the voice at the end of the sentence
+
+    async def meeting_pump(self, queue: asyncio.Queue) -> None:
+        """Each utterance the ears cut, heard in order."""
+        while True:
+            wav, started, ended = await queue.get()
+            try:
+                await self.meeting_heard(wav, started, ended)
+            except asyncio.CancelledError:
+                raise
+            except Exception as err:  # noqa: BLE001 - one bad utterance never stops the meeting
+                traceback.print_exc()
+                say(f"talk: call {self.id}: a meeting utterance was lost: {type(err).__name__}: {err}")
+
+    async def meeting_heard(self, wav: bytes, started: float, ended: float) -> None:
+        m = self.meeting
+        if m is None or not m.on:
+            return
+        m.last_speech_end = max(m.last_speech_end, ended)
+        language = speech.LANGUAGES.get(self.args.language)
+        text = clean_text(await asyncio.get_running_loop().run_in_executor(self.listen_pool, speech.transcribe, wav, language)).strip()
+        if not text or self.ended or not m.on:
+            return
+        last = next((e for e in reversed(self.entries) if e["who"] == "claude" and e.get("meeting")), None)
+        echo = bool(last) and self.echo_of(text, last["id"], len(last["text"]) // 2)
+        ctx = m.ctx(ended, echo=echo, backchannel=is_backchannel(text))
+        ctx.voice_playing = ctx.voice_playing or m.voice_playing(started)
+        verdict = talk_meeting.classify(text, ctx)
+        say(f"talk: call {self.id} heard ({verdict.kind}{' ' + verdict.command if verdict.command else ''}): {text[:160]!r}")
+        if verdict.kind in ("echo", "dropped"):
+            return
+        if verdict.kind == "command":
+            self.meeting_command(verdict.command, ended)
+        elif verdict.kind == "window":
+            m.window_until = ended + talk_meeting.WINDOW_S
+            m.log("window", at=ended)
+        elif verdict.question():
+            entry = self.offer(verdict.text, typed=False, live=True, meeting={"asked_at": started})
+            if verdict.kind == "addition" and m.open:
+                m.open["at"] = ended
+            else:
+                m.ask(ended, entry["id"], verdict.text)
+        else:
+            m.hear(verdict.text, started)
+        self.changed()
+
+    def meeting_command(self, command: str, now: float) -> None:
+        m = self.meeting
+        m.log("command", at=now, command=command)
+        if command == "stop":
+            m.stop_voice(now)
+        elif command == "pause":
+            m.paused = True
+        elif command == "listen":
+            m.paused = False
+        elif command == "go_on":
+            m.yielded = False
+
+    async def front_desk(self, text: str) -> str:
+        """send, hold or skip for a sentence heard in hands-free "Only me"."""
+        recent = [{"who": e["who"], "text": e["text"]} for e in self.entries
+                  if e["who"] in ("you", "claude") and not e.get("withdrawn") and not e.get("superseded")][-6:]
+        last = next((e for e in reversed(self.entries) if e["who"] == "claude"), None)
+        ago = time.time() - (last["at"] + talk_meeting.duration_of(last)) if last else None
+        return await talk_frontdesk.decide(
+            text, recent, self.persona_name or "Claude", spellings=talk_personas.spellings_of(self.persona) if self.persona else (),
+            answered_ago=ago, asked_back=bool(last) and last["text"].rstrip().endswith("?"), is_command=command_of,
+            runner=self.frontdesk_runner)
+
+    def hold(self, text: str) -> dict:
+        self.held_seq += 1
+        item = {"id": self.held_seq, "at": time.time(), "text": text}
+        self.held.append(item)
+        del self.held[:-talk_frontdesk.HELD_KEEP]
+        self.changed()
+        return item
+
+    def take_held(self, held_id) -> dict | None:
+        item = next((h for h in self.held if h["id"] == held_id), None)
+        if item is not None:
+            self.held.remove(item)
+            self.changed()
+        return item
 
     def live_hold(self, text: str, interrupted: dict | None) -> None:
         timer = asyncio.get_running_loop().call_later(LIVE_JOIN_S, self.live_flush)
@@ -3663,6 +3882,8 @@ class Call:
         if self.field.strip():
             self.record("You, not sent", self.field.strip())  # words dictated or typed and never sent stay in the transcript
         self.ended, self.ended_at = reason, time.time()
+        self.handsfree = {**self.handsfree, "on": False}
+        self.stop_meeting_soon()
         self.add("system", f"The call ended: {reason}.")
         self.turns.finish(reason, str(self.transcript))
         if self.id:
@@ -3752,7 +3973,20 @@ class Call:
                 "turn": self.turn_view(), "ended": self.ended, "heard_upto": self.heard_upto, "acks": self.acks(),
                 "field": self.field, "stage_url": self.stage_url, "session": self.session_id,
                 "attach": attach_line(self.session_id, str(self.work_dir or self.args.code or "") or None),
-                "self_answered": self.self_answered, "not_picked": self.not_picked, "persona": self.persona_view()}
+                "self_answered": self.self_answered, "not_picked": self.not_picked, "persona": self.persona_view(),
+                **self.handsfree_view()}
+
+    def handsfree_view(self) -> dict:
+        """What the page reads of hands-free: the mode, the meeting (notes, heard lines), which answers may be spoken, a
+        yielded voice and what the front desk held back."""
+        m, now = self.meeting, time.time()
+        meeting = m.view(now) if m is not None else {
+            "on": False, "paused": False, "name": "", "since": None, "notes": [], "heard": [], "open": False,
+            "ears": {"ok": True, "why": "", "level": 0.0}, "stop": 0}
+        release = {str(e["id"]): (m is None or not m.on or e["id"] in m.released)
+                   for e in self.entries if e["who"] == "claude" and e.get("meeting")}
+        return {"handsfree": dict(self.handsfree), "meeting": meeting, "release": release,
+                "yield": bool(m is not None and m.on and m.yielded), "held": list(self.held)}
 
 
 # ---------------------------------------------------------------------------
@@ -3808,6 +4042,7 @@ class Server:
         self.handing_over = False
         self.inflight = 0
         self.answerers: dict[str, asyncio.Task] = {}  # call id -> the task running Claude for its turns
+        self.ears_factory = None  # a test's stand-in for talk_ears.Ears(on_utterance, on_silence, on_level)
 
     def open_count(self) -> int:
         return self.registering + sum(1 for c in self.calls.values() if not c.ended)
@@ -3901,9 +4136,14 @@ class Server:
         argv = talk_answerer.claude_command()
         stage, stage_changed = call.tell_stage("answerer_told")
 
+        meeting = call.meeting_for(turn_id)  # asked in a meeting: the answerer is told the notes and the last 15 minutes
+
         def plan_for(session, text):
+            if meeting:
+                text = talk_answerer.meeting_message(text, meeting)
             return talk_answerer.plan(call.id, session, words, cwd, refine=refine, message=text, account=account,
-                                      voice_only=stage == STAGE_NONE, stage_back=stage_changed and stage == STAGE_AVAILABLE)
+                                      voice_only=stage == STAGE_NONE, stage_back=stage_changed and stage == STAGE_AVAILABLE,
+                                      meeting=bool(meeting))
 
         # A run an earlier server started for this very turn and did not finish is followed, never started again (talk_answerer.py).
         run_dir = (call.note_dir or call.out_dir) / "run"
@@ -3992,7 +4232,7 @@ class Server:
 
             entry = await call.answer_prompt(prompt, around, taken)
         else:
-            entry = await call.answer(text)
+            entry = await call.answer_turn(turn_id, text)
             if entry and call.kind == "dictated" and not call.refining:  # a question card of a refine is no conversation
                 call.kind = "talked"
         talk_answerer.clear(run_dir)  # the answer is in the call: the run's files are of no use
@@ -4031,7 +4271,7 @@ class Server:
         result = await talk_personas.ask(
             persona, words, thread=call.id, turn=f"{call.id}:{turn_id}", asker=call.asker,
             on_status=lambda w: call.add_status(w), on_alive=call.turns.note_activity,
-            cancelled=lambda: turn_id in call.turns.cancelled_ids)
+            cancelled=lambda: turn_id in call.turns.cancelled_ids, meeting=call.meeting_for(turn_id))
         if turn_id in call.turns.cancelled_ids:  # the user took the turn back while the persona worked: the answer is dropped
             call.turns.accept_reply(turn_id, final=True)
             self.save_state(call)
@@ -4046,7 +4286,7 @@ class Server:
             superseded = "addition"  # the person said more meanwhile: this answer is kept, the next covers the addition
         if result.ask and not superseded:
             extra["ask"] = result.ask
-        entry = await call.answer_plain(result.text, superseded=superseded, **extra)
+        entry = await call.answer_turn(turn_id, result.text, plain=True, superseded=superseded, **extra)
         if not entry:
             return self.not_picked(call, event, f"{name}'s answer had no words to show")
         if call.kind == "dictated" and not superseded:
@@ -4839,6 +5079,13 @@ def build_app(server: Server):
             if not rest:
                 return web.json_response({"text": "", "keyword": True})
             text = rest
+        if live and q.get("hf") == "only_me" and talk_frontdesk.enabled() and not call.live_held:
+            # Hands-free alone: a front desk decides whether the sentence was meant for the answerer.
+            verdict = await call.front_desk(text)
+            if verdict == "skip":
+                return web.json_response({"text": "", "frontdesk": "skip"})
+            if verdict == "hold":
+                return web.json_response({"text": "", "frontdesk": "hold", "held": call.hold(text)})
         interrupted = call.interruption(q.get("interrupted"), q.get("at")) if "interrupted" in q else None
         if server.handing_over:  # past the last save: the page keeps the turn and sends it to the next server
             return web.json_response({"error": "the talk server is restarting; try again in a moment"}, status=503)
@@ -4853,6 +5100,62 @@ def build_app(server: Server):
         answering = q.get("answering", "").strip()[:400] or None  # live: the [[say back]] question it answers
         return web.json_response({"text": text, "entry": call.offer(text, typed=False, interrupted=interrupted, live=live,
                                                                     answering=answering)})
+
+    async def handsfree(request):
+        """Hands-free on or off, and its mode: {on, mode: "only_me" | "meeting", name?}. "meeting" starts the Mac's ears
+        for this call (one call at a time holds them: 409; no grant or no binary: 503 with the reason)."""
+        call = call_of(request)
+        if call is None:
+            return refused(request)
+        if call.ended:
+            return web.json_response({"error": "the call has ended"}, status=410)
+        body = await read_json(request, {})
+        body = body if isinstance(body, dict) else {}
+        on, mode = body.get("on"), body.get("mode", "only_me")
+        if not isinstance(on, bool) or mode not in ("only_me", "meeting"):
+            return web.json_response({"error": "on is true or false; mode is only_me or meeting"}, status=400)
+        name = str(body.get("name") or "").strip()[:40] or call.persona_name or "Claude"
+        if on and mode == "meeting":
+            if not (call.ears is not None and call.meeting is not None and call.meeting.name == name):
+                other = next((c for c in server.calls.values() if c is not call and c.ears is not None and not c.ended), None)
+                if other is not None:
+                    return web.json_response({"error": f"the Mac's ears are in use by another call ({other.topic})"}, status=409)
+                factory = server.ears_factory
+                if factory is None:
+                    try:
+                        import talk_ears  # lazily: a server runs without it
+                        factory = talk_ears.Ears
+                    except ImportError:
+                        return web.json_response({"error": "the Mac's ears are not installed on this computer"}, status=503)
+                if call.ears is not None:
+                    await call.stop_meeting()
+                spellings = talk_personas.spellings_of(call.persona) if call.persona else ()
+                try:
+                    await call.start_meeting(factory, name, spellings)
+                except Exception as err:  # noqa: BLE001 - the reason reaches the page
+                    return web.json_response({"error": str(err) or type(err).__name__}, status=503)
+        elif call.ears is not None:
+            await call.stop_meeting()
+        kept = call.handsfree["since"] if call.handsfree["on"] and on else None
+        call.handsfree = {"on": on, "mode": mode, "since": (kept or time.time()) if on else None}
+        call.changed()
+        server.save_state(call)
+        return web.json_response({"handsfree": call.handsfree})
+
+    async def held_send(request):
+        """Offer a sentence the front desk held back after all: {id}."""
+        call = call_of(request)
+        if call is None:
+            return refused(request)
+        if call.ended:
+            return web.json_response({"error": "the call has ended"}, status=410)
+        body = await read_json(request, {})
+        item = call.take_held(body.get("id") if isinstance(body, dict) else None)
+        if item is None:
+            return web.json_response({"error": "no such held sentence"}, status=404)
+        entry = call.offer(item["text"], typed=False, live=True)
+        server.save_state(call)
+        return web.json_response({"text": item["text"], "entry": entry})
 
     async def withdraw(request):
         """Undo: take back what was said, while Claude does not have it yet."""
@@ -5050,6 +5353,8 @@ def build_app(server: Server):
             call.collected()
             server.save_state(call)
             event = {**event, **stage_fields(call)}
+            if (told := call.meeting_for(event["id"])):  # asked in a meeting: the session is told it with the turn
+                event["meeting"] = told
         return web.json_response(event)
 
     async def activity(request):
@@ -5188,7 +5493,7 @@ def build_app(server: Server):
                                                              "shown or said"})
         call.replying.add(turn_id)
         try:
-            shown = await call.answer(text, superseded=amended, **follows)
+            shown = await call.answer_turn(turn_id, text, superseded=amended, **follows)
         finally:
             call.replying.discard(turn_id)
         if not shown:
@@ -5295,6 +5600,8 @@ def build_app(server: Server):
         web.post("/api/say", typed),
         web.post("/api/pick", picked),
         web.post("/api/speak", speak_again),
+        web.post("/api/handsfree", handsfree),
+        web.post("/api/held/send", held_send),
         web.post("/api/withdraw", withdraw),
         web.post("/api/cancel", cancel),
         web.post("/api/floor", floor),

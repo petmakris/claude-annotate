@@ -56,6 +56,7 @@ class Persona:
     holds: str = ""
     placeholder: str = ""
     voice: str = ""
+    spellings: tuple = ()   # other ways a recogniser writes its name, from its card (a meeting hears it by them)
     available: bool = False
     why: str = ""
 
@@ -158,6 +159,8 @@ def _with_card(p: Persona, card: dict) -> Persona:
     p.name = _line(card.get("name"), 40) or p.id
     p.about, p.holds = _line(card.get("about"), 200), _line(card.get("holds"), 200)
     p.placeholder, p.voice = _line(card.get("placeholder"), 60), _line(card.get("voice"), 80)
+    listed = card.get("spellings")
+    p.spellings = tuple(s for s in (_line(x, 40) for x in listed[:8]) if s) if isinstance(listed, list) else ()
     return p
 
 
@@ -268,8 +271,16 @@ class _Stopped(Exception):
     """The ask is over before its answer: the turn was taken back, or the persona is silent."""
 
 
+def spellings_of(persona_id: str, url: str = "") -> tuple:
+    """The spellings a persona's last card listed for its name (empty when none was seen)."""
+    for (known_id, _), got in _cards.items():
+        if known_id == persona_id and isinstance(got.get("spellings"), list):
+            return tuple(s for s in (_line(x, 40) for x in got["spellings"][:8]) if s)
+    return ()
+
+
 async def ask(p: Persona, text: str, *, thread: str, turn: str, asker: str, on_status=None, on_alive=None,
-              cancelled=None, silence: float = SILENCE_S) -> Result:
+              cancelled=None, silence: float = SILENCE_S, meeting: dict | None = None) -> Result:
     """Ask the persona one turn and read its answer. `on_status(words)` hears each new status, `on_alive()` is called
     every STATUS_EVERY_S while lines keep coming, and `cancelled()` returning true closes the connection, which stops
     the persona's run. Never raises for a run that failed: the failure is the result's `error`."""
@@ -283,6 +294,8 @@ async def ask(p: Persona, text: str, *, thread: str, turn: str, asker: str, on_s
         return Result(error="its token could not be read")
     headers = {**headers, "Accept": "application/x-ndjson"}
     body = {"text": text, "thread": thread, "turn": turn, "asker": asker, "door": "talk"}
+    if meeting:  # a meeting turn: {name, notes, lines, rules}; a persona that ignores it still answers
+        body["meeting"] = meeting
     loop = asyncio.get_running_loop()
     final: Result | None = None
     last_status, last_alive, last_line = None, 0.0, loop.time()

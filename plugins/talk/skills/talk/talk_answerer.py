@@ -236,8 +236,15 @@ def split_prompt(text: str) -> tuple[str | None, str]:
 
 # ---- the run ------------------------------------------------------------------------------------------------------
 
+def meeting_message(words: str, ctx: dict) -> str:
+    """The message of a meeting turn: the meeting so far (notes, the last 15 minutes said), then the question."""
+    import talk_meeting
+    return talk_meeting.context_text(ctx) + "\n\n[The question, said to you by name.]\n" + words
+
+
 def plan(call_id: str, session: str | None, text: str, cwd: Path, *, refine: bool = False, message: str | None = None,
-         environ=None, account: str | None = None, voice_only: bool = False, stage_back: bool = False) -> Plan:
+         environ=None, account: str | None = None, voice_only: bool = False, stage_back: bool = False,
+         meeting: bool = False) -> Plan:
     """The command for one turn. `text` is what the person said (it names the session); `message` is what Claude is
     given when that differs (a refine wraps the words in the recipe). A note with no session yet starts one (`--session-id`, `--name`); one that has
     resumes it. A refine reads only: its tools are cut down to Read, Grep and Glob. `voice_only`: no stage is in front of the
@@ -248,6 +255,9 @@ def plan(call_id: str, session: str | None, text: str, cwd: Path, *, refine: boo
     argv = claude_command(environ) + ["-p", "--output-format", "stream-json", "--verbose"]
     argv += ["--session-id", session, "--name", session_name(call_id, text)] if first else ["--resume", session]
     rules = RULES + (" " + REFINE_RULES if refine else "") + (" " + VOICE_ONLY_NOTE if voice_only else "") + (" " + STAGE_BACK_NOTE if stage_back else "")
+    if meeting:
+        import talk_meeting
+        rules += " " + talk_meeting.RULES
     argv += ["--append-system-prompt", rules]
     if refine:
         # `--tools` and `--add-dir` take any number of values: written as one word each, so the prompt is never read as one
