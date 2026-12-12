@@ -80,7 +80,7 @@
 - It refuses to install without a key command unless `TALK_SPEECH=local`.
 - From then on no launch or doorbell starts a server itself: each asks launchd.
 - So a session opened before the speech settings changed cannot start a server without them.
-- Install it again after those settings change. A reinstall keeps every setting the installed plist carries that the shell does not set (the owner gate, a persona), takes the shell's value where it sets one, and drops one the shell sets to nothing. `--uninstall-service` goes back to servers started by launches.
+- Install it again after those settings change. A reinstall keeps every setting the installed plist carries that the shell does not set (the owner gate, a persona), and takes the shell's value where it sets one. An empty value in the shell does not drop a setting, because the plugin hands every unsaved setting to a session as an empty variable; to take one away, `--uninstall-service`, then install from a shell without it. The account (`CLAUDE_CONFIG_DIR`) is never carried: notes run on the machine's default account or the one picked on the Start page. `--uninstall-service` goes back to servers started by launches.
 
 On Linux the server runs as a systemd user unit, `talk.service`, made by the machine's own installer (this repository ships none: it is written by the setup that owns the machine, which puts every setting into the unit, since a unit gets nothing from a login shell). `talk_service.installed()` is true while `~/.config/systemd/user/talk.service` is there, and a launch asks systemd (`systemctl --user start|restart talk.service`) as it asks launchd on a Mac. `--install-service` is launchd only.
 

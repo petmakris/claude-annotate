@@ -143,9 +143,12 @@ def install(script: Path, port: int, log: Path, env: dict | None = None) -> dict
     if not uv:
         raise ServiceError("uv is not on PATH; the service runs talk.py with uv")
     # What the installed service already carries stays, unless this shell says otherwise: a reinstall from a shell
-    # that lacks a setting (the owner gate, a persona) must not silently drop it. A variable this shell sets wins,
-    # and one it sets to nothing is removed.
-    spec = build(script, port, uv, {**installed_env(), **(dict(os.environ) if env is None else env)}, log)
+    # that lacks a setting (the owner gate, a persona) must not silently drop it. A variable this shell sets to a
+    # value wins. One it sets to nothing does not remove it: the plugin hands every setting nobody saved to a
+    # session as an empty variable, so an empty talk_personas once took Mandy off the Mac (12 December 2026).
+    # To take a setting away, --uninstall-service, then install again from a shell without it.
+    shell = {k: v for k, v in (dict(os.environ) if env is None else env).items() if v != ""}
+    spec = build(script, port, uv, {**installed_env(), **shell}, log)
     path = plist_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     log.parent.mkdir(parents=True, exist_ok=True)

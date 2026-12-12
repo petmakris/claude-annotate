@@ -193,19 +193,19 @@ def test_install_service_on_linux_points_at_the_machines_installer(monkeypatch, 
         talk_service.install(Path("/p/talk.py"), 8766, tmp_path / "server.log", env=KEYED)
 
 
-def test_a_reinstall_keeps_what_the_service_carries_unless_the_shell_says_otherwise(tmp_path, monkeypatch):
+def test_a_reinstall_keeps_what_the_service_carries_unless_the_shell_gives_another_value(tmp_path, monkeypatch):
     monkeypatch.setattr(talk_service, "supported", lambda: True)
     monkeypatch.setattr(talk_service.shutil, "which", lambda name: "/bin/uv")
     monkeypatch.setattr(talk_service, "launchctl", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
     first = {**KEYED, "TALK_OWNER_LOGINS": "me@example.com", "TALK_PERSONAS": "guide=http://127.0.0.1:7000",
              "TALK_PERSONA_GUIDE_TOKEN_COMMAND": "print-token", "TALK_VOICE": "old"}
     talk_service.install(Path("/p/talk.py"), 8766, tmp_path / "server.log", env=first)
-    # a shell that knows none of them, changes one and empties another
+    # a shell that knows none of them, changes one, and has the others empty, as the plugin hands unsaved settings
     spec = talk_service.install(Path("/p/talk.py"), 8766, tmp_path / "server.log",
-                                env={**KEYED, "TALK_VOICE": "new", "TALK_PERSONA_GUIDE_TOKEN_COMMAND": ""})
+                                env={**KEYED, "TALK_VOICE": "new", "TALK_PERSONAS": "", "TALK_PERSONA_GUIDE_TOKEN_COMMAND": ""})
     kept = spec["EnvironmentVariables"]
     assert kept["TALK_OWNER_LOGINS"] == "me@example.com" and kept["TALK_PERSONAS"] == "guide=http://127.0.0.1:7000"
-    assert kept["TALK_VOICE"] == "new" and "TALK_PERSONA_GUIDE_TOKEN_COMMAND" not in kept
+    assert kept["TALK_VOICE"] == "new" and kept["TALK_PERSONA_GUIDE_TOKEN_COMMAND"] == "print-token"
 
 
 def test_a_bootstrap_refused_while_the_old_service_goes_away_is_tried_again(tmp_path, monkeypatch):
