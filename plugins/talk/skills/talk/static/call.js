@@ -179,7 +179,7 @@ async function pollOnce() {
     const r = await api("/api/state?v=" + view.v + "&page=" + PAGE_ID + "&stage=" + (stageRoom() ? 1 : 0), {signal: stop.signal});   // this page's width: whether a stage fits (the call is voice-only when no open page has room)
     if (r.status === 403 || r.status === 410) {
       if (!view.ended) { view = {...view, v: -1, ended: "the talk server no longer holds this call", working: false}; render(); }   // v: a server that takes the page again (a sign-in renewed) sends the whole view
-      return true;
+      return r.status === 410 ? "gone" : true;   // 410: the call closed for good, so nothing will ever change; 403 may pass once the sign-in is renewed
     }
     if (!r.ok) return false;
     const body = await r.json();
@@ -220,6 +220,7 @@ const hurry = () => !view.ended && (waitActive() || view.entries.some(e => e.who
 async function poll() {
   for (;;) {
     const ok = await pollOnce();
+    if (ok === "gone") { fails = 0; paintConn(); return; }   // a closed call is never asked again (it asked every 0.8 s, forever, through a gateway too)
     if (ok && fails >= 2) {
       backUntil = Date.now() + BACK_MS; clearTimeout(backTimer); backTimer = setTimeout(paintConn, BACK_MS + 50);
     }

@@ -378,3 +378,23 @@ def test_a_play_asked_for_in_words_takes_the_voice(tmp_path):
         page = CallPage(html, states, autoplay=False).js(f"await serve(1); load(view.entries[0], false); claims.length = 0; typedCommand('{words}'); await advance(300);")
         page.check("[audio.paused, claims.filter(c => c.take).length]")
         assert page.run() == [[False, 1]], words
+
+
+GONE = ("const fs0 = globalThis.fetch; globalThis.fetch = async (p, o = {}) => globalThis.serverSays && String(p).startsWith('/api/state')"
+        " ? (polls.n++, {ok: false, status: globalThis.serverSays, json: async () => ({error: 'the call has ended'})}) : fs0(p, o);")
+
+
+def test_a_call_that_closed_for_good_is_not_asked_again_but_a_refused_one_still_is(tmp_path):
+    """410 means the call closed and will never change: the page used to ask every 0.8 s, forever (12 December 2026). A 403 can pass
+    once the sign-in is renewed, so that one is asked again."""
+    def asked_after(status):
+        html, states = served(tmp_path, [])
+        page = CallPage(html, states[:1], before=GONE)
+        page.js(f"await advance(2000); globalThis.serverSays = {status}; await advance(1000); globalThis.n0 = polls.n; await advance(20000);")
+        page.check("[polls.n - globalThis.n0, !!view.ended, $('toast').hidden || !$('toast').textContent.trim()]")
+        return page.run()[0]
+
+    gone, ended, quiet = asked_after(410)
+    assert gone == 0 and ended and quiet
+    refused, ended, _ = asked_after(403)
+    assert refused >= 10 and ended
