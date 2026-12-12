@@ -160,7 +160,7 @@ function paintAll() {
   $("app").toggleAttribute("data-live", listening());
   $("app").toggleAttribute("data-tv", screenMode === "tv");
   // The conversation, Claude thinking at its end, the line above the field, then what is said for a screen reader.
-  paintConvo(); paintWait(); paintNote(); paintAnnounce();
+  paintConvo(); paintMeeting(); paintWait(); paintNote(); paintAnnounce();
 }
 
 // ---- the connection ------------------------------------------------------

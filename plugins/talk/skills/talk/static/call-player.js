@@ -199,7 +199,7 @@ function traceStop(kind) {
 audio.addEventListener("pause", () => traceStop("pause"));
 audio.addEventListener("emptied", () => traceStop("replaced"));
 function maybeAutoplay() {
-  const fresh = view.entries.filter(e => e.who === "claude" && playable(e) && !seen.has(e.id));
+  const fresh = view.entries.filter(e => e.who === "claude" && playable(e) && !seen.has(e.id) && !meetingHeld(e));   // a meeting answer waits for the room to go quiet (state `release`)
   if (!fresh.length) return;
   for (const e of fresh) seen.add(e.id);
   // An answer to a question the user has since replaced or added to is kept unspoken (the server never read it aloud): it

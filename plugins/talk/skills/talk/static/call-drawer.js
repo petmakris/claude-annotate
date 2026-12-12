@@ -76,10 +76,12 @@ $("clear").onclick = () => {
 
 // ---- the tools behind + -------------------------------------------------------------------------------------------------
 popButton("tools", "pTools");
+popButton("hfmore", "pTools");   // the green line's words open the same sheet: how hands-free listens is picked there
+
 $("toolplay").onclick = () => { showPop(null); togglePlay(); };
-$("hfstop").onclick = () => { if (hf) hfEnd(); };
+$("hfstop").onclick = () => { if (hf) hfEnd(); else if (meetingRunning()) hfTell(false, "meeting").then(() => { view.v = -1; if (wake) wake(); }); };   // a reloaded page can stop the meeting it finds running
 // A row's press is the row's own: hands-free, the camera window, a copy. The sheet goes with it.
-$("pTools").addEventListener("click", ev => { if (ev.target.closest("button")) setTimeout(() => { if (openPop === "pTools") showPop(null); }, 0); });
+$("pTools").addEventListener("click", ev => { const stay = keepSheet && ev.target.closest("#handsfree"); keepSheet = false; if (ev.target.closest("button") && !stay && !ev.target.closest("#hfmodes")) setTimeout(() => { if (openPop === "pTools") showPop(null); }, 0); });
 
 // ---- the swipe on the toolbar, and a long press that says a button's word ------------------------------------------------
 // The toolbar is the handle: the drawer has none. A press on it that moves up or down by more than SWIPE_PX changes the height,
@@ -146,7 +148,8 @@ function paintDrawer() {
   // The tools' rows: the last answer when it is not already the slim row's, the copy of the words while there are some.
   $("toolplay").hidden = $("player").hidden || speaking || making;
   // Hands-free with the cover off: one green line instead of the field.
-  const hfOnNow = !!hf && !ended;
+  const hfOnNow = (!!hf || meetingRunning()) && !ended, meet = hfOnNow && (!hf || hf.mode === "meeting");
   $("hfline").hidden = !hfOnNow;
-  if (hfOnNow) { const st = t("hf.s." + hfState()); if ($("hflines").textContent !== st) $("hflines").textContent = st; }
+  if (hfOnNow) { const st = meet ? meetingLine() : t("hf.s." + hfState()); if ($("hflines").textContent !== st) $("hflines").textContent = st; }
+  $("hfmore").disabled = !hf;   // only a page that began hands-free changes how it listens
 }

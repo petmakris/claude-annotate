@@ -170,7 +170,8 @@ function buildQuestion(q) {
   const b = document.createElement("div"); b.className = "q"; b.dataset.id = q.id; b.setAttribute("role", "listitem");
   const long = q.text.length > QUESTION_CHARS || q.text.split("\n").length > 6;
   const text = document.createElement("div"); text.className = "qt" + (long && !qOpen.has(q.id) ? " clamped" : ""); text.textContent = q.text;
-  b.append(text, buildTicks(q));
+  if (q.asked_at) b.append(text, buildAskedAt(q));   // a question heard in a meeting: when it was asked, not ticks (call-meeting.js)
+  else b.append(text, buildTicks(q));
   if (long) {
     const more = document.createElement("button"); more.type = "button"; more.className = "more";
     more.textContent = tr(qOpen.has(q.id) ? "s.less" : "s.more"); more.setAttribute("aria-expanded", String(qOpen.has(q.id)));
@@ -197,6 +198,7 @@ function buildTurn(t) {
   // A quiet line only when the answer is not an ordinary one: replaced by a correction, or not read aloud.
   let tag = "";
   if (t.a.superseded) tag = tr("s.corrected");
+  else if (t.a.settled || t.a.quiet) tag = tr("s.settled");
   else if (t.a.speech === "failed") tag = tr("s.notread", {why: t.a.speech_error || tr("s.speechfailed")});
   if (tag) {
     a.classList.add("aside");
@@ -210,12 +212,11 @@ function buildTurn(t) {
   el.append(a);
   return {el, spans: [...text.querySelectorAll(".w")]};
 }
-const turnSig = (t) => [uiLang, t.a.text.length, t.a.prompt ? "p" : "", t.a.ask ? "a" : "", (t.a.sources || []).length + ":" + (t.a.stored || []).length, t.a.words?.length || 0, t.a.marks ? "m" : "", t.a.superseded ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
-  t.q ? t.q.id + ":" + t.q.text.length + ":" + qOpen.has(t.q.id) : "", t.also.map((q) => q.id + ":" + qOpen.has(q.id)).join(",")].join("|");
+const turnSig = (t) => [uiLang, t.a.text.length, t.a.prompt ? "p" : "", t.a.ask ? "a" : "", (t.a.sources || []).map((x) => x && x.title).join("/") + ":" + (t.a.stored || []).length, t.a.words?.length || 0, t.a.marks ? "m" : "", t.a.superseded ? 1 : 0, t.a.settled || t.a.quiet ? 1 : 0, t.a.speech === "failed" ? t.a.speech_error || 1 : 0,
+  t.q ? t.q.id + ":" + t.q.text.length + ":" + qOpen.has(t.q.id) + ":" + (t.q.asked_at || "") : "", t.also.map((q) => q.id + ":" + qOpen.has(q.id)).join(",")].join("|");
 function paintConvo() {
   const {turns, open} = turnsOf(view.entries), list = $("turns");
-  const keep = new Set();
-  let prev = null;
+  const keep = new Set(), order = [];   // order: each turn's element and the time it began, for the heard lines of a meeting to fall between
   for (const t of turns) {
     keep.add(t.a.id);
     const sig = turnSig(t);
@@ -226,20 +227,26 @@ function paintConvo() {
       node = {...built, sig}; turnNodes.set(t.a.id, node);
       if (current && current.id === t.a.id) { lastK = -2; lastWord = null; }
     }
-    const want = prev ? prev.nextSibling : list.firstChild;
-    if (want !== node.el) list.insertBefore(node.el, want);
-    prev = node.el;
+    order.push({el: node.el, at: turnBegan(t)});
   }
   for (const [id, node] of turnNodes) if (!keep.has(id)) { node.el.remove(); turnNodes.delete(id); }
   // The questions no answer has taken yet: the last ones in the list, under the newest answer.
   const pending = open.filter((q) => !q.superseded);
-  const psig = uiLang + pending.map((q) => q.id + ":" + q.text.length + ":" + qOpen.has(q.id) + ":" + tickState(q)).join(",");
+  const psig = uiLang + pending.map((q) => q.id + ":" + q.text.length + ":" + qOpen.has(q.id) + ":" + tickState(q) + ":" + (q.asked_at || "")).join(",");
   let tail = $("openqs");
   if (!tail) { tail = document.createElement("div"); tail.id = "openqs"; tail.className = "turn"; }
   if (tail.dataset.sig !== psig) { tail.dataset.sig = psig; tail.replaceChildren(...pending.map(buildQuestion)); }
-  if (list.lastChild !== tail) list.append(tail);
-  $("empty").hidden = !!turns.length || !!pending.length || waitActive();
+  order.push({el: tail, at: pending.length ? Math.min(...pending.map((q) => Number.isFinite(q.at) ? q.at : Infinity)) : Infinity});
+  const placed = meetingMerge(order);   // the lines heard in a meeting stand between the turns, by time (call-meeting.js)
+  let prev = null;
+  for (const el of placed) {
+    const want = prev ? prev.nextSibling : list.firstChild;
+    if (want !== el) list.insertBefore(el, want);
+    prev = el;
+  }
+  $("empty").hidden = !!turns.length || !!pending.length || waitActive() || meetingShown();
 }
+const turnBegan = (t) => Math.min(...[...t.also, ...(t.q ? [t.q] : []), t.a].map((x) => Number.isFinite(x.at) ? x.at : Infinity));
 
 // ---- the list follows the voice ---------------------------------------------------
 // The word being said stays in view while the reader leaves the list alone. Scrolled away, a small round button brings it back.
@@ -283,6 +290,7 @@ function highlight() {
     }
     if (audio.currentTime > 0) caption(e, audio.currentTime);
     checkStop(e);
+    yieldCheck(e);   // a meeting answer stops at the end of the sentence when someone talks over it (call-meeting.js)
   }
   paintReader();
   const node = current && turnNodes.get(current.id), turn = node ? node.el : null;
@@ -313,7 +321,7 @@ $("seek").oninput = () => { wholeSrc(); audio.currentTime = Number($("seek").val
 for (const ev of ["play", "pause", "ended", "durationchange", "loadedmetadata"]) audio.addEventListener(ev, paintAll);
 audio.addEventListener("timeupdate", paintPill);
 // The frame loop does not run in a tab out of sight: the audio's own timeupdate still does, so a hidden tab stops at a check too.
-audio.addEventListener("timeupdate", () => { if (current) checkStop(view.entries.find(x => x.id === current.id) || current); });
+audio.addEventListener("timeupdate", () => { if (current) { const e = view.entries.find(x => x.id === current.id) || current; checkStop(e); yieldCheck(e); } });
 audio.addEventListener("play", startHighlight);
 for (const ev of ["pause", "ended"]) audio.addEventListener(ev, stopHighlight);
 audio.addEventListener("seeked", () => { if (audio.paused) highlight(); });

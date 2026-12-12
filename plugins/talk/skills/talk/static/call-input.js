@@ -734,6 +734,7 @@ function popChanged(now, was) {
     const at = document.activeElement, opener = openers[was]; delete openers[was];
     if (opener && opener.isConnected && !opener.closest("[hidden]") && (!at || at === document.body || $(was).contains(at))) opener.focus();
   }
+  if (typeof paintHf === "function") paintHf();   // the dark cover waits while the tools sheet is open, so how hands-free listens can be picked
 }
 // Tab stays inside the layer that is open (Escape leaves it): the layer sits after the panel in the page, so without this Tab
 // would walk the whole conversation first.

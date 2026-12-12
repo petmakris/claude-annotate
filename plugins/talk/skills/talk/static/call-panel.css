@@ -542,3 +542,46 @@ button{-webkit-user-select:none;user-select:none}
 .srcs a small{margin-left:5px;font-size:1em;color:var(--muted)}
 .kept{margin:8px 0 0;font-size:.82em;color:var(--muted)}
 .app[data-readonly] :is(.whoseg,.whoabout){display:none}
+
+/* Meeting (call-meeting.js, call-handsfree.js): how hands-free listens, the notes, the lines heard, the chips from the meeting. */
+.mtsub{display:flex;flex-direction:column;gap:8px;padding:6px 10px 12px 60px}
+.mtsub[hidden]{display:none}
+.mtseg{display:inline-flex;align-self:flex-start;background:var(--bubble);border-radius:999px;padding:3px}
+.mtseg button{font:500 .93em var(--sans);color:var(--muted);padding:7px 16px;min-height:36px;border-radius:999px}
+.mtseg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+:root[data-theme="dark"] .mtseg button[aria-pressed="true"]{background:#4A4D50;box-shadow:none}
+.mtseg button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.mtcap{margin:0;font-size:.87em;color:var(--muted);line-height:1.4}
+button.hft{text-align:left;align-items:flex-start;cursor:pointer;border-radius:12px}
+button.hft:disabled{opacity:1;cursor:default}
+button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
+.mnotes{padding:40px 56px;overflow:hidden;display:flex;flex-direction:column}
+.mnotes:not(.inpanel){position:absolute;inset:0;z-index:3;background-color:var(--bd-base,var(--bg))}
+.mnotes[hidden]{display:none}
+.mnotes h2{font:650 21px var(--sans);margin:0;color:var(--ink)}
+.mnotes .ms{font-size:13.5px;color:var(--muted);margin:5px 0 22px;display:flex;align-items:center;gap:7px}
+.mnotes .dot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 25%,transparent)}
+.mnotes .ms.paused .dot{background:var(--faint);box-shadow:none}
+.mnotes ol{list-style:none;margin:0;padding:0;max-width:760px;overflow:auto}
+.mnotes li{display:grid;grid-template-columns:64px 1fr;font-size:18px;line-height:1.5;padding:10px 14px;border-radius:12px;color:var(--ink)}
+.mnotes li .t{font:12.5px var(--mono);color:var(--faint);padding-top:5px}
+.mnotes li.new{background:var(--panel);box-shadow:0 0 0 1px var(--line)}
+.mnotes .mnone{margin:0;color:var(--faint);font-size:15px}
+.mnotes.inpanel{position:static;padding:4px 4px 16px}
+.mnotes.inpanel h2{font-size:17px}
+.mnotes.inpanel .ms{margin-bottom:10px}
+.mnotes.inpanel li{grid-template-columns:48px 1fr;font-size:15px;padding:6px 8px}
+.app:not([data-voice]) .mnotes.inpanel{display:none}
+@media (max-width:760px){.mnotes.inpanel:not([hidden]){display:flex}}
+.heardgrp{display:flex;flex-direction:column;gap:4px}
+.heard{display:grid;grid-template-columns:44px 1fr;font-size:14px;line-height:1.45;color:var(--muted)}
+.heard .t{font:11.5px var(--mono);color:var(--faint);padding-top:3px}
+.qwho{font-size:11.5px;color:var(--faint);margin-right:4px}
+.srcs .chip{padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font:500 11px var(--sans)}
+/* only me: what the server held back, on the dark cover under the words */
+.hf-held{margin:0 auto;max-width:86%;text-align:center;color:var(--c-muted);font-size:15px;line-height:1.4}
+.hf-held[hidden]{display:none}
+.hf-held b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#80868B;margin-bottom:4px;font-weight:600}
+.hf-held button{margin-top:10px;display:inline-block;border:1px solid #5F6368;color:var(--c-ink);border-radius:999px;padding:7px 16px;min-height:44px;font-size:14px}
+.hf-held button:focus-visible{outline:2px solid #8AB4F8;outline-offset:3px}
+.hfcover:has(.hf-held:not([hidden])) .hf-words{opacity:.4}

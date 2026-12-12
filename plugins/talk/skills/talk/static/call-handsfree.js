@@ -8,8 +8,10 @@
 //   hfEnd()           the switch off: every setting it held comes back, the lock is released, the cover goes
 //   hfLiveStopped()   live mode ended by itself (asleep after ten quiet minutes, microphone lost): hands-free ends with it
 //   paintHf()         the switch, the cover and its words; paintHfRing() the pause counting down on the cover
+//   hfSetMode(mode)   "only_me" (this page's microphone) or "meeting" (the Mac's ears, no cover; call-meeting.js shows the room)
+//   hfTell(on, mode)  POST /api/handsfree: the server knows the mode (its front desk, its ears); hfSend() POST /api/held/send
 
-let hf = null;              // {was, liveWas, lock, lockWhy}: the settings it replaced, and whether live mode was already on
+let hf = null;              // {was, liveWas, lock, lockWhy, mode, told, seenOn}: the settings it replaced, whether live mode was already on, how it listens
 let hfMoving = false;       // the microphone is only moving to another input (call-live.js pickMic): hands-free stays on
 let hfCoverOn = store.get("hfCover", true) !== false;   // the dark cover while hands-free is on (Settings > Listening)
 
@@ -18,7 +20,7 @@ async function hfOn() {
   if (hf || CFG.readonly || view.ended) return;
   try { await ensureCall(); } catch (err) { setTrouble(t("act.nocall", {why: err.message}), t("trouble.again"), hfOn); return; }   // the page with no call: the switch makes it, as the first mic press does
   if (hf || view.ended) return;
-  const h = hf = {was: {endMode, talkMode, autoplay, focusOnly}, liveWas: !!live, lock: null, lockWhy: ""};
+  const h = hf = {was: {endMode, talkMode, autoplay, focusOnly}, liveWas: !!live, lock: null, lockWhy: "", mode: "only_me", told: false, seenOn: false, switching: false};   // it always starts as Only me: Meeting is a second press
   endMode = "send"; talkMode = "live"; autoplay = true; focusOnly = false;
   paintFocusOnly(); checkFocus();
   const ok = await startLive();
@@ -33,12 +35,67 @@ async function hfOn() {
     return;
   }
   announce(t("hf.announce.on"));
+  hfTell(true, "only_me").then(r => { if (hf === h && r.ok) h.told = true; });   // an older server that has no such route changes nothing
   paintAll();
   hfLockOn();
+}
+// ---- how it listens: Only me or Meeting -----------------------------------------------------------------------------------
+async function hfTell(on, mode) {
+  try {
+    const r = await api("/api/handsfree", {method: "POST", body: JSON.stringify({on, mode}), headers: {"Content-Type": "application/json"}});
+    if (r.ok) return {ok: true};
+    const b = await r.json().catch(() => ({}));
+    return {ok: false, status: r.status, why: b.error || b.reason || b.why || t("send.http", {code: r.status})};
+  } catch (err) { return {ok: false, status: 0, why: err.message}; }
+}
+// Meeting: the Mac's ears hear the room, so this page's microphone closes and the cover goes. Only me: the other way round. The
+// server is told first; a refusal (the ears are another call's, no grant) leaves everything as it was and says why, with Try again.
+async function hfSetMode(mode) {
+  const h = hf; if (!h || h.mode === mode || h.switching) return;
+  h.switching = true;
+  const r = await hfTell(true, mode);
+  if (hf !== h) return;
+  h.switching = false;
+  if (!r.ok && (mode === "meeting" || r.status === 409 || r.status === 503)) {
+    setTrouble(t("hf.nomeeting", {why: r.why}), t("trouble.again"), () => hfSetMode(mode));
+    paintAll();
+    return;
+  }
+  h.mode = mode; h.told = r.ok; h.seenOn = false;
+  if (mode === "meeting") {
+    endMode = h.was.endMode; talkMode = h.was.talkMode;   // no microphone of this page is wanted: its own settings are back
+    if (live) { hfMoving = true; stopLive(); hfMoving = false; }
+    announce(t("hf.announce.meeting"));
+  } else {
+    endMode = "send"; talkMode = "live";
+    hfMoving = true; const ok = await startLive(); hfMoving = false;
+    if (hf !== h) return;
+    if (!ok) { const why = trouble ? trouble.text : ""; hfEnd(); setTrouble(t("hf.nomic", {why}), t("trouble.again"), hfOn); return; }
+    announce(t("hf.announce.on"));
+  }
+  paintFocusOnly(); checkFocus(); paintAll();
+}
+for (const b of document.querySelectorAll("#hfmodes button")) b.onclick = () => hfSetMode(b.dataset.mode);
+$("hfsend").onclick = () => hfSend();
+// What the server held back (state `held`): the newest, sent after all.
+async function hfSend() {
+  const item = hfHeldNewest(); if (!item) return;
+  $("hfsend").disabled = true;
+  try {
+    const r = await api("/api/held/send", {method: "POST", body: JSON.stringify({id: item.id}), headers: {"Content-Type": "application/json"}});
+    if (!r.ok) { const b = await r.json().catch(() => ({})); noteSend(t("hf.sendfail", {why: b.error || t("send.http", {code: r.status})}), "warn"); }
+    else { view.v = -1; if (wake) wake(); }
+  } catch (err) { noteSend(t("hf.sendfail", {why: err.message}), "warn"); }
+  $("hfsend").disabled = false;
+}
+function hfHeldNewest() {
+  const list = Array.isArray(view.held) ? view.held.filter(x => x && x.text) : [];
+  return list.reduce((a, x) => !a || (x.at || 0) >= (a.at || 0) ? x : a, null);
 }
 function hfEnd(why = "") {
   const h = hf; if (!h) return;
   hf = null;
+  if (h.told || h.mode === "meeting") hfTell(false, h.mode);   // the server lets go of the ears and the front desk
   endMode = h.was.endMode; talkMode = h.was.talkMode; autoplay = h.was.autoplay; focusOnly = h.was.focusOnly;
   hfRelease(h);
   leaveStop();   // and the button is not left filled for the next time
@@ -49,7 +106,8 @@ function hfEnd(why = "") {
 }
 // call-live.js stopLive(): live mode ended. Not when it is only moving to the input the user picked.
 function hfLiveStopped(note) { if (hf && !hfMoving) hfEnd(note || ""); }
-$("handsfree").onclick = () => { if (hf) hfEnd(); else hfOn(); };
+let keepSheet = false;   // the switch just pressed on: the sheet stays open, so the way it listens can be picked
+$("handsfree").onclick = () => { keepSheet = !hf; if (hf) hfEnd(); else hfOn(); };
 
 // ---- the wake lock --------------------------------------------------------------------------------------------------------
 // The browser lets a page hold the screen awake and drops it when the tab is hidden: it is asked for again on each return.
@@ -150,11 +208,13 @@ function paintHf() {
   const on = !!hf, sw = $("handsfree");
   sw.hidden = !!CFG.readonly || !!view.ended;
   sw.setAttribute("aria-checked", String(on));
-  $("app").toggleAttribute("data-handsfree", on);
+  $("app").toggleAttribute("data-handsfree", on || (meetingRunning() && !view.ended));
   $("hfcoverrow").setAttribute("aria-pressed", String(hfCoverOn));
   // An answer being said, or Claude at work, is not quiet: the ten quiet minutes (call-live.js) count from the last of them.
   if (on && live && (waitActive() || (current && !audio.paused))) live.lastVoice = performance.now();
-  const cover = on && hfCoverOn, el = $("hfcover");
+  const cover = on && hfCoverOn && hf.mode !== "meeting" && openPop !== "pTools", el   // the sheet that picks the mode is not hidden under it
+  = $("hfcover");   // a meeting has no dark cover, whatever the setting
+  paintHfMode();
   if (el.hidden === cover) el.hidden = !cover;
   // The phone's Back on the cover leaves hands-free, as Escape does, instead of leaving the page (which would end it anyway).
   if (cover) backOpen("handsfree", () => { if (hf) hfEnd(); }); else backShut("handsfree");
@@ -165,7 +225,8 @@ function paintHf() {
   const words = timed ? "said:" + timed.id + ":" + span.join("-") + ":" + timed.words.length : hfWords(state);
   // The line above the field is under the cover: what it warns of (a trouble and its button, the microphone held back) is said here too.
   const n = noteText(), warn = n && n.warn ? n : null;
-  const sig = [uiLang, state, words, why, warn ? warn.text + "|" + (warn.fix ? warn.fix.label : "") : ""].join("§");
+  const held = hfHeldNewest();
+  const sig = [uiLang, state, words, why, warn ? warn.text + "|" + (warn.fix ? warn.fix.label : "") : "", held ? held.id + ":" + held.text : ""].join("§");
   if (sig === hfSig) { paintHfRing(); return; }
   hfSig = sig;
   el.dataset.state = state;
@@ -175,10 +236,19 @@ function paintHf() {
   else $("hfwords").textContent = words || (state === "listening" || state === "paused" ? t("hf.nowords") : "");   // "Say what you need" only when it is the user's turn
   $("hfwords").classList.toggle("empty", !words);
   $("hfawake").textContent = why; $("hfawake").classList.toggle("warn", !!hf.lockWhy);
+  $("hfheld").hidden = !held; $("hfheldt").textContent = held ? "“" + held.text + "”" : "";
   $("hfwarn").hidden = !warn; $("hfwarnt").textContent = warn ? warn.text : "";
   const fix = $("hfwarnfix"); fix.hidden = !(warn && warn.fix); fix.textContent = warn && warn.fix ? warn.fix.label : "";
   fix.onclick = warn && warn.fix ? () => { if (trouble && trouble.run === warn.fix.run) trouble = null; paintAll(); warn.fix.run(); } : null;
   paintHfRing();
+}
+// The way it listens, in the tools sheet under the switch: two toggle buttons and one line, while it is on.
+function paintHfMode() {
+  const on = !!hf && !view.ended && !CFG.readonly;
+  $("hfsub").hidden = !on;
+  if (!on) return;
+  for (const b of $("hfmodes").children) b.setAttribute("aria-pressed", String(b.dataset.mode === hf.mode));
+  const cap = t("hf.cap." + hf.mode); if ($("hfcap").textContent !== cap) $("hfcap").textContent = cap;
 }
 // The pause before a turn is sent, counting down on the cover as it does on the field.
 let hfRingShown = null;

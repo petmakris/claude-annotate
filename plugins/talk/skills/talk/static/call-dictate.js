@@ -163,6 +163,10 @@ function paintWho() {
 function buildSources(list) {
   const row = document.createElement("div"); row.className = "srcs"; row.setAttribute("role", "list"); row.setAttribute("aria-label", t("src.name"));
   for (const s of list) {
+    if (s && s.kind === "meeting" && !s.url) {   // from the meeting itself: a chip with no link
+      const chip = document.createElement("span"); chip.className = "chip"; chip.setAttribute("role", "listitem"); chip.textContent = s.title || t("mt.title");
+      row.append(chip); continue;
+    }
     if (!s || !/^https?:\/\//i.test(String(s.url || ""))) continue;
     const a = document.createElement("a"); a.href = s.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.setAttribute("role", "listitem");
     a.textContent = s.title || s.url;

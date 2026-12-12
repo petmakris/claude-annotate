@@ -307,6 +307,7 @@ function flash(text) { liveFlash = {text, until: Date.now() + 2500}; setTimeout(
 async function sendLive(u) {
   const q = new URLSearchParams({lang: language, live: "1", settled: "1"});   // the page waited the whole pause: the server holds nothing more
   if (u.over) { q.set("interrupted", u.over.id); q.set("at", u.over.at); }
+  if (hf && hf.mode === "only_me") q.set("hf", "only_me");   // the server's front desk holds what was not meant for it (call-handsfree.js)
   if (u.resting) q.set("resting", "1");   // heard and dropped by the server, unless it is the words that wake the page
   const sayingBack = u.resting ? null : answering;  // the [[say back]] question this utterance may answer: it goes with the turn
   if (sayingBack) q.set("answering", sayingBack);
