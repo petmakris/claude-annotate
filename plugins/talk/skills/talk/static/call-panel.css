@@ -676,11 +676,10 @@ button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
 .ttag{position:absolute;top:8px;left:8px;padding:1px 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font:600 .72em/1.6 var(--sans)}
 .tile[aria-disabled="true"]{border-style:dashed;cursor:default}
 .tile[aria-disabled="true"] :is(.tpic,.tname,.tline){opacity:.5}
-.sring{position:relative;flex:none;display:grid;place-items:center;width:36px;height:36px}
-.sring svg{position:absolute;inset:0}
-.sring .rtrack{stroke:var(--line)}
-.sring .rfill{stroke:var(--acc)}
-.sring.full .rfill{stroke:var(--warn)}
-.sring b{position:relative;font:600 .62em var(--sans);letter-spacing:-.02em;color:var(--ink)}
-.srow[aria-disabled="true"] .sring{opacity:.5}
+.amark{display:grid;place-items:center;background:var(--acc-soft);color:var(--acc);font:700 1em var(--sans)}
+.amark.full{background:var(--bad-soft);color:var(--bad)}
+.ameter{display:block;height:6px;margin-top:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.ameter i{display:block;height:100%;border-radius:3px;background:var(--acc)}
+.ameter.high i{background:var(--warn)}
+.ameter.full i{background:var(--bad)}
 @media (max-width:760px){.srow{min-height:60px}.tile{min-height:44px}}

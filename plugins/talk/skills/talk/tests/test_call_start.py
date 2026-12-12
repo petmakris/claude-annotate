@@ -197,7 +197,7 @@ def acct(name, percent, full=False, default=False, resets=2e9):
 THREE = [acct("petros", 53.0), acct("sandy", 6.0, resets=2e9 + 5e5), acct("bondi", 100.0, full=True, default=True)]
 ACCT_ROWS = "[...$('startacct').querySelectorAll('.srow')]"
 ACCTS = (ACCT_ROWS + ".map(b => [b.dataset.account, b.getAttribute('aria-checked'), b.getAttribute('aria-disabled'),"
-         " b.querySelector('.stext').children[1].textContent, b.querySelector('.sring b').textContent])")
+         " b.querySelector('.stext').children[1].textContent, b.querySelector('.ameter').dataset.pct, b.querySelector('.amark').textContent])")
 ONE_PICK = "starts.map(s => [s.body.machine, s.body.account, s.body.persona])"
 
 
@@ -213,7 +213,7 @@ def test_the_account_section_lists_each_account_with_its_share_of_the_week_and_a
     page.js(ACCT_ROWS + "[2].click(); await advance(100);").check("[pickedAccount, acctChoice()]")
     shown, rows, dollars, after = page.run()
     assert shown == [False, "Account"]
-    assert [r[0] for r in rows] == ["petros", "sandy", "bondi"] and [r[4] for r in rows] == ["53%", "6%", "100%"]
+    assert [r[0] for r in rows] == ["petros", "sandy", "bondi"] and [r[4] for r in rows] == ["53", "6", "100"] and [r[5] for r in rows] == ["P", "S", "B"]
     assert re.fullmatch(r"53% used · resets \w{3} \d\d:\d\d", rows[0][3]) and re.fullmatch(r"Full until \w{3} \d\d:\d\d", rows[2][3])
     assert rows[2][2] == "true" and rows[0][2] is None
     assert dollars is False

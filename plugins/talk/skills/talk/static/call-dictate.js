@@ -211,14 +211,20 @@ const acctWhen = ts => {
   catch { return "?"; }
 };
 // The share of the week used, as a ring with the number inside (36 px, like a persona's picture).
-function acctRing(a) {
-  const pct = typeof a.percent === "number" ? Math.max(0, Math.min(100, a.percent)) : null, c = 2 * Math.PI * 15;
-  const w = document.createElement("span"); w.className = "sring" + (a.full ? " full" : ""); w.setAttribute("aria-hidden", "true");
-  w.innerHTML = '<svg viewBox="0 0 36 36" width="36" height="36"><circle cx="18" cy="18" r="15" fill="none" stroke-width="4" class="rtrack"/>' +
-    (pct === null ? "" : '<circle cx="18" cy="18" r="15" fill="none" stroke-width="4" stroke-linecap="round" class="rfill" transform="rotate(-90 18 18)" stroke-dasharray="' +
-      (c * pct / 100).toFixed(2) + " " + c.toFixed(2) + '"/>') + "</svg>";
-  const n = document.createElement("b"); n.textContent = pct === null ? "?" : Math.round(pct) + "%"; w.append(n);
-  return w;
+// An account's mark: its first letter in a square, tinted like the Who answers pictures (red when full).
+function acctMark(a) {
+  const m = document.createElement("span"); m.className = "sart amark" + (a.full ? " full" : ""); m.setAttribute("aria-hidden", "true");
+  m.textContent = (a.name || "?").slice(0, 1).toUpperCase();
+  return m;
+}
+// The share of the week used, as a straight bar under the line that says it: blue, amber from 80 %, red when full.
+function acctMeter(a) {
+  const pct = typeof a.percent === "number" ? Math.max(0, Math.min(100, a.percent)) : null;
+  const m = document.createElement("span"); m.setAttribute("aria-hidden", "true");
+  m.className = "ameter" + (a.full ? " full" : pct !== null && pct >= 80 ? " high" : "");
+  m.dataset.pct = pct === null ? "" : String(Math.round(pct));
+  const f = document.createElement("i"); f.style.width = (pct === null ? 0 : pct) + "%"; m.append(f);
+  return m;
 }
 function paintStartAcct() {
   const sec = $("startacctsec"), box = $("startacct"), cards = acctCards();
@@ -231,7 +237,8 @@ function paintStartAcct() {
     if (a.full) { b.setAttribute("aria-disabled", "true"); b.dataset.full = "true"; }
     const about = a.full ? t("start.acct.full", {when: acctWhen(a.resets_at)})
       : typeof a.percent === "number" ? t("start.acct.used", {pct: Math.round(a.percent), when: acctWhen(a.resets_at)}) : t("start.acct.unknown");
-    b.append(acctRing(a), whoText({name: a.name, about})); b.insertAdjacentHTML("beforeend", TICK);
+    const text = whoText({name: a.name, about}); text.append(acctMeter(a));
+    b.append(acctMark(a), text); b.insertAdjacentHTML("beforeend", TICK);
     b.onclick = () => pickAccount(a.name);
     return b;
   }));
