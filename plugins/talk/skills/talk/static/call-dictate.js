@@ -31,7 +31,7 @@ function callTrouble(err, retry) {
 }
 // The first press with no account to run on: refused before anything is recorded or sent.
 function accountRefusal() {
-  return acctCards().length > 0 && !acctChoice() ? Object.assign(new Error(t("acct.pick")), {needsAccount: true}) : null;
+  return acctCards().length > 0 && !acctChoice() ? Object.assign(new Error(t("start.acct.pick")), {needsAccount: true}) : null;
 }
 
 let callMaking = null;
@@ -229,8 +229,8 @@ function paintStartAcct() {
     const b = document.createElement("button"); b.type = "button"; b.className = "srow"; b.dataset.account = a.name;
     b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(a.name === now));
     if (a.full) { b.setAttribute("aria-disabled", "true"); b.dataset.full = "true"; }
-    const about = a.full ? t("acct.full", {when: acctWhen(a.resets_at)})
-      : typeof a.percent === "number" ? t("acct.used", {pct: Math.round(a.percent), when: acctWhen(a.resets_at)}) : t("acct.unknown");
+    const about = a.full ? t("start.acct.full", {when: acctWhen(a.resets_at)})
+      : typeof a.percent === "number" ? t("start.acct.used", {pct: Math.round(a.percent), when: acctWhen(a.resets_at)}) : t("start.acct.unknown");
     b.append(acctRing(a), whoText({name: a.name, about})); b.insertAdjacentHTML("beforeend", TICK);
     b.onclick = () => pickAccount(a.name);
     return b;
