@@ -1,10 +1,12 @@
 # Depth documents: the shared contract
 
 The spec the three batches (canvas engine, talk and stage, skill text) share. `SK` = `skills`. Where the code and
-this text disagree, the code wins. Implemented in step 0: `DEPTH_TONES`, `NODE_ID`, `walk`, `outline_index` in
-`skills/canvas/depth.py`; `check_depth` and `prepare` are stubs there, and `skills/canvas/tests/fixtures/depth-mini.json`
-is the invented example every batch tests against. Line numbers below are those of the design's read of the code at
-`3a75c4a` and may have moved.
+this text disagree, the code wins. The canvas engine has since moved into the webcompanion package: `DEPTH_TONES`,
+`NODE_ID`, `walk`, `outline_index`, `check_depth` and `prepare` are in its `canvas/depth.py`, the format 2 code in
+`canvas/depth_v2.py`, and `canvas.py` and the `canvas-*.js` and `.css` files are in the package's `canvas/` folder.
+`skills/canvas/tests/fixtures/depth-mini.json` is the invented example every batch tests against. File and line
+references below (`canvas.py:226-230`, `canvas-nodes.js:25-50` and the like) are those of the design's first read of the
+code, in the old `skills/canvas` and `skills/talk` folders, at `3a75c4a`; they have moved, so find a name by searching for it.
 
 Step 0 deviations from the design: none in the format. `outline_index` rows are `{id, title, summary, parent, depth,
 leaf, tone}`, with `tone` defaulting to `neutral`; `walk` is iterative, preorder, and yields `(node, parent_id, depth)`.
