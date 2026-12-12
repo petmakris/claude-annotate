@@ -494,6 +494,8 @@ def parse_source(raw: str, cwd: Path, stdin_text: str | None = None) -> dict:
         return screen_source(cwd, raw[len("screen:"):])
     if raw.startswith("depth:"):
         return depth_source(cwd, raw[len("depth:"):])
+    if raw.startswith("world:"):
+        return world_source(cwd, raw[len("world:"):])
     target, _, fragment = raw.partition("#")
     path = _inside(cwd, target)
     if not path.parent.is_dir():
@@ -649,6 +651,165 @@ def depth_model(source: dict) -> scene.SceneModel:
             if scene.fold(word):
                 names.setdefault(scene.fold(word), f"node:{r['id']}")
     return scene.SceneModel("depth", keys, order=list(keys), up=up, down=down, names=names, can_hide=False)
+
+
+WORLD_MEDIA = ("zoomable", "page", "image", "code", "table")  # what an entity's media can be (design.md, section 1)
+WORLD_FORMS = ("table", "flow", "hub", "stack", "timeline", "zoom")  # the forms a world's entities glide between
+
+
+def _world_engine():
+    """The canvas's world engine (`webcompanion.canvas.world`: check and build), from webcompanion 1.8.0 on."""
+    try:
+        from webcompanion.canvas import world
+    except ImportError:
+        raise SourceError("a world board needs webcompanion with the world engine (webcompanion-canvas world); "
+                          "this one has none") from None
+    return world
+
+
+def _world_own_check(doc) -> list[str]:
+    """What the voice's keys rest on, checked before the engine is asked: a list of entities, each with a unique
+    id that names it in a key (no `#`, `/` or space), a known media kind and a parent that exists."""
+    if not isinstance(doc, dict) or not isinstance(doc.get("entities"), list) or not doc["entities"]:
+        return ["entities: a non-empty list is required."]
+    errs, seen = [], set()
+    for i, e in enumerate(doc["entities"]):
+        if not isinstance(e, dict) or not isinstance(e.get("id"), str) or not re.fullmatch(r"[\w.:-]+", e["id"]):
+            errs.append(f"entities[{i}].id: a word of letters, digits, '.', ':' or '-' is required.")
+            continue
+        if e["id"] in seen:
+            errs.append(f"entities[{i}].id: \"{e['id']}\" is used twice.")
+        seen.add(e["id"])
+        media = e.get("media")
+        if media is not None and (not isinstance(media, dict) or media.get("kind") not in WORLD_MEDIA):
+            errs.append(f"entities[{i}].media.kind: one of {', '.join(WORLD_MEDIA)} is required.")
+    for i, e in enumerate(doc["entities"]):
+        if isinstance(e, dict) and e.get("parent") is not None and e.get("parent") not in seen:
+            errs.append(f"entities[{i}].parent: no entity \"{e.get('parent')}\".")
+    if doc.get("form") is not None and doc.get("form") not in WORLD_FORMS:
+        errs.append(f"form: one of {', '.join(WORLD_FORMS)} is required.")
+    return errs
+
+
+_DATA_PART = re.compile(r"""data-part\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+
+
+def page_parts(text: str) -> tuple[list[str], list[str]]:
+    """The `data-part` values a page file holds: (fixed keys, patterns). A value made by the page's own script
+    (`step:${s.n}`) is a pattern, `step:*`, which any `step:<word>` matches; one that is nothing but made parts
+    (`${a}:${b}`) names nothing and is left out."""
+    fixed, patterns = [], []
+    for m in _DATA_PART.finditer(text):
+        raw = m[1] if m[1] is not None else m[2]
+        if "${" in raw:
+            pat = re.sub(r"\$\{[^}]*\}", "*", raw)
+            if re.match(r"[A-Za-z]", pat) and pat not in patterns:
+                patterns.append(pat)
+        elif raw and raw not in fixed:
+            fixed.append(raw)
+    return fixed, patterns
+
+
+def _world_parts(doc: dict, base: Path, root: Path) -> tuple[list[dict], list[dict]]:
+    """The keys inside each entity's media: (parts, patterns), each {key, name}. A page's `data-part`s as
+    `id#part`, an image's regions as `id#region`, a table's rows as `id#row:N`, a Zoomable's nodes as `id/node` and
+    its screens' regions as `id/leaf/part`. A code entity's lines (`id#40-58`) are a pattern, `id#A-B`."""
+    from webcompanion.canvas import depth
+    parts, patterns = [], []
+    for e in doc["entities"]:
+        media, eid = e.get("media") or {}, e["id"]
+        kind = media.get("kind")
+        src = media.get("src") if isinstance(media.get("src"), str) else None
+        path = None
+        if src:
+            path = (base / src).resolve()
+            if not path.is_relative_to(root):
+                raise SourceError(f"entity {eid}: its media {src} is outside the project")
+            if not path.is_file():
+                raise SourceError(f"entity {eid}: no such media file in the project: {src}")
+        if kind == "page" and path is not None:
+            fixed, pats = page_parts(path.read_text(errors="replace"))
+            parts += [{"key": f"{eid}#{p}", "name": p} for p in fixed]
+            patterns += [{"key": f"{eid}#{p}", "name": p} for p in pats]
+        elif kind == "zoomable" and path is not None:
+            try:
+                m = json.loads(path.read_text())
+                rows = depth.outline_index(m["depth"]["root"]) + _alias_rows(m["depth"]) + _screen_rows(m["depth"])
+            except (ValueError, KeyError, TypeError) as err:
+                raise SourceError(f"entity {eid}: {src} is not a Zoomable manifest ({type(err).__name__})") from None
+            parts += [{"key": f"{eid}/{r['id']}", "name": r.get("title") or r["id"]} for r in rows]
+        elif kind == "image":
+            regions = media.get("regions") or []
+            if isinstance(regions, dict):
+                regions = [{"id": k, **(v if isinstance(v, dict) else {})} for k, v in regions.items()]
+            parts += [{"key": f"{eid}#{r['id']}", "name": r.get("name") or r.get("label") or r["id"]}
+                      for r in regions if isinstance(r, dict) and isinstance(r.get("id"), str)]
+        elif kind == "table":
+            rows = media.get("rows") or []
+            parts += [{"key": f"{eid}#row:{n}", "name": str(r[0] if isinstance(r, list) and r else n)}
+                      for n, r in enumerate(rows, 1)]
+        elif kind == "code":
+            start = media.get("start") if isinstance(media.get("start"), int) else 1
+            count = media.get("lines")
+            count = len(count) if isinstance(count, list) else count if isinstance(count, int) else 10 ** 6
+            patterns.append({"key": f"{eid}#A-B", "name": str(media.get("path") or "code"), "lines": [start, start + count - 1]})
+    return parts, patterns
+
+
+def world_source(cwd: Path, raw: str) -> dict:
+    """A world (design.md of the stage world): `world.json` beside its media, checked by the canvas's world engine,
+    built into a `<stem>.built/` folder the stage mounts like a depth board's. The view holds the outline the voice
+    steers by: the entities, the parts inside their media and the moments of its time axis; never the page."""
+    rel = raw.strip()
+    if not rel:
+        raise SourceError("expected world:<path to a world .json in the project>")
+    path = _inside(cwd, rel)
+    if not path.is_file():
+        raise SourceError(f"no such world file in the project: {rel}")
+    try:
+        doc = json.loads(path.read_text())
+    except ValueError as e:
+        raise SourceError(f"world:{rel}: not JSON ({e})") from None
+    errs = _world_own_check(doc)
+    engine = _world_engine()
+    errs = errs or list(engine.check(doc, path.parent))
+    if errs:
+        raise SourceError(f"world:{rel}: " + "; ".join(errs[:3]) + (f" (and {len(errs) - 3} more)" if len(errs) > 3 else ""))
+    root = cwd.resolve()
+    parts, patterns = _world_parts(doc, path.parent, root)
+    out = path.parent / f"{path.stem}.built"
+    try:
+        page = engine.build(path, out)
+    except (ValueError, OSError) as e:
+        raise SourceError(f"world:{rel}: could not be built ({str(e).splitlines()[0] if str(e) else type(e).__name__})") from None
+    entities = [{"id": e["id"], "name": e.get("name") or e["id"], "parent": e.get("parent"),
+                 **({"media": e["media"]["kind"]} if isinstance(e.get("media"), dict) else {}),
+                 **({"hidden": True} if e.get("hidden") is True else {})} for e in doc["entities"]]
+    times = [t["label"] for t in doc.get("times") or [] if isinstance(t, dict) and isinstance(t.get("label"), str)]
+    return {"type": "inline", "format": "world", "spec": path.relative_to(root).as_posix(),
+            "dir": out.resolve().relative_to(root).as_posix(), "file": page.name, "rev": page.stat().st_mtime_ns,
+            "title": doc.get("title") or path.stem, "form": doc.get("form") or "flow", "entities": entities,
+            "parts": parts, "patterns": patterns, "times": times}
+
+
+def world_model(source: dict, grown: list[dict] | None = None, made: list[str] | None = None) -> scene.SceneModel:
+    """A world board's scene model: `node:<key>` for every entity (and each grown in this call) and every part
+    inside their media, and each made part (`catalog#step:6`) the voice named. Nothing hides and a sentence moves nothing: only the voice's tags move the world."""
+    have = {e["id"] for e in source["entities"]}
+    rows = [*source["entities"], *(g for g in grown or [] if g["id"] not in have)]
+    keys = [f"node:{e['id']}" for e in rows] + [f"node:{p['key']}" for p in source.get("parts") or []] \
+        + [f"node:{k}" for k in made or []]  # the parts a page's script makes, as the voice named them
+    up, down, names = {}, {}, {}
+    for e in rows:
+        if e.get("parent"):
+            up[f"node:{e['id']}"] = [f"node:{e['parent']}"]
+            down.setdefault(f"node:{e['parent']}", []).append(f"node:{e['id']}")
+        for word in (e["id"], e.get("name") or ""):
+            if scene.fold(word):
+                names.setdefault(scene.fold(word), f"node:{e['id']}")
+    for p in source.get("parts") or []:
+        names.setdefault(scene.fold(p["key"]), f"node:{p['key']}")
+    return scene.SceneModel("world", keys, order=list(keys), up=up, down=down, names=names, can_hide=False)
 
 
 def mermaid_source(raw: str, body: str, root: Path | None = None) -> dict:

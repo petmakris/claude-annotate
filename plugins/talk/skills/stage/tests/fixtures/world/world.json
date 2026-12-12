@@ -1,0 +1,110 @@
+{
+ "title": "wp-skills and the use-case catalog",
+ "form": "flow",
+ "entities": [
+  {
+   "id": "wp",
+   "name": "wp-skills",
+   "line": "the Claude plugin of Evooq's Wealth Platform",
+   "media": {
+    "kind": "zoomable",
+    "src": "wp-skills.json"
+   }
+  },
+  {
+   "id": "sources",
+   "name": "10 knowledge layers",
+   "line": "wikis, code, docs, tests, API"
+  },
+  {
+   "id": "funnel",
+   "name": "knowledge funnel",
+   "line": ""
+  },
+  {
+   "id": "store",
+   "name": "knowledge store",
+   "line": "namespaced pages + one FTS5 index"
+  },
+  {
+   "id": "store-namespaces",
+   "name": "namespaces",
+   "line": "code_ui, confluence, e2e, edgedoc, glossary",
+   "parent": "store"
+  },
+  {
+   "id": "store-index",
+   "name": "FTS5 index",
+   "line": "bm25 ranked, title weighted 5x body",
+   "parent": "store"
+  },
+  {
+   "id": "store-gate",
+   "name": "WP_KNOWLEDGE_ENABLED",
+   "line": "Read once at launch",
+   "parent": "store"
+  },
+  {
+   "id": "system-wp-knowledge-mcp",
+   "name": "wp-knowledge MCP",
+   "line": ""
+  },
+  {
+   "id": "skills",
+   "name": "40 skills",
+   "line": "ticket -> change -> review"
+  },
+  {
+   "id": "system-jira",
+   "name": "Jira",
+   "line": ""
+  },
+  {
+   "id": "catalog",
+   "name": "Use-case catalog",
+   "line": "ten use cases, their steps and findings",
+   "media": {
+    "kind": "page",
+    "src": "catalog.html"
+   },
+   "hidden": true
+  },
+  {
+   "id": "catalog-source",
+   "name": "Catalog source",
+   "media": {
+    "kind": "code",
+    "path": "catalog.html",
+    "start": 1,
+    "lines": 36
+   }
+  }
+ ],
+ "relations": [
+  {
+   "from": "sources",
+   "to": "funnel",
+   "kind": "ribbon"
+  },
+  {
+   "from": "funnel",
+   "to": "store",
+   "kind": "ribbon"
+  },
+  {
+   "from": "store",
+   "to": "system-wp-knowledge-mcp",
+   "kind": "ribbon"
+  },
+  {
+   "from": "system-wp-knowledge-mcp",
+   "to": "skills",
+   "kind": "ribbon"
+  },
+  {
+   "from": "skills",
+   "to": "system-jira",
+   "kind": "ribbon"
+  }
+ ]
+}

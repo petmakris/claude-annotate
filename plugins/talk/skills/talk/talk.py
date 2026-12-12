@@ -323,7 +323,7 @@ def stage_view(item: dict) -> tuple[str, dict, str]:
                   "lines": item["lines"], "highlight": item["highlight"], "lang": item["lang"]}
     elif item["kind"] == "change":
         source = {k: item[k] for k in CHANGE_FIELDS}
-    elif item["kind"] in STEPPED_KINDS or item["kind"] == "depth":
+    elif item["kind"] in STEPPED_KINDS or item["kind"] in ("depth", "world"):
         source = item["visual"]
     elif item["kind"] == "page":
         source = item["source"]
@@ -374,6 +374,8 @@ def board_text(item: dict) -> str:
             words = [body]
         elif kind == "depth":
             words = [w for r in item["visual"].get("nodes") or [] for w in (r.get("title"), r.get("summary")) if w]
+        elif kind == "world":
+            words = [e.get("name") or e["id"] for e in [*(item["visual"].get("entities") or []), *(item.get("grown") or [])]]
         elif isinstance(item.get("visual"), dict):
             _spec_words(item["visual"].get("spec", item["visual"]), words)
     except (KeyError, TypeError, ValueError, AttributeError):
@@ -750,10 +752,10 @@ class GrowingAudio:
             await fut
 
 
-BOARD_KINDS = ("code", "change", "diagram", "table", "sequence", "flowchart", "map", "bars", "graph", "scene", "page", "screen", "depth")
+BOARD_KINDS = ("code", "change", "diagram", "table", "sequence", "flowchart", "map", "bars", "graph", "scene", "page", "screen", "depth", "world")
 VISUAL_KINDS = ("sequence", "flowchart", "map", "bars", "graph")  # drawn by the shared tools from a JSON spec; any other body is Mermaid
 STEPPED_KINDS = VISUAL_KINDS + ("scene", "screen")  # come in with the sentences that name their parts unless verbs reveal them
-LINE_KINDS = ("code", "change", "page", "screen", "depth")  # one-line tags: their source is named on the tag, so no body follows
+LINE_KINDS = ("code", "change", "page", "screen", "depth", "world")  # one-line tags: their source is named on the tag, so no body follows
 KIND_ALIASES = {"mermaid": "diagram", "flow": "diagram", "chart": "bars",
                 "grid": "table", "diff": "change", "edit": "change", "file": "page", "url": "page"}
 CHANGE_FIELDS = ("type", "format", "path", "rev", "hunks", "added", "removed", "more", "lang")
@@ -993,6 +995,7 @@ POINT_FORMS_BY_KIND = {
     "scene": "part ID",
     "screen": "part N or part ID",
     "depth": "node ID, or ID, ID for several, or all",
+    "world": "ID, ID#part or ID/node, or out, or all",
 }
 DRAWN_KINDS = ("bars", "graph")  # drawn by the server from a spec; a point at them names bar X or node X
 POINT_FORMS = ('expected line N, lines A-B, old line N, row N, rows A-B, rows 2,5, row "text", column "header", '
@@ -1002,7 +1005,7 @@ POINT_FORMS = ('expected line N, lines A-B, old line N, row N, rows A-B, rows 2,
 _ATT_HEAD = re.compile(r"(?P<verb>spot|trace|find)(?![a-z0-9-])\s*(?P<rest>.*)\Z", re.IGNORECASE | re.DOTALL)
 # The forms a bare key takes on each board, so `[[spot: oven]]` reads as `[[point: node oven]]` on a depth board.
 ATT_FORM_BY_KIND = {"depth": "node", "diagram": "node", "flowchart": "node", "graph": "node", "screen": "part",
-                    "scene": "part", "map": "box", "sequence": "step", "bars": "bar"}
+                    "scene": "part", "map": "box", "sequence": "step", "bars": "bar", "world": "node"}
 
 
 def parse_attention(marker: str) -> dict | None:
@@ -1031,6 +1034,32 @@ def parse_attention(marker: str) -> dict | None:
     if verb == "spot" and len(parts) > 1 and parts[1]:
         out["label"] = {"t": parts[1], "s": parts[2] if len(parts) > 2 else ""}
     return out
+
+
+# The tags that move a world board (design.md of the stage world, section 3), with the form each is written in.
+WORLD_VERBS = ("morph", "open", "click", "scroll", "note", "grow", "fly", "time", "compare", "turn")
+WORLD_NEED = {"morph": "[[morph: table | flow | hub ID | stack | timeline | zoom]]", "open": "[[open: ID]] or [[open: ID /route]]",
+              "click": "[[click: ID#part]]", "scroll": "[[scroll: ID#part]]", "note": "[[note: KEY | text]] or [[note: clear]]",
+              "grow": "[[grow: ID | name | from OTHER | label]]", "fly": "[[fly: ID]]", "time": "[[time: LABEL]]",
+              "compare": "[[compare: KEY before | KEY after]]", "turn": "[[turn: ID /route]]"}
+_WORLD_HEAD = re.compile(r"(?P<verb>" + "|".join(WORLD_VERBS) + r")(?![a-z0-9-])\s*(?P<rest>.*)\Z", re.IGNORECASE | re.DOTALL)
+WORLD_KEY = re.compile(r"[\w.:#/*-]+")  # how a world key is written: an id, id#part, id/node
+
+
+def parse_world(marker: str) -> dict | None:
+    """A tag that moves a world board: {verb, title, parts}, or None. `morph: hub skills`, `grow: x | name | from y`;
+    a board title may stand between the verb and the colon (`fly The system: store`), as on a spot."""
+    m = _WORLD_HEAD.match(marker.strip())
+    if not m:
+        return None
+    verb, rest = m["verb"].lower(), m["rest"].strip()
+    title = ""
+    if not rest.startswith(":"):
+        colon = rest.find(":")
+        if colon < 0:  # `[[morph flow]]`: no colon, so no title either
+            return {"verb": verb, "title": "", "parts": [" ".join(p.split()) for p in rest.split("|")] if rest else []}
+        title, rest = rest[:colon].strip(), rest[colon:]
+    return {"verb": verb, "title": title, "parts": [" ".join(p.split()) for p in rest[1:].split("|")]}
 
 
 def parse_point(marker: str) -> tuple[str, str] | None:
@@ -1299,6 +1328,8 @@ def scene_model(item: dict) -> stage_scene.SceneModel | None:
         return stage_model.screen_model(item["visual"])
     if kind == "depth":
         return stage_model.depth_model(item["visual"])
+    if kind == "world":
+        return stage_model.world_model(item["visual"], item.get("grown"), item.get("made"))
     return None
 
 
@@ -1531,7 +1562,8 @@ TAG_SYNONYMS = {
     "takeaway": "[[key: ...]]", "summary": "[[key: ...]]", "keypoint": "[[key: ...]]", "remember": "[[key: ...]]",
     "quiz": "[[check: question]] or [[find: question | KEY]]", "seek": "[[find: question | KEY]]",
 }
-_KNOWN_TAG_WORDS = ["show", "point", "go", "spot", "trace", "find", "key", "note", "check", "next", "all", "focus", "deeper", "guess"]
+_KNOWN_TAG_WORDS = ["show", "point", "go", "spot", "trace", "find", "key", "note", "check", "next", "all", "focus", "deeper", "guess",
+                    *WORLD_VERBS]
 
 
 def looks_like_tag(marker: str) -> bool:
@@ -1669,6 +1701,10 @@ class Board:
         if att is not None:
             self.attend(att)
             return True
+        moved = parse_world(text)
+        if moved is not None:
+            self.world(moved)
+            return True
         point = parse_point(text)
         if point is not None:
             self.verb_name = "go" if re.match(r"\s*go(?![a-z0-9])", text, re.IGNORECASE) else "point"
@@ -1688,7 +1724,7 @@ class Board:
             self.spill += self.close_block()
             cue, n = self.new_cue(), len(self.items)
             add = {"code": self.add_code, "change": self.add_change, "page": self.add_page,
-                   "screen": self.add_screen, "depth": self.add_depth}[kind]
+                   "screen": self.add_screen, "depth": self.add_depth, "world": self.add_world}[kind]
             try:
                 add(rest, title)
             except Exception as err:  # noqa: BLE001  one bad board never costs the others of the answer
@@ -1802,6 +1838,12 @@ class Board:
                              else f"{verb} not shown: no board has been shown yet")
                 return None
             kind = item["kind"]
+            if kind == "world":
+                key = self.world_key(item, raw)
+                if key is None:
+                    self.world_miss(item, raw, verb)
+                    return None
+                return item["view"], ["node:" + key]
             form = ATT_FORM_BY_KIND.get(kind)
             if kind == "map" and form:
                 model = scene_model(item)
@@ -1835,6 +1877,8 @@ class Board:
         for item in reversed(self.items):
             if item["kind"] == "depth" and any(r["id"] == raw for r in item["visual"]["nodes"]):
                 return item
+            if item["kind"] == "world" and self.world_key(item, raw) is not None:
+                return item
         return self.find("")
 
     @staticmethod
@@ -1845,6 +1889,10 @@ class Board:
         if item["kind"] == "depth":
             want = key.split(":", 1)[-1]
             return next((r.get("title") or want for r in item["visual"]["nodes"] if r["id"] == want), want)
+        if item["kind"] == "world":
+            want = key.split(":", 1)[-1]
+            rows = [*({"key": e["id"], "name": e.get("name")} for e in Board.world_entities(item)), *(item["visual"].get("parts") or [])]
+            return next((r.get("name") or want for r in rows if r["key"] == want), want)
         want = key.split(":", 1)[-1].split("#", 1)[0]
         visual = item.get("visual") if isinstance(item.get("visual"), dict) else {}
         spec = visual.get("spec") if isinstance(visual.get("spec"), dict) else None
@@ -1866,6 +1914,9 @@ class Board:
         say = self.verb_name
         self.verb_name = "point"
         if self.refused_for(title, say):
+            return
+        named = re.match(r"nodes?\s+(?P<ids>\S.*)\Z", raw.strip(), re.IGNORECASE | re.DOTALL)
+        if named and self.world_go(title, named["ids"], say):
             return
         m = _POINT_TARGET.fullmatch(raw.strip())
         if m and m["node"]:
@@ -2504,6 +2555,291 @@ class Board:
             return
         self.add({"kind": "depth", "title": title or src.get("title") or Path(spec.strip()).stem,
                   "visual": src, "ident": spec.strip()})
+
+    def add_world(self, spec: str, title: str) -> None:
+        """[[show world: <world.json in the code folder> | title]]: one world for the call, which the voice moves through
+        with go, morph, open, click, scroll, note, grow, fly, time, compare and turn. It is never stepped by the sentences."""
+        try:
+            if not spec.strip():
+                raise stage_model.SourceError("expected a world .json in the code folder")
+            if not self.code_dir:
+                raise stage_model.SourceError(f"talk was started without --code: {spec.strip()}")
+            src = stage_model.parse_source("world:" + spec.strip(), self.code_dir)
+        except stage_model.SourceError as err:
+            self.problem(f"world not shown, {err}")
+            return
+        self.add({"kind": "world", "title": title or src.get("title") or Path(spec.strip()).stem,
+                  "visual": src, "ident": spec.strip()})
+
+    # --- a world board: its keys, and the tags that move it -------------------------------------------------------
+
+    @staticmethod
+    def world_entities(item: dict) -> list[dict]:
+        """A world's entities: those of its file, then those grown in this call."""
+        rows = item["visual"].get("entities") or []
+        have = {e["id"] for e in rows}
+        return [*rows, *(g for g in item.get("grown") or [] if g["id"] not in have)]
+
+    @staticmethod
+    def world_key(item: dict, raw: str) -> str | None:
+        """The key a world tag names, as the page knows it, or None. An entity by its id or its name; a part inside an
+        entity's media by `id#part` (a page's data-part, an image's region, a table's `row:N`, a code entity's lines
+        `A-B`) or `id/node` (a Zoomable's node, by its id or its title); a part a page's own script makes (`step:6`)
+        by the pattern its file holds (`step:*`)."""
+        want = raw.strip()
+        if not want:
+            return None
+        rows = Board.world_entities(item)
+        if want in {e["id"] for e in rows}:
+            return want
+        parts = item["visual"].get("parts") or []
+        if want in {p["key"] for p in parts}:
+            return want
+        folded = fold(want)
+        hit = next((e["id"] for e in rows if fold(e.get("name") or "") == folded), None)
+        if hit is not None:
+            return hit
+        if "/" in want:
+            head, tail = want.split("/", 1)
+            hit = next((p["key"] for p in parts if p["key"].startswith(head + "/") and fold(p.get("name") or "") == fold(tail)), None)
+            if hit is not None:
+                return hit
+        for pat in item["visual"].get("patterns") or []:
+            if pat["key"].endswith("#A-B"):  # a code entity's lines, inside the lines it holds
+                lines = re.fullmatch(re.escape(pat["key"][:-3]) + r"(\d+)(?:\s*-\s*(\d+))?", want)
+                span = pat.get("lines") or [1, 10 ** 9]
+                if lines and span[0] <= int(lines[1]) <= int(lines[2] or lines[1]) <= span[1]:
+                    return Board.made_key(item, want)
+            elif re.fullmatch(re.escape(pat["key"]).replace(r"\*", r"[^\s#/]+"), want):
+                return Board.made_key(item, want)
+        return None
+
+    @staticmethod
+    def made_key(item: dict, key: str) -> str:
+        """A key a pattern matched (`catalog#step:6`, `code#40-58`) is kept with its board, so its scene can light it."""
+        made = item.setdefault("made", [])
+        if key not in made:
+            made.append(key)
+        return key
+
+    def world_miss(self, item: dict, raw: str, verb: str) -> None:
+        """The board: line for a key the world does not hold: the three nearest keys it does."""
+        have = [e["id"] for e in Board.world_entities(item)] + [p["key"] for p in item["visual"].get("parts") or []] \
+            + [p["key"] for p in item["visual"].get("patterns") or []]
+        near = difflib.get_close_matches(raw.strip(), have, n=3, cutoff=0.0)
+        self.problem(f'{verb} not shown: no "{raw.strip()}" in "{item.get("title") or "world"}"; nearest: {", ".join(near)}')
+
+    def world_board(self, title: str, verb: str) -> dict | None:
+        """The world a world tag moves: the one titled so, else the latest world of the call."""
+        boards = [i for i in self.items if i["kind"] == "world"]
+        if title:
+            item = self.find(title)
+            if item is not None and item["kind"] == "world":
+                return item
+            self.problem(f'{verb} not shown: no world board titled "{title}" in this call' if not boards else
+                         f'{verb} not shown: "{title}" is not a world board; the world boards are '
+                         + ", ".join(f'"{b.get("title")}"' for b in boards))
+            return None
+        if not boards:
+            self.problem(f"{verb} not shown: no world board has been shown yet; "
+                         "show one first with [[show world: world.json | title]]")
+            return None
+        return boards[-1]
+
+    def is_world_note(self, marker: str) -> bool:
+        """A `[[note: KEY | text]]` or `[[note: clear]]` once a world is on the stage: a note pinned in the world.
+        Any other note, or any note before a world, is the conversation's note, as before."""
+        if not any(i["kind"] == "world" for i in self.items):
+            return False
+        body = marker.split(":", 1)[1].strip() if ":" in marker else ""
+        if body.lower() == "clear":
+            return True
+        head = body.split("|", 1)
+        return len(head) == 2 and bool(WORLD_KEY.fullmatch(head[0].strip()))
+
+    def world_go(self, title: str, ids_text: str, say: str) -> bool:
+        """[[go: KEY]] (or [[point: node KEY]]) when it means a world: the latest world or depth board that holds the
+        first key, a world wins only when it is that board. `out` and `all` fly the world's camera back. False when the
+        tag is not about a world, so the depth board and the diagrams read it as before."""
+        boards = [i for i in self.items if i["kind"] in ("depth", "world")]
+        words = [w.strip() for w in ids_text.split(",") if w.strip()]
+        first = words[0] if words else ""
+        if title:
+            item = self.find(title)
+            if item is None or item["kind"] != "world":
+                return False
+        else:
+            if not boards:
+                return False
+
+            def holds(i: dict) -> bool:
+                if i["kind"] == "world":
+                    return first.lower() in ("out", "all") or self.world_key(i, first) is not None
+                return first.lower() == "all" or first in {r["id"] for r in i["visual"]["nodes"]}
+
+            item = next((b for b in reversed(boards) if holds(b)), None)
+            if item is None:
+                others = [i for i in self.items if i["kind"] in ("diagram", "flowchart", "graph")]
+                if boards[-1]["kind"] != "world" or (say == "point" and others):
+                    return False
+                item = boards[-1]
+            elif item["kind"] != "world":
+                return False
+        if len(words) == 1 and first.lower() in ("out", "all"):
+            self.world_cue(item, "go", {"keys": [first.lower()]}, [])
+            return True
+        keys: list[str] = []
+        for w in words:
+            k = self.world_key(item, w)
+            if k is None:
+                self.world_miss(item, w, say)
+                return True
+            if k not in keys:
+                keys.append(k)
+        if not keys:
+            self.problem(f'{say} not shown: name a part of "{item.get("title") or "world"}": [[go: KEY]]')
+            return True
+        self.cues.append({"kind": "frame", "view": item["view"],
+                          "verb": stage_scene.Verb("focus", keys=["node:" + k for k in keys])})
+        return True
+
+    def world_cue(self, item: dict, verb: str, args: dict, focus: list[str]) -> None:
+        """One frame cue that moves the world: `att.cues` holds the verb and its args, the focus the parts it names."""
+        self.cues.append({"kind": "frame", "view": item["view"], "verb": stage_scene.Verb(
+            "focus", keys=["node:" + k for k in focus], att={"cues": [{"verb": verb, "args": args}]})})
+
+    def world(self, w: dict) -> None:
+        """[[morph]], [[open]], [[click]], [[scroll]], [[note]], [[grow]], [[fly]], [[time]], [[compare]] and [[turn]]:
+        each is checked against the world's keys and makes one frame cue (`world_cue`); a key the world lacks refuses
+        the tag with the nearest keys, and nothing moves."""
+        verb, parts = w["verb"], [p for p in w["parts"]]
+        if self.refused_for(w["title"], verb):
+            return
+        item = self.world_board(w["title"], verb)
+        if item is None:
+            return
+        name, need = item.get("title") or "world", WORLD_NEED[verb]
+        first = parts[0] if parts else ""
+        if not first:
+            self.problem(f"{verb} not shown: write it as {need}")
+            return
+        media = {e["id"]: e.get("media") for e in Board.world_entities(item)}
+
+        def key(raw: str, entity: bool = False, page: bool = False) -> str | None:
+            k = self.world_key(item, raw)
+            if k is None:
+                self.world_miss(item, raw, verb)
+                return None
+            if entity and k not in media:
+                self.problem(f'{verb} not shown: "{k}" is a part, and {verb} takes an entity: {need}')
+                return None
+            if page and media.get(re.split(r"[#/]", k, 1)[0]) != "page":
+                self.problem(f'{verb} not shown: "{k}" is not {"a part of " if not entity else ""}a live page; {need}')
+                return None
+            return k
+
+        args: dict = {}
+        focus: list[str] = []
+        if verb == "morph":
+            words = first.split()
+            form = words[0].lower()
+            if form not in stage_model.WORLD_FORMS:
+                self.problem(f'morph not shown: no form "{words[0]}"; the forms are table, flow, hub ID, stack, timeline and zoom')
+                return
+            args = {"form": form}
+            if form == "hub":
+                if len(words) < 2:
+                    self.problem("morph not shown: a hub needs the entity at its centre: [[morph: hub ID]]")
+                    return
+                centre = key(" ".join(words[1:]), entity=True)
+                if centre is None:
+                    return
+                args["center"] = centre
+            elif len(words) > 1:
+                self.problem(f'morph: only a hub takes an entity; "{" ".join(words[1:])}" was left out')
+        elif verb in ("open", "turn"):
+            words = first.split(None, 1)
+            eid = key(words[0], entity=True, page=True)
+            if eid is None:
+                return
+            route = words[1].strip().lstrip("#") if len(words) > 1 else ""
+            if route and not route.startswith("/"):
+                self.problem(f'{verb} not shown: a route starts with a slash, as /uc/UC-05; "{words[1].strip()}" does not')
+                return
+            if verb == "turn" and not route:
+                self.problem(f"turn not shown: it needs the route of the face to show: {need}")
+                return
+            args, focus = {"id": eid, **({"route": route} if route else {})}, [eid]
+        elif verb in ("click", "scroll"):
+            k = key(first, page=True)
+            if k is None:
+                return
+            if "#" not in k:
+                self.problem(f'{verb} not shown: "{k}" is a whole page; name a part of it: {need}')
+                return
+            args, focus = {"key": k}, [k]
+        elif verb == "note":
+            if first.lower() == "clear" and len(parts) == 1:
+                args = {"clear": True}
+            else:
+                text = " ".join(p for p in parts[1:] if p)
+                if not text:
+                    self.problem(f"note not shown: it needs its words: {need}")
+                    return
+                k = key(first)
+                if k is None:
+                    return
+                args = {"key": k, "text": text}
+        elif verb == "grow":
+            gid = first
+            if not re.fullmatch(r"[\w.:-]+", gid):
+                self.problem(f'grow not shown: "{gid}" cannot be an id (letters, digits, ".", ":" or "-"): {need}')
+                return
+            waiting = next((e for e in item["visual"].get("entities") or [] if e["id"] == gid and e.get("hidden")), None)
+            if waiting is not None and gid in {g["id"] for g in item.get("grown") or []}:
+                waiting = None  # grown once already in this call
+            if waiting is None and (gid in media or self.world_key(item, gid) == gid):
+                self.problem(f'grow not shown: "{gid}" is already in "{name}"; use [[go: {gid}]] or [[spot: {gid}]]')
+                return
+            gname = parts[1] if len(parts) > 1 and parts[1] else (waiting or {}).get("name", "")
+            if not gname:
+                self.problem(f"grow not shown: it needs the new entity's name: {need}")
+                return
+            rest, source = [p for p in parts[2:] if p], None
+            if rest and re.match(r"from\s", rest[0], re.IGNORECASE):
+                source = key(rest[0][5:], entity=True)
+                if source is None:
+                    return
+                rest = rest[1:]
+            args = {"id": gid, "name": gname, **({"from": source} if source else {}), **({"label": rest[0]} if rest else {})}
+            item.setdefault("grown", []).append({"id": gid, "name": gname, "parent": None})
+            focus = [gid]
+        elif verb == "fly":
+            k = key(first)
+            if k is None:
+                return
+            args, focus = {"key": k}, [k]
+        elif verb == "time":
+            times = item["visual"].get("times") or []
+            if not times:
+                self.problem(f'time not shown: "{name}" has no time axis; give its world file "times"')
+                return
+            label = next((t for t in times if fold(t) == fold(first)), None)
+            if label is None:
+                near = difflib.get_close_matches(first, times, n=3, cutoff=0.0)
+                self.problem(f'time not shown: no moment "{first}" in "{name}"; nearest: {", ".join(near)}')
+                return
+            args = {"label": label}
+        elif verb == "compare":
+            sides = [re.sub(r"\s+(?:before|after)\Z", "", p, flags=re.IGNORECASE) for p in parts if p]
+            if len(sides) != 2:
+                self.problem(f"compare not shown: it takes two keys, the before and the after: {need}")
+                return
+            keys = [key(p) for p in sides]
+            if None in keys:
+                return
+            args, focus = {"keys": keys}, keys
+        self.world_cue(item, verb, args, focus)
 
     def add_page(self, spec: str, title: str) -> None:
         """[[show page: <file in the code folder, address or session:kind/slug> | title]]: a page as a board of
@@ -3585,7 +3921,7 @@ class Call:
                 if kind == "unclosed":
                     take(self.board.close_block(cut=True))
                 elif kind in ("marker", "bare"):
-                    if chunk.lower().startswith("note:"):
+                    if chunk.lower().startswith("note:") and not self.board.is_world_note(chunk):
                         self.add("note", chunk[5:].strip())
                         continue
                     key = parse_key(chunk)
@@ -3742,7 +4078,7 @@ class Call:
             reveals = any(c["verb"].name in ("+", "next", "all") for _, cues in own for c in cues)
             # A sequence or flowchart comes in with the sentences that name its parts unless its verbs reveal
             # it themselves: a point brings in what it lights, and the sentences bring in the rest.
-            stepped = item is not None and item["kind"] != "depth" and (view not in runs or (item["kind"] in STEPPED_KINDS and not reveals))
+            stepped = item is not None and item["kind"] not in ("depth", "world") and (view not in runs or (item["kind"] in STEPPED_KINDS and not reveals))
             model = scene_model(item) if stepped else None
             if model is None or at >= len(shown):
                 continue

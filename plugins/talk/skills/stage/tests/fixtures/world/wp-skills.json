@@ -1,0 +1,196 @@
+{
+ "id": "wp-skills-zoom",
+ "title": "wp-skills, zoomable",
+ "depth": {
+  "format": 2,
+  "root": {
+   "id": "wp-skills",
+   "name": "wp-skills",
+   "line": "the Claude plugin of Evooq's Wealth Platform",
+   "children": [
+    {
+     "id": "sources",
+     "name": "10 knowledge layers",
+     "line": "wikis, code, docs, tests, API",
+     "children": [
+      {
+       "id": "confluence-spaces",
+       "name": "Confluence spaces",
+       "line": "Pages of WPC, WP, EPM, PIMP"
+      },
+      {
+       "id": "confluence-databases",
+       "name": "Confluence databases",
+       "line": "Rows of the configured database pages"
+      },
+      {
+       "id": "product-docs-edgedoc",
+       "name": "Product docs",
+       "line": "edgedoc"
+      },
+      {
+       "id": "sources-glossary",
+       "name": "Glossary",
+       "line": "Domain terms from one markdown file"
+      },
+      {
+       "id": "source-e2e",
+       "name": "QA walkthroughs",
+       "line": "e2e tests on a live app"
+      },
+      {
+       "id": "bank-interface-il-contract",
+       "name": "Bank interface",
+       "line": "the IL contract"
+      },
+      {
+       "id": "source-montblanc-api",
+       "name": "Back-end API",
+       "line": "montblanc"
+      },
+      {
+       "id": "sources-traces",
+       "name": "Traces",
+       "line": "How a value travels through the platform"
+      }
+     ]
+    },
+    {
+     "id": "funnel",
+     "name": "knowledge funnel",
+     "children": [
+      {
+       "id": "funnel-notify",
+       "name": "notify steps in 5 repos",
+       "line": "montblanc, benzene, integration-layer-contract"
+      },
+      {
+       "id": "repository-dispatch",
+       "name": "repository_dispatch",
+       "line": "Also a push to main touching glossary.md"
+      },
+      {
+       "id": "funnel-workflow",
+       "name": "knowledge-funnel.yml",
+       "line": "One job, nine steps"
+      },
+      {
+       "id": "knowledge-store-v-utc",
+       "name": "Store release",
+       "line": "knowledge-store.tar.gz + knowledge-store.json"
+      },
+      {
+       "id": "funnel-hooks-knowledge-pull-sh",
+       "name": "knowledge_pull.sh",
+       "line": "SessionStart: detached, silent"
+      },
+      {
+       "id": "knowledge-watch",
+       "name": "knowledge-watch",
+       "line": "Keeps a laptop current meanwhile, as before"
+      },
+      {
+       "id": "knowledge-dispatch-token",
+       "name": "KNOWLEDGE_DISPATCH_TOKEN",
+       "line": "Org secret an admin must create and share"
+      }
+     ]
+    },
+    {
+     "id": "store",
+     "name": "knowledge store",
+     "line": "namespaced pages + one FTS5 index",
+     "children": [
+      {
+       "id": "store-namespaces",
+       "name": "namespaces",
+       "line": "code_ui, confluence, e2e, edgedoc, glossary"
+      },
+      {
+       "id": "store-index",
+       "name": "FTS5 index",
+       "line": "bm25 ranked, title weighted 5x body"
+      },
+      {
+       "id": "store-gate",
+       "name": "WP_KNOWLEDGE_ENABLED",
+       "line": "Read once at launch"
+      },
+      {
+       "id": "mcp-server",
+       "name": "door 1: wp-knowledge MCP",
+       "line": "4 tools over stdio"
+      },
+      {
+       "id": "store-door-2-bin-atlas",
+       "name": "door 2: bin/atlas",
+       "line": "Direct Python import of wp_knowledge.cache/index"
+      },
+      {
+       "id": "sync-cli",
+       "name": "5 console scripts",
+       "line": "wp-knowledge-sync, -status, -server, -namespace"
+      },
+      {
+       "id": "skills-knowledge-door",
+       "name": "Skills holding the door",
+       "line": "The 23 skills whose allowed-tools include"
+      }
+     ]
+    },
+    {
+     "id": "system-wp-knowledge-mcp",
+     "name": "wp-knowledge MCP"
+    },
+    {
+     "id": "skills",
+     "name": "40 skills",
+     "line": "ticket -> change -> review",
+     "children": [
+      {
+       "id": "skills-ticket",
+       "name": "The ticket",
+       "line": "From a Jira ticket to a branch"
+      },
+      {
+       "id": "skills-change",
+       "name": "The change",
+       "line": "Writing the code"
+      },
+      {
+       "id": "skills-review",
+       "name": "Review and merge",
+       "line": "What happens to a diff between finished"
+      },
+      {
+       "id": "skills-environment",
+       "name": "Environment and tooling"
+      },
+      {
+       "id": "skills-knowledge",
+       "name": "Knowledge"
+      },
+      {
+       "id": "skills-repository",
+       "name": "This repository"
+      },
+      {
+       "id": "knowledge-door",
+       "name": "knowledge door",
+       "line": "held by 23 skills"
+      },
+      {
+       "id": "principles-door",
+       "name": "principles door",
+       "line": "held by 4 skills"
+      }
+     ]
+    },
+    {
+     "id": "system-jira",
+     "name": "Jira"
+    }
+   ]
+  }
+ }
+}

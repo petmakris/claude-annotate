@@ -12,6 +12,7 @@
 code:<path>:<a>-<b>[ highlight x[-y]], change:<path>[ since <rev>] (what changed, read from git),
 screen:<spotlight.json> (a screen explained part by part),
 depth:<manifest.json> (a canvas manifest with a `depth` key, read by zooming),
+world:<world.json> (a world of entities the voice moves through: morph, open, grow, fly),
 or table:- / sequence:- / flowchart:- / map:- / bars:- / graph:- / diagram:- with the body on stdin. The stage draws no
 Mermaid: diagram:- turns a Mermaid graph or state diagram into a flowchart and a sequenceDiagram into a
 sequence, and refuses any other kind.
@@ -94,7 +95,7 @@ def _complete_source(cwd: str, sid: str, source: dict) -> tuple:
         return source, model.dir_rev(folder)
     if source["type"] == "session":
         source["sid"] = _session_sid(cwd, source["kind"], source["slug"])
-    if source["type"] == "inline" and source.get("format") in ("screen", "depth"):
+    if source["type"] == "inline" and source.get("format") in ("screen", "depth", "world"):
         # the screen's images, or a depth document's built page, are served from a folder, as a file board's page is
         folder = Path(cwd).resolve() / source["dir"]
         mount = model.mount_name(folder, Path(cwd))

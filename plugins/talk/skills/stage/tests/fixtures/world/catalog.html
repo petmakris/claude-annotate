@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- the lines of catalog-v2.html that hold its data-part attributes (shared/catalog-v2.html), kept for the keys -->
+<div class="strip" data-part="draft-strip"><span class="draftchip">Mock-up v2, nothing decided</span>
+<header class="top"><div class="brand">DPM operations catalog</div><nav class="tabs" id="tabs" data-part="tabs" aria-label="Sections"></nav></header>
+    .map(([v, h, i, w, n]) => `<a class="tab ${S.view === v ? 'on' : ''}" href="${h}" data-part="tab:${v}" title="${w}" ${S.view === v ? 'aria-current="page"' : ''}>${ic(i)}<span class="w">${w}<\/span>${n ? `<span class="n">${n}<\/span>` : ''}<\/a>`).join('');
+  <section class="card" data-part="uc-list">
+      <div class="togs" data-part="phase-filter">${[null, ...phases].map((p) => `<button class="tog ${S.phase === p ? 'on' : ''}" data-phase="${p || ''}">${p || 'All'}<span class="n">${p ? UCS.filter((u) => u.ph.includes(p)).length : UCS.length}<\/span><\/button>`).join('')}<\/div>
+      ${rows.map((u) => `<a class="row" href="#/uc/${u.id}" data-uc="${u.id}" data-part="uc-row:${u.id}">
+const ucPrims = (u) => `<div class="prims" data-part="uc-primitives"><span class="lbl">Composes ${u.ops.length} of ${OPS.length} primitives<\/span>${u.ops.map((o) => `<code class="opchip">${o}<\/code>`).join('')}<\/div>`;
+  root.innerHTML = !u ? '' : `<section class="card sheet" data-part="uc-card:${u.id}" role="dialog" aria-label="${u.id}">
+  <section class="card" data-part="objects-list">
+      ${OBJ_GROUPS.map((g) => `<div class="row grp"><span>${g.name}<\/span><\/div>` + OBJS2.filter((o) => o.g === g.id).map((o) => `<button class="row ${objState(o) === 'todo' ? 'faint' : ''}" data-obj="${esc(o.n)}" data-part="object-row:${esc(o.n)}">
+  <aside class="card panel" id="panel" data-part="code-panel"><\/aside><\/div>`;
+  <section class="card hero" data-part="uc-hero">
+    <div class="heroside">${ucFacts(u)}<button class="btn big" id="uccomments" data-part="uc-comments" title="Comments on this use case">${ic('comment')}<span class="w">Comments on the use case<\/span> <span class="mono" id="ucc">${cmts('uc:' + u.id).length}<\/span><\/button><\/div>
+      <section class="card" data-part="trace">
+        <div class="chead"><h2>${ic('trace')}End-to-end trace<\/h2>${full ? `<span class="draftchip" data-part="trace-label">Drawn from the design, branch not written yet<\/span>
+          <div class="chapters" data-part="trace-chapters" role="group" aria-label="Frame a step"><button class="tog" data-ch="0" title="The whole trace">All<\/button>${STEPS2.map((s) => `<button class="tog" data-ch="${s.n}" title="${esc(s.t)}">${s.n}<\/button>`).join('')}<\/div>` : ''}<\/div>
+        ${full ? `<div class="tracewrap"><iframe id="traceframe" data-part="trace-frame" title="wp trace of ${u.id}"><\/iframe><\/div>
+      ${full ? `<section class="card" data-part="steps">
+      <section class="card" data-part="tests">
+        ${TESTS.map((t, i) => `<button class="row" data-test="${t.m}" data-part="test:${i + 1}"><span>${ic('test')}<\/span><span class="ttl">${esc(t.t)}<\/span><span class="var onlywide">${t.v}<\/span><span class="onlywide mono dim" style="font-size:12px">${t.steps.join(' ')}<\/span><span><span class="chip st-todo" title="The branch does not exist, so nothing has run">not run<\/span><\/span><\/button>`).join('')}<\/div>
+    <aside class="card panel" id="panel" data-part="code-panel"><\/aside>
+    return `<button class="row" data-step="${s.n}" data-part="step:${s.n}"><span><span class="stepno">${s.n}<\/span><\/span><span class="ttl">${esc(s.t)}<\/span><code class="onlywide ell">${esc(s.prim)}<\/code><span class="var onlywide">${s.v === 'both' ? '' : s.v}<\/span>
+  d.querySelectorAll('.cardg').forEach((g) => { const id = g.dataset.card, n = TRACE.cards[id] ? TRACE.cards[id].name : id, k = seen[n] = (seen[n] || 0) + 1; g.setAttribute('data-part', `trace-card:${n}${k > 1 ? '.after' : ''}`); });
+  d.querySelectorAll('.edge').forEach((g) => g.setAttribute('data-part', `trace-wire:${g.dataset.from}>${g.dataset.to}`));
+    g.setAttribute('class', 'fbadge ' + cls); g.dataset.card = card; g.setAttribute('data-part', `trace-finding:${card}`);
+      (open ? `<div class="lthread" data-part="line-thread:${fileId}:${n}">${cs.map((c) => `<div class="c"><b>${esc(c.who)}<\/b><span class="when">${esc(c.when)}<\/span><br>${esc(c.t)}<\/div>`).join('')}${addForm(key, `Comment on line ${n}`)}<\/div>` : ''); }).join('');
+  return `<div class="code" data-part="${part || 'panel-code'}:${fileId}"><div class="bar"><b>${esc(f.name)}<\/b><span class="pth">${f.draft ? esc(f.path.replace(f.name, '').replace(/^.*\/java\/com\/edgelab\//, f.path.includes('/test/') ? 'src/test/…/' : 'src/main/…/')) : `${esc(f.repo)} · lines ${f.start} to ${f.start + f.lines.length - 1}`}<\/span>
+const addForm = (key, label) => `<div class="addc" data-part="add-comment"><textarea aria-label="${esc(label)}" placeholder="${esc(label)}" data-for="${key}"><\/textarea><div class="rowb"><span class="as">Kept in this page only<\/span><button class="btn primary" data-add="${key}">${ic('plus')}Add comment<\/button><\/div><\/div>`;
+const thread = (key, label) => { const cs = cmts(key); return `<div class="psec" data-part="panel-comments"><h3>${ic('comment')}Comments <span class="n">${cs.length}<\/span><\/h3><div class="thread">
+const findRows = (fs, row) => !fs.length ? '' : `<div class="psec" data-part="panel-findings"><h3>${ic('warn')}What breaks here <span class="n">${fs.length}<\/span><\/h3><div class="list findlist">
+  ${fs.map((f) => `<div class="row static" data-part="finding:${f.id}"><span class="id">${f.id}<\/span><span>${sevChip(f.sev)}<\/span><span>${esc(f.t)}${f.row ? ` <span class="dim">(row <code>${esc(f.row)}<\/code>)<\/span>` : ''}${FIX[(f.joins || [])[0] || f.id] ? `<br><span class="dim" style="font-size:12.5px">Proposed fix${f.joins && f.joins[0] ? ' in ' + f.joins[0] : ''}: ${esc(FIX[(f.joins || [])[0] || f.id])}<\/span>` : ''}<\/span><span class="mono dim onlywide" style="font-size:12px" title="Joins these review findings">${(f.joins || []).join(' ')}<\/span><\/div>`).join('')}<\/div><\/div>`;
+const reuseBlocks = (o) => !o || !o.reuse ? '' : `<div class="psec" data-part="panel-reuse"><h3>${ic('link')}Existing montblanc code behind it <span class="n">${o.reuse.length}<\/span><\/h3>${o.reuse.map((k) => `<p>${esc(REUSE_NOTE[k])}<\/p>${codeBlock(k, null, 'reuse-code')}`).join('')}<\/div>`;
+const pseudoBlock = (id) => { const p = PSEUDO[id]; return `<div class="code pseudo" data-part="pseudocode:${id}"><div class="bar"><b>${esc(p.title)}<\/b><span>pseudocode, for the algorithm only<\/span><\/div><div class="lines">${esc(p.text).replace(/(\/\/[^\n]*)/g, '<span class="cm">$1<\/span>')}<\/div><\/div>`; };
+      + `<div class="psec" data-part="panel-used-in"><h3>${ic('uc')}Used in <span class="n">${us.length} of ${UCS.length} use cases<\/span><\/h3><div class="list usedlist">${us.map((id) => { const drawn = id === 'UC-05' && (o.cards || []).length;

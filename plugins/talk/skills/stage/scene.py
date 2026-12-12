@@ -95,7 +95,8 @@ class Verb:
     targets: list[str] = field(default_factory=list)
     count: int = 1
     keys: list[str] | None = None
-    att: dict | None = None  # the attention layer's cue ([[spot]], [[trace]], [[find]]): copied onto its frame as `att`
+    att: dict | None = None  # the attention layer's cue ([[spot]], [[trace]], [[find]]): copied onto its frame as `att`;
+    # a world's move ([[morph]], [[open]], ...) is `{"cues": [{verb, args}]}`, and a frame keeps every move of its sentence
 
 
 @dataclass
@@ -1418,13 +1419,23 @@ def compile_scene(model: SceneModel, groups: list[list[Verb]], title: str) -> tu
         before = set(shown)
         revealed: list[str] | None = None  # what the group's last reveal named
         pointed: list[str] | None = None   # what its last focus named
-        att = next((v.att for v in reversed(group) if v.att), None)
+        # the attention cue of the group is its last spot, trace or find; a world's moves (`cues`) are all kept, in order
+        plain = [i for i, v in enumerate(group) if v.att and any(k != "cues" for k in v.att)]
+        att = {k: val for k, val in group[plain[-1]].att.items() if k != "cues"} if plain else None
         if att:  # a camera move ([[go]]) said before the spot or trace of the same sentence flies first: att carries it
-            last_att = max(i for i, v in enumerate(group) if v.att)
-            go = next((named.get(id(v)) for v in reversed(group[:last_att]) if v.name == "focus" and not v.att
+            go = next((named.get(id(v)) for v in reversed(group[:plain[-1]]) if v.name == "focus" and not v.att
                        and named.get(id(v))), None)
             if go:
                 att = {**att, "go": list(go)}
+        if any(v.att and v.att.get("cues") for v in group):
+            # a world moves by the tags of the sentence in the order said; a go among them is one of its moves
+            moves: list[dict] = []
+            for v in group:
+                if v.att and v.att.get("cues"):
+                    moves += v.att["cues"]
+                elif v.name == "focus" and not v.att and named.get(id(v)):
+                    moves.append({"verb": "go", "args": {"keys": [k.split(":", 1)[1] for k in named[id(v)]]}})
+            att = {**(att or {}), "cues": moves}
         for verb in group:
             if verb.name == "next":
                 left = [k for k in model.order if k not in shown]
