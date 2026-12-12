@@ -208,7 +208,7 @@ Every field of every board, how each one draws, and the rules for Mermaid, paths
 4. "Who depends on X": `[[morph: hub X]]`.
 5. "What changed": `[[compare: KEY before | KEY after]]`, and `[[trace: A > B > C]]` along the path the change touches.
 6. "How did it evolve": `[[time: LABEL]]`.
-7. Always one world per call, never a new board for a new question: `[[grow: ID | name | from OTHER | label]]` what the question adds, `[[morph]]` when it changes the angle, `[[go]]` when it changes the depth.
+7. Always one world per call, never a new board for a new question: `[[grow: ID | name | from OTHER | label]]` what the question adds, `[[morph: FORM]]` when it changes the angle, `[[go: ID]]` when it changes the depth.
 
 A spec is the inner object only, never annotate's `{"id", "kind", "spec"}` wrapper. A spec the tool refuses is not shown, and a `board:` line quotes why. A call draws no Mermaid: write the JSON spec.
 

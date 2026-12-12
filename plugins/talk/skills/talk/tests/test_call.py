@@ -896,7 +896,7 @@ def test_every_tag_the_skill_teaches_is_one_the_parser_reads():
         verb, kind, _, _ = talk.parse_head(tag)
         known = (verb == "/show" or (verb == "show" and kind in talk.BOARD_KINDS)
                  or talk.parse_point(tag) is not None or talk.parse_key(tag) is not None or tag.startswith("note:")
-                 or talk.stage_scene.parse_verb(tag) is not None
+                 or talk.stage_scene.parse_verb(tag) is not None or talk.parse_world(tag) is not None or talk.parse_attention(tag) is not None
                  or (talk.parse_stop(tag) or {"problem": "not a stop"})["problem"] is None)
         assert known, tag
     for tag in tags:
