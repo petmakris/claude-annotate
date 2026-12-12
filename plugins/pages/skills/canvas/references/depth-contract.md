@@ -203,7 +203,14 @@ Changes in `canvas.py`: `SCRIPTS` (`:139`) adds `canvas-depth-math.js`; `CLOSURE
 [[go: all]]                                                             the root: the whole document
 [[go House tour in layers: pantry]]                                       board named; the id list follows the LAST colon
 [[point: node oven-door]]                                        works too, unchanged
+[[spot: oven-door | The door | It seals at 200 degrees.]]       rings the node and dims the rest; the balloon is optional
+[[trace: kitchen > oven > oven-door]]                            a light runs node to node
+[[find: Which part keeps the heat in? | oven-door | hint]]       the reader taps the node; ends the answer
 ```
+
+spot, trace and find are not depth-only: they work on every board `[[point]]` reaches, and compile into a frame whose
+`focus` is the keys and whose `att` tells the stage how to draw them (`plugins/talk/skills/stage/SKILL.md`). On a depth
+board the camera moves for them only when a part is not in view; put a `[[go]]` before them to choose the framing.
 
 Only a tag moves the camera. A refused id is a problem line with the nearest ids: `go not shown: no node "oven-doo" in "House tour in layers"; nearest: oven-door, oven-fan, oven`. The frame cue is dropped, so no camera cue exists for it.
 

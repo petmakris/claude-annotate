@@ -93,6 +93,14 @@ Rules:
   `[[key: ...]]` tags. Embedded in a call, the stage also shows the sentence being said (`stage:caption`) under a board.
   A tap on a part of a board opens its popup (Ask about this posts `stage:ask`; Play from here posts `stage:play`).
 
+- **The voice moves attention on the board in front.** Besides a point, a talk call's `[[spot: ...]]`, `[[trace: A > B > C]]`
+  and `[[find: question | KEY]]` compile into frames that carry `att` (`{"spot": [keys], "label": {"t", "s"}}`,
+  `{"trace": [keys]}` or `{"ask": {"key", "name", "q", "hint"}}`) beside `focus`. The stage draws them over any board whose
+  parts it can find: a ring with a pulse and the rest dimmed, a light running part to part, or a banner that waits for the
+  reader's tap (a right tap posts `stage:found`, Give up `stage:gaveup`, and the call page sends it as the reader's turn).
+  It keeps a tick on every part the reader has seen, how many of the parts in view they have seen, the deepest level of a
+  depth board and the finds they got. A board that knows nothing of `att` lights its `focus` as a point.
+
 ## What the stage keeps true
 
 A board that steps with the voice keeps these, and the tests check them on the compiled frames

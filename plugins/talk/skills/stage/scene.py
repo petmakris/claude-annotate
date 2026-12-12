@@ -95,6 +95,7 @@ class Verb:
     targets: list[str] = field(default_factory=list)
     count: int = 1
     keys: list[str] | None = None
+    att: dict | None = None  # the attention layer's cue ([[spot]], [[trace]], [[find]]): copied onto its frame as `att`
 
 
 @dataclass
@@ -1417,6 +1418,7 @@ def compile_scene(model: SceneModel, groups: list[list[Verb]], title: str) -> tu
         before = set(shown)
         revealed: list[str] | None = None  # what the group's last reveal named
         pointed: list[str] | None = None   # what its last focus named
+        att = next((v.att for v in reversed(group) if v.att), None)
         for verb in group:
             if verb.name == "next":
                 left = [k for k in model.order if k not in shown]
@@ -1448,6 +1450,8 @@ def compile_scene(model: SceneModel, groups: list[list[Verb]], title: str) -> tu
             focus = set()
         said = pointed if pointed is not None else revealed or []
         frames.append(_snap(model, shown, focus, _said(model, said, before, shown, pointed is not None)))
+        if att:
+            frames[-1]["att"] = att
     never = [k for k in model.order if k not in shown and not k.startswith("route:")]  # a map's route is followed or not
     if empty and never:
         notes.append(f'{len(never)} of {len(model.order)} elements of "{title}" are never revealed; '

@@ -159,17 +159,16 @@ Before a table, ask: could the viewer say what each column measures, and would t
 - **Point at every place a sentence refers to**, one `[[point: lines A-B]]` for each range (a list of ranges such as `lines 3-5, 11-14` is refused). Keep an example complete: show a whole short file, and say what it prints.
 - **Short.** One idea per sentence, under 20 words. `reply` prints a `board:` line for a sentence over 30 words or an answer over 220. Plain sentences, with no markdown, lists or symbols. Never read identifiers or values aloud one by one: put them on the stage and say what they mean.
 - **Labels are words you will say.** A part lights when a sentence says its label, so write labels as spoken words (`the new server`), never symbols or primes (`X'`, `->`, `v2'`). Put the symbol in `sub`.
-- **Order the actors by who talks to whom**, so an arrow crosses no unrelated lifeline, and put the sender at the left end of a step.
+- **Order the actors by who talks to whom**, so an arrow crosses no unrelated lifeline, and put the sender at the left end of a step. A step an actor does to itself (it reads, it decides, it waits) is `"arrow": "self"` with the same actor in `from` and `to`; a call between two actors is a `request`.
 - **Say the parts in the order you list them**, one sentence for each, so a part comes in when its sentence is said and not before.
-- **A step an actor does to itself** (it reads, it decides, it waits) is `"arrow": "self"` with the same actor in `from` and `to`. A call between two actors is a `request`.
+- **One board, moved by attention.** To explain a big domain or a whole system, put up one depth board and move the reader around it with `[[go: ID]]`, `[[spot: ID | title | text]]` (ring a part, dim the rest), `[[trace: A > B > C]]` (light runs part to part) and `[[find: question | ID]]` (the reader taps the part); never a new board for each part. spot, trace and find work on every board point reaches, with the keys point takes (a bare id is the board's node, part, box or step). A find ends the answer, and the reader's tap comes back as their next turn. Details and an example: `references/boards.md`.
 - **Every number you say goes on the board**, in a step's `note` or `sub`, or a box's `lines`. Never leave a spoken number out of the picture.
 - **Draw a process as a zone with its name and port**, around the boxes it serves. A named part gets its own box.
 - **Draw a wait as a request with a reply.** A long poll is a `request` plus an `event` with `reply_to`, which holds a bar open between them. Never draw a wait as a push from the server.
 - **Draw a relation you speak about.** A relation that must never happen is a dashed red arrow labelled `never`.
 - **Close with the verdict.** End a before and after board with an `outcome` (tone `amber` for a threat or cost) that states what the reader should keep.
 - **One step at a time.** Explain up to 9 steps if the answer stays under 220 words, then end the answer and let the user ask for more. A user who asks for another example gets the same thing another way (another example, a picture, smaller steps), never the same words again.
-- **Start where the user is.** Never assume they have seen the thing. Carry one concrete example through the whole explanation, with real or made-up values, and say which.
-- **Key facts first.** The first sentence carries what matters.
+- **Start where the user is, key facts first.** The first sentence carries what matters. Never assume they have seen the thing. Carry one concrete example through the whole explanation, with real or made-up values, and say which.
 - **Say what you changed** when you edited a file, in a few words, and show the edit with a `change` board.
 - `[[note: ...]]` saves a note to the transcript and shows it on the page.
 - **A file the user is working on and asked to see goes on the stage by name**, never one you only read for your own answer: `uv run -q --script "$SKILL_DIR/../stage/stage.py" show deck path/to/deck.html#slide-3 --cwd "<folder>" --slug "<sid>"`.
@@ -197,6 +196,7 @@ Board tags are taken out of the speech and drawn on the stage beside the convers
 | table | two to four short measures of three or more things (at most 4 by 4 cells of 1 to 3 words), with nothing connecting them, and you say the verdict, never the cells. Last resort | `[[show table \| Ports]]` a markdown table `[[/show]]` |
 | page | a page you made or a link: a file in `--code`, an address, or `session:<kind>/<slug>` | `[[show page: docs/walkthrough.html \| Report data walkthrough]]` |
 | screen | a user interface explained part by part, from a spotlight spec in `--code` | `[[show screen: docs/spotlight.json \| Filing a request]]` |
+| depth | a big domain or a whole system, read by zooming: one picture whose every part opens into its own picture. Stay on it and move attention with go, spot, trace and find | `[[show depth: docs/tour/depth.json \| The tour]]` |
 
 Every field of every board, how each one draws, and the rules for Mermaid, paths and pages: `references/boards.md`.
 

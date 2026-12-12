@@ -939,7 +939,8 @@ def parse_stop(marker: str) -> dict | None:
     elif kind == "ask":
         stop["choices"] = given
         if not question or len(given) < 2:
-            stop["problem"] = "an ask needs a question and two choices or more: [[ask: question | choice | choice]]"
+            stop["problem"] = ("an ask needs a question and two choices or more: [[ask: question | choice | choice]]; "
+                               "to have the reader tap a part on a board, use [[find: question | KEY]]")
         elif len(given) > ASK_CHOICES_MAX:
             stop["problem"] = f"an ask holds at most {ASK_CHOICES_MAX} choices"
             stop["choices"] = given[:ASK_CHOICES_MAX]
@@ -996,6 +997,40 @@ POINT_FORMS_BY_KIND = {
 DRAWN_KINDS = ("bars", "graph")  # drawn by the server from a spec; a point at them names bar X or node X
 POINT_FORMS = ('expected line N, lines A-B, old line N, row N, rows A-B, rows 2,5, row "text", column "header", '
                'cell R / C, node ID, edge A->B, step ID, outcome, part ID, box ID, zone N or route N')
+
+
+_ATT_HEAD = re.compile(r"(?P<verb>spot|trace|find)(?![a-z0-9-])\s*(?P<rest>.*)\Z", re.IGNORECASE | re.DOTALL)
+# The forms a bare key takes on each board, so `[[spot: oven]]` reads as `[[point: node oven]]` on a depth board.
+ATT_FORM_BY_KIND = {"depth": "node", "diagram": "node", "flowchart": "node", "graph": "node", "screen": "part",
+                    "scene": "part", "map": "box", "sequence": "step", "bars": "bar"}
+
+
+def parse_attention(marker: str) -> dict | None:
+    """A [[spot ...]], [[trace ...]] or [[find ...]] tag: {verb, title, keys, label, q, hint}, or None.
+    `spot: a, b | title | body`, `trace: a > b > c`, `find: question | KEY | hint`; a board title may stand
+    between the verb and the colon (`spot The tour: oven`). Keys are what [[point]] takes on that board."""
+    m = _ATT_HEAD.match(marker.strip())
+    if not m:
+        return None
+    verb, rest = m["verb"].lower(), m["rest"].strip()
+    title = ""
+    if not rest.startswith(":"):
+        colon = rest.find(":")
+        if colon < 0:
+            return {"verb": verb, "title": "", "keys": [], "label": None, "q": "", "hint": ""}
+        title, rest = rest[:colon].strip(), rest[colon:]
+    parts = [" ".join(p.split()) for p in rest[1:].split("|")]
+    out = {"verb": verb, "title": title, "keys": [], "label": None, "q": "", "hint": ""}
+    if verb == "find":
+        out["q"] = parts[0]
+        out["keys"] = [parts[1]] if len(parts) > 1 and parts[1] else []
+        out["hint"] = parts[2] if len(parts) > 2 else ""
+        return out
+    sep = ">" if verb == "trace" else ","
+    out["keys"] = [k.strip() for k in parts[0].split(sep) if k.strip()]
+    if verb == "spot" and len(parts) > 1 and parts[1]:
+        out["label"] = {"t": parts[1], "s": parts[2] if len(parts) > 2 else ""}
+    return out
 
 
 def parse_point(marker: str) -> tuple[str, str] | None:
@@ -1351,7 +1386,7 @@ _SHELL_TEST = re.compile(r"\A\s*(?:!\s*)?(?:-[A-Za-z]\s|\$|[^\s]+\s+(?:==|!=|=~|
 # What a tag is: the first word of a marker is a verb (show, point, key, note, a stop, + - next all focus ...).
 _TAG_WORD = re.compile(r"\A\s*/?\s*([A-Za-z]+)")
 # What an unclosed `[[` must start for the rest of its line to be dropped as a lost tag: a verb of the call.
-_OPENS_TAG = re.compile(r"\s*(?:/?show|point|key(?:s| points?)?|go|note|check|guess|say\s*(?:it\s*)?back|deeper|next|all|focus|[+])"
+_OPENS_TAG = re.compile(r"\s*(?:/?show|point|spot|trace|find|key(?:s| points?)?|go|note|check|guess|say\s*(?:it\s*)?back|deeper|next|all|focus|[+])"
                         r"(?![A-Za-z0-9])", re.IGNORECASE)
 
 
@@ -1483,7 +1518,8 @@ class MarkerFilter:
 TAG_SYNONYMS = {
     "highlight": "[[point: lines 12-14]], [[point: row 2]] or [[point: node X]]",
     "mark": "[[point: ...]]", "emphasize": "[[point: ...]]", "emphasise": "[[point: ...]]", "underline": "[[point: ...]]",
-    "circle": "[[point: ...]]", "zoom": "[[point: ...]], or [[go: ID]] on a depth board", "look": "[[point: ...]]", "flash": "[[point: ...]]",
+    "circle": "[[spot: ...]]", "zoom": "[[point: ...]], or [[go: ID]] on a depth board", "look": "[[spot: ...]]", "flash": "[[spot: ...]]",
+    "ring": "[[spot: ...]]", "spotlight": "[[spot: ...]]", "follow": "[[trace: A > B > C]]", "path": "[[trace: A > B > C]]",
     "pause": "[[check]] (a stop with buttons) or a sentence boundary",
     "wait": "[[check]]", "stop": "[[check]]", "beat": "a short sentence", "break": "a new sentence",
     "hide": "to leave it out? a board stays on the stage until a new one is shown, so there is nothing to hide",
@@ -1493,9 +1529,9 @@ TAG_SYNONYMS = {
     "image": "[[show diagram]], [[show table]] or [[show page]]", "chart": "[[show flowchart]] or [[show table]]",
     "picture": "[[show page]]", "slide": "[[show table]] or [[show flowchart]]",
     "takeaway": "[[key: ...]]", "summary": "[[key: ...]]", "keypoint": "[[key: ...]]", "remember": "[[key: ...]]",
-    "quiz": "[[check: question]]", "ask": "[[check: question]]",
+    "quiz": "[[check: question]] or [[find: question | KEY]]", "seek": "[[find: question | KEY]]",
 }
-_KNOWN_TAG_WORDS = ["show", "point", "go", "key", "note", "check", "next", "all", "focus", "deeper", "guess"]
+_KNOWN_TAG_WORDS = ["show", "point", "go", "spot", "trace", "find", "key", "note", "check", "next", "all", "focus", "deeper", "guess"]
 
 
 def looks_like_tag(marker: str) -> bool:
@@ -1601,9 +1637,11 @@ class Board:
         self.refused: dict[str, str] = {}  # this reply's refused boards by folded title -> the title as written
         self.last_refused: str | None = None  # the title of the latest board of this reply if it was refused, else None
         self.refusal_told: set[str] = set()  # the refusals a pointer was already dropped for with a board: line
+        self.found_find = False  # a [[find]] stood in this reply: it ends the answer
 
     def begin_reply(self) -> None:
         self.refused, self.last_refused, self.refusal_told = {}, None, set()
+        self.found_find = False
 
     def refuse(self, title: str) -> None:
         self.refused[fold(title)] = title
@@ -1627,6 +1665,10 @@ class Board:
         """Handle a board marker; False if the marker isn't a board marker. Every show tag records a
         cue where it stood, and so does a point tag that can be shown. `bare`: a block of a kind the
         board does not know, with no [[/show]] after it, so nothing after the tag is its body."""
+        att = parse_attention(text)
+        if att is not None:
+            self.attend(att)
+            return True
         point = parse_point(text)
         if point is not None:
             self.verb_name = "go" if re.match(r"\s*go(?![a-z0-9])", text, re.IGNORECASE) else "point"
@@ -1707,6 +1749,117 @@ class Board:
                          else f"{step.name} not shown: no board has been shown yet")
             return
         self.cues.append({"kind": "frame", "view": item["view"], "verb": step})
+
+    def attend(self, att: dict) -> None:
+        """[[spot ...]], [[trace ...]], [[find ...]]: the stage's attention layer on any board [[point]] reaches.
+        Each key is resolved as a point at it would be (a bare key takes the board's own form: node on a depth
+        board, part on a screen, box on a map), and the tag makes one frame cue whose focus is the keys and whose
+        `att` tells the stage how to draw them. A key the board lacks refuses the tag with the nearest keys."""
+        verb, title = att["verb"], att["title"]
+        if self.refused_for(title, verb):
+            return
+        need = {"spot": "[[spot: KEY, KEY | title | text]]", "trace": "[[trace: A > B > C]]",
+                "find": "[[find: question | KEY | hint]]"}[verb]
+        if verb == "find" and not att["q"]:
+            self.problem(f"find not shown: it needs a question and the part to find: {need}")
+            return
+        if not att["keys"] or (verb == "trace" and len(att["keys"]) < 2):
+            self.problem(f"{verb} not shown: {'a trace needs two parts or more' if verb == 'trace' else 'name a part'}: {need}")
+            return
+        view, keys, item = None, [], None
+        for raw in att["keys"]:
+            got = self.attention_keys(title, raw, verb)
+            if got is None:
+                return
+            if view is not None and got[0] != view:
+                self.problem(f"{verb} not shown: its parts are on different boards; a {verb} stays on one board")
+                return
+            view, item = got[0], self.item_for(got[0])
+            keys += [k for k in got[1] if k not in keys]
+        if verb == "spot":
+            data: dict = {"spot": keys}
+            if att["label"]:
+                data["label"] = {k: v for k, v in att["label"].items() if v}
+        elif verb == "trace":
+            data = {"trace": keys}
+        else:
+            data = {"ask": {"key": keys[0], "name": self.part_name(item, keys[0]), "q": att["q"]}}
+            if att["hint"]:
+                data["ask"]["hint"] = att["hint"]
+        self.cues.append({"kind": "frame", "view": view, "verb": stage_scene.Verb("focus", keys=keys, att=data)})
+        if verb == "find":
+            self.found_find = True
+            self.spill += f" {att['q']} "
+
+    def attention_keys(self, title: str, raw: str, verb: str) -> tuple[str, list[str]] | None:
+        """The board view and keys one key of an attention tag names, read as [[point]] reads it; None, with the
+        point's board: line said for this verb, when it names nothing."""
+        target = raw
+        if not _POINT_TARGET.fullmatch(raw) or re.fullmatch(r"[\w.-]+", raw):
+            item = self.attention_board(title, raw)
+            if item is None:
+                self.problem(f'{verb} not shown: no board titled "{title}" in this call' if title
+                             else f"{verb} not shown: no board has been shown yet")
+                return None
+            kind = item["kind"]
+            form = ATT_FORM_BY_KIND.get(kind)
+            if kind == "map" and form:
+                model = scene_model(item)
+                form = next((f for f in ("box", "zone", "route") if f"{f}:{raw}" in model.keys), "box")
+            if kind in ("code", "change"):
+                target = (f"lines {raw}" if "-" in raw else f"line {raw}") if re.fullmatch(r"\d+(?:\s*-\s*\d+)?", raw) else raw
+            elif kind == "table":
+                target = f"row {raw}" if raw.isdigit() else f'row "{raw}"'
+            elif form:
+                target = f"{form} {raw}"
+            title = title or item.get("title") or ""
+        before, problems = len(self.cues), len(self.problems)
+        self.verb_name = "point"
+        self.point(title, target)
+        new = self.cues[before:]
+        del self.cues[before:]
+        for i in range(problems, len(self.problems)):
+            self.problems[i] = re.sub(r"\A(?:point|go) not shown", f"{verb} not shown", self.problems[i])
+        frames = [c for c in new if c["kind"] == "frame"]
+        if not frames:
+            if len(self.problems) == problems:
+                self.problem(f'{verb} not shown: could not read "{raw}"')
+            return None
+        return frames[-1]["view"], list(frames[-1]["verb"].keys or [])
+
+    def attention_board(self, title: str, raw: str) -> dict | None:
+        """The board a bare key means: the one titled so; with no title, the latest depth board that holds it, else
+        the latest board that has parts to point at."""
+        if title:
+            return self.find(title)
+        for item in reversed(self.items):
+            if item["kind"] == "depth" and any(r["id"] == raw for r in item["visual"]["nodes"]):
+                return item
+        return self.find("")
+
+    @staticmethod
+    def part_name(item: dict | None, key: str) -> str:
+        """How a part reads on its board: a depth node's title, else its label in the scene."""
+        if item is None:
+            return key.split(":", 1)[-1]
+        if item["kind"] == "depth":
+            want = key.split(":", 1)[-1]
+            return next((r.get("title") or want for r in item["visual"]["nodes"] if r["id"] == want), want)
+        want = key.split(":", 1)[-1].split("#", 1)[0]
+        visual = item.get("visual") if isinstance(item.get("visual"), dict) else {}
+        spec = visual.get("spec") if isinstance(visual.get("spec"), dict) else None
+        for group in ("nodes", "boxes", "steps", "actors", "bars"):
+            for part in (spec or {}).get(group) or []:
+                if isinstance(part, dict) and str(part.get("id")) == want:
+                    label = part.get("label") or part.get("name") or part.get("title")
+                    if label:
+                        return str(label)
+        model = scene_model(item)
+        if item["kind"] == "screen":
+            part = next((p for p in stage_model.screen_parts(visual) if f"part:{p['id']}" == key), None)
+            if part and part["name"]:
+                return part["name"]
+        return part_label(model, key) if model is not None else key.split(":", 1)[-1]
 
     def point(self, title: str, raw: str) -> None:
         """[[point ...]]: a cue that lights up lines of code, table rows, a column or a cell, a diagram node or edge."""
@@ -3415,12 +3568,20 @@ class Call:
         self.pending_ask = None
         keys_before = len(self.keys)
         shown = ""
+        ended = [False, False]  # a [[find]] has been said, so the answer is over; and whether that was told
 
         def take(text: str) -> None:
             # The rest of a block never closed with [[/show]] is taken again, so its own tags still work.
             nonlocal shown
             markers = MarkerFilter()
             for kind, chunk in markers.feed_ordered(text) + [("text", markers.flush())]:
+                if ended[0] and (kind != "text" or chunk.strip()):
+                    # The reader is tapping the board: nothing more is said or shown in this answer.
+                    if not ended[1]:
+                        ended[1] = True
+                        self.board.problem("find ends the answer: the reader is now looking for the part, so what came "
+                                           "after the find tag was left out; say it in the next answer")
+                    continue
                 if kind == "unclosed":
                     take(self.board.close_block(cut=True))
                 elif kind in ("marker", "bare"):
@@ -3446,6 +3607,8 @@ class Call:
                     spill, self.board.spill = self.board.spill, ""
                     if spill:
                         take(" " + spill)
+                    if self.board.found_find:
+                        ended[0] = True
                 elif not self.board.text(chunk):
                     shown += chunk
             rest = self.board.close_block(cut=True)

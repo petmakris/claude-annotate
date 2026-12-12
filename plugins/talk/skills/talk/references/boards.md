@@ -1,4 +1,4 @@
-# Board details: map, sequence, compare, flowchart, screen, depth, code
+# Board details: map, sequence, compare, flowchart, screen, depth, code, and moving attention
 
 The core guide (`SKILL.md`) says which board to pick and shows one example each. This file holds every field and every rule of how a board draws. The full spec fields are in `$SKILL_DIR/../../docs/block-kinds/sequence.md` and `flowchart.md`, and the map spec is in `$SKILL_DIR/../../docs/vz.md`.
 
@@ -165,7 +165,7 @@ The core guide (`SKILL.md`) says which board to pick and shows one example each.
 
 ## Depth
 
-A depth board is a document read by zooming: one outline of claims whose layers open as the camera goes in (canvas's `depth` manifest, `$SKILL_DIR/../../docs/depth-contract.md`). It is for an answer that is a whole argument, with a claim, the findings under it and the proof under each. Make the manifest before the call and check it with `webcompanion-canvas check`; `webcompanion-canvas outline MANIFEST --index` prints each node's id, depth, tone, title and summary, which is what you steer by.
+A depth board is a document read by zooming: one outline of claims whose layers open as the camera goes in (canvas's `depth` manifest, `$SKILL_DIR/../../docs/depth-contract.md`). It is for a big domain or a whole system the reader explores, and for an answer that is a whole argument, with a claim, the findings under it and the proof under each. Stay on it for the whole call and move the reader with go, spot, trace and find (the section after this one), instead of putting up new boards. Make the manifest before the call and check it with `webcompanion-canvas check`; `webcompanion-canvas outline MANIFEST --index` prints each node's id, depth, tone, title and summary, which is what you steer by.
 
 - `[[show depth: docs/tour/depth.json | The tour]]` puts it up: a one-line tag, the manifest is a file under `--code`, and no body follows. A manifest the canvas refuses is not shown, and a `board:` line quotes why.
   The manifest may be `depth.format: 2` (scenes drawn as flows, hubs, stacks, loops, lanes and timelines, `canvas/references/depth-contract.md` section 3b): `[[go: id]]` takes the same ids, which are the nodes' `id`s, and a go to an alias lands on the part it stands for.
@@ -176,6 +176,38 @@ A depth board is a document read by zooming: one outline of claims whose layers 
 - An id the document does not have drops the tag with a `board:` line that names the three nearest ids; no frame is made for it.
 - Put each `[[go: ...]]` before the sentence about that node, as a point is, so the camera is there when the voice says it.
 - The reader who zooms by hand takes the camera: the stage stops following the voice and shows Back to the voice, which gives it back.
+
+## Moving attention: spot, trace and find
+
+One board stays in front while the voice moves the reader's eye around it. Three tags do it, on every board that `[[point]]`
+reaches (depth, screen, map, flowchart, sequence, table, code, change, bars, graph). Each takes the keys point takes on that
+board; a bare id reads as the board's own kind of part, so `[[spot: oven]]` is `node oven` on a depth board.
+
+| Board | A bare key means | Example |
+|---|---|---|
+| depth | a node id | `[[spot: store-index]]` |
+| screen | a part number or id | `[[spot: 2 \| Send]]` |
+| map | a box id (else a zone or route of that id) | `[[trace: page > talk > store]]` |
+| flowchart, graph | a node id | `[[find: Where is the check? \| b]]` |
+| sequence | a step id | `[[spot: a3]]` |
+| table | a row number, else a row's first cell | `[[spot: 2]]` |
+| code, change | a line or `A-B` lines | `[[spot: 40-41]]` |
+| bars | a bar id | `[[spot: redis]]` |
+
+- `[[spot: K, K | title | text]]` rings each part with a pulse and dims the rest of the board. With a title (and an optional text) a balloon beside the first part says it. Use it for the part a sentence is about.
+- `[[trace: A > B > C]]` runs a light from part to part, ringing each as it arrives; at the end every part of the trace stays ringed. Use it for a path: a request, a release, data moving.
+- `[[find: question | K | hint]]` asks the reader to tap a part. Its question is said aloud and ends the answer: anything after it is left out with a `board:` line. The stage shows the question in a banner and waits; a wrong tap is told so, the hint shows after two, and a right tap (or Give up) comes back to you as the reader's next turn (`Found it: <part>` or `Gave up on: <question>`). Ask one when the reader has seen enough to find the part, never as the first thing.
+- A board title may stand before the colon, as with point: `[[spot The tour: oven, sink]]`. A key the board lacks drops the tag with the nearest keys; all keys of one tag are on one board.
+- Each tag is one step of the board's scene and fires on the word after it, as point does: put it before the sentence about the part. On a depth board, combine it with `[[go: ID]]` when the part is inside another: go first, then spot.
+- The stage keeps the reader's score beside the board: a tick on every part they have seen (lit by the voice or opened by them), how many of the parts in view they have seen, the deepest level on a depth board, and the finds they got. Nothing to write for it.
+
+A tour of a whole system on one depth board, one answer:
+
+    [[show depth: docs/wp-skills/depth.json | wp-skills]] This is wp-skills as one picture.
+    [[spot: sources | Ten knowledge layers | Wikis, docs, tests and code.]] Everything starts at the ten knowledge layers.
+    [[trace: sources > funnel > store]] When one moves, the funnel rebuilds that layer and publishes a new store.
+    [[go: store]] Inside, the store is pages and one search index. [[spot: store-index]] Search ranks with bm25.
+    [[go: all]] [[find: Which door do the skills read the store through? | system-wp-knowledge-mcp | It sits under the store.]]
 
 ## Page
 
