@@ -570,11 +570,11 @@ button{-webkit-user-select:none;user-select:none}
 @media (prefers-reduced-motion:reduce){.hf-leave.holding .hf-fill{transition:none}}
 
 /* Who answers (call-dictate.js): the chip beside the title on a persona's note, and under a persona's answer its sources as links and what it kept. */
-.pchip{flex:none;max-width:45%;margin:0 auto 0 8px;padding:3px 10px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font:600 .78em var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pchip{flex:0 100 auto;min-width:0;max-width:45%;margin:0 auto 0 8px;padding:3px 10px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font:600 .78em var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pchip[hidden]{display:none}
 .phead:has(.pchip:not([hidden])) .topic{flex:0 1 auto}
 /* the machine this Talk runs on: a quiet outlined chip beside the title, so the Mac's page and main's are told apart */
-.mchip{flex:none;margin:0 auto 0 8px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font:500 .74em var(--sans);white-space:nowrap}
+.mchip{flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;margin:0 auto 0 8px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font:500 .74em var(--sans);white-space:nowrap}
 .mchip[hidden]{display:none}
 .phead:has(.mchip:not([hidden])) .topic{flex:0 1 auto}
 .mchip:has(+ .pchip:not([hidden])){margin-right:0}

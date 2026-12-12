@@ -17,7 +17,7 @@ MIC = ("navigator.mediaDevices = {enumerateDevices: async () => [], getUserMedia
 SERVER = ("globalThis.partial = 'buy oat'; const starts = []; const f0 = globalThis.fetch;"
           " globalThis.fetch = async (p, o = {}) => { const s = String(p);"
           "  if (s === '/api/start') { starts.push({headers: o.headers, body: JSON.parse(o.body)});"
-          "   return respond({call: 'c1', token: 'tok-c1', path: '/c/c1', topic: 'New note', voice: 'v1', floor_n: 7}); }"
+          "   return respond({call: 'c1', token: 'tok-c1', path: '/c/c1', topic: 'New session', voice: 'v1', floor_n: 7}); }"
           "  if (s.startsWith('/api/listen/piece')) return respond({ok: true, partial: partial});"
           "  if (s.startsWith('/api/listen')) return respond({text: 'buy oat milk'});"
           "  return f0(p, o); };")
@@ -34,7 +34,7 @@ def with_cfg(html: str, **changes) -> str:
 
 def idle_page(tmp_path, **kw):
     html, states = served(tmp_path, [])
-    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New note")
+    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New session")
     return CallPage(html, states[:1], **kw).js(SERVER)
 
 
@@ -46,7 +46,7 @@ def test_the_page_with_no_call_asks_the_server_for_nothing(tmp_path):
     page = idle_page(tmp_path).js("await advance(5000);")
     page.check("[polls.n, sentTo.map(s => s[0]), starts.length, claims.length]")   # only the machines it runs on are asked, once
     page.check("[$('app').hasAttribute('data-idle'), $('app').hasAttribute('data-dictate'), $('acts').hidden, $('topic').textContent, $('talk').hidden, $('converse').hidden]")
-    assert page.run() == [[0, ["/api/machines"], 0, 0], [True, True, True, "New note", True, False]]
+    assert page.run() == [[0, ["/api/machines"], 0, 0], [True, True, True, "New session", True, False]]
 
 
 def test_the_call_a_press_makes_starts_with_the_floor_it_was_given_so_its_first_poll_stops_nothing(tmp_path):
@@ -98,7 +98,7 @@ def test_a_press_that_cannot_make_the_call_stops_the_recording_and_says_why_with
     page.js("$('notefix').click(); await advance(300);").check("[!!recorder, CFG.token, starts.length]")
     gone, said, again = page.run()
     assert gone == [None, "", True, True]   # no bare toast: the line above the field says it
-    assert said == ["The note could not be made: the speech engine could not start (offline), then try again.", "Try again"]
+    assert said == ["The session could not be made: the speech engine could not start (offline), then try again.", "Try again"]
     assert again == [True, "tok-c1", 1]  # the same press, made again by the button (the first start never reached the server's count)
 
 
@@ -215,7 +215,7 @@ def test_a_past_note_is_read_once_drawn_by_the_conversation_and_has_no_call_to_p
     page.js("$('notecopyattach').click(); await advance(100); $('notecopytext').click(); await advance(100);").check("copied")
     polled, shown, buttons, copied = page.run()
     assert polled == [0, ["/api/machines", "/api/notes/n1"]]   # the note is read once; the machines are asked once, for the tag
-    assert shown == [1, "First this. Then that.", "A past note. Read only.", True, True, True]
+    assert shown == [1, "First this. Then that.", "A past session. Read only.", True, True, True]
     assert buttons == [[False, ""], [True, "This note has no prompt."], [False, ""]]
     assert copied == ["claude --resume sess-9", "You: Walk me through it\n\nClaude: First this. Then that."]
 
@@ -225,4 +225,4 @@ def test_a_past_note_that_cannot_be_read_says_so(tmp_path):
     html = with_cfg(html, readonly=True, kind="talked", token="", call="", note={"id": "gone"}, topic="x")
     page = CallPage(html, states[:1], before="const fr = globalThis.fetch; globalThis.fetch = async (p, o = {}) => String(p).startsWith('/api/notes/') ? {ok: false, status: 404, json: async () => ({error: 'no such note'})} : fr(p, o);")
     page.js("await advance(1500);").check("$('notetext').textContent")
-    assert page.run() == ["The note could not be read: no such note"]
+    assert page.run() == ["The session could not be read: no such note"]

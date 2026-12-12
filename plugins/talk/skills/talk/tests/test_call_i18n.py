@@ -127,3 +127,18 @@ def test_a_routed_file_never_shadows_the_function_it_asks_for_its_words():
         for chunk in chunks:
             if re.search(r'(?<![\w.])t\("', chunk):
                 assert [m.group(0) for m in local.finditer(chunk)] == [], f"{name}: {chunk[:60]!r} asks t() and declares a local t"
+
+
+SESSION_KEYS = ["head.notes", "n.thisnote", "n.all", "start.title", "start.acct.pick", "acctc.name", "acctc.one", "acctc.one.nopct", "acctc.many",
+                "acctc.none", "acctc.failed", "act.nocall", "act.started", "who.name", "who.missing", "others.one", "others.other", "c.thiscall",
+                "c.label", "start.where.aria", "start.acct.aria", "start.asleep", "note.past.session", "note.loadfail.session"]
+
+
+def test_a_conversation_is_a_session_in_both_languages_and_dictated_words_stay_notes():
+    en, el = table("en"), table("el")
+    assert [k for k in SESSION_KEYS if "session" not in en[k].lower() or "note" in en[k].lower().replace("session", "")] == []
+    assert [k for k in SESSION_KEYS if k != "who.missing" and "συνεδρί" not in el[k].lower() or "σημείω" in el[k].lower()] == []
+    assert (en["head.notes"], en["start.title"], en["n.all"]) == ("Sessions", "Start a session", "All sessions")
+    assert (el["head.notes"], el["start.title"]) == ("Συνεδρίες", "Ξεκινήστε μια συνεδρία")
+    # words only: a dictated item's own page still says note
+    assert en["note.past"] == "A past note. Read only." and "σημείωση" in el["note.past"] and en["note.copytext"] == "Copy text"

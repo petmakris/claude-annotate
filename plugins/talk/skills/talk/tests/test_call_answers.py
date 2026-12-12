@@ -159,7 +159,7 @@ def test_a_page_says_with_every_poll_whether_a_stage_fits_on_it_and_says_so_at_o
 
 def test_the_page_with_no_call_tells_its_width_when_the_first_press_makes_the_call(tmp_path):
     html, states = served(tmp_path, [])
-    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New note", stageUrl=None)
+    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New session", stageUrl=None)
     page = CallPage(html, states[:1], before=PHONE + CLIP).js(SERVER)
     page.js("ensureCall(); await advance(300);").check("starts.map(s => [s.body.stage, typeof s.body.page])")
     [started] = page.run()

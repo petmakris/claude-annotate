@@ -206,7 +206,7 @@ def test_the_cover_says_a_trouble_too_with_its_button_since_it_hides_the_line_ab
 
 def test_a_note_with_no_stage_marks_the_page_so_a_phone_gives_the_panel_the_whole_screen_until_a_board_comes(tmp_path):
     html, states = served(tmp_path, [])
-    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New note", stageUrl=None)   # the server gives the page with no call no stage address
+    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New session", stageUrl=None)   # the server gives the page with no call no stage address
     page = CallPage(html, states[:1]).js(SERVER)
     page.check("$('app').hasAttribute('data-nostage')")
     page.js("adoptStage('http://stage.test/s/abc/');").check("$('app').hasAttribute('data-nostage')")

@@ -38,7 +38,7 @@ ASLEEP_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><met
 <title>Talk</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F5F6F8;color:#1B2230;
 font:15px/1.6 Inter,system-ui,-apple-system,sans-serif;padding:0 16px}main{max-width:420px}h1{font-size:18px;margin:0 0 6px}
 p{margin:0;color:#667085}a{color:#2563EB}</style></head><body><main><h1>The __NAME__ is asleep</h1>
-<p>This note is on the __NAME__, which cannot be reached now. Try again when it is awake. <a href="/notes">Notes</a></p></main></body></html>"""
+<p>This session is on the __NAME__, which cannot be reached now. Try again when it is awake. <a href="/sessions">Sessions</a></p></main></body></html>"""
 
 
 def clean(name: str) -> str:

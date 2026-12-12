@@ -22,7 +22,7 @@ STARTS = SERVER.replace("floor_n: 7}", "floor_n: 7, persona: JSON.parse(o.body).
 
 def idle(tmp_path, **cfg):
     html, states = served(tmp_path, [])
-    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New note", **cfg)
+    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New session", **cfg)
     return CallPage(html, states[:1]).js(STARTS)
 
 
@@ -84,7 +84,7 @@ def test_an_address_that_names_a_persona_opens_the_page_on_it_and_one_that_names
     missing = idle(tmp_path, personaMissing="nobody").js("await advance(500);").check("[pickedPersona, $('note').textContent, $('start').hidden]")
     assert chosen.run() == [["guide", ["Guide", "true", None], "Ask Guide"]]
     assert down.run() == [["", "Cannot answer now: its service is not running", ["Ghost", "false", "true"]]]
-    assert missing.run() == [["", "No persona “nobody” is set up here, so Claude answers this note.", True]]   # nothing to choose: no Start section
+    assert missing.run() == [["", "No persona “nobody” is set up here, so Claude answers this session.", True]]   # nothing to choose: no Start section
 
 
 def test_a_personas_answer_shows_its_sources_as_links_and_what_it_kept_and_never_a_link_that_is_not_http(tmp_path):

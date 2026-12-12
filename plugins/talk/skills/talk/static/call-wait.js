@@ -24,7 +24,7 @@ function voiceTrouble() {
 let micNote = "";           // why the last recording gave no words, until the next press or the next words typed
 // What the line says: the first that applies.
 function noteText() {
-  if (CFG.readonly && !trouble) return {text: tr("note.past")};
+  if (CFG.readonly && !trouble) return {text: tr(CFG.kind === "talked" ? "note.past.session" : "note.past")};
   if (recorder) return {text: recNote()};
   if (trouble) return {text: trouble.text, warn: true, fix: trouble.label ? {label: trouble.label, run: trouble.run} : undefined};
   if (noteNow && Date.now() < noteNow.until) return noteNow;

@@ -400,7 +400,7 @@ async function readNote() {
     const b = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(b.error || t("http", {code: r.status}));
     pastNote = b;
-  } catch (err) { setTrouble(t("note.loadfail", {why: err.message}), t("trouble.again"), readNote); return; }
+  } catch (err) { setTrouble(t(CFG.kind === "talked" ? "note.loadfail.session" : "note.loadfail", {why: err.message}), t("trouble.again"), readNote); return; }
   let n = 0; const entries = pastNote.entries.map(e => e.who === "claude" ? {...e, n: ++n, speech: "skipped"} : e);
   view = {v: 1, entries, working: false, stalled: false, listening: false, activity: [], turn: {entries: [], earlier: 0},
           ended: pastNote.note.ended || "closed", heard_upto: 1e9, acks: [], calls: []};

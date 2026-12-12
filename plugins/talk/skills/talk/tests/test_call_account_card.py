@@ -32,7 +32,7 @@ def test_a_full_account_shows_the_card_with_one_button_for_the_one_other_account
     page.check("[$('acctcard').getAttribute('role'), $('acctcard').parentElement.id, $('thinking').hidden, $('mchip').textContent]")
     shown, (role, parent, thinking_hidden, chip) = page.run()
     assert shown[0] is True and shown[1][0].startswith("sandy is full until ") and shown[1][0].endswith(".")
-    assert shown[1][1] == "This note can go on in petros (53% used). Its conversation moves with it."
+    assert shown[1][1] == "This session can go on in petros (53% used). Its conversation moves with it."
     assert shown[2] == ["Go on in petros"]
     assert (role, parent, thinking_hidden) == ("group", "foot", True)   # the card replaces "Not picked up"; the words stay in the conversation
     assert chip == "main · sandy"
@@ -54,7 +54,7 @@ def test_with_several_accounts_with_room_each_is_its_own_button_and_the_one_pres
     page.js("[...$('acctcard').querySelectorAll('button')][1].click(); await advance(200);")
     page.check(POSTS)
     shown, bars, posts = page.run()
-    assert shown[1][1] == "This note can go on in another account. Its conversation moves with it."
+    assert shown[1][1] == "This session can go on in another account. Its conversation moves with it."
     assert shown[2] == ["PGo on in petros53% used", "DGo on in dora20% used"]   # each row: its letter mark, its line, its bar
     assert bars == [["53", "20"]]
     assert posts == [["/api/account", {"account": "dora"}]]
@@ -73,14 +73,14 @@ def test_a_refused_move_says_why_in_the_card_keeps_the_buttons_and_does_not_chan
     page = page_with(tmp_path, CARD, reply="{ok: false, status: 409, json: async () => ({error: 'petros is full until Sat 11:00. Pick another account.'})}")
     page.js("$('acctcard').querySelector('button').click(); await advance(200);")
     page.check("[!$('acctcard').hidden, $('acctcard').querySelector('.ae').textContent, $('acctcard').querySelector('button').disabled, $('mchip').textContent]")
-    assert page.run() == [[True, "Could not move the note: petros is full until Sat 11:00. Pick another account.", False, "main · sandy"]]
+    assert page.run() == [[True, "Could not move the session: petros is full until Sat 11:00. Pick another account.", False, "main · sandy"]]
 
 
 def test_with_no_other_account_with_room_the_card_says_so_and_has_no_button(tmp_path):
     page = page_with(tmp_path, dict(CARD, others=[]))
     page.check(SHOWN)
     shown, = page.run()
-    assert shown[1][1] == "No other account has room now. This note waits here." and shown[2] == []
+    assert shown[1][1] == "No other account has room now. This session waits here." and shown[2] == []
 
 
 def test_a_note_with_no_card_and_a_finished_note_show_none(tmp_path):

@@ -32,8 +32,8 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
     <header class="phead">
       <h1 class="topic" id="topic"></h1>
       <span class="mchip" id="mchip" hidden></span><!-- the machine this Talk runs on (call.js) -->
-      <span class="pchip" id="pchip" hidden></span><!-- the persona that answers this note, named (call-dictate.js) -->
-      <button class="notesbtn" id="notesbtn" type="button" aria-label="Notes" data-t-aria="head.notes" aria-expanded="false" aria-controls="pNotes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="nl" data-t="head.notes">Notes</span><span class="dot" id="notesdot" hidden aria-hidden="true"></span></button><!-- the one way to the other notes: the ones waiting for you, this one, and the list (call-calls.js) -->
+      <span class="pchip" id="pchip" hidden></span><!-- the persona that answers this session, named (call-dictate.js) -->
+      <button class="notesbtn" id="notesbtn" type="button" aria-label="Sessions" data-t-aria="head.notes" aria-expanded="false" aria-controls="pNotes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="nl" data-t="head.notes">Sessions</span><span class="dot" id="notesdot" hidden aria-hidden="true"></span></button><!-- the one way to the other notes: the ones waiting for you, this one, and the list (call-calls.js) -->
       <button class="ib" id="gear" type="button" aria-label="Settings" data-t-aria="head.settings" data-tip="Settings" data-t-tip="head.settings" aria-expanded="false" aria-controls="pGear"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </header>
     <section class="convo" id="convo" aria-label="Conversation" data-t-aria="list.conversation">
@@ -42,11 +42,11 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
       <div class="q heardnow" id="heardnow" aria-live="polite" hidden><div class="qt"></div></div><!-- the words heard while the user speaks -->
       <div class="thinking" id="thinking" role="group" aria-label="Your question is being answered" data-t-aria="wait.name" hidden></div><!-- from Send until the answer lands -->
       <p class="empty" id="empty">Nothing has been said yet.</p>
-      <section class="start" id="start" aria-label="Start a note" data-t-aria="start.title" hidden><!-- a new note, before anything is said: who answers it and where it runs (call-dictate.js, call-machines.js) -->
-        <h2 class="st-title" data-t="start.title">Start a note</h2>
-        <div class="st-sec" id="startwhosec"><h3 data-t="start.who">Who answers</h3><div class="slist" id="startwho" role="radiogroup" aria-label="Who answers this note" data-t-aria="who.name"></div></div>
-        <div class="st-sec" id="startwheresec" hidden><h3 data-t="start.where">Where it runs</h3><div class="tiles" id="startwhere" role="radiogroup" aria-label="Where this note runs" data-t-aria="start.where.aria"></div></div>
-        <div class="st-sec" id="startacctsec" hidden><h3 data-t="start.acct">Account</h3><div class="slist" id="startacct" role="radiogroup" aria-label="Claude account this note runs on" data-t-aria="start.acct.aria"></div></div>
+      <section class="start" id="start" aria-label="Start a session" data-t-aria="start.title" hidden><!-- a new note, before anything is said: who answers it and where it runs (call-dictate.js, call-machines.js) -->
+        <h2 class="st-title" data-t="start.title">Start a session</h2>
+        <div class="st-sec" id="startwhosec"><h3 data-t="start.who">Who answers</h3><div class="slist" id="startwho" role="radiogroup" aria-label="Who answers this session" data-t-aria="who.name"></div></div>
+        <div class="st-sec" id="startwheresec" hidden><h3 data-t="start.where">Where it runs</h3><div class="tiles" id="startwhere" role="radiogroup" aria-label="Where this session runs" data-t-aria="start.where.aria"></div></div>
+        <div class="st-sec" id="startacctsec" hidden><h3 data-t="start.acct">Account</h3><div class="slist" id="startacct" role="radiogroup" aria-label="Claude account this session runs on" data-t-aria="start.acct.aria"></div></div>
         <p class="st-hint" data-t="start.hint">Say something or type below to begin.</p>
       </section>
     </section>
@@ -54,7 +54,7 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
       <button class="jump" id="jump" type="button" aria-label="Back to the voice" data-t-aria="foot.jump" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
       <div class="stopcard" id="stopcard" role="group" aria-label="The answer asks" data-t-aria="foot.stop" hidden></div>
       <div class="stopcard askcard" id="askcard" role="group" aria-label="Claude asks" data-type="ask" data-t-aria="ask.name" hidden></div><!-- a [[ask]] card, or the choice of a project folder (call-dictate.js) -->
-      <div class="acard" id="acctcard" role="group" aria-label="This note's account is full" data-t-aria="acctc.name" hidden></div><!-- the note's Claude account is full: it can go on in another, when the person presses (call-dictate.js) -->
+      <div class="acard" id="acctcard" role="group" aria-label="This session's account is full" data-t-aria="acctc.name" hidden></div><!-- the note's Claude account is full: it can go on in another, when the person presses (call-dictate.js) -->
       <p class="note" id="note" hidden><span id="notetext"></span><button class="act" id="notefix" type="button" hidden></button></p><!-- one quiet line: what just happened, or why the voice or the mic is not on; with a trouble, the button that puts it right (call-wait.js) -->
       <div class="lockchip" id="lockchip" aria-hidden="true" hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="lock.hint">Slide up to lock</span></div>
       <div class="hfline" id="hfline" role="group" aria-label="Hands-free" data-t-aria="hf.label" hidden><!-- hands-free on, the cover off: the bottom is one green line with one way out (call-drawer.js) -->
@@ -149,8 +149,8 @@ try { const t = JSON.parse(localStorage.getItem("talk.theme") || '"light"');
       </div>
     </div>
     <div class="pop sheet" id="pKeys" role="dialog" aria-label="Keyboard shortcuts" data-t-aria="hint.keys.aria" hidden></div>
-    <div class="pop callspop" id="pNotes" role="dialog" aria-label="Notes" data-t-aria="head.notes" hidden><!-- the notes waiting for you, this note, and the list (call-calls.js) -->
-      <nav id="notelist" aria-label="Notes" data-t-aria="head.notes"></nav></div>
+    <div class="pop callspop" id="pNotes" role="dialog" aria-label="Sessions" data-t-aria="head.notes" hidden><!-- the notes waiting for you, this note, and the list (call-calls.js) -->
+      <nav id="notelist" aria-label="Sessions" data-t-aria="head.notes"></nav></div>
     <div class="pop heardpop" id="pHeard" role="dialog" aria-label="Listening log" data-t-aria="hl.name" hidden><!-- what Talk heard and what it did with each sound (call-heard.js) -->
       <div class="pophead"><h4 data-t="hl.name">Listening log</h4><div class="hlfilters" id="hlfilters" role="group" aria-label="Show" data-t-aria="hl.show"><button type="button" data-f="all" aria-pressed="true" data-t="hl.f.all">All</button><button type="button" data-f="reached" aria-pressed="false" data-t="hl.f.reached">Reached</button><button type="button" data-f="dropped" aria-pressed="false" data-t="hl.f.dropped">Dropped</button></div><button class="ib" id="heardclose" type="button" aria-label="Close" data-t-aria="close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="hlrow hlhead" aria-hidden="true"><span data-t="hl.c.time">Time</span><span data-t="hl.c.from">Who</span><span data-t="hl.c.words">What was heard</span><span data-t="hl.c.verdict">Verdict</span><span data-t="hl.c.why">Why</span><span class="hlconf" data-t="hl.c.conf">Conf.</span></div>

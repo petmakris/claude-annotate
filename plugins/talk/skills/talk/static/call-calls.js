@@ -215,7 +215,7 @@ registerPop("notesbtn", "pNotes");
 // has a new answer. The floor note goes when the voice is back here.
 function callsOnView(before) {
   if (floorNote && view.floor_call === CFG.call) floorNote = null;
-  // The note's name: a note started as "New note" is called by its first words once there are some (Call.name on the server).
+  // The note's name: an item started as "New session" is called by its first words once there are some (Call.name on the server).
   if (view.name && view.name !== CFG.topic) {
     CFG.topic = view.name; $("topic").textContent = view.name; $("topic").title = view.name;
   }

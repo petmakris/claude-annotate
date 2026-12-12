@@ -38,8 +38,8 @@ def test_the_popover_lists_the_notes_waiting_for_you_then_this_note_then_all_not
     page.check("[...$('notelist').querySelectorAll('.callrow')].map((r) => [r.className, r.dataset.state, r.querySelector('.ct').textContent, r.querySelector('.cs').textContent, r.querySelector('.ca').textContent])")
     out = page.run()
     assert [r[0] for r in out[0]] == ["H4", "A", "A", "H4", "DIV", "DIV"]
-    assert [r[3] for r in out[0] if r[0] == "H4"] == ["Waiting for you", "This note"]
-    assert out[0][-1][1] == "callsfoot" and out[0][-1][3] == "All notes \u2192"
+    assert [r[3] for r in out[0] if r[0] == "H4"] == ["Waiting for you", "This session"]
+    assert out[0][-1][1] == "callsfoot" and out[0][-1][3] == "All sessions \u2192"
     # only the notes that need you are listed (Sourdough stalled, Weekend reading new), the one at risk first; this note is not a link
     assert out[1] == [
         ["callrow needs", "stalled", "Sourdough", "Stalled", "2m"],
@@ -70,7 +70,7 @@ def test_the_notes_button_is_one_button_and_the_old_calls_buttons_are_gone(tmp_p
     page = CallPage(html, states, start=1)
     page.check("['callsbtn', 'heardbtn', 'pCalls', 'calls', 'nextwait', 'callsclose'].map((id) => $(id))")
     page.check("[$('notesbtn').textContent.trim(), $('notesbtn').getAttribute('aria-controls'), $('pNotes').hidden]")
-    assert page.run() == [[None] * 6, ["Notes", "pNotes", True]]
+    assert page.run() == [[None] * 6, ["Sessions", "pNotes", True]]
 
 
 def test_among_calls_that_need_you_equally_the_one_that_has_waited_longest_comes_first(tmp_path):
@@ -91,9 +91,9 @@ def test_the_notes_button_counts_the_notes_that_need_you_and_names_them(tmp_path
     page.js("STATES[1] = {...STATES[1], v: 'calm', calls: STATES[1].calls.filter((c) => c.id === 'a')}; await serve(1);")
     page.check("[$('notesdot').textContent, $('notesbtn').dataset.need]")
     assert page.run() == [
-        [False, True, "Notes"],
-        [False, False, "2", "stalled", "2 other notes need you",
-         "Notes: 2 other notes need you. Stalled in \u201cSourdough\u201d; 2 new answers in \u201cWeekend reading\u201d"],
+        [False, True, "Sessions"],
+        [False, False, "2", "stalled", "2 other sessions need you",
+         "Sessions: 2 other sessions need you. Stalled in \u201cSourdough\u201d; 2 new answers in \u201cWeekend reading\u201d"],
         ["1", "new"]]
 
 

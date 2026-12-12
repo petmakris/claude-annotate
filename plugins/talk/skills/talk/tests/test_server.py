@@ -793,7 +793,7 @@ def test_an_ended_call_keeps_for_a_page_that_polls_once_a_minute(tmp_path):
 
 
 def test_a_note_started_as_new_note_is_called_by_its_first_words_and_a_named_topic_stays(tmp_path):
-    """Every row of the Notes popover said "New note" while the Notes list showed first words (12 December 2026)."""
+    """Every row of the Notes popover said "New session" while the Notes list showed first words (12 December 2026)."""
     async def go():
         async with running_server() as (client, server, fake):
             plain = add_call(server, tmp_path, call_id="a", token="ta", topic=talk.DEFAULT_TOPIC)

@@ -1,4 +1,4 @@
-"""The Start page of the call page (call-dictate.js, call-machines.js): before a note exists the conversation says "Start a note" with
+"""The Start page of the call page (call-dictate.js, call-machines.js): before a note exists the conversation says "Start a session" with
 who answers (Claude first, a tick on the picked one, five assistants folded into one row) and, with two machines, where it runs (two
 tiles; an asleep machine cannot be picked). What is picked goes with the first press. Run under node on the page's own scripts."""
 import json
@@ -31,7 +31,7 @@ def asking(machines):
 
 def start_page(tmp_path, machines=None, personas=(), **cfg):
     html, states = served(tmp_path, [])
-    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New note", personas=list(personas), **cfg)
+    html = with_cfg(html, idle=True, kind="dictated", token="", call="", topic="New session", personas=list(personas), **cfg)
     return CallPage(html, states[:1], before=asking(machines if machines is not None else [MAIN])).js(SERVER + "await advance(500);")
 
 
@@ -47,7 +47,7 @@ def test_the_start_page_offers_claude_first_with_a_tick_and_each_persona_with_it
     page.check(ROWS + ".map(b => [!!b.querySelector('.sart'), !!b.querySelector('.stick')])")
     page.check("[$('startwheresec').hidden, $('startwhere').children.length]")
     shown, who, lines, art, where = page.run()
-    assert shown == [False, True, "Start a note"]
+    assert shown == [False, True, "Start a session"]
     assert who == [["Claude", "true", None], ["Guide", "false", None]]
     assert lines == ["Reads code, runs tools, does the work", "Knows the walking routes"]
     assert art == [[True, True], [True, True]]
@@ -247,7 +247,7 @@ def test_with_no_room_in_the_default_nothing_is_preselected_and_the_first_press_
     send(page, "plan the garden").check(ONE_PICK)
     checked, refused, kept, picked, sent = page.run()
     assert checked == ["false", "false", "false"]
-    assert refused[:2] == [0, ""] and refused[2] is False and refused[3] == "Pick an account above to start this note." and refused[4] is True
+    assert refused[:2] == [0, ""] and refused[2] is False and refused[3] == "Pick an account above to start this session." and refused[4] is True
     assert kept == [False, False]   # still the Start page, the words are still in the field
     assert picked == [True, "sandy"] and sent == [[None, "sandy", None]]
 
@@ -284,7 +284,7 @@ def test_one_machine_with_several_accounts_still_shows_the_choice(tmp_path):
 def test_once_the_note_runs_the_header_says_the_account_next_to_the_machine(tmp_path):
     page = start_page(tmp_path, [with_accounts(MAIN, THREE[:2])])
     page.js("const fa = globalThis.fetch; globalThis.fetch = async (p, o = {}) => String(p) === '/api/start'"
-            " ? (starts.push({body: JSON.parse(o.body)}), respond({call: 'c1', token: 'tok-c1', path: '/c/c1', topic: 'New note', voice: 'v1', floor_n: 1, account: 'petros'})) : fa(p, o);")
+            " ? (starts.push({body: JSON.parse(o.body)}), respond({call: 'c1', token: 'tok-c1', path: '/c/c1', topic: 'New session', voice: 'v1', floor_n: 1, account: 'petros'})) : fa(p, o);")
     page.check("$('mchip').textContent")
     page.js(ACCT_ROWS + "[0].click(); await advance(100);")
     send(page).check("[$('mchip').textContent, $('mchip').hidden, $('start').hidden]")

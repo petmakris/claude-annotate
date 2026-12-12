@@ -101,7 +101,7 @@ MEETING_QUIET_S = 15 * 60.0  # meeting mode: the ears stop after this long with 
 PLAYER_TTL_S = 90.0  # the page that plays a call's answers is replaced when it has not polled for this long
 STAGE_TOUCH_S = 300.0  # a polling call page touches its stage this often, far inside the daemon's idle expiry
 STAGE_SETTLE_S = 5.0  # how long a reply waits for its stage shows, so their problems reach it
-DEFAULT_TOPIC = "New note"   # the topic of a note the page starts; the page then calls it by its first words (Call.name)
+DEFAULT_TOPIC = "New session"   # the topic of an item the page starts (a session on screen; its folder is still notes/); the page then calls it by its first words (Call.name)
 MAX_RECORDING_BYTES = 20 * 1024 * 1024  # a little over ten minutes of 16 kHz speech: all a recording sent in pieces may hold (LISTENER_MAX_BYTES)
 MAX_TEXT_CHARS = 20000  # the words of one message, typed or kept in the field
 IDLE_EXIT_S = 5 * 60  # the server exits after this long with no call open
@@ -4104,8 +4104,8 @@ class Call:
         return re.sub(r"\[\[([^\[\]]*)\]\]", keep, text), boards, tags
 
     def name(self) -> str:
-        """What the note is called on the page: its topic, or for a note started as "New note" its first words once there
-        are some, as the Notes list calls it (12 December 2026: every row of the Notes popover said "New note")."""
+        """What the note is called on the page: its topic, or for an item started as "New session" its first words once there
+        are some, as the Notes list calls it (12 December 2026: every row of the Sessions popover said "New session")."""
         if self.topic == DEFAULT_TOPIC:
             return talk_notes.first_words_of(self.entries) or self.topic
         return self.topic
@@ -4861,7 +4861,7 @@ def build_app(server: Server):
 
     def resumable(request, app) -> Call | None:
         """The note this browser had open last, when Talk's plain address is opened again and that note is still open here:
-        not for `?new=1` (New note), not for `/p/<id>` (a persona picked by hand), not for a note of another persona's app."""
+        not for `?new=1` (New session), not for `/p/<id>` (a persona picked by hand), not for a note of another persona's app."""
         if request.query.get("new") or request.match_info.get("persona"):
             return None
         call = server.calls.get(request.cookies.get(LAST_COOKIE, ""))
@@ -4956,7 +4956,7 @@ def build_app(server: Server):
         if read is None:
             return await gone(request)
         row = note_row(read["note"])
-        config = page_config(readonly=True, note=row, topic=row["first_words"] or row["title"] or "Note", kind=row["kind"], notes="/notes")
+        config = page_config(readonly=True, note=row, topic=row["first_words"] or row["title"] or ("Session" if row["kind"] == "talked" else "Note"), kind=row["kind"], notes="/notes")
         return with_cookie(web.Response(text=page_html(config), content_type="text/html",
                                         headers={"Cache-Control": "no-store"}))
 
@@ -5924,6 +5924,7 @@ def build_app(server: Server):
         web.get("/p/{persona}", home),
         web.get("/app/{persona}.webmanifest", app_manifest),
         web.get("/notes", notes_page),
+        web.get("/sessions", notes_page),   # the same list under the word the page uses
         web.get("/api/notes", notes_list),
         web.get("/api/notes/{id}", note_get),
         web.get("/n/{id}", note_page),

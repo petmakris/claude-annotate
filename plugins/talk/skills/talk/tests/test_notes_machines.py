@@ -67,7 +67,7 @@ def test_a_note_of_a_machine_that_is_asleep_is_faded_says_so_and_a_line_says_why
     assert rows[0][1:] == ["", "main", rows[0][3]] and "off" not in rows[0][1].split()
     for row in rows[1:]:
         assert "off" in row[1].split() and row[3] == "laptop asleep" and row[2] == "laptop"
-    assert line == [False, "laptop is asleep. Its notes open when it wakes up."]
+    assert line == [False, "laptop is asleep. Its sessions and notes open when it wakes up."]
 
 
 def test_the_line_is_gone_when_every_machine_answers(tmp_path):

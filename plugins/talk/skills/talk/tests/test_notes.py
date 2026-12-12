@@ -223,7 +223,19 @@ def test_the_notes_page_is_served_and_gated_like_the_list():
             return ok.status, await ok.text(), locked.status
 
     status, html, locked = run(go())
-    assert (status, locked) == (200, 404) and "<h1>Notes</h1>" in html
+    assert (status, locked) == (200, 404) and "<h1>Sessions</h1>" in html and "New session" in html and "New note" not in html
+
+
+def test_sessions_is_the_same_list_under_the_word_the_page_uses_and_is_gated_alike():
+    async def go():
+        async with running_server() as (client, server, fake):
+            locked = await client.get("/sessions", headers=FORWARDED)
+            alias = await client.get("/sessions")
+            old = await client.get("/notes")
+            return alias.status, await alias.text(), locked.status, await old.text()
+
+    status, html, locked, old = run(go())
+    assert (status, locked) == (200, 404) and html == old and "<h1>Sessions</h1>" in html
 
 
 # ---- what the call keeps ----------------------------------------------------------------------------------------------
@@ -322,3 +334,16 @@ def test_a_call_carried_over_from_code_before_notes_becomes_a_note(tmp_path):
 
     note_dir, written = run(go())
     assert note_dir == notes_root() / "old-call" and written
+
+
+def test_the_page_that_starts_an_item_calls_it_a_new_session_and_the_header_button_says_sessions():
+    """12 December 2026: a conversation an assistant answers is a session on screen; the header said "New note" and "Notes"."""
+    async def go():
+        async with running_server() as (client, server, fake):
+            page = await client.get("/?new=1")
+            return await page.text()
+
+    html = run(go())
+    assert talk.DEFAULT_TOPIC == "New session"
+    assert '"topic": "New session"' in html and "New note" not in html
+    assert 'id="notesbtn" type="button" aria-label="Sessions"' in html and 'data-t="head.notes">Sessions<' in html

@@ -105,7 +105,7 @@ def test_the_trouble_of_a_call_that_could_not_be_made_goes_when_it_is_made(tmp_p
     page = idle_page(tmp_path).js(NO_START)
     page.js("$('text').value = 'hello'; sendText(); await advance(500);").check(NOTE)
     page.js("sendText(); await advance(1000);").check("[CFG.token, " + NOTE + "]")
-    assert page.run() == ["The note could not be made: no engine", ["tok-c1", ""]]
+    assert page.run() == ["The session could not be made: no engine", ["tok-c1", ""]]
 
 
 def test_a_start_that_fails_after_cancel_leaves_the_page_alone(tmp_path):
