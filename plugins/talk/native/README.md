@@ -10,6 +10,11 @@ No virtual audio device. `skills/talk/talk_ears.py` reads it.
 On stderr: `LEVEL sys=<rms> mic=<rms>` about 5 times a second, `ERROR <words>` on a failure. SIGINT, SIGTERM or a
 closed stdout stop it with exit 0.
 
+The stream is tied to a display, though only its sound is wanted. The helper picks the built-in display first, then the
+main one, then any (12 December 2026: unplugging a monitor the helper captured hung the display driver). When the stream
+dies (a display sleeps or is unplugged, the system sleeps), the helper keeps running, says `ERROR stream stopped` and
+starts the stream again only after the displays have been quiet for 5 s. It holds a display-sleep assertion while it listens.
+
 ## Build
 
     plugins/talk/native/build.sh

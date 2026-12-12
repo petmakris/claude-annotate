@@ -23,7 +23,7 @@ comments are answered by the Claude session that ran `webcompanion-canvas attach
 ## What it does
 
 1. Starts this checkout's own Talk server on a free port, never 8766 and never the machine's service, through
-   `tools/talk_render/serve.py` with the silent speech engine. Everything it keeps is in `~/.local/share/talk-journey/work/_run`.
+   `plugins/talk/tools/talk_render/serve.py` with the silent speech engine. Everything it keeps is in `~/.local/share/talk-journey/work/_run`.
 2. Answers with `fake_claude.py` instead of Claude. It answers at once, by a word in the message: `slow` works for a few seconds
    first, `long` gives a list and code, `ask` ends with a question card, `refine` gives a prompt card.
 3. Runs a stand-in persona, Mandy, on a local port, so the Claude/Mandy switch and a persona's answer show.

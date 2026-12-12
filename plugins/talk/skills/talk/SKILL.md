@@ -18,7 +18,7 @@ How it works, in short:
 - Nothing reaches this session before Send.
 - One talk server on the machine holds the calls of every session, each at its own link. This session answers its own call by its call id.
 
-What the page looks like, its gear, its floor rules and live mode: `references/call-page.md`. A Hands-free switch on the page (one call, off at load) is live mode with the screen kept awake and a dark cover; nothing in a session changes for it.
+What the page looks like, its gear, its floor rules and live mode: `references/call-page.md`. A Hands-free switch on the page (one call, off at load) is live mode with the screen kept awake and a dark cover. Only a meeting turn (the `meeting` line below) changes what a session is told.
 
 ## 1. Preconditions (check silently; fix what you can)
 
@@ -74,6 +74,7 @@ A background task that exits with a line starting `TALK_TURN` is the user speaki
   - If you see a plain "never mind", you already had the turn: drop what you were doing with it and say so in a few words.
 - A sentence that stops mid-thought ("so what about the... um") is held a few seconds for its end, so a turn can arrive a moment after the user stopped talking.
 - **A correction redoes the board it corrects.** When a turn corrects an earlier answer (`replaces`, a `while_working` addition, or the user saying "no, I meant..." or "change X to Y"), the new answer puts up the board the earlier one showed again, with the corrected values, the same columns and rows and the same kind of board, unless the user asked for a different view. Never swap in a narrower chart of one column. Say the changed cells in the speech.
+- A `TALK_TURN` with a `meeting` object was asked in a hands-free meeting: the Mac's ears heard the room and someone called you by name, and your answer is spoken to the room. The object is `{name, notes, lines, rules}`: the notes the meeting kept, the lines heard in the last 15 minutes (`{at, text}`) and a short rule block. Follow the rules: answer as a hook, the verdict and the one fact that matters, one short sentence at best and two at most. End the answer with `[[quiet]]` when the room already settled the question and you agree: it is then shown as settled and not spoken. `references/server.md` ("Hands-free in a meeting") has the whole contract.
 - A `you` line that starts `About "<part>": ` was asked from that part of a board on the stage: answer about that part.
 
 - **A `talker` line** (only when the server runs with `TALK_TALKER=1`; off by default) is what a fast talker, a lean Claude with no tools, already said aloud to the user before the turn reached you. `handed_on: true` means it handed the turn to you. Never repeat its words: open with what is new, the facts it could not give. If it said something wrong, correct it in your first sentence. Lines before it with `handed_on: false` are turns the talker answered alone; read them as context, and answer them only when the talker got a fact wrong.
