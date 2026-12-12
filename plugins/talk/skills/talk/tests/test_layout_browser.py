@@ -75,3 +75,13 @@ def test_the_clamped_question_is_found_on_the_pages_that_have_one(pages, case):
 @pytest.mark.parametrize("case", CASES, ids=IDS)
 def test_an_open_popover_has_a_solid_ground_so_the_page_never_shows_through(pages, case):
     assert broken(pages, case, "seethrough") == []
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_a_chip_beside_the_title_shows_its_whole_word_or_is_hidden(pages, case):
+    assert pages[case]["squeezed"] == []
+
+
+def test_a_crowded_phone_header_hides_a_chip_rather_than_squeezing_it(pages):
+    got = pages["chips-crowded"]
+    assert got["squeezed"] == [] and got["sideways"] == [] and got["header"] == []

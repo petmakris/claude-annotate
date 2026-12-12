@@ -308,6 +308,23 @@ function paintStartWhere() {
     return b;
   }));
 }
+// A chip beside the title shows its whole word or nothing: one squeezed to a pill with a letter in it read as broken
+// (12 December 2026). The machine chip goes first, then the persona's; the title keeps the room. Measured only when the
+// width or a word changes, and in one go, so nothing flickers.
+let chipSig = "";
+function fitChips() {
+  const chips = [$("mchip"), $("pchip")].filter(Boolean), topic = $("topic");
+  const sig = [innerWidth, topic && topic.textContent, ...chips.map(c => c.hidden + c.textContent)].join("§");
+  if (sig === chipSig) return;
+  chipSig = sig;
+  chips.forEach(c => c.classList.remove("squeezed"));
+  for (const c of chips) if (!c.hidden && c.scrollWidth > c.clientWidth + 1) c.classList.add("squeezed");
+}
+// Measured again when the header's own width changes (the window, the panel's grip) and once the fonts have loaded.
+const refitChips = () => { chipSig = ""; fitChips(); };
+if (typeof ResizeObserver === "function" && $("topic")) new ResizeObserver(refitChips).observe($("topic").parentElement);
+else if (typeof addEventListener === "function") addEventListener("resize", refitChips);
+if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(refitChips, () => {});
 // From the foot's paint: the chip of the persona and of the machine beside the title, and the Start section while it is shown.
 function paintWho() {
   const p = personaOf(), chip = $("pchip"), box = $("start");
@@ -318,6 +335,7 @@ function paintWho() {
   const acct = view.account_name || CFG.accountName;   // the state says it too, so a switch shows at once
   const place = machine && !on && acct ? machine + " \u00b7 " + acct : machine;   // once the note runs: "main · sandy"
   if (mc && place) { if (mc.textContent !== place) { mc.textContent = place; mc.title = t("mchip.title", {name: place}); } mc.hidden = false; }
+  fitChips();
   box.hidden = !on; $("app").toggleAttribute("data-start", on);
   const sig = on ? [uiLang, pickedPersona, whoOpen, whoCards().map(c => c.id + c.name + (c.available ? "+" : "-") + c.about + c.why).join(","), JSON.stringify(machines), machineChoice(), pickedAccount, acctChoice()].join("§") : "";
   if (sig === startSig) return;

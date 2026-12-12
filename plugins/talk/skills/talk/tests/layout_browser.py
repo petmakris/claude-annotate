@@ -24,7 +24,7 @@ MIN_TARGET = 32
 
 MEASURE_JS = """
 ([headers, bars, minTarget]) => {
-  const out = {sideways: [], header: [], bar: [], clamp: [], small: [], clipped: [], seethrough: [], seen: {header: 0, bar: 0, clamp: 0}};
+  const out = {sideways: [], header: [], bar: [], clamp: [], small: [], clipped: [], seethrough: [], squeezed: [], seen: {header: 0, bar: 0, clamp: 0}};
   const vw = window.innerWidth;
   const shown = el => {
     const cs = getComputedStyle(el), r = el.getBoundingClientRect();
@@ -106,6 +106,11 @@ MEASURE_JS = """
     const alpha = parts.length === 4 ? parts[3] : (m ? 1 : 0);
     if (alpha < 0.97) out.seethrough.push(`${name(el)} background ${getComputedStyle(el).backgroundColor}`);
   }
+  // 7. a chip beside the title shows its whole word or is not shown: a pill squeezed to one letter read as broken (12 December 2026)
+  for (const el of document.querySelectorAll(".mchip, .pchip")) {
+    if (!shown(el) || inHidden(el)) continue;
+    if (el.scrollWidth > el.clientWidth + 1) out.squeezed.push(`${name(el)} "${el.textContent}" shows ${el.clientWidth} of ${el.scrollWidth} px`);
+  }
   return out;
 }
 """
@@ -183,6 +188,14 @@ def _measure(base, ids):
                     for scheme in SCHEMES:
                         page.emulate_media(color_scheme=scheme)
                         results[(state, size, scheme)] = page.evaluate(MEASURE_JS, [HEADERS, BARS, MIN_TARGET])
+                    if state == "past-note" and size == "phone":
+                        # The crowded header: a long title, the persona's chip and the machine's with its account, at 390 px.
+                        page.evaluate("""() => { const m = document.getElementById('mchip'), p = document.getElementById('pchip');
+                          document.getElementById('topic').textContent = 'A past session whose title is far too long for one line';
+                          m.textContent = 'main \u00b7 sandy'; m.hidden = false; p.textContent = 'Meetings persona'; p.hidden = false;
+                          fitChips(); }""")
+                        page.wait_for_timeout(100)
+                        results["chips-crowded"] = page.evaluate(MEASURE_JS, [HEADERS, BARS, MIN_TARGET])
                     if state == "call" and size == "phone":
                         # The check itself must be able to fail: the rule as it was before a43c5ed (the bottom space
                         # as padding) shows half of a seventh line, and the clamp invariant has to see it.

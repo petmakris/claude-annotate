@@ -576,6 +576,7 @@ button{-webkit-user-select:none;user-select:none}
 /* the machine this Talk runs on: a quiet outlined chip beside the title, so the Mac's page and main's are told apart */
 .mchip{flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;margin:0 auto 0 8px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font:500 .74em var(--sans);white-space:nowrap}
 .mchip[hidden]{display:none}
+:is(.mchip,.pchip).squeezed{display:none}
 .phead:has(.mchip:not([hidden])) .topic{flex:0 1 auto}
 .mchip:has(+ .pchip:not([hidden])){margin-right:0}
 .mchip:not([hidden]) + .pchip{margin-left:6px}
