@@ -15,7 +15,7 @@ INSTALL = "uv run --with playwright==1.60.0 python -m playwright install chromiu
 
 VIEWPORTS = {"phone": (390, 844), "desktop": (1400, 900)}
 SCHEMES = ("light", "dark")
-STATES = ("start", "call", "plus-sheet", "settings", "notes", "past-note")
+STATES = ("start", "call", "plus-sheet", "settings", "notes-pop", "notes", "past-note")
 
 # What a page is judged on. `HEADERS` and `BARS` are the structural names of the top row and the message bar.
 HEADERS = ".phead, header, .head"
@@ -24,7 +24,7 @@ MIN_TARGET = 32
 
 MEASURE_JS = """
 ([headers, bars, minTarget]) => {
-  const out = {sideways: [], header: [], bar: [], clamp: [], small: [], clipped: [], seen: {header: 0, bar: 0, clamp: 0}};
+  const out = {sideways: [], header: [], bar: [], clamp: [], small: [], clipped: [], seethrough: [], seen: {header: 0, bar: 0, clamp: 0}};
   const vw = window.innerWidth;
   const shown = el => {
     const cs = getComputedStyle(el), r = el.getBoundingClientRect();
@@ -97,6 +97,15 @@ MEASURE_JS = """
     if (!shown(el) || inHidden(el)) continue;
     if (el.scrollWidth > el.clientWidth + 1) out.clipped.push(`${name(el)} scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
   }
+
+  // 6. an open popover is read over the page: its ground is solid, so the words under it never show through (a blur that the
+  //    browser does not apply leaves them sharp; 12 December 2026, the Notes popover over a question)
+  for (const el of document.querySelectorAll(".pop")) {
+    if (!shown(el) || inHidden(el) || !el.textContent.trim()) continue;
+    const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/), parts = m ? m[1].split(",").map(Number) : [];
+    const alpha = parts.length === 4 ? parts[3] : (m ? 1 : 0);
+    if (alpha < 0.97) out.seethrough.push(`${name(el)} background ${getComputedStyle(el).backgroundColor}`);
+  }
   return out;
 }
 """
@@ -137,8 +146,9 @@ def _measure(base, ids):
     from playwright.sync_api import Error, sync_playwright
 
     urls = {"start": "/", "call": f"/c/{ids['call']}", "plus-sheet": f"/c/{ids['call']}", "settings": f"/c/{ids['call']}",
+            "notes-pop": f"/c/{ids['call']}",
             "notes": "/notes", "past-note": f"/n/{ids['past']}"}
-    clicks = {"plus-sheet": "#tools", "settings": "#gear"}
+    clicks = {"plus-sheet": "#tools", "settings": "#gear", "notes-pop": ".phead button[aria-haspopup], .phead [aria-controls]"}
     results = {}
     with sync_playwright() as pw:
         try:
@@ -154,7 +164,7 @@ def _measure(base, ids):
                     page = ctx.new_page()
                     page.goto(base + urls[state])
                     page.wait_for_selector(".phead, #list li", timeout=10000)   # the page has drawn its header or its list of notes
-                    if state in ("call", "plus-sheet", "settings"):
+                    if state in ("call", "plus-sheet", "settings", "notes-pop"):
                         page.wait_for_selector(".qt.clamped", timeout=10000)
                     if state == "past-note":
                         page.wait_for_selector(".qt.clamped", timeout=10000)

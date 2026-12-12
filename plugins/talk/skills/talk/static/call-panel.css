@@ -265,8 +265,7 @@ kbd{min-width:22px;padding:2px 6px;border-radius:6px;background:var(--shade);fon
 .knote{margin:14px 16px 0;font-size:.8em;color:var(--muted)}
 
 .callspop{top:calc(54px * var(--tv));right:10px;width:min(360px,calc(100% - 20px));max-height:calc(100% - 70px);overflow:auto;display:flex;flex-direction:column;gap:6px;
-  padding:10px;border-radius:14px;background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--lift);
-  -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5)}
+  padding:10px;border-radius:14px;background:var(--panel);border:1px solid var(--glass-line);box-shadow:var(--lift)}   /* solid: a list read over the conversation, whose words showed through the glass */
 .callspop h4{margin:6px 8px 2px;font:600 .74em var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .callspop h4:first-child{margin-top:2px}
 .nnone{margin:6px 8px;font-size:.87em;color:var(--muted)}
@@ -310,8 +309,7 @@ a.callrow:hover{background:var(--shade)}
 @media (hover:none) and (pointer:coarse){#keysrow{display:none}}
 /* ---- the listening log (call-heard.js): a panel over the page, rows on one grid so the columns line up ---- */
 .heardpop{position:fixed;top:calc(54px * var(--tv));right:10px;z-index:11;display:flex;flex-direction:column;width:min(860px,calc(100vw - 20px));height:min(560px,calc(100vh - 70px));
-  padding:10px;border-radius:14px;background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--lift);font-family:var(--sans);
-  -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
+  padding:10px;border-radius:14px;background:var(--panel);border:1px solid var(--glass-line);box-shadow:var(--lift);font-family:var(--sans);
   --lg-reached:var(--good);--lg-kept:var(--acc);--lg-control:var(--warn);--lg-dropped:var(--muted);--lg-answer:#8430CE}
 :root[data-theme="dark"] .heardpop{--lg-answer:#D7AEFB}
 .heardpop .pophead{gap:10px;padding:0 0 8px 8px}

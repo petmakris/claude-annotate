@@ -70,3 +70,8 @@ def test_the_checks_see_something_to_measure(pages, case):
 @pytest.mark.parametrize("case", [c for c in CASES if c[0] in ("call", "past-note")], ids=lambda c: "-".join(c))
 def test_the_clamped_question_is_found_on_the_pages_that_have_one(pages, case):
     assert pages[case]["seen"]["clamp"] >= 1
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_an_open_popover_has_a_solid_ground_so_the_page_never_shows_through(pages, case):
+    assert broken(pages, case, "seethrough") == []

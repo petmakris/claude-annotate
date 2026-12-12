@@ -595,6 +595,8 @@ def walk(w: Walk) -> None:
             d.tap("#handsfree")
             if isinstance(d, AndroidDriver):
                 d.allow_prompts()
+            time.sleep(0.5)
+            w.js("() => showPop(null)")   # the switch keeps the tools sheet open to pick the mode; the cover shows once it closes
             end = time.time() + 8
             while time.time() < end and not d.visible("#hfcover"):
                 time.sleep(0.3)
