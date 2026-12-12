@@ -4921,7 +4921,8 @@ def build_app(server: Server):
         making calls: a browser sends it only from this page's own script."""
         if not may_open(request) or request.headers.get("X-Talk-Page") != "1":
             return forbidden()
-        body = await read_json(request, {}) if request.can_read_body else {}
+        # Read whatever the body holds: the gateway has already read it once (to see the machine named), which leaves can_read_body False.
+        body = await read_json(request, {})
         body = body if isinstance(body, dict) else {}
         language = str(body.get("language") or "auto")
         persona, voice = None, body.get("voice") or None

@@ -147,3 +147,20 @@ def test_a_full_account_an_unknown_one_and_a_folder_are_refused_and_no_note_is_m
     assert "full until" in out[0][1] and "bondi" in out[0][1] and "Pick another account" in out[0][1]
     assert "$" not in "".join(e for _, e in out)
 
+
+
+def test_on_a_gateway_a_start_for_this_machine_still_carries_its_account(machine_command, monkeypatch):
+    """Main has a peer, so its middleware reads the start body once to see the machine named: the handler must still get it
+    (12 December 2026: the pick of sandy was dropped on main and the note ran on the default)."""
+    from test_peer import gateway
+
+    monkeypatch.setenv("TALK_MACHINE_NAME", "main")
+
+    async def go():
+        async with gateway(monkeypatch) as (client, server, peer, _):
+            made = await (await client.post("/api/start", json={"account": "sandy", "machine": "main", "language": "el"}, headers=PAGE)).json()
+            return made, server.calls[made["call"]]
+
+    made, call = run(go())
+    assert made["account"] == "sandy" and call.account == "/h/.claude-sandy"
+    assert call.args.language == "el"   # the rest of the body was dropped the same way
