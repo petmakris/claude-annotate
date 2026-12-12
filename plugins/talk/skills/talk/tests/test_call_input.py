@@ -347,20 +347,25 @@ def test_the_page_with_no_call_shows_the_voices_to_choose_from():
     assert idle and all("#voices" not in ln for ln in idle)
 
 
-def test_who_answers_has_its_row_and_hands_free_the_microphone_and_the_camera_have_their_places():
-    """Since 12 December 2026 (the final design of the controls): who answers keeps a row of its own above the field, the microphone
-    sits in the field, and hands-free and the camera are rows of the tools behind +."""
-    strip = HTML[HTML.index('id="strip"'):HTML.index('id="hfline"')]
-    assert 'id="whoseg"' in strip and 'id="handsfree"' not in strip
+def test_who_answers_is_on_the_start_page_and_hands_free_the_microphone_and_the_camera_have_their_places():
+    """Since 12 December 2026 (the page redesign): who answers (and where it runs) is the "Start a note" section in the middle of the
+    conversation, no longer a strip above the field; the microphone sits in the field, and hands-free and the camera are rows of the
+    tools behind +."""
+    assert 'id="strip"' not in HTML and 'id="whoseg"' not in HTML and 'id="whoabout"' not in HTML
+    convo = HTML[HTML.index('id="convo"'):HTML.index('id="pill"')]
+    start = convo[convo.index('id="start"'):convo.index('class="st-hint"')]
+    assert 'id="startwho"' in start and 'id="startwhere"' in start and 'id="startwheresec"' in start
+    assert 'id="handsfree"' not in start
     tools = HTML[HTML.index('id="pTools"'):HTML.index('id="pill"')]
-    for row in ("handsfree", "toolplay", "camopen", "attachbtn", "actcopy"):
+    for row in ("handsfree", "toolplay", "camopen", "attachbtn", "actcopy", "heardrow"):
         assert f'id="{row}"' in tools, row
     pill = HTML[HTML.index('id="pill"'):HTML.index('id="notebar"')]
     for el in ("tools", "clear", "acts", "text", "converse", "player"):
         assert f'id="{el}"' in pill, el
     css = CSS["call-panel.css"]
-    body = css[css.index(".whoseg{"):css.index("}", css.index(".whoseg{"))]
-    assert "var(--ctl)" in body
+    row = css[css.index(".srow{position"):css.index("}", css.index(".srow{position"))]
+    assert "min-height:56px" in row   # a row of the list is a comfortable thumb target
+    assert "min-height:44px" in css[css.index("@media (max-width:760px){.srow"):][:80]
 
 
 # ---- layout the page keeps, pinned by the stylesheets (no box measures under node; tools/talk_render shows them) ---------------

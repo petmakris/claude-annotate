@@ -357,7 +357,7 @@ await page.refresh(); out.push(rows()[0] !== was);
 process.stdout.write(JSON.stringify(out)); process.exit(0);""" % (json.dumps(SHIM.as_uri()), json.dumps(html), json.dumps(script))
     done = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr[-3000:]
-    assert json.loads(done.stdout) == [["b", "open"], ["b", "more"], True, 0, 1, True]
+    assert json.loads(done.stdout) == [["b", "open"], ["b", "more"], True, 0, 2, True]   # seen again: the machines and the notes are asked once each
 
 
 # ---- what must fit ------------------------------------------------------------------------------------------------------------------

@@ -5,9 +5,13 @@
 const HEARD_GROUPS = ["reached", "kept", "control", "dropped", "answer"];
 const hlog = {rows: new Map(), rev: 0, filter: "all", open: false, loading: false, loaded: false, failed: false, stick: true, names: {}, who: null};
 
-// The button is there for a call and for a past note, not for the page before its first press (no call yet).
-$("heardbtn").hidden = !(CFG.token || CFG.readonly);
-popButton("heardbtn", "pHeard");
+// The log opens from a row of the tools behind + (a call), or from the past note's own bar (a past note has no field and so no +). It is
+// there for a call and for a past note, not for the page before its first press (no call yet).
+const heardOffered = () => !!(CFG.token || CFG.readonly);
+$("heardrow").hidden = !heardOffered() || !!CFG.readonly;
+$("heardnote").hidden = !CFG.readonly;   // an ended call has the same bar, with this one button on it
+popButton("heardrow", "pHeard");
+popButton("heardnote", "pHeard");
 $("heardclose").onclick = ev => { ev.stopPropagation(); showPop(null); };
 $("hlfilters").onclick = ev => {
   const b = ev.target.closest("button[data-f]"); if (!b) return;
@@ -26,7 +30,8 @@ function heardPopChanged(now) {
 // A new view arrived: while the panel is open and the call has heard more than the panel holds, ask for the difference.
 function heardOnView() {
   // a note made on this page (Talk's plain address) has a call only from its first poll on: the button comes with it
-  $("heardbtn").hidden = !(CFG.token || CFG.readonly);
+  $("heardrow").hidden = !heardOffered() || !!CFG.readonly;
+  $("heardnote").hidden = !(CFG.readonly || (CFG.token && view.ended));
   if (hlog.open && !CFG.readonly && (view.heard_rev || 0) > hlog.rev) fetchHeard();
 }
 async function fetchHeard() {

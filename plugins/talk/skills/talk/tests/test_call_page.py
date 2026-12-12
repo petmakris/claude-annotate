@@ -217,7 +217,7 @@ def test_a_recording_is_written_into_the_text_field_to_edit_and_sent_only_with_s
     html, states = served(tmp_path, [])
     page = CallPage(html, states).js(LISTEN_HEARS)
     page.js("await sendWav(new Blob(['x']));")
-    page.check("[$('text').value, sentTo.map(s => s[0].split('?')[0])]")
+    page.check("[$('text').value, sentTo.map(s => s[0].split('?')[0]).filter(p => p !== '/api/machines')]")
     page.js("$('text').value = 'show me the reply queue'; $('text').dispatchEvent(new ShimEvent('input')); $('sendtext').click();")
     page.check("sentTo.filter(s => s[0] === '/api/say').map(s => s[1])")
     assert page.run() == [["show me the queue", ["/api/listen"]],

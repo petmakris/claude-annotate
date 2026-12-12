@@ -23,12 +23,14 @@
 /* ---- the title ---- */
 .phead{flex:none;display:flex;align-items:center;gap:2px;min-height:calc(54px * var(--tv));padding:0 8px 0 18px}
 .topic{flex:1;min-width:0;margin:0;font:600 1em/1.3 var(--sans);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.callsbtn{color:var(--acc)}
-.callsbtn .cglyph{display:grid;place-items:center}
-.callsbtn[data-need="stalled"]{color:var(--warn)}
-.callsbtn .dot{position:absolute;top:3px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;font:600 10px/16px var(--sans);text-align:center;
-  color:var(--on-acc);background:var(--acc)}
-.callsbtn[data-need="stalled"] .dot{background:var(--warn);color:var(--panel)}
+/* the one Notes button: a chat bubble, the word, and a blue count of the notes waiting for you (amber when one is stalled) */
+.notesbtn{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;margin-left:6px;padding:0 10px 0 11px;border:1px solid var(--line);border-radius:999px;
+  background:var(--panel);color:var(--ink);font:500 .87em var(--sans);white-space:nowrap;text-decoration:none}
+.notesbtn:hover{background:var(--shade)}
+.notesbtn[aria-expanded="true"]{border-color:var(--acc-mid);background:var(--acc-soft)}
+.notesbtn .dot{min-width:20px;height:20px;padding:0 6px;border-radius:10px;font:600 11.5px/20px var(--sans);text-align:center;color:var(--on-acc);background:var(--acc)}
+.notesbtn .dot[hidden]{display:none}
+.notesbtn[data-need="stalled"] .dot{background:var(--warn);color:var(--panel)}
 
 /* ---- the conversation ---- */
 .convo{flex:1;min-height:0;overflow:auto;padding:8px 20px 20px;font-size:calc(16px * var(--tv));scrollbar-width:thin;scrollbar-color:var(--line) transparent}
@@ -123,10 +125,13 @@
 .compose .ib{width:44px;height:44px;color:var(--ink)}
 .compose .ib svg{width:22px;height:22px}
 .compose>#tools{grid-area:tools;margin-right:6px;color:var(--muted)}
-.compose>.dfield{grid-column:2/6;grid-row:1;align-self:stretch;min-height:calc(46px * var(--tv));border-radius:24px;background:var(--bubble)}
+/* at rest the plus sits inside the field, at its left, as the microphone does at its right: the field runs the full width */
+.compose[data-h="rest"]>#tools{position:relative;z-index:1;width:40px;height:40px;margin:0 0 0 3px}
+.compose>.dfield{grid-column:1/6;grid-row:1;align-self:stretch;min-height:calc(46px * var(--tv));border-radius:24px;background:var(--bubble)}
 #pill[data-draft]>.draftb{grid-area:draft;display:block;margin-left:12px;padding:2px 8px;border-radius:7px;background:var(--acc-soft);color:var(--acc);font:600 .72em/1.6 var(--sans);cursor:pointer}
 .compose textarea{grid-area:text;min-width:0;resize:none;border:0;outline:0;background:transparent;color:var(--ink);font:400 1em/1.5 var(--sans);
   padding:10px 6px 10px 16px;max-height:none;overflow:hidden}
+.compose[data-h="rest"] textarea{padding-left:6px}
 #pill[data-draft] textarea{padding-left:8px;white-space:nowrap;overflow:hidden}
 .compose textarea::placeholder{color:var(--faint)}
 .compose>#ring{grid-area:ring}
@@ -259,27 +264,32 @@ button.row:hover:not(:disabled){background:var(--shade)}
 kbd{min-width:22px;padding:2px 6px;border-radius:6px;background:var(--shade);font:500 .78em var(--sans);text-align:center}
 .knote{margin:14px 16px 0;font-size:.8em;color:var(--muted)}
 
-.callspop{top:calc(54px * var(--tv));right:10px;width:min(320px,calc(100% - 20px));max-height:calc(100% - 70px);overflow:auto;display:flex;flex-direction:column;gap:6px;
+.callspop{top:calc(54px * var(--tv));right:10px;width:min(360px,calc(100% - 20px));max-height:calc(100% - 70px);overflow:auto;display:flex;flex-direction:column;gap:6px;
   padding:10px;border-radius:14px;background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--lift);
   -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5)}
+.callspop h4{margin:6px 8px 2px;font:600 .74em var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.callspop h4:first-child{margin-top:2px}
+.nnone{margin:6px 8px;font-size:.87em;color:var(--muted)}
 .pophead{display:flex;align-items:center;justify-content:space-between;padding-left:8px}
 .pophead h4{margin:0;font:600 .87em var(--sans)}
-#calls{display:flex;flex-direction:column;gap:2px}
-.callrow{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:48px;padding:6px 8px;border-radius:10px;color:var(--ink);text-decoration:none}
+#notelist{display:flex;flex-direction:column;gap:2px}
+.callrow{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:48px;padding:6px 8px;border-radius:10px;color:var(--ink);text-decoration:none}
 a.callrow:hover{background:var(--shade)}
 .callrow.here{background:var(--acc-soft)}
-.callrow .cg{display:grid;place-items:center;color:var(--muted)}
+.callrow .cg{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--bubble);color:var(--muted);font:700 .87em var(--sans)}
 .callrow .cm{display:flex;flex-direction:column;min-width:0}
 .callrow .ct{font-size:.9em;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .callrow .cs{font-size:.8em;color:var(--muted)}
 .callrow .ca{font-size:.8em;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
 .callrow[data-state="stalled"] :is(.cg,.cs){color:var(--warn)}
 .callrow:is([data-state="new"],[data-state="answering"]) :is(.cg,.cs){color:var(--acc)}
+.callrow.here :is(.cg,.cs){color:var(--muted)}
+.callrow.here .cg{background:var(--panel)}
 .callrow:is([data-state="playing"],[data-state="talking"]) :is(.cg,.cs){color:var(--good)}
 .callrow[data-state="ended"] :is(.cg,.cs){color:var(--faint)}
-.callsfoot{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding-top:6px;border-top:1px solid var(--line)}
-.callsfoot :is(a,button){padding:6px 10px;border-radius:999px;font:500 .82em var(--sans);color:var(--acc);text-decoration:none}
-.callsfoot :is(a,button):hover{background:var(--shade)}
+.callsfoot{display:flex;justify-content:center;margin-top:4px;padding-top:6px;border-top:1px solid var(--line)}
+.callsfoot a{padding:6px 14px;border-radius:999px;font:600 .9em var(--sans);color:var(--acc);text-decoration:none}
+.callsfoot a:hover{background:var(--shade)}
 
 /* a phone: the panel is the whole page (call.css), a finger's targets */
 @media (max-width:760px){
@@ -342,10 +352,7 @@ button.hlwho:hover .hlwn{text-decoration:underline}
 .hlrow.g-dropped,.hlrow.nowords{opacity:.6}
 .hlrow.nowords .hlwords{font-style:italic;color:var(--muted)}
 .hlnote{margin:0;padding:14px 8px;font-size:.88em;color:var(--muted)}
-.heardbtn{width:auto;padding:0 10px;gap:6px;border-radius:18px;grid-auto-flow:column}
-.hlbl{font:500 .82em var(--sans)}
 @media (max-width:760px){
-  .heardbtn{width:44px;padding:0;border-radius:50%}.hlbl{display:none}
   .heardpop{inset:0;width:auto;height:auto;border-radius:0;padding:10px 10px 0}
   .hlhead{display:none}
   .hlrow{grid-template-columns:64px minmax(0,1fr) auto 40px;grid-template-areas:"time from chip conf" "words words words words" "why why why why";row-gap:2px}
@@ -360,9 +367,6 @@ button{-webkit-user-select:none;user-select:none}
 .converse{touch-action:none;-webkit-touch-callout:none}
 @media (prefers-reduced-motion:reduce){.sheet,.thinking .dots i{animation:none}.a .w,.hf-words .w{transition:none}.bars i{transition:none}}
 
-/* The strip: before a note exists, who answers it. */
-.strip{--ctl:calc(36px * var(--tv));display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 2px}
-.strip:not(:has(.whoseg:not([hidden]))){display:none}
 /* The microphone in the slim row: a round button in the field. Live, it is green while it hears; recording, a red Stop. */
 .converse{position:relative;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--ink);cursor:pointer;
   transition:background .15s,color .15s,box-shadow .08s}
@@ -468,8 +472,6 @@ button{-webkit-user-select:none;user-select:none}
 .ringbtn .rn{position:relative;font:600 13px var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
 
 /* ---- a note made from this page (call-dictate.js) ---- */
-.notesbtn{color:var(--muted);text-decoration:none}
-.notesbtn:hover{background:var(--shade);color:var(--ink)}
 /* The buttons of a card, the note line and a past note's copies: pills, the one that goes on in the accent. */
 .notebar{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .act{min-height:calc(36px * var(--tv));padding:0 16px;border-radius:999px;border:0;background:var(--bubble);color:var(--ink);font:500 .87em var(--sans);cursor:pointer}
@@ -479,7 +481,10 @@ button{-webkit-user-select:none;user-select:none}
 .act.go:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,white)}
 .act:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .notebar{display:none;justify-content:stretch}
+.app[data-ended]:not([data-readonly]) .notebar{display:flex}
+.app[data-ended]:not([data-readonly]) .notebar>:not(#heardnote){display:none}
 .notebar .act{flex:1 1 auto}
+.notebar .act[hidden]{display:none}
 .app[data-readonly] .notebar{display:flex}
 @media (max-width:760px){.act{min-height:44px}}
 /* A dictated note is one recording ended by Done: the rows that choose how a turn ends do not apply, and are not shown. */
@@ -490,7 +495,7 @@ button{-webkit-user-select:none;user-select:none}
 .app[data-voice] #follow{display:none}
 .app[data-idle] #end{pointer-events:none}
 /* A past note has no player and no way to end it; its conversation and its copies are all it holds. */
-.app[data-readonly] :is(.strip,#callsbtn,#end){display:none}
+.app[data-readonly] #end{display:none}
 
 /* ---- Claude answers this note: the attach line, a question card, the refined prompt ---- */
 .attach{display:flex;align-items:center;gap:8px;min-width:0}
@@ -565,21 +570,8 @@ button{-webkit-user-select:none;user-select:none}
 .hf-awake{margin:0;font:400 13px/1.4 var(--sans);color:var(--c-muted)}
 .hf-awake.warn{color:#FDD663}
 @media (prefers-reduced-motion:reduce){.hf-leave.holding .hf-fill{transition:none}}
-/* a phone: a finger's targets (44 px) for the buttons that pick who answers */
-@media (max-width:760px){
-  .strip{--ctl:44px}
-}
 
-/* Who answers (call-dictate.js): the row of toggle buttons before a note exists, the quiet line on the persona chosen, the chip
-   beside the title on a persona's note, and under a persona's answer its sources as links and what it kept. */
-.whoseg{flex:none;display:flex;gap:2px;max-width:100%;padding:2px;border-radius:calc(var(--ctl) / 2);background:var(--bubble)}
-.whoseg[hidden]{display:none}
-.whoseg button{height:calc(var(--ctl) - 4px);padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--muted);font:500 .87em var(--sans);cursor:pointer}
-.whoseg button[aria-checked="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.16)}
-:root[data-theme="dark"] .whoseg button[aria-checked="true"]{background:#4A4D50;box-shadow:none}   /* lifted above the row, as in light */
-.whoseg button[aria-disabled="true"]{color:var(--faint);cursor:default}
-.whoseg button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.whoabout{margin:0 4px;font-size:.85em;line-height:1.45;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Who answers (call-dictate.js): the chip beside the title on a persona's note, and under a persona's answer its sources as links and what it kept. */
 .pchip{flex:none;max-width:45%;margin:0 auto 0 8px;padding:3px 10px;border-radius:999px;background:var(--acc-soft);color:var(--acc);font:600 .78em var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pchip[hidden]{display:none}
 .phead:has(.pchip:not([hidden])) .topic{flex:0 1 auto}
@@ -594,7 +586,6 @@ button{-webkit-user-select:none;user-select:none}
 .srcs a:hover{background:var(--shade)}
 .srcs a small{margin-left:5px;font-size:1em;color:var(--muted)}
 .kept{margin:8px 0 0;font-size:.82em;color:var(--muted)}
-.app[data-readonly] :is(.whoseg,.whoabout){display:none}
 
 /* Meeting (call-meeting.js, call-handsfree.js): how hands-free listens, the notes, the lines heard, the chips from the meeting. */
 .mtsub{display:flex;flex-direction:column;gap:8px;padding:6px 10px 12px 60px}
@@ -649,3 +640,42 @@ button.hft:focus-visible{outline:2px solid var(--good);outline-offset:2px}
 .acct .mono{font-family:ui-monospace,"JetBrains Mono",monospace;font-size:.85em;overflow-wrap:anywhere}
 .acct .acctwarn{color:var(--warn);font-weight:600;margin-top:3px}
 .acct.warn{background:var(--warn-soft);box-shadow:inset 0 0 0 1px var(--warn)}
+
+/* ---- Start a note (call-dictate.js, call-machines.js): who answers, where it runs ---- */
+.convo:has(.start:not([hidden])){display:flex;flex-direction:column}
+.app[data-start] #empty{display:none}
+.start{width:calc(100% + 8px);max-width:448px;margin:auto -4px;padding:16px 0 24px;font-size:calc(15px * var(--tv))}
+.st-title{margin:0 0 18px;text-align:center;font:600 1.45em/1.25 var(--sans);letter-spacing:-.01em}
+.st-sec+.st-sec{margin-top:20px}
+.st-sec h3{margin:0 6px 7px;font:500 .78em var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.st-hint{margin:18px 0 0;text-align:center;font-size:.9em;color:var(--muted)}
+.slist{display:flex;flex-direction:column;border-radius:14px;border:1px solid var(--line);background:var(--panel);overflow:hidden}
+.srow{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px 10px 14px;text-align:left;color:var(--ink)}
+.srow+.srow::before{content:"";position:absolute;left:62px;right:0;top:0;height:1px;background:var(--sep)}
+.srow:hover{background:var(--shade)}
+.srow[aria-checked="true"]{background:var(--acc-soft)}
+.srow:focus-visible,.tile:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.sart{flex:none;width:36px;height:36px;border-radius:9px;object-fit:cover}
+.stext{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.stext b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stext span{font-size:.87em;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stick{flex:none;color:var(--acc);visibility:hidden}
+.srow[aria-checked="true"] .stick{visibility:visible}
+.srow[aria-disabled="true"] :is(.sart,.stext){opacity:.5}
+.srow[aria-disabled="true"]{cursor:default}
+.srow[aria-disabled="true"]:hover{background:transparent}
+.sright{flex:none;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.9em;white-space:nowrap}
+.srow.fold .stext{flex:1 1 0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:14px 8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel);text-align:center;color:var(--ink)}
+.tile:hover:not([aria-disabled="true"]){background:var(--shade)}
+.tile[aria-checked="true"]{border:2px solid var(--acc);padding:13px 7px 11px;background:var(--acc-soft)}
+.tpic{width:64px;height:64px;margin-bottom:4px;object-fit:contain}
+.tname{font:600 1.05em var(--sans)}
+.tline{font-size:.8em;line-height:1.35;color:var(--muted)}
+.ttick{position:absolute;top:8px;right:8px;width:22px;height:22px;padding:3px;border-radius:50%;background:var(--acc);color:var(--on-acc);visibility:hidden}
+.tile[aria-checked="true"] .ttick{visibility:visible}
+.ttag{position:absolute;top:8px;left:8px;padding:1px 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font:600 .72em/1.6 var(--sans)}
+.tile[aria-disabled="true"]{border-style:dashed;cursor:default}
+.tile[aria-disabled="true"] :is(.tpic,.tname,.tline){opacity:.5}
+@media (max-width:760px){.srow{min-height:60px}.tile{min-height:44px}}

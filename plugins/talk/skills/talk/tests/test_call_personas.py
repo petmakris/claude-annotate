@@ -1,4 +1,4 @@
-"""Who answers a note, on the call page (call-dictate.js, call-i18n.js, call-shell.js): the row of toggle buttons before a note
+"""Who answers a note, on the call page (call-dictate.js, call-i18n.js, call-shell.js): the list of rows (Claude first, a tick on the picked one) of the Start page before a note
 exists, the persona the first press sends, the chip beside the title, a persona's sources and what it kept under its answer, and the
 page's words saying the persona's name where they say Claude. Run under node on the page's own scripts (call_page.py)."""
 import copy
@@ -11,7 +11,10 @@ pytestmark = needs_node
 GUIDE = {"id": "guide", "name": "Guide", "about": "Knows the walking routes.", "holds": "Has read 12 pages.", "placeholder": "Ask Guide",
          "available": True, "why": ""}
 GHOST = {"id": "ghost", "name": "Ghost", "about": "", "holds": "", "placeholder": "", "available": False, "why": "its service is not running"}
-WHO = "[...$('whoseg').querySelectorAll('button')].map(b => [b.textContent, b.getAttribute('aria-checked'), b.getAttribute('aria-disabled')])"
+ROWS_JS = "[...$('startwho').querySelectorAll('.srow')]"
+ROWS = ROWS_JS
+WHO = ROWS + ".map(b => [b.querySelector('.stext').children[0].textContent, b.getAttribute('aria-checked'), b.getAttribute('aria-disabled')])"
+LINES = ROWS + ".map(b => b.querySelector('.stext').children[1].textContent)"
 YOU = {"id": 0, "who": "you", "text": "which way", "at": 1.0, "typed": True}
 # /api/start answers with the persona the body named, as the server does
 STARTS = SERVER.replace("floor_n: 7}", "floor_n: 7, persona: JSON.parse(o.body).persona ? {id: 'guide', name: 'Guide'} : null}")
@@ -34,50 +37,54 @@ def answer(i, text, **extra):
     return {"id": i, "who": "claude", "text": text, "at": 2.0 + i, "speech": "skipped", "audio": None, "words": [], "cues": [], **extra}
 
 
-def test_with_no_persona_set_up_the_page_has_no_row_no_line_and_no_chip(tmp_path):
+def test_with_no_persona_set_up_and_one_machine_the_page_has_no_start_section_and_no_chip(tmp_path):
     page = idle_page(tmp_path).js("await advance(500);")
-    page.check("[$('whoseg').hidden, $('whoseg').children.length, $('whoabout').hidden, $('pchip').hidden, $('text').placeholder]")
-    assert page.run() == [[True, 0, True, True, "Message"]]
+    page.check("[$('start').hidden, $('startwho').children.length, $('startwheresec').hidden, $('pchip').hidden, $('text').placeholder]")
+    page.check("$('app').hasAttribute('data-start')")
+    assert page.run() == [[True, 0, True, True, "Message"], False]
 
 
-def test_the_row_offers_claude_first_and_chosen_then_each_persona_and_one_that_cannot_answer_is_off_with_its_reason(tmp_path):
+def test_the_list_offers_claude_first_and_ticked_then_each_persona_and_one_that_cannot_answer_is_off_with_its_reason(tmp_path):
     page = idle(tmp_path, personas=[GUIDE, GHOST]).js("await advance(500);")
-    page.check(f"[$('whoseg').hidden, {WHO}, $('whoabout').textContent, $('pchip').hidden, $('text').placeholder]")
-    page.js("$('whoseg').querySelectorAll('button')[2].click(); await advance(200);").check(f"[pickedPersona, {WHO}[2]]")
-    shown, off = page.run()
+    page.check(f"[$('start').hidden, {WHO}, {LINES}, $('pchip').hidden, $('text').placeholder, {ROWS}.map(b => !!b.querySelector('.sart'))]")
+    page.check(f"[$('startwho').getAttribute('role'), {ROWS}.map(b => b.getAttribute('role'))]")
+    page.js(ROWS_JS + "[2].click(); await advance(200);").check(f"[pickedPersona, {WHO}[2]]")
+    shown, roles, off = page.run()
     assert shown == [False, [["Claude", "true", None], ["Guide", "false", None], ["Ghost", "false", "true"]],
-                     "Ghost cannot answer now: its service is not running.", True, "Message"]
+                     ["Reads code, runs tools, does the work", "Knows the walking routes", "Cannot answer now: its service is not running"],
+                     True, "Message", [True, True, True]]   # each row has Claude's mark or the persona's picture
+    assert roles == ["radiogroup", ["radio", "radio", "radio"]]
     assert off == ["", ["Ghost", "false", "true"]]   # a press on a persona that cannot answer chooses nothing
 
 
 def test_choosing_a_persona_says_who_it_is_names_the_field_and_the_first_send_makes_the_note_with_it(tmp_path):
-    page = idle(tmp_path, personas=[GUIDE]).js("await advance(500); $('whoseg').querySelectorAll('button')[1].click(); await advance(200);")
-    page.check(f"[{WHO}, $('whoabout').textContent, $('pchip').hidden, $('pchip').textContent, $('text').placeholder, starts.length]")
+    page = idle(tmp_path, personas=[GUIDE]).js("await advance(500); " + ROWS_JS + "[1].click(); await advance(200);")
+    page.check(f"[{WHO}, {LINES}[1], $('pchip').hidden, $('pchip').textContent, $('text').placeholder, starts.length]")
     page.js("$('text').value = 'which way'; $('text').dispatchEvent(new ShimEvent('input')); await advance(100);").check("[$('acts').hidden, $('actrefine').hidden]")
     page.js("$('actsend').click(); await advance(2000);")
-    page.check("[starts.map(s => s.body.persona), $('whoseg').hidden, $('whoabout').hidden, $('pchip').hidden, $('pchip').textContent, $('text').placeholder]")
+    page.check("[starts.map(s => s.body.persona), $('start').hidden, $('app').hasAttribute('data-start'), $('pchip').hidden, $('pchip').textContent, $('text').placeholder]")
     chosen, acts, sent = page.run()
-    assert chosen == [[["Claude", "false", None], ["Guide", "true", None]], "Knows the walking routes",   # one line: what it is; what it has read is the tooltip
+    assert chosen == [[["Claude", "false", None], ["Guide", "true", None]], "Knows the walking routes",   # one line under the name: what it is
                       False, "Guide", "Ask Guide", 0]   # choosing starts nothing
     assert acts == [False, True]   # Copy and Send; Refine is Claude's
-    assert sent == [["guide"], True, True, False, "Guide", "Ask Guide"]
+    assert sent == [["guide"], True, False, False, "Guide", "Ask Guide"]   # the Start section is gone once the note exists
 
 
 def test_a_plain_page_sends_no_persona_and_the_choice_can_go_back_to_claude(tmp_path):
-    page = idle(tmp_path, personas=[GUIDE]).js("await advance(500); const b = () => $('whoseg').querySelectorAll('button'); b()[1].click(); await advance(100); b()[0].click(); await advance(100);")
-    page.check("[pickedPersona, $('pchip').hidden, $('whoabout').hidden, $('text').placeholder]")
+    page = idle(tmp_path, personas=[GUIDE]).js("await advance(500); const b = () => " + ROWS_JS + "; b()[1].click(); await advance(100); b()[0].click(); await advance(100);")
+    page.check("[pickedPersona, $('pchip').hidden, " + WHO + "[0][1], $('text').placeholder]")
     page.js("$('text').value = 'buy milk'; $('text').dispatchEvent(new ShimEvent('input')); $('actsend').click(); await advance(2000);")
     page.check("[starts.map(s => 'persona' in s.body), $('pchip').hidden, $('actrefine').hidden]")
-    assert page.run() == [["", True, True, "Message"], [[False], True, False]]
+    assert page.run() == [["", True, "true", "Message"], [[False], True, False]]
 
 
 def test_an_address_that_names_a_persona_opens_the_page_on_it_and_one_that_names_none_says_so_and_stays_on_claude(tmp_path):
     chosen = idle(tmp_path, personas=[GUIDE], persona="guide").js("await advance(500);").check(f"[pickedPersona, {WHO}[1], $('text').placeholder]")
-    down = idle(tmp_path, personas=[GHOST], persona="ghost").js("await advance(500);").check("[pickedPersona, $('whoabout').textContent]")
-    missing = idle(tmp_path, personaMissing="nobody").js("await advance(500);").check("[pickedPersona, $('note').textContent, $('whoseg').hidden]")
+    down = idle(tmp_path, personas=[GHOST], persona="ghost").js("await advance(500);").check(f"[pickedPersona, {LINES}[1], {WHO}[1]]")
+    missing = idle(tmp_path, personaMissing="nobody").js("await advance(500);").check("[pickedPersona, $('note').textContent, $('start').hidden]")
     assert chosen.run() == [["guide", ["Guide", "true", None], "Ask Guide"]]
-    assert down.run() == [["", "Ghost cannot answer now: its service is not running."]]
-    assert missing.run() == [["", "No persona “nobody” is set up here, so Claude answers this note.", True]]
+    assert down.run() == [["", "Cannot answer now: its service is not running", ["Ghost", "false", "true"]]]
+    assert missing.run() == [["", "No persona “nobody” is set up here, so Claude answers this note.", True]]   # nothing to choose: no Start section
 
 
 def test_a_personas_answer_shows_its_sources_as_links_and_what_it_kept_and_never_a_link_that_is_not_http(tmp_path):
@@ -87,7 +94,7 @@ def test_a_personas_answer_shows_its_sources_as_links_and_what_it_kept_and_never
     page.js("await advance(1500);")
     page.check("[...document.querySelectorAll('#turns .srcs a')].map(a => [a.textContent, a.href, a.target, a.rel])")
     page.check("[...document.querySelectorAll('#turns .kept')].map(p => p.textContent)")
-    page.check("[$('pchip').hidden, $('pchip').textContent, $('whoseg').hidden, $('text').placeholder, $('attachbtn').hidden]")
+    page.check("[$('pchip').hidden, $('pchip').textContent, $('start').hidden, $('text').placeholder, $('attachbtn').hidden]")
     links, kept, head = page.run()
     assert links == [["Route 4page, v3", "https://example.org/routes/4", "_blank", "noopener noreferrer"]]
     assert kept == ["Kept in Guide's memory as note 21."]
@@ -119,5 +126,5 @@ def test_a_past_note_a_persona_answered_shows_its_chip_and_no_row(tmp_path):
     html = with_cfg(html, readonly=True, kind="talked", token="", call="", note=note, topic="which way", personas=[GUIDE])
     page = CallPage(html, states[:1], before="const fr = globalThis.fetch; globalThis.fetch = async (p, o = {}) =>"
                     " String(p).startsWith('/api/notes/') ? respond(" + json.dumps(body) + ") : fr(p, o);")
-    page.js("await advance(1500);").check("[$('pchip').hidden, $('pchip').textContent, $('whoseg').hidden]")
+    page.js("await advance(1500);").check("[$('pchip').hidden, $('pchip').textContent, $('start').hidden]")
     assert page.run() == [[False, "Guide", True]]

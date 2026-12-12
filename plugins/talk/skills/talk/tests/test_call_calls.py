@@ -1,4 +1,4 @@
-"""The calls part of the call page (call-calls.js): the words a call's state is said in, the Calls button and popover, Next waiting,
+"""The calls part of the call page (call-calls.js): the words a call's state is said in, the Notes button and popover,
 the tab's title and icon, and the pause another call causes. Run under node (call_page.py), with the server's summary part on a real server."""
 import time
 from urllib.parse import unquote
@@ -31,36 +31,46 @@ def test_a_call_is_said_in_one_set_of_words_and_ranked_by_how_much_it_needs_you(
         ["New answer", "Ended", "Talking now", "Waiting for you"]]
 
 
-def test_the_popover_lists_this_call_first_and_the_others_by_need_with_their_age(tmp_path):
+def test_the_popover_lists_the_notes_waiting_for_you_then_this_note_then_all_notes(tmp_path):
     html, states = served(tmp_path, ["An answer."])
     page = with_calls(CallPage(html, states, start=1))
-    page.check("[...$('calls').children].map((r) => [r.className, r.dataset.state, r.querySelector('.ct').textContent, r.querySelector('.cs').textContent, r.querySelector('.ca').textContent])")
-    assert page.run()[0] == [
-        ["callrow here", "waiting", "Test topic", "Here · Waiting for you", ""],
+    page.check("[...$('notelist').children].map((r) => [r.tagName, r.className, r.dataset.state || '', r.textContent])")
+    page.check("[...$('notelist').querySelectorAll('.callrow')].map((r) => [r.className, r.dataset.state, r.querySelector('.ct').textContent, r.querySelector('.cs').textContent, r.querySelector('.ca').textContent])")
+    out = page.run()
+    assert [r[0] for r in out[0]] == ["H4", "A", "A", "H4", "DIV", "DIV"]
+    assert [r[3] for r in out[0] if r[0] == "H4"] == ["Waiting for you", "This note"]
+    assert out[0][-1][1] == "callsfoot" and out[0][-1][3] == "All notes \u2192"
+    # only the notes that need you are listed (Sourdough stalled, Weekend reading new), the one at risk first; this note is not a link
+    assert out[1] == [
         ["callrow needs", "stalled", "Sourdough", "Stalled", "2m"],
         ["callrow needs", "new", "Weekend reading", "2 new answers", "6m"],
-        ["callrow", "answering", "Hunting a flaky test", "Answering", "now"],
-        ["callrow", "waiting", "Parthenon", "Waiting for you", "15m"],
-        ["callrow", "ended", "Yearly fees", "Ended", "2h"]]
+        ["callrow here", "waiting", "Test topic", "Here", ""]]
+
+
+def test_with_no_note_needing_you_the_popover_says_so_and_still_leads_to_all_notes(tmp_path):
+    html, states = served(tmp_path, ["An answer."])
+    page = CallPage(html, states, start=1)
+    page.check("[...$('notelist').children].map((r) => [r.tagName, r.className, r.textContent])")
+    assert page.run()[0][0] == ["P", "nnone", "Nothing is waiting for you."]
+    page2 = CallPage(html, states, start=1)
+    page2.check("$('notelist').querySelector('a.callsall').getAttribute('href')")
+    assert page2.run() == ["/notes"]
 
 
 def test_the_row_of_this_call_says_what_it_is_doing(tmp_path):
     html, states = served(tmp_path, ["An answer."])
     page = with_calls(CallPage(html, states, start=1))
     page.js("$('playpause').click();")
-    page.check("$('calls').children[0].querySelector('.cs').textContent")
-    assert page.run() == ["Here · Playing"]
+    page.check("$('notelist').querySelector('.callrow.here .cs').textContent")
+    assert page.run() == ["Here \u00b7 Playing"]
 
 
-def test_next_waiting_opens_the_call_that_needs_you_most_and_hides_while_none_does(tmp_path):
+def test_the_notes_button_is_one_button_and_the_old_calls_buttons_are_gone(tmp_path):
     html, states = served(tmp_path, ["An answer."])
-    page = with_calls(CallPage(html, states, start=1))
-    page.check("[nextWaiting().id, [...$('nextwait').children].map((x) => x.textContent)]")
-    page.js("const home = location.href; $('nextbtn').click();")
-    page.check("location.href").js("location.href = home;")
-    page.js("STATES[1] = {...STATES[1], v: 'calm', calls: [{id: 'd', topic: 'Parthenon', ended: false, working: false, stalled: false, unheard: 0, floor: false, started: 4, last_at: 1}]}; await serve(1);")
-    page.check("[nextWaiting(), [...$('nextwait').children].map((x) => x.textContent)]")
-    assert page.run() == [["e", ["Next waiting", "All calls"]], "/c/e", [None, ["All calls"]]]
+    page = CallPage(html, states, start=1)
+    page.check("['callsbtn', 'heardbtn', 'pCalls', 'calls', 'nextwait', 'callsclose'].map((id) => $(id))")
+    page.check("[$('notesbtn').textContent.trim(), $('notesbtn').getAttribute('aria-controls'), $('pNotes').hidden]")
+    assert page.run() == [[None] * 6, ["Notes", "pNotes", True]]
 
 
 def test_among_calls_that_need_you_equally_the_one_that_has_waited_longest_comes_first(tmp_path):
@@ -72,16 +82,29 @@ def test_among_calls_that_need_you_equally_the_one_that_has_waited_longest_comes
     assert page.run() == [["y", "x"]]
 
 
-def test_the_calls_button_counts_the_calls_that_need_you_and_names_them(tmp_path):
+def test_the_notes_button_counts_the_notes_that_need_you_and_names_them(tmp_path):
     html, states = served(tmp_path, ["An answer."])
     page = CallPage(html, states, start=1)
-    page.check("[$('callsbtn').hidden, $('callsdot').hidden]")
+    page.check("[$('notesbtn').hidden, $('notesdot').hidden, $('notesbtn').getAttribute('aria-label')]")
     with_calls(page)
-    page.check("[$('callsbtn').hidden, $('callsdot').hidden, $('callsdot').textContent, $('callsbtn').dataset.need, $('callsbtn').dataset.tip, $('callsbtn').getAttribute('aria-label')]")
+    page.check("[$('notesbtn').hidden, $('notesdot').hidden, $('notesdot').textContent, $('notesbtn').dataset.need, $('notesbtn').title, $('notesbtn').getAttribute('aria-label')]")
+    page.js("STATES[1] = {...STATES[1], v: 'calm', calls: STATES[1].calls.filter((c) => c.id === 'a')}; await serve(1);")
+    page.check("[$('notesdot').textContent, $('notesbtn').dataset.need]")
     assert page.run() == [
-        [True, True],
-        [False, False, "2", "stalled", "2 other calls need you",
-         "Calls: 2 other calls need you. Stalled in “Sourdough”; 2 new answers in “Weekend reading”"]]
+        [False, True, "Notes"],
+        [False, False, "2", "stalled", "2 other notes need you",
+         "Notes: 2 other notes need you. Stalled in \u201cSourdough\u201d; 2 new answers in \u201cWeekend reading\u201d"],
+        ["1", "new"]]
+
+
+def test_the_popover_opens_from_the_button_and_closes_on_escape(tmp_path):
+    html, states = served(tmp_path, ["An answer."])
+    page = with_calls(CallPage(html, states, start=1))
+    page.js("$('notesbtn').click();")
+    page.check("[$('pNotes').hidden, $('notesbtn').getAttribute('aria-expanded')]")
+    page.js("key('Escape');")
+    page.check("[$('pNotes').hidden, $('notesbtn').getAttribute('aria-expanded')]")
+    assert page.run() == [[False, "true"], [True, "false"]]
 
 
 def test_the_tab_title_and_icon_say_what_the_call_is_doing(tmp_path):

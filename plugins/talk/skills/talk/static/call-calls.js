@@ -80,10 +80,8 @@ function callsNeedingYou() {
   return (view.calls || []).map(c => ({c, info: callInfo(c)})).filter(x => NEEDS_YOU.includes(x.info.key))
     .sort((a, b) => a.info.rank - b.info.rank || (a.c.last_at || 0) - (b.c.last_at || 0) || (a.c.started || 0) - (b.c.started || 0));
 }
-// What the Calls button says about the other calls: "other", since none of these is the call on the screen.
+// What the Notes button says about the other notes: "other", since none of these is the note on the screen.
 function otherCallsText(n) { return n ? tn("others", n) : ""; }
-function nextWaiting() { const list = callsNeedingYou(); return list.length ? list[0].c : null; }
-function openNextWaiting() { const c = nextWaiting(); if (c) location.href = "/c/" + encodeURIComponent(c.id); }
 // How long ago, in the fewest characters: now, 5m, 2h, 3d.
 function ageText(seconds) {
   const s = Math.max(0, seconds || 0);
@@ -97,7 +95,9 @@ function noteShown() {
   for (const e of view.entries) if (e.who === "claude" && e.id > shownUpto) shownUpto = e.id;
 }
 
-// ---- the Calls popover: every call with its state, the one that needs you first --------------
+// ---- the Notes popover: the notes waiting for you, this note, and the way to all of them --------------------
+// One button in the title (#notesbtn) with a blue count of the other notes that need you. It opens a small card: "Waiting for you" (each
+// with what it needs, how long ago, and the machine's name while there are two), "This note", and "All notes" (the list, /notes).
 const GLYPH_ATTR = 'viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 const STATE_GLYPHS = {
   stalled: '<path d="M8 2.2 14.5 13.5h-13z"/><path d="M8 6.4v3.3M8 11.7v.1"/>',
@@ -110,45 +110,47 @@ const STATE_GLYPHS = {
   ended: '<circle cx="8" cy="8" r="6"/><path d="M5.3 8.2l2 2 3.4-4"/>',
 };
 const glyphOf = key => `<svg ${GLYPH_ATTR}>${STATE_GLYPHS[key] || STATE_GLYPHS.waiting}</svg>`;
+const NOTE_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
+// A row: a note waiting for you (a link), or this one (not a link). Its box says what it needs: a number of new answers, "!" for a stall.
 function callRow(c, info, here) {
   const a = document.createElement(here ? "div" : "a");
   if (!here) a.href = "/c/" + encodeURIComponent(c.id); else a.setAttribute("aria-current", "true");
   a.className = "callrow" + (here ? " here" : "") + (NEEDS_YOU.includes(info.key) ? " needs" : ""); a.dataset.state = info.key;
-  const g = document.createElement("span"); g.className = "cg"; g.innerHTML = glyphOf(info.key);
+  const g = document.createElement("span"); g.className = "cg";
+  if (here) g.innerHTML = NOTE_ICON;
+  else if (info.key === "new") g.textContent = String(c.unheard);
+  else if (info.key === "stalled") g.textContent = "!";
+  else g.innerHTML = glyphOf(info.key);
   const m = document.createElement("span"); m.className = "cm";
   const topic = document.createElement("span"); topic.className = "ct"; topic.textContent = c.topic;
-  const s = document.createElement("span"); s.className = "cs"; s.textContent = here ? t("c.here", {word: info.word}) : info.word;
+  const s = document.createElement("span"); s.className = "cs"; s.textContent = here ? (info.key === "waiting" ? t("n.here") : t("c.here", {word: info.word})) : info.word;
   m.append(topic, s);
-  const age = document.createElement("span"); age.className = "ca"; age.textContent = here ? "" : ageText(serverNow() - (c.last_at || c.started || 0));
+  const tag = machineTag(here ? CFG.machine : c.machine || CFG.machine);
+  const age = document.createElement("span"); age.className = "ca";
+  age.textContent = [here ? "" : ageText(serverNow() - (c.last_at || c.started || 0)), tag].filter(Boolean).join(" · ");
   a.title = c.topic + " · " + (here ? t("c.thiscall") : "") + info.word; a.append(g, m, age);
   return a;
 }
 function paintCalls() {
-  const list = view.calls || [], nav = $("calls"), here = hereInfo();
-  const rows = list.map(c => ({c, info: callInfo(c)})).sort((a, b) => a.info.rank - b.info.rank || (a.c.last_at || 0) - (b.c.last_at || 0));
-  const sig = JSON.stringify([uiLang, CFG.topic, here.key, here.word, rows.map(x => [x.c.id, x.c.topic, x.info.key, x.info.word, ageText(serverNow() - (x.c.last_at || x.c.started || 0))]), !!nextWaiting()]);
+  const nav = $("notelist"), here = hereInfo(), need = callsNeedingYou();
+  const sig = JSON.stringify([uiLang, CFG.topic, !!CFG.token, here.key, here.word, CFG.machine, twoMachines(),
+    need.map(x => [x.c.id, x.c.topic, x.c.machine, x.c.unheard, x.info.key, x.info.word, ageText(serverNow() - (x.c.last_at || x.c.started || 0))])]);
   if (nav.dataset.sig === sig) return;
   nav.dataset.sig = sig;
+  const head = key => { const h = document.createElement("h4"); h.textContent = t(key); return h; };
   const out = [];
-  if (list.length) out.push(callRow({id: CFG.call, topic: CFG.topic}, here, true));
-  for (const x of rows) out.push(callRow(x.c, x.info, false));
+  if (need.length) { out.push(head("n.waiting")); for (const x of need) out.push(callRow(x.c, x.info, false)); }
+  else { const none = document.createElement("p"); none.className = "nnone"; none.textContent = t("n.none"); out.push(none); }
+  if (CFG.token) out.push(head("n.thisnote"), callRow({id: CFG.call, topic: CFG.topic}, here, true));
+  const all = document.createElement("a"); all.href = "/notes"; all.className = "callsall"; all.textContent = t("n.all") + " \u2192";
+  const foot = document.createElement("div"); foot.className = "callsfoot"; foot.append(all);
+  out.push(foot);
   nav.replaceChildren(...out);
-  // The foot: the call that needs you most (hidden while none does), and the page of every call.
-  const next = nextWaiting(), foot = $("nextwait");
-  foot.replaceChildren();
-  const all = document.createElement("a"); all.href = "/notes"; all.className = "btn callsall"; all.textContent = t("c.all");
-  if (next) {
-    const b = document.createElement("button"); b.type = "button"; b.className = "btn callsnext"; b.id = "nextbtn"; b.onclick = openNextWaiting;
-    b.title = t("c.open", {topic: next.topic});
-    b.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
-    const w = document.createElement("span"); w.textContent = t("c.next"); b.append(w); foot.append(b);
-  }
-  foot.append(all);
 }
 // Ages count up: the open popover repaints once a half minute, and only while it is open.
 let callsClock = 0;
 function paintCallsClock() {
-  const open = !$("pCalls").hidden;
+  const open = !$("pNotes").hidden;
   if (open && !callsClock) callsClock = setInterval(() => { paintCalls(); paintCallsButton(); }, 30000);
   else if (!open && callsClock) { clearInterval(callsClock); callsClock = 0; }
 }
@@ -192,28 +194,23 @@ function paintTab() {
 }
 
 // ---- the hooks this file owns -----------------------------------------------
-// The Calls button and its count, painted from paintPill(): the calm layers icon while no other call needs you, else the glyph of the
-// state that needs you most with how many calls do (amber when one is stalled). The words go in the name and the tooltip.
+// The Notes button and its count, painted from paintPill(): always there; the blue count says how many other notes need you
+// (amber when one is stalled). The words go in the name and the tooltip.
 function paintCallsButton() {
-  const calls = view.calls || [], need = callsNeedingYou(), btn = $("callsbtn");
-  btn.hidden = !need.length;   // the button is there only while another call needs you
-  $("callsdot").hidden = !need.length;
-  $("callsdot").textContent = need.length ? String(need.length) : "";
+  const need = callsNeedingYou(), btn = $("notesbtn"), dot = $("notesdot");
+  dot.hidden = !need.length;
+  dot.textContent = need.length ? String(need.length) : "";
   const top = need.length ? need[0].info.key : "";
   btn.dataset.need = top;
   const words = need.map(x => t("c.in", {word: x.info.word, topic: x.c.topic})).join("; ");
-  const label = need.length ? t("c.label", {text: otherCallsText(need.length), words}) : t("head.calls");
-  if (btn.getAttribute("aria-label") !== label) { btn.setAttribute("aria-label", label); btn.dataset.tip = need.length ? otherCallsText(need.length) : t("head.calls"); }
-  const glyph = $("callsglyph");
-  if (glyph.dataset.key !== top) { glyph.dataset.key = top; glyph.innerHTML = top ? glyphOf(top) : STACK_ICON; }
+  const label = need.length ? t("c.label", {text: otherCallsText(need.length), words}) : t("head.notes");
+  if (btn.getAttribute("aria-label") !== label) { btn.setAttribute("aria-label", label); btn.title = need.length ? otherCallsText(need.length) : t("head.notes"); }
   paintCallsClock();
   // paintPill runs on every tick of the audio: the strip, the popover's rows and the tab follow what the page does at once
   // (a board pinned from the stage, a play, a pause) with nothing to repaint while the words are the same.
   paintCalls(); paintTab();
 }
-const STACK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>';
-registerPop("callsbtn", "pCalls");
-$("callsclose").onclick = ev => { ev.stopPropagation(); showPop(null); };
+registerPop("notesbtn", "pNotes");
 // A new view arrived: `before` is the one it replaces. The tab's title and icon, and a word to the live region when another call
 // has a new answer. The floor note goes when the voice is back here.
 function callsOnView(before) {

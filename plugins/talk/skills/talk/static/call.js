@@ -81,7 +81,7 @@ window.addEventListener("popstate", () => {
   backByPop = true;
   try { top.close(); } finally { backByPop = false; }
 });
-// A button that opens a layer: call-calls.js registers the Calls button, call-input.js the gear and the Keys button.
+// A button that opens a layer: call-calls.js registers the Notes button, call-input.js the gear and the Keys button.
 function registerPop(btn, id) { POPS[btn] = id; $(btn).onclick = ev => { ev.stopPropagation(); showPop(id); }; }
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && openPop) { showPop(null); ev.preventDefault(); } });
 // A click anywhere else closes the open layer: the buttons that open layers stop their own click.
@@ -153,7 +153,7 @@ function appState() {
   return "idle";
 }
 // The foot's controls, each part painted by its owner: the mic and the text field (call-input.js), the
-// player (call-shell.js), the Calls button (call-calls.js).
+// player (call-shell.js), the Notes button (call-calls.js).
 function paintPill() {
   paintMic(); paintTransport(); paintCallsButton(); paintJump(); paintHf(); paintDrawer();
 }

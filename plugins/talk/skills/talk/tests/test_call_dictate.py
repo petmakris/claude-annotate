@@ -44,9 +44,9 @@ def paths(page):
 
 def test_the_page_with_no_call_asks_the_server_for_nothing(tmp_path):
     page = idle_page(tmp_path).js("await advance(5000);")
-    page.check("[polls.n, sentTo.length, starts.length, claims.length]")
+    page.check("[polls.n, sentTo.map(s => s[0]), starts.length, claims.length]")   # only the machines it runs on are asked, once
     page.check("[$('app').hasAttribute('data-idle'), $('app').hasAttribute('data-dictate'), $('acts').hidden, $('topic').textContent, $('talk').hidden, $('converse').hidden]")
-    assert page.run() == [[0, 0, 0, 0], [True, True, True, "New note", True, False]]
+    assert page.run() == [[0, ["/api/machines"], 0, 0], [True, True, True, "New note", True, False]]
 
 
 def test_the_call_a_press_makes_starts_with_the_floor_it_was_given_so_its_first_poll_stops_nothing(tmp_path):
@@ -214,7 +214,7 @@ def test_a_past_note_is_read_once_drawn_by_the_conversation_and_has_no_call_to_p
     page.check("['notecopytext', 'notecopyprompt', 'notecopyattach'].map(id => [$(id).disabled, $(id).title])")
     page.js("$('notecopyattach').click(); await advance(100); $('notecopytext').click(); await advance(100);").check("copied")
     polled, shown, buttons, copied = page.run()
-    assert polled == [0, ["/api/notes/n1"]]
+    assert polled == [0, ["/api/machines", "/api/notes/n1"]]   # the note is read once; the machines are asked once, for the tag
     assert shown == [1, "First this. Then that.", "A past note. Read only.", True, True, True]
     assert buttons == [[False, ""], [True, "This note has no prompt."], [False, ""]]
     assert copied == ["claude --resume sess-9", "You: Walk me through it\n\nClaude: First this. Then that."]

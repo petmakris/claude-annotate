@@ -9,8 +9,8 @@ SCRIPTS = re.findall(r'<script src="/static/(call[\w-]*\.js)"></script>', HTML)
 SHEETS = re.findall(r'<link rel="stylesheet" href="/static/(call[\w-]*\.css)">', HTML)
 
 SLOTS = ["turns", "thinking", "empty", "note", "player", "playpause", "seek", "time", "pill", "text", "sendtext", "talk", "send",
-         "cancel", "wave", "jump", "stopcard", "gear", "pGear", "pKeys", "pCalls", "keysrow", "endmode", "delay", "talkhow", "ring", "lockchip",
-         "nextwait", "announcer", "favicon", "toast", "audio", "gearbody", "boardtext"]
+         "cancel", "wave", "jump", "stopcard", "gear", "pGear", "pKeys", "pNotes", "keysrow", "endmode", "delay", "talkhow", "ring", "lockchip",
+         "notelist", "announcer", "favicon", "toast", "audio", "gearbody", "boardtext"]
 
 
 def test_every_script_and_sheet_of_the_page_is_loaded_and_the_core_comes_first():
@@ -69,5 +69,5 @@ def test_the_markup_is_balanced_and_every_layer_is_inside_the_app():
                     self.stack.pop()
     w = Walk(); w.feed(HTML)
     assert w.problems == [] and w.stack == []
-    for layer in ("pGear", "pCalls", "pKeys", "announcer", "audio", "toast", "gearbody"):
+    for layer in ("pGear", "pNotes", "pKeys", "announcer", "audio", "toast", "gearbody"):
         assert w.inside[layer], layer

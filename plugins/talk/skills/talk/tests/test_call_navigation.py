@@ -131,10 +131,11 @@ def test_the_phone_rules_of_the_page_head_and_its_links():
     # the on-screen keyboard shrinks the page, so the field sits above it with the conversation still in view
     assert "interactive-widget=resizes-content" in call
     assert 'name="theme-color"' in call and 'name="theme-color"' in notes
-    # Notes opens in the same window, so Back comes back to the note (a new tab has no way back in an installed app)
+    # Notes is one button that opens a card; its "All notes" link opens in the same window, so Back comes back to the note
+    # (a new tab has no way back in an installed app)
     import re
-    notes_link = re.search(r'<a [^>]*id="notesbtn"[^>]*>', call).group(0)
-    assert "_blank" not in notes_link
+    assert re.search(r'<button [^>]*id="notesbtn"', call) and 'id="pNotes"' in call
+    assert "_blank" not in (static / "call-calls.js").read_text()
     css = (static / "call-panel.css").read_text()
     assert ".converse{touch-action:none" in css and "overscroll-behavior-y:contain" in css
 

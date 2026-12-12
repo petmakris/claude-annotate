@@ -423,10 +423,10 @@ def walk(w: Walk) -> None:
     d.goto(w.base + "/?new=1")
     w.shot("start/01-home")
     if w.wanted("start/02-persona"):
-        if d.visible("#whoseg"):
-            d.tap("#whoseg button", "Mandy")
+        if d.visible("#startwho"):
+            d.tap("#startwho .srow", "Mandy")
             w.shot("start/02-persona")
-            d.tap("#whoseg button", "Claude")
+            d.tap("#startwho .srow", "Claude")
         else:
             w.skip("start/02-persona", "no Mandy button on the home page")
     # the keyboard: into the field, typing, a long message, Enter
@@ -554,12 +554,9 @@ def walk(w: Walk) -> None:
         else:
             w.skip("layers/04-keys", "no Keyboard shortcuts row")
     w.close_layers()
-    if d.visible("#callsbtn"):
-        d.tap("#callsbtn")
-        w.shot("layers/05-calls")
-        w.close_layers()
-    else:
-        w.skip("layers/05-calls", "the Calls button shows only while another note needs you, and none did in this pass")
+    d.tap("#notesbtn")   # the one Notes button: the notes waiting for you, this note, and all notes
+    w.shot("layers/05-calls")
+    w.close_layers()
     # listening
     d.tap("#tools")
     w.shot("layers/06-tools", 0.6)
@@ -614,8 +611,8 @@ def walk(w: Walk) -> None:
     # a persona's note
     if w.wanted("conversation/07-persona"):
         d.goto(w.base + "/?new=1")
-        if d.visible("#whoseg"):
-            d.tap("#whoseg button", "Mandy")
+        if d.visible("#startwho"):
+            d.tap("#startwho .srow", "Mandy")
             w.send("Is anything due for school this week?")
             try:
                 w.wait_count("claude", 1, 20)
