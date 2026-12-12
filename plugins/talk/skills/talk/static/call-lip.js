@@ -7,7 +7,7 @@
 // exactly as it does without the camera. Only while a face is in the picture does the mouth decide: speech with the mouth shut (a
 // song, a radio, someone else in the room) is dropped and never interrupts an answer.
 //
-// The camera button in the strip opens the camera window (over the page, never inside the panel). The window shows the picture
+// The Camera row behind + opens the camera window (over the page, never inside the panel). The window shows the picture
 // and the gauge, which is the switch and the display: off, paused (the microphone is muted or Live is off, so the camera
 // stream is stopped), starting, no face (dashed ring, grey dots), quiet (green ring, flat green dots), talking (five bars that move
 // with the jaw) and dropped (amber, with a badge counting the sounds dropped in this call). The page never starts the camera by

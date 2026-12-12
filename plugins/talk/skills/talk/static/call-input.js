@@ -91,7 +91,7 @@ darkMq.addEventListener("change", () => { if (theme === "system") applyTheme(); 
 
 // ---- the backdrop: the page's ground and grain (@petmakris/backdrop, served as backdrop.min.css). One setting, a preset: each is a
 // pair, a ground for the light theme and its partner for the dark, and the class bd-preset-<id> follows data-theme by itself. The
-// list and its swatch colours are the library's PRESETS and presetSwatch(); Mist until the user picks another in Settings > Display.
+// list and its swatch colours are BD_PRESETS below (the library's presets); Mist until the user picks another in Settings > Display.
 const BD_PRESETS = [["mist", "rgb(229 232 235)", "#2c2c2a"], ["mist-lit", "rgb(229 232 235)", "#2c2c2a"], ["haze", "rgb(233 236 240)", "#2c2c2a"],
   ["frost", "hsl(215 22% 94%)", "hsl(196 52% 4.8%)"], ["snow", "hsl(216 24% 97.5%)", "hsl(196 52% 4.8%)"], ["slate", "#BCC4CF", "#2F3542"],
   ["slate-lit", "#BCC4CF", "#2F3542"], ["storm", "#BCC4CF", "#4A5262"], ["night", "hsl(215 22% 94%)", "#0D0E13"], ["plain", "rgb(229 232 235)", "#2c2c2a"]];
@@ -603,7 +603,7 @@ function typedCommand(text) {
   // Every command says it was taken: a repeat with nothing to repeat would otherwise clear the field and show nothing.
   if (liveFlash === before) flash(t(cmd.startsWith("repeat") ? (current || (lastAnswer() || {}).speech === "ready" ? "cmd.repeat" : "cmd.nothing") : "cmd.done"));
   if (liveFlash && Date.now() < liveFlash.until) announce(liveFlash.text);
-  paintAll();   // the flash in the foot, the Your turn pill with the field empty
+  paintAll();   // the flash in the foot
   return true;
 }
 // The voice speed, one press to the next: the player's chip and Alt+S.
@@ -692,7 +692,7 @@ $("end").onclick = () => {
   api("/api/close", {method: "POST"}).catch(() => {}).finally(() => { closed = true; paintAll(); });
 };
 
-// ---- the hooks this file owns (I) -----------------------------------------------
+// ---- the hooks this file owns -----------------------------------------------
 // The mic and the field, from paintPill(): the mic sits in the field until words are typed, then Send takes its place, as in
 // a phone's messages. While recording the field gives way to the level and the time, with Cancel and Done. In Live the mic
 // mutes and unmutes the open microphone, and stays beside Send.

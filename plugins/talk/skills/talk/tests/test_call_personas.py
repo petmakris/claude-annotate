@@ -96,16 +96,16 @@ def test_a_personas_answer_shows_its_sources_as_links_and_what_it_kept_and_never
 
 def test_the_pages_words_say_the_personas_name_where_they_say_claude_in_english_and_in_greek(tmp_path):
     page = persona_page(tmp_path, [YOU]).js("await advance(1500);")
-    keys = ["turn.claude.working", "s.stalled", "w.sub.notpicked", "ask.name", "q.read", "w.late", "who.claude", "note.noattach"]
+    keys = ["w.title.working", "w.title.silent", "w.replaced", "ask.name", "q.read", "w.late", "who.claude", "note.noattach"]
     page.check("%s.map(k => t(k))" % keys)
     page.js("uiLang = 'el';").check("%s.map(k => t(k))" % keys[:5])
-    page.check("t('away.on', {q: 'Claude'})")   # the person's own words are never changed
+    page.check("t('hf.sendfail', {why: 'Claude'})")   # the person's own words are never changed
     en, el, own = page.run()
-    assert en == ["Guide is working", "Guide has not picked this up yet", "Guide has not picked this up yet.", "Guide asks", "Read by Guide",
+    assert en == ["Guide is working", "Guide has gone quiet", "Replaced. Guide will answer this one.", "Guide asks", "Read by Guide",
                   "Too late: Guide already answered it.", "Claude", "No Claude session answers this note."]
-    assert el == ["Guide εργάζεται", "Guide δεν το έχει παραλάβει ακόμα", "Guide δεν την έχει παραλάβει ακόμη.", "Guide ρωτά", "Το διάβασε Guide"]
-    assert own.endswith("«Claude»")
-    plain = idle_page(tmp_path).js("await advance(300);").check("[t('turn.claude.working'), t('ph.talk')]")
+    assert el == ["Guide εργάζεται", "Guide έχει σιωπήσει", "Αντικαταστάθηκε. Guide θα απαντήσει σε αυτή.", "Guide ρωτά", "Το διάβασε Guide"]
+    assert own.endswith("Claude")
+    plain = idle_page(tmp_path).js("await advance(300);").check("[t('w.title.working'), t('ph.talk')]")
     assert plain.run() == [["Claude is working", "Message"]]
 
 

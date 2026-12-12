@@ -1,4 +1,4 @@
-// A note made from this page (D): the page before any call, dictating into the message field, the three actions on the words in
+// A note made from this page: the page before any call, dictating into the message field, the three actions on the words in
 // it, and a past note read without a call. Nothing here starts by itself: the first press of the microphone, or Send, makes the call
 // (ensureCall), and a note is read once when its page opens.
 //

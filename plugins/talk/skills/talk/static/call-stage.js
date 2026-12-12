@@ -145,13 +145,6 @@ function playFrame(board, n, frameNo) {
   playFrom(e, w[2], true);
 }
 
-// Keep the stage on the board in front: following the voice off, said on the card's strip.
-function pinBoard() {
-  if (!follow) return;
-  follow = false; toStage({type: "stage:follow", on: false}); paintSettings(); paintReader();
-  const title = boardTitle(frontBoard);
-  announce(title ? tr("st.pinned", {title}) : tr("st.pinned.bare"));
-}
 let stageViews = null;
 let stageList = [];            // the boards the stage holds, in the order it counts them: {name, title, kind, answer}
 // The frame's name is the board in front, so a screen reader that lands on it hears which one it is and where it is in the list.
@@ -241,7 +234,7 @@ function paintReader() {
   const mode = !e ? "off" : onBoard || keeps ? (active ? "strip" : "off") : "text";
   // following off, the board in front is not one this answer put up (the reader picked it, or an older answer's): the strip's
   // sentence is of another answer than the board over it, so it is named and dimmed until Back to the voice (also while following,
-  // when this answer has no board and the stage stays on an earlier one: the Following strip says "Stage still on")
+  // when this answer has no board and the stage stays on an earlier one)
   const foreign = mode === "strip" && (!follow || keeps) && !!frontBoard && !!e && !(e.cues || []).some(c => c.view === frontBoard);
   const j = k < 0 ? -1 : rSents.findIndex(s => k >= s.first && k <= s.last);
   const paint = `${mode}|${active}|${k}|${sig}|${foreign ? 1 : 0}`;
@@ -495,7 +488,7 @@ function followAgain(front = true) {
   if (!follow) { follow = true; toStage({type: "stage:follow", on: true, front}); paintSettings(); }
 }
 // The latest real board a front cue fronted (never Key points, which no cue fronts): {view, answer, title}, or null when the
-// stage does not hold it. The Following strip can offer it ("Show <board>") when the stage is on something else.
+// stage does not hold it. Nothing on the page offers it now; showVoiceBoard() is the call that would.
 let voiceFront = null;     // {view, answer}
 function voiceBoard() {
   if (!voiceFront || !stageViews || !stageViews.has(voiceFront.view)) return null;

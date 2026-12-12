@@ -32,8 +32,8 @@ function yieldFloor(id) {
     paintAll();
   }
 }
-// Resume here, on the strip: this call takes the voice back and plays on from where it stopped. A play the reader
-// starts, so it goes through readerPlays() and leaves following as it is.
+// Resume here: this call takes the voice back and plays on from where it stopped. No button on the page calls it now
+// (test_call_calls.py does). A play the reader starts, so it goes through readerPlays() and leaves following as it is.
 function resumeHere() {
   floorNote = null;
   if (current && audio.paused) { readerPlays(current); takeVoice(); audio.play().catch(playFailed); }
@@ -80,7 +80,7 @@ function callsNeedingYou() {
   return (view.calls || []).map(c => ({c, info: callInfo(c)})).filter(x => NEEDS_YOU.includes(x.info.key))
     .sort((a, b) => a.info.rank - b.info.rank || (a.c.last_at || 0) - (b.c.last_at || 0) || (a.c.started || 0) - (b.c.started || 0));
 }
-// What the strip and the Calls button say about the other calls: "other", since none of these is the call on the screen.
+// What the Calls button says about the other calls: "other", since none of these is the call on the screen.
 function otherCallsText(n) { return n ? tn("others", n) : ""; }
 function nextWaiting() { const list = callsNeedingYou(); return list.length ? list[0].c : null; }
 function openNextWaiting() { const c = nextWaiting(); if (c) location.href = "/c/" + encodeURIComponent(c.id); }
@@ -191,7 +191,7 @@ function paintTab() {
   if (link) { link.type = "image/svg+xml"; link.href = tabIcon(t); }
 }
 
-// ---- the hooks this file owns (R) -----------------------------------------------
+// ---- the hooks this file owns -----------------------------------------------
 // The Calls button and its count, painted from paintPill(): the calm layers icon while no other call needs you, else the glyph of the
 // state that needs you most with how many calls do (amber when one is stalled). The words go in the name and the tooltip.
 function paintCallsButton() {

@@ -1,4 +1,4 @@
-// Hands-free (H): one switch for one call. While it is on the page listens again after each answer, keeps the screen awake and can
+// Hands-free: one switch for one call. While it is on the page listens again after each answer, keeps the screen awake and can
 // cover itself with a dark screen that says the state. It is the page's live mode (Send on pause, cut-in, the headset button) with
 // four things set for this call only: the turn ends on a pause, answers play by themselves, the tab need not be in front, and a
 // screen wake lock is held. Nothing is stored: a reload, End call, the end of the microphone or the switch itself turns it off, and

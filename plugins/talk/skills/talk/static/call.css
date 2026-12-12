@@ -18,10 +18,7 @@ svg{display:block;flex:none}
 .app[data-side="left"]{grid-template-columns:var(--pw) minmax(0,1fr)}
 .app[data-side="left"] .panel{order:-1;border-left:0;border-right:1px solid var(--line)}
 
-/* Owners (the feature batches of the panel's rebuild): each region below says whose it is. New rules go in the owner's own
-   file (call-shell.css C, call-wait.css W, call-calls.css R, call-input.css I, loaded after this one); a rule that already
-   lives here is changed here, in its owner's region only. "shared" regions are changed only at the hooks the design names. */
-/* [shared] the stage's frame and the page grid */
+/* the stage's frame and the page grid */
 /* ---- the stage, in a frame whose ring shows who is talking ---- */
 @property --a{syntax:"<angle>";initial-value:0deg;inherits:false}
 @keyframes orbit{to{--a:360deg}}
@@ -43,7 +40,7 @@ svg{display:block;flex:none}
 .app[data-live][data-state="idle"] .frame::before{opacity:.7;animation:none;background:var(--ring)}
 .stage{position:relative;height:100%;overflow:hidden;background:transparent;display:grid;grid-template-rows:minmax(0,1fr) auto}
 .stage>.stagewrap,.stage>.nostage{grid-row:1;grid-column:1}
-/* [C] the reader: the answer being said on the stage */
+/* the reader: the answer being said on the stage */
 /* The answer being said, in large type: each sentence appears as it is said and the word being said is lit.
    When the voice reaches a board, the board takes the stage and the sentence stays under it on one strip. */
 .reader{display:none;position:absolute;inset:0;z-index:2;overflow:auto;scrollbar-gutter:stable}
@@ -69,7 +66,7 @@ svg{display:block;flex:none}
 .reader.strip .rs:not(.cur){display:none}
 .reader.strip .rtext>:not(.rs){display:none}
 @media (prefers-reduced-motion:reduce){.reader .w{transition:none}}
-/* [shared] the stage frame, the veil, plain buttons */
+/* the stage frame, the veil, plain buttons */
 .stagewrap{position:relative;min-height:0;display:grid}
 #stage{width:100%;height:100%;border:0;display:block;background:var(--bg)}
 .veil{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:16px}
@@ -117,7 +114,7 @@ svg{display:block;flex:none}
 }
 /* visible to a screen reader only: the live region (#announcer) and the board as text */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
-/* [I] resting: the microphone is open but nothing reaches Claude, said large enough to read from a treadmill */
+/* resting: the microphone is open but nothing reaches Claude, said large enough to read from a treadmill */
 .rest{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;padding:5vw;
   background:var(--page);text-align:center;cursor:pointer}
 .rest p{margin:0}
